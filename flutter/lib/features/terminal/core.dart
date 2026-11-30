@@ -1065,6 +1065,27 @@ class SgbusCore {
         if (content.isNotEmpty) lines.add(dim('  ${clean(content)}'));
       }
     }
+    // Lifts out of service at stations, as the site's sgbus-core.js has them (keep in step); none
+    // from a server from before them.
+    if (data.containsKey('lifts')) {
+      lines.addAll(['', bold('Station lifts')]);
+      final lifts = data['lifts'];
+      if (lifts is! List) {
+        lines.add(dim("Couldn't reach LTA for lift maintenance."));
+      } else if (lifts.isEmpty) {
+        lines.add(green('Every station lift is working.'));
+      } else {
+        lines.add(yellow(lifts.length == 1 ? '1 lift out of service' : '${lifts.length} lifts out of service'));
+        final shown = opts['all'] != null ? lifts : lifts.take(15).toList();
+        for (final l in shown) {
+          if (l is! Map) continue;
+          final what = '${l['desc'] ?? ''}'.isNotEmpty ? '${l['desc']}' : 'A lift';
+          final text = '${l['id'] ?? ''}'.isNotEmpty ? '$what (lift ${l['id']})' : what;
+          lines.add('  ${clean(l['station'])} ${dim(clean((l['codes'] as List? ?? const []).join(' ')))}  ${clean(text)}');
+        }
+        if (shown.length < lifts.length) lines.add(dim('  and ${lifts.length - shown.length} more: --all for every one.'));
+      }
+    }
     lines.addAll(['', bold('Traffic')]);
     final traffic = data['traffic'];
     if (traffic is! List) {

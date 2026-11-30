@@ -91,6 +91,23 @@ Every app shares one version number. Raise it in all three places together, or t
   day's last three from the same timetable (`api/_nav/last-trains.js`). Checks: `scripts/trains-test.mjs`, `.cjs` and
   `trains-a11y-test.cjs` (WCAG AA in light, dark and High contrast); the app's
   `test/trains_contrast_test.dart` (every look).
+- **Crowd levels:** `api/crowd.js` (now) and `api/crowd-forecast.js` read LTA's platform crowd
+  density for all 11 lines (`api/_crowd/lta.js`). `js/crowd.js`, `flutter/lib/data/crowd.dart` and
+  `telegram-bot/src/crowd.py` show them in step. The Circle Line is a loop plus a Dhoby Ghaut–Stadium
+  shuttle (`railSequences` in `js/nav-core/network.js`), and the change onto the shuttle is picked by
+  crowd (`js/nav-core/crowd.js`, `shuttleChange` in `nav_core.dart`). Checks:
+  `scripts/crowd-test.mjs`, `.cjs`, `bot-crowd-test.py`, the app's `test/crowd_test.dart`.
+- **Lifts out of service:** `api/lifts.js` (and `lifts` in `api/service-alerts.js`) read LTA's
+  FacilitiesMaintenance (`api/_lifts/lta.js`). `js/lifts.js`, `flutter/lib/data/lifts.dart` and
+  `telegram-bot/src/lifts.py` show them in step: Explorer, Navigate (warning only) and Service
+  Alerts. Service Alerts can notify of them too: every lift, or those at your favourite navs'
+  stations (codes only sent; `api/_push/alerts.js`, `diffLifts`, in step with the bot's
+  `service_alerts.py`). Checks: `scripts/lifts-test.mjs`, `lift-alerts-test.mjs`, `crowd-test.cjs`,
+  `bot-crowd-test.py`, `bot-lift-alerts-test.py`, `test/lifts_test.dart`.
+- **Explorer's arrows** round a card, to the stops and stations next door: `js/map-hop.js` and
+  `flutter/lib/features/map/map_hop.dart`, in step (stations from `rail.json`'s links, stops from the
+  bus routes, shuttles from `Campus.neighbours`). Checks: `scripts/explorer-hop-test.cjs`, the app's
+  `test/map_hop_test.dart`.
 - **Fares:** PTC's distance fare tables are in `js/ways.js`, `flutter/lib/features/nav/ways.dart`
   and `telegram-bot/src/ways.py`. Update all three at each fare review.
 - **Vendored data** is made by scripts, never edited by hand. Run them from the repo root:
@@ -165,7 +182,7 @@ Every app shares one version number. Raise it in all three places together, or t
     `node scripts/<name>`. The `.cjs` ones need Playwright with Chrome, installed outside the repo.
   - Apps: as above.
   - Bot: `python3 scripts/bot-<name>-test.py` from the repo root. They fake Telegram and the site,
-    and some need Node. Six make their own throwaway database. `bot-saved-navs-test.py` doesn't:
+    and some need Node. Eight make their own throwaway database. `bot-saved-navs-test.py` doesn't:
     set `DB_PATH` (and the dummy values in its header) yourself, or it writes into the real
     `data/bot.db`.
 - **CI doesn't check `main` or pull requests.** `build-desktop.yml` runs `flutter test`, then builds

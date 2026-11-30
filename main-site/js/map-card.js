@@ -14,12 +14,18 @@
 //                (js/trains.js); then the doors nearest the escalators, lifts and stairs, and
 //                where each leads (js/mrt-doors.js), drawn as Navigate draws them (js/nav.js).
 //                Platforms the doors don't know (or a station they've none for) are listed under
-//                the pages, trains only.
+//                the pages, trains only. Above them, how crowded each line's platforms are now,
+//                and today's forecast (js/crowd.js), asked again with the trains, and any lifts
+//                out of service there (js/lifts.js).
 //
 //   A campus     a stop of NUS's or NTU's shuttles that LTA hasn't got (js/campus.js): its name
 //   stop         and university, and each shuttle route there with what its timetable says now,
 //                marked as scheduled times, not live. An LTA stop with campus shuttles has the
 //                same list under its buses.
+//
+// Round each card, an arrow for each stop or station next to it, at the way it lies on the map
+// (js/map-hop.js): a tap, or the arrow key nearest its way, hops the card there, the map following.
+// A stop's card can have them follow one bus (Arrows follow), kept as the card hops along it.
 //
 // All end with Directions: Navigate's Bus and train, from where you are (openNavFromHere). A
 // stop's has Show bus timings above it: the stop's timings on Bus timings, as a search opens
@@ -41,7 +47,7 @@
   const lineOf = (code) => String(code).toUpperCase().match(/^[A-Z]+/)?.[0] || '';
   const colourOf = (code) => LINE_COLOURS[lineOf(code).slice(0, 2)] || LRT;
 
-  let host = null; // { panel, ink, onDirections, onTimings }
+  let host = null; // { panel, ink, onDirections, onTimings, onHop }
   let card = null;
   let at = null; // [lat, lng] of the dot
   let token = 0;
@@ -55,6 +61,8 @@
   // Kept inside the screen's sides, the tail moved along to stay on the dot.
   function place() {
     if (!card || !at || !host) return;
+    // The arrows follow the card, once it's where it goes.
+    requestAnimationFrame(drawHops);
     const panel = host.panel.getBoundingClientRect();
     const p = host.ink.toScreen(at);
     const off = p.x < -20 || p.y < -20 || p.x > panel.width + 20 || p.y > panel.height + 20;
@@ -78,6 +86,128 @@
     card?.remove();
     card = null;
     at = null;
+    hops?.remove();
+    hops = null;
+    hopList = [];
+  }
+
+  // ---------- the arrows to the stops and stations next to it (js/map-hop.js) ----------
+
+  let current = null; // the pick the card is for
+  let follow = null; // a bus followed ("12") or a shuttle route ("campus:nus:A1"), or null
+  let hops = null; // their layer, over the map beside the card
+  let hopList = []; // [{ n, deg }]: the neighbours and where each arrow points on the screen
+  const HOP_OUT = 26; // how far outside the card an arrow's middle sits
+
+  // An arrow's circle in several colours, split as the map's interchange pills are (js/map-engine.js,
+  // pillCanvas): equal shares, each boundary leaning right by 0.4 of the height over its height,
+  // which is a gradient at 112 degrees with hard stops.
+  function hopSplit(colours) {
+    const share = 100 / colours.length;
+    const stops = colours.map((c, i) => `${esc(c)} ${(i * share).toFixed(2)}% ${((i + 1) * share).toFixed(2)}%`);
+    return `linear-gradient(112deg, ${stops.join(', ')})`;
+  }
+
+  async function loadHops(pick) {
+    if (!window.MapHop) return;
+    const mine = token;
+    const list = await MapHop.neighbours(pick, { follow }).catch(() => []);
+    if (mine !== token || !card) return;
+    hops?.remove();
+    hops = document.createElement('div');
+    hops.className = 'mcHops';
+    hops.innerHTML = list.map((n, i) => {
+      // A bus's or shuttle's stop says which way it is; a station's lead both ways.
+      const name = n.way === 'next' ? I18n.t('mapCard.hopNext', 'Next: {stop}', { stop: n.name })
+        : n.way === 'prev' ? I18n.t('mapCard.hopPrev', 'Before: {stop}', { stop: n.name }) : n.name;
+      const what = n.label ? `${name} · ${n.label}` : name;
+      // One colour, or split on the interchange pills' slant where it leads on more than one line.
+      const split = n.colours?.length > 1;
+      const fill = split ? hopSplit(n.colours) : esc(n.colour);
+      return `<button class="mcHop${split ? ' split' : ''}" type="button" data-hop="${i}" style="--hop:${fill};--hop-ink:${split ? '#fff' : window.inkOn ? window.inkOn(n.colour) : '#fff'}" aria-label="${esc(I18n.t('mapCard.hopTo', 'Go to {what}', { what }))}">` +
+        `<span class="mcHopIco">${ico('forward')}</span><span class="mcHopTip">${esc(what)}</span></button>`;
+    }).join('');
+    hopList = list.map((n) => ({ n, deg: 0 }));
+    hops.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-hop]');
+      if (!b || b.dataset.held) { if (b) delete b.dataset.held; return; }
+      hop(hopList[Number(b.dataset.hop)]?.n);
+    });
+    // A long press shows where an arrow goes, without going: there's no hover on a phone.
+    hops.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('[data-hop]');
+      if (!b || e.pointerType === 'mouse') return;
+      const t = setTimeout(() => { b.classList.add('tipOn'); b.dataset.held = '1'; }, 450);
+      const end = () => { clearTimeout(t); setTimeout(() => b.classList.remove('tipOn'), 1500); };
+      b.addEventListener('pointerup', end, { once: true });
+      b.addEventListener('pointercancel', end, { once: true });
+    });
+    host.panel.appendChild(hops);
+    drawHops();
+  }
+
+  // Each arrow round the card at the way its stop lies from the dot on the screen (so a turned map
+  // turns them too), spread so none sits on another, inside the map.
+  function drawHops() {
+    if (!hops || !card || !at || !host || card.style.visibility === 'hidden') {
+      if (hops) hops.hidden = true;
+      return;
+    }
+    hops.hidden = false;
+    const panel = host.panel.getBoundingClientRect();
+    const box = card.getBoundingClientRect();
+    const p = host.ink.toScreen(at);
+    const degs = MapHop.spread(hopList.map(({ n }) => {
+      const q = host.ink.toScreen([n.lat, n.lng]);
+      return (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+    }));
+    const cx = box.left - panel.left + box.width / 2;
+    const cy = box.top - panel.top + box.height / 2;
+    hops.querySelectorAll('[data-hop]').forEach((b, i) => {
+      const deg = degs[i];
+      hopList[i].deg = deg;
+      const r = (deg * Math.PI) / 180;
+      const cos = Math.cos(r);
+      const sin = Math.sin(r);
+      const t = Math.min(Math.abs(cos) > 1e-6 ? (box.width / 2 + HOP_OUT) / Math.abs(cos) : Infinity, Math.abs(sin) > 1e-6 ? (box.height / 2 + HOP_OUT) / Math.abs(sin) : Infinity);
+      const x = Math.max(22, Math.min(panel.width - 22, cx + t * cos));
+      const y = Math.max(22, Math.min(panel.height - 22, cy + t * sin));
+      b.style.left = `${x}px`;
+      b.style.top = `${y}px`;
+      b.querySelector('.mcHopIco').style.transform = `rotate(${deg}deg)`;
+      b.classList.toggle('tipLeft', cos < -0.2);
+    });
+  }
+
+  // The card for the stop or station next door, the map moving to it. A followed bus keeps being
+  // followed while it calls there.
+  function hop(n) {
+    if (!n || !host) return;
+    if (host.onHop) host.onHop(n.pick);
+    else { host.ink.panTo?.([n.lat, n.lng], 300); open(n.pick, host); }
+  }
+
+  // The arrow keys hop too, to the arrow nearest the key's way, while a card's open and nothing's
+  // being typed.
+  document.addEventListener('keydown', (e) => {
+    if (!card || !hopList.length || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const keyDeg = { ArrowRight: 0, ArrowDown: 90, ArrowLeft: 180, ArrowUp: -90 }[e.key];
+    if (keyDeg == null) return;
+    const best = MapHop.nearestTo(hopList, keyDeg);
+    if (!best) return;
+    e.preventDefault();
+    hop(best.n);
+  });
+
+  // A stop card's "Arrows follow": every bus, or one bus or shuttle route through it.
+  function followHtml(code, buses) {
+    const routes = window.Campus?.isReady() ? (Campus.at(code)?.routes || []).map(({ route }) => route) : [];
+    if (buses.length + routes.length < 2) return '';
+    const opt = (v, text) => `<option value="${esc(v)}"${(follow || '') === v ? ' selected' : ''}>${esc(text)}</option>`;
+    return `<label class="mcFollow">${ico('route')}<span>${esc(I18n.t('mapCard.followLabel', 'Arrows follow'))}</span>` +
+      `<select data-mc-follow>${opt('', I18n.t('mapCard.followAll', 'Every bus'))}${buses.map((no) => opt(no, I18n.t('mapCard.followBus', 'Bus {no}', { no }))).join('')}` +
+      `${routes.map((r) => opt(`campus:${r.key}`, `${Campus.uniName(r.uni)} ${r.code}`)).join('')}</select></label>`;
   }
 
   // The card's frame, its contents to come, in place of any card open: so the dot it's on is
@@ -163,6 +293,7 @@
       body.innerHTML =
         head(`<span class="mcCode">${esc(code)}</span><div class="mcTitle"><strong>${esc(s.n || I18n.t('favs.stopNoName', 'Bus stop'))}</strong><span>${esc(s.road || '')}</span></div>`) +
         `<div class="mcPills">${pills}</div>` +
+        followHtml(code, buses) +
         (buses.length ? `<p class="mcKey"><span class="mcKeyDot on"></span>${esc(I18n.t('mapCard.keyRunning', 'Running'))}<span class="mcKeyDot last"></span>${esc(I18n.t('mapCard.keyLast', 'Last 3 buses'))}<span class="mcKeyDot off"></span>${esc(I18n.t('mapCard.keyOff', 'Not running now'))}</p>` : '') +
         // Shuttle buses here too (js/campus.js), live where they're seen.
         (window.Campus?.listHtml(code) || '') +
@@ -201,7 +332,10 @@
     // A code worth showing: the postcode a campus stop goes by, not a made-up id.
     const code = /^\d+$/.test(s.id) ? ` ${s.id}` : '';
     body.innerHTML =
-      head(`<span class="mcCode">${esc(uni)}</span><div class="mcTitle"><strong>${esc(s.name)}</strong><span>${esc(s.road || '')}${esc(code)}</span></div>`) +
+      // Whose shuttle on a line of its own over the stop's name, wrapping as it must: a hotel's or a
+      // mall's name can be long ("Novotel and Mercure on Stevens"), and beside the stop's it left
+      // the stop's no room.
+      head(`<div class="mcTitle"><span class="mcCode mcUni">${esc(uni)}</span><strong>${esc(s.name)}</strong><span>${esc(s.road || '')}${esc(code)}</span></div>`) +
       Campus.listHtml(key) +
       `<p class="mcNote">${esc(I18n.t('campus.timetableNote', 'Shuttle times are from the timetable, and live where the operator shares them.'))}</p>` +
       foot();
@@ -274,9 +408,18 @@
     // The doors and the trains together; the trains asked again every half a minute while the
     // card's open, the minutes counting down between.
     let trains = null;
+    // How crowded it is (js/crowd.js), filled in once it's in, and with each redraw.
+    let crowd = '';
+    const crowdNow = () => window.Crowd?.cardHtml(st.codes, (c) => lineStyle(colourOf(c))).catch(() => '') ?? Promise.resolve('');
+    const fillCrowd = () => {
+      const slot = body.querySelector('.mcCrowdSlot');
+      if (slot) { slot.innerHTML = crowd + (window.Lifts?.cardHtml(st.codes) || ''); place(); }
+    };
+    window.Lifts?.load().then(() => { if (mine === token) fillCrowd(); }).catch(() => {});
     const [, got] = await Promise.all([MrtDoors.load(), window.Trains ? Trains.load(st.codes).catch(() => null) : null]);
     trains = got;
     if (mine !== token) return;
+    crowdNow().then((html) => { if (mine !== token) return; crowd = html; fillCrowd(); });
     const slides = MrtDoors.station(st.codes);
     // Train platforms no doors page goes the way of: listed under the pages.
     const others = () => (trains?.platforms || []).filter((t) => !slides.some((p) => trainsOf(trains, p).includes(t)));
@@ -288,12 +431,13 @@
         if (mine !== token) return clearInterval(timer);
         if (fresh) trains = fresh;
         redraw();
+        crowdNow().then((html) => { if (mine !== token) return; crowd = html; fillCrowd(); });
       }, 15 * 1000);
     };
     let redraw = () => {};
     if (!slides.length) {
       redraw = () => {
-        body.innerHTML = top + (trains?.platforms?.length ? trainsNote(trains) + othersHtml() : '') +
+        body.innerHTML = top + `<div class="mcCrowdSlot">${crowd}${window.Lifts?.cardHtml(st.codes) || ''}</div>` + (trains?.platforms?.length ? trainsNote(trains) + othersHtml() : '') +
           `<p class="mcNote">${esc(I18n.t('mapCard.noDoorsStation', 'No door details for this station yet.'))}</p>${foot()}`;
         place();
       };
@@ -302,6 +446,7 @@
     }
     let i = 0;
     body.innerHTML = top +
+      `<div class="mcCrowdSlot">${crowd}${window.Lifts?.cardHtml(st.codes) || ''}</div>` +
       trainsNote(trains) +
       `<div class="mcCarousel">` +
       `<button class="mcArrow" type="button" data-mc-step="-1" aria-label="Previous direction">${ico('back')}</button>` +
@@ -344,10 +489,20 @@
   // lat, lng }.
   function open(pick, hostNow) {
     host = hostNow;
-    if (pick?.kind === 'stop') return stopCard(pick.code);
-    if (pick?.kind === 'campus') return campusCard(pick.key);
-    if (pick?.kind === 'station') return stationCard(pick);
-    return null;
+    // A followed bus is kept only where it calls; a followed shuttle route where it stops.
+    if (follow && pick?.kind === 'stop' && !follow.startsWith('campus:') && !(window.BusNet?.isReady() && BusNet.servicesAtStop(pick.code).includes(follow))) follow = null;
+    if (follow?.startsWith('campus:') && !((pick?.kind === 'stop' ? window.Campus?.at(pick.code) : pick?.kind === 'campus' ? window.Campus?.at(pick.key) : null)?.routes || []).some(({ route }) => `campus:${route.key}` === follow)) follow = null;
+    if (pick?.kind === 'station') follow = null;
+    current = pick;
+    const shown = pick?.kind === 'stop' ? stopCard(pick.code) : pick?.kind === 'campus' ? campusCard(pick.key) : pick?.kind === 'station' ? stationCard(pick) : null;
+    loadHops(pick);
+    // Arrows follow: the arrows again for the bus picked.
+    card?.addEventListener('change', (e) => {
+      if (!e.target.matches('[data-mc-follow]')) return;
+      follow = e.target.value || null;
+      loadHops(current);
+    });
+    return shown;
   }
 
   window.MapCard = { open, close, place, isOpen: () => !!card };

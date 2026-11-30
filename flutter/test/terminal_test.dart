@@ -1,6 +1,7 @@
 // The sgbus terminal's commands (features/terminal/core.dart) against the screenshots' still
 // data: what each says, in the words the site's js/sgbus-core.js uses.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sgbus_timings/api/api.dart';
 import 'package:sgbus_timings/data/favs.dart';
 import 'package:sgbus_timings/data/places.dart';
 import 'package:sgbus_timings/data/store.dart';
@@ -113,6 +114,24 @@ void main() {
   test('alerts and the weather', () async {
     expect(await run('alerts'), contains('Trains'));
     expect(await run('weather'), contains('Today in Singapore'));
+  });
+
+  test('alerts: Station lifts between Trains and Traffic, as the site\'s', () async {
+    final still = Api.fake;
+    Api.fake = (path) async => path.startsWith('service-alerts')
+        ? {
+            'train': {'Status': 1, 'AffectedSegments': [], 'Message': []},
+            'traffic': [],
+            'lifts': [
+              {'codes': ['DT26'], 'station': 'MacPherson', 'id': 'B2L01', 'desc': 'Exit A street level – concourse'},
+            ],
+          }
+        : still!(path);
+    addTearDown(() => Api.fake = still);
+    final said = await run('alerts');
+    expect(said.indexOf('Station lifts'), allOf(greaterThan(said.indexOf('Trains')), lessThan(said.indexOf('Traffic'))));
+    expect(said, contains('1 lift out of service'));
+    expect(said, contains('MacPherson DT26  Exit A street level – concourse (lift B2L01)'));
   });
 
   test('help, at the prompt without "sgbus"', () {

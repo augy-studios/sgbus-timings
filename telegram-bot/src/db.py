@@ -143,6 +143,7 @@ db.executescript(
         train_mode TEXT NOT NULL DEFAULT 'all',
         traffic_mode TEXT NOT NULL DEFAULT 'all',
         newsfeed_mode TEXT NOT NULL DEFAULT 'off',
+        lifts_mode TEXT NOT NULL DEFAULT 'off',
         created_at INTEGER NOT NULL
     );
 
@@ -337,6 +338,15 @@ if "train_mode" not in _alert_columns:
 if "newsfeed_mode" not in _alert_columns:
     with db:
         db.execute("ALTER TABLE service_alert_subs ADD COLUMN newsfeed_mode TEXT NOT NULL DEFAULT 'off'")
+# Station lifts (lifts.py), off for those who subscribed before them.
+if "lifts_mode" not in _alert_columns:
+    with db:
+        db.execute("ALTER TABLE service_alert_subs ADD COLUMN lifts_mode TEXT NOT NULL DEFAULT 'off'")
+# Each favourite nav's stations, the codes its best way boards, changes at and gets off at, as JSON,
+# for Station lifts' "My navs' stations" (navs.note_nav_stations); noted whenever it's planned.
+if "lift_stations" not in {row["name"] for row in db.execute("PRAGMA table_info(favourite_navs)").fetchall()}:
+    with db:
+        db.execute("ALTER TABLE favourite_navs ADD COLUMN lift_stations TEXT")
 
 # Trips with a live widget (bot_trips.py), one row per trip by its live ETA link's id: one the
 # bot started from /nav (owner_chat, with the link's secret and the site's trip id), or one the

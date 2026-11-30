@@ -1,6 +1,7 @@
 """/nav's state: the journey a chat is planning, and the navs it has starred (/mynavs)."""
 
 import json
+import re
 import time
 
 from .db import db
@@ -101,6 +102,43 @@ def toggle_favourite_nav(chat_id: int, a: dict, b: dict, via: "dict | None" = No
             (chat_id, a["label"], a["lat"], a["lng"], b["label"], b["lat"], b["lng"], v.get("label"), v.get("lat"), v.get("lng"), _now_ms()),
         )
         return True
+
+
+_STATION_CODE = re.compile(r"^[A-Z]{1,3}\d{0,2}[A-Z]?$")
+MAX_LIFT_STATIONS = 80
+
+
+def note_nav_stations(chat_id: int, a: dict, b: dict, via: "dict | None", options: list) -> None:
+    """A nav's ways are in: if it's a favourite, the stations its best way boards, changes at and
+    gets off at are kept with it, for Station lifts' "My navs' stations" (service_alerts.py). As
+    the site's noteNavStations (main-site/js/alerts.js)."""
+    if not (a and b) or not is_favourite_nav(chat_id, a, b, via):
+        return
+    best = next((o for o in options or [] if not o.get("walkOnly") and any(l.get("mode") == "train" for l in o.get("legs") or [])), None)
+    if not best:
+        return
+    codes = []
+    for leg in best["legs"]:
+        if leg.get("mode") != "train":
+            continue
+        for end in (leg.get("from"), leg.get("to")):
+            for c in str((end or {}).get("code") or "").split("/"):
+                c = c.strip().upper()
+                if _STATION_CODE.match(c) and c not in codes:
+                    codes.append(c)
+    if codes:
+        with db:
+            db.execute(f"UPDATE favourite_navs SET lift_stations = ? WHERE {_SAME}", (json.dumps(codes), *_same_args(chat_id, a, b, via)))
+
+
+def lift_stations(chat_id: int) -> list:
+    """Every station of the chat's favourite navs, at most MAX_LIFT_STATIONS."""
+    out = []
+    for row in list_favourite_navs(chat_id):
+        for c in json.loads(row["lift_stations"] or "[]") if "lift_stations" in row.keys() else []:
+            if c not in out:
+                out.append(c)
+    return out[:MAX_LIFT_STATIONS]
 
 
 def list_favourite_navs(chat_id: int) -> list:

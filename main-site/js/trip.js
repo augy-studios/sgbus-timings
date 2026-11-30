@@ -162,6 +162,15 @@
   // The last call, a stop before the end of a ride: "Ring the bell NOW" on a bus, "Get off at
   // the next station" on a train, buzzing "NOW" in Morse code. Keep api/_push/trip.js in step.
   const NOW_STOPS = 1;
+  // Given only once it's sure you've left the stop before the last (Augy, 29 November 2026),
+  // never as you come up to it or wait there (trip.past, surePast). On a bus, by a good fix:
+  // this share of the way on from that stop, and further from it than the fix's accuracy plus
+  // PAST_M, so the stop isn't within what the fix could mean. On a train, by such a fix, or
+  // underground by the clock once it's TRAIN_PAST_SHARE of the way on. Keep in step with
+  // flutter/lib/features/trips/trip.dart and api/_push/trip.js.
+  const PAST_SHARE = 0.15;
+  const PAST_M = 20;
+  const TRAIN_PAST_SHARE = 1 / 3;
   // A fix this accurate counts; a rough one (indoors, underground) is ignored.
   const GOOD_FIX_M = 150;
   // A rough fix up to this is still good enough to tell you're nowhere near where the trip
@@ -530,6 +539,8 @@
       alerted: legs.map(() => false),
       // Whether each ride's last call (NOW_STOPS) was given.
       nowAlerted: legs.map(() => false),
+      // The ride it's sure you've left the stop before the last on, for its last call (surePast).
+      past: null,
       // Whether each leg's Get ready to board was given.
       readied: legs.map(() => false),
       // Whether each leg's last bus warning was sent as a notification (watchLastBus).
@@ -818,6 +829,7 @@
       trip.pos = Math.max(trip.pos || 0, along);
       trip.at = Math.max(trip.at, Math.floor(along + 0.001));
       trip.onLegAt = Date.now();
+      if (surePast(leg, here, along, accuracy)) trip.past = trip.leg;
     }
     // Ahead of anywhere you could be: no move, and the clock's anchor kept as it was.
     if (tooFar || (along != null && along > far)) {
@@ -1016,7 +1028,10 @@
       trip.alerted[trip.leg] = false;
       trip.alertText = null;
     }
-    if (trip.at < last - NOW_STOPS) nowAlerted()[trip.leg] = false;
+    if (trip.at < last - NOW_STOPS) {
+      nowAlerted()[trip.leg] = false;
+      unpast(trip.leg);
+    }
     shown = null; // the dot jumps rather than gliding back across the stops
     save();
     sync();
@@ -1050,6 +1065,7 @@
       trip.alertText = null;
     }
     nowAlerted()[trip.leg] = false;
+    unpast(trip.leg);
     shown = null;
     save();
     sync();
@@ -1115,6 +1131,9 @@
       const guess = clockPos(leg);
       if (guess != null) {
         trip.at = Math.max(trip.at, Math.floor(guess));
+        // Underground, the clock's all a train has: past the station before the last once it's
+        // well on from it. Never a bus: the clock can't be sure where it's got to.
+        if (leg.kind === "train" && guess >= leg.points.length - 1 - NOW_STOPS + TRAIN_PAST_SHARE) trip.past = trip.leg;
         check();
       }
     }
@@ -1558,7 +1577,7 @@
   // ---------- switched by itself ----------
 
   // What a trip is, for putting it back as it was (Undo).
-  const SNAPSHOT = ["legs", "alerted", "nowAlerted", "readied", "lastWarned", "roads", "times", "left", "leg", "at", "pos", "anchor", "boarded", "moves", "legStartedAt"];
+  const SNAPSHOT = ["legs", "alerted", "nowAlerted", "past", "readied", "lastWarned", "roads", "times", "left", "leg", "at", "pos", "anchor", "boarded", "moves", "legStartedAt"];
 
   function autoSwitch(words) {
     const reason = words.map((w) => w.text).join(" ");
@@ -2161,7 +2180,10 @@
     arrivedTimer = null;
     for (let i = trip.leg; i < trip.legs.length; i++) {
       if (i > trip.leg || trip.at < last - ALERT_STOPS) trip.alerted[i] = false;
-      if (i > trip.leg || trip.at < last - NOW_STOPS) nowAlerted()[i] = false;
+      if (i > trip.leg || trip.at < last - NOW_STOPS) {
+        nowAlerted()[i] = false;
+        unpast(i);
+      }
       if (i > trip.leg || !trip.boarded) trip.readied[i] = false;
     }
     handMoved();
@@ -2207,6 +2229,20 @@
     }
   }
 
+  // Whether a good fix at `along` (stops along the leg) shows you've left the stop before the
+  // last for sure (PAST_SHARE, PAST_M).
+  function surePast(leg, here, along, accuracy) {
+    const last = leg.points.length - 1;
+    if (last < 1 || accuracy > GOOD_FIX_M) return false;
+    const stop = last - NOW_STOPS;
+    return along >= stop + PAST_SHARE && metres(here, leg.points[Math.max(0, stop)]) > accuracy + PAST_M;
+  }
+
+  // Not past the stop before the last on ride i after all: moved back, or a new place.
+  function unpast(i) {
+    if (trip.past === i) trip.past = null;
+  }
+
   function stopsLeft() {
     const leg = trip.legs[trip.leg];
     return Math.max(0, leg.points.length - 1 - trip.at);
@@ -2218,7 +2254,7 @@
     const next = trip.legs[trip.leg + 1];
     // The last call, once you're on board: it stands for the Get Off Alert too, if that's not
     // been given, so a short ride doesn't buzz twice at once.
-    if (!isWalk(leg) && left <= NOW_STOPS && underWay(leg) && !nowAlerted()[trip.leg]) {
+    if (!isWalk(leg) && trip.past === trip.leg && underWay(leg) && !nowAlerted()[trip.leg]) {
       nowAlerted()[trip.leg] = true;
       trip.alerted[trip.leg] = true;
       if (enabled()) lastCallNow(left);
@@ -2476,6 +2512,7 @@
   function overrule() {
     trip.alerted[trip.leg] = false;
     nowAlerted()[trip.leg] = false;
+    unpast(trip.leg);
     trip.alertText = null;
     trip.realignedAt = Date.now();
     save();

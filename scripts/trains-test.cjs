@@ -59,10 +59,12 @@ function tampines({ live = false } = {}) {
   };
 }
 
-// Every station's usual trains: Bedok, every five minutes all day, every kind of day.
+// Every station's usual trains: Bedok, every five minutes all day, every kind of day. The whole
+// service day, midnight to 3am the next morning, so there's a train within minutes whenever the
+// test is run: from 05:00 only, a run in the small hours found none to show.
 function everyStation() {
   const flat = [];
-  for (let t = 5 * 3600; t < 24 * 3600; t += 300) flat.push(t, 0, 0);
+  for (let t = 0; t < 27 * 3600; t += 300) flat.push(t, 0, 0);
   return {
     v: 1, made: dayNow().day, days: { wd: '', sat: '', sun: '' },
     platforms: [{ id: 'EW5_A', code: 'EW5', name: 'Bedok', parent: 'EW5', line: 'EW', colour: '#189E4A', platform: 'A', heads: ['Pasir Ris'], ways: [['EW4', 'EW3', 'EW2', 'EW1']], trains: { wd: flat, sat: flat, sun: flat } }],

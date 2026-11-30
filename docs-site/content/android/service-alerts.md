@@ -13,10 +13,12 @@ roads the buses run on, and the changes LTA and the operators announce ahead of 
 <figcaption>Service alerts, a page in the Edge Tray.</figcaption>
 </figure>
 
-**Service alerts**, the warning triangle in the Edge Tray, has three parts:
+**Service alerts**, the warning triangle in the Edge Tray, has four parts:
 
 - **Trains** says every train service is running normally, or, for each line with a problem, whether it's disrupted or delayed, in which
   direction, the stations affected, and where free buses and shuttles are running.
+- **Station lifts** says every station lift is working, or lists each one out of service: its station, the part it serves and its
+  lift ID, with a box to filter them by station past five.
 - **Roads** counts the traffic incidents LTA reports across Singapore. Those that can block or reroute a bus are listed in full. The rest are
   counted by type; **Show the other** lists them too.
 - **Newsfeed**: see [The newsfeed](#the-newsfeed).
@@ -52,6 +54,10 @@ Under **Notify me, even with the app closed**, each is chosen separately, **Off*
 | **Train service alerts** (MRT and LRT) | **All updates**: every change to MRT and LRT services, including service notices | **Disruptions only**: train disruptions starting, changing or clearing |
 | **Traffic alerts** (roads and buses) | **All updates**: every new traffic incident in Singapore | **Disruptions only**: accidents, breakdowns, road blocks and diversions |
 | **Newsfeed** (LTA and the operators) | **All news**: every new notice and piece of news | **Service changes only**: new notices that change a bus or train service |
+| **Station lifts** | **Every lift**: every station lift going out of service or working again | **My navs' stations**: only those at the stations your favourite navs use |
+
+For **My navs' stations**, only the codes of your favourite navs' stations go to the server, as on
+[the web app](../web/service-alerts.md#get-notified).
 
 The first time, Android asks to allow notifications. The note under the choices says what you'll be notified of.
 

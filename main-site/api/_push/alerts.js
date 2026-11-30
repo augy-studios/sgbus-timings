@@ -12,7 +12,15 @@ import { lineLabel, stationName } from './mrt-stations.js';
 // 'off': none of that kind.
 export const MODES = ['all', 'disruptions', 'off'];
 
-// A device or chat's choice: { train, traffic, newsfeed }. Older ones stored one mode for
+// Station lifts (Augy, 29 November 2026): 'all', every lift that goes out of service or comes
+// back; 'mine', only those at the stations of the device's favourite navs (`liftStations`, the
+// codes of the stations each one's best way boards, changes at and gets off at, js/favs); 'off'.
+export const LIFT_MODES = ['all', 'mine', 'off'];
+// A station code as LTA and the rail data write them: "CC6", "NE16", "STC", "TE22A".
+export const STATION_CODE_RE = /^[A-Z]{1,3}\d{0,2}[A-Z]?$/;
+export const MAX_LIFT_STATIONS = 80;
+
+// A device or chat's choice: { train, traffic, newsfeed, lifts }. Older ones stored one mode for
 // train and traffic both, and none for the newsfeed (api/_lib/notices.js): 'all' is every new
 // notice and piece of news, 'disruptions' only those that change a bus or train service.
 export function modesOf(record) {
@@ -21,6 +29,7 @@ export function modesOf(record) {
     train: MODES.includes(record?.train) ? record.train : fallback,
     traffic: MODES.includes(record?.traffic) ? record.traffic : fallback,
     newsfeed: MODES.includes(record?.newsfeed) ? record.newsfeed : 'off',
+    lifts: LIFT_MODES.includes(record?.lifts) ? record.lifts : 'off',
   };
 }
 
@@ -92,14 +101,38 @@ export function diffTraffic(state, incidents, now = Date.now()) {
   return fresh;
 }
 
-// What one device hears of this poll, given its { train, traffic } modes.
-export function updateFor(modes, trainUpdate, newIncidents) {
+// A lift as LTA lists it (api/_lifts/lta.js): one key for it while it's out.
+const liftKey = (l) => `${l.codes.join('/')}|${l.id}|${l.desc}`;
+
+// Records the lifts out in `state` and returns those gone out of service since the last poll and
+// those back in it: { out, back }. Nothing on the first poll, which only records a baseline.
+export function diffLifts(state, lifts) {
+  const keys = lifts.map(liftKey);
+  const prev = state.lifts;
+  state.lifts = { keys: [...keys].sort(), lifts };
+  if (!prev) return { out: [], back: [] };
+  const was = new Set(prev.keys);
+  const now = new Set(keys);
+  return {
+    out: lifts.filter((l) => !was.has(liftKey(l))),
+    back: (prev.lifts || []).filter((l) => !now.has(liftKey(l))),
+  };
+}
+
+// What one device hears of this poll, given its modes, and for lifts 'mine' its stations.
+export function updateFor(modes, trainUpdate, newIncidents, liftChange = null, liftStations = []) {
   const train =
     trainUpdate && (modes.train === 'all' || (modes.train === 'disruptions' && trainUpdate.disruption)) ? trainUpdate : null;
   const incidents =
     modes.traffic === 'all' ? newIncidents : modes.traffic === 'disruptions' ? newIncidents.filter(isBlocking) : [];
-  return { train, incidents };
+  const mine = new Set(liftStations);
+  const keep = (l) => modes.lifts === 'all' || (modes.lifts === 'mine' && l.codes.some((c) => mine.has(c)));
+  const lifts = { out: (liftChange?.out || []).filter(keep), back: (liftChange?.back || []).filter(keep) };
+  return { train, incidents, lifts };
 }
+
+// "Exit A street level – concourse (lift B2L01)", as js/lifts.js says it.
+const liftText = (l) => (l.id ? `${l.desc || 'A lift'} (lift ${l.id})` : l.desc || 'A lift');
 
 // ---------- notification text ----------
 // A notification has a title and a few lines of body, so this says what
@@ -130,20 +163,32 @@ function trainSentence(value) {
     .join(' ');
 }
 
-export function notificationFor(train, incidents) {
+export function notificationFor(train, incidents, lifts = { out: [], back: [] }) {
   const parts = [];
   if (train) parts.push(trainSentence(train.value));
+  // Lifts: up to three said, the rest counted.
+  const liftLines = [
+    ...lifts.out.map((l) => `Lift out of service at ${l.station}: ${liftText(l)}.`),
+    ...lifts.back.map((l) => `Lift working again at ${l.station}: ${liftText(l)}.`),
+  ];
+  parts.push(...liftLines.slice(0, 3));
+  if (liftLines.length > 3) parts.push(`And ${liftLines.length - 3} more lift change${liftLines.length > 4 ? 's' : ''}.`);
   if (incidents.length) {
     parts.push(incidents[0].message);
     if (incidents.length > 1) parts.push(`And ${incidents.length - 1} more traffic incident${incidents.length > 2 ? 's' : ''}.`);
   }
 
   let title = 'Service Alerts';
-  if (train && !incidents.length) {
+  const kinds = [train, incidents.length, liftLines.length].filter(Boolean).length;
+  if (kinds === 1 && train) {
     const { status, segments } = trainParts(train.value);
     title = isDisrupted(status, segments) ? 'Train disruption' : 'Train service update';
-  } else if (!train && incidents.length) {
+  } else if (kinds === 1 && incidents.length) {
     title = incidents.length === 1 ? `New ${incidents[0].type.toLowerCase()}` : `${incidents.length} new traffic incidents`;
+  } else if (kinds === 1) {
+    title = !lifts.back.length ? (lifts.out.length === 1 ? 'Lift out of service' : `${lifts.out.length} lifts out of service`)
+      : !lifts.out.length ? (lifts.back.length === 1 ? 'Lift working again' : `${lifts.back.length} lifts working again`)
+      : 'Station lifts';
   }
 
   return { title, body: parts.join('\n') };

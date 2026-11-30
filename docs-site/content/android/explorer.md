@@ -14,6 +14,8 @@ station round you, each a dot you can tap. Open it with the compass button in th
 
 Stops are white dots ringed in green. Stations are dots in their line's colour; an interchange is in one
 line's colour, edged in another's. The stations show from further out, the stops once you're close in.
+A ring round a station says how crowded its busiest line is now: green for low, amber for moderate, red for
+high. A small dark badge at its top right says a lift there is out of service.
 
 It opens on you and follows you as you move. [Move, tilt and turn it](live-map.md#move-the-map) as on the
 live map. The first time it opens, a short tour shows you round.
@@ -50,6 +52,11 @@ platform door, and the card shows where on the door to find it.
 
 Tap the arrows at the sides, or swipe across, for the station's other platforms.
 
+Above the platforms, **How crowded** says how busy each line is now, **Low**, **Moderate** or **High**,
+from LTA's crowd levels, read every 10 minutes, and today's forecast as a bar for each half hour, as on
+[the web app](../web/explorer.md#how-crowded). Every MRT and LRT line has them. Under that, any of its lifts
+out of service, each by the part it serves, as on [the web app](../web/explorer.md#lifts-out-of-service).
+
 A station with no door details yet says so, under each platform's trains. Its name, codes and **Directions**
 are still there. If stops and
 stations are close together, a tap goes to the station first.
@@ -66,6 +73,19 @@ view.
 A shuttle can end. IKEA's shuttles stop running after 31 Dec 2026. Once a shuttle has ended, its card still lists
 it but says **Discontinued** in place of its times, with no live times, and its routes and own stops move to
 **Discontinued shuttles** in [Layers](#layers). A bus stop that public buses use stays a normal bus stop.
+
+## Next door
+
+Round a stop's or station's card, an arrow for each stop or station next to it, pointing the way it lies
+on the map, in its line's or bus's colour. Tap one to hop there; press and hold it to see where it goes.
+A station has one for every line's both ways, a bus stop one for each stop a bus goes to next or came
+from, and **Arrows follow** narrows those to one bus, as on [the web app](../web/explorer.md#next-door).
+On the desktop app, the arrow keys hop too.
+
+<figure>
+<img src="/screenshots/android/explorer-outram.png" alt="Explorer at Outram Park, its card open: EW16, NE3 and TE17, How crowded, Moderate, with today's forecast, 1 lift out of service, Exit H street level – concourse (lift H1L02), and its next trains, with six arrows round the card in its lines' colours." width="412" height="892" loading="lazy">
+<figcaption>Outram Park's card: how crowded, a lift out, and an arrow to each station next door.</figcaption>
+</figure>
 
 ## Directions
 

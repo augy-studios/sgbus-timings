@@ -11,10 +11,10 @@ announce ahead of time.
 ## Subscribe
 
 1. Send `/sub`.
-2. The bot confirms you're subscribed, with three rows of buttons under its
+2. The bot confirms you're subscribed, with four rows of buttons under its
    reply: train service alerts, traffic alerts and the newsfeed, each **All**,
-   **Disruptions** (**Changes** for the newsfeed) or **Off**. The choice in force
-   has a tick.
+   **Disruptions** (**Changes** for the newsfeed) or **Off**, and 🛗 station
+   lifts, **Every lift**, **My navs** or **Off**. The choice in force has a tick.
 3. Tap what you want for each. You can change any of them at any time.
 
 | | All | Disruptions |
@@ -22,6 +22,11 @@ announce ahead of time.
 | **Train service alerts** (MRT and LRT) | Every change to train services, including new service notices. | A train disruption starting, changing or clearing. |
 | **Traffic alerts** (roads and buses) | Every new traffic incident anywhere in Singapore. | New incidents that can block or reroute a bus: accidents, vehicle breakdowns, road blocks, diversions, obstacles, fires and plant failures. |
 | **Newsfeed** (LTA and the operators) | Every new notice from LTA and every new piece of news from SBS Transit, SMRT, Tower Transit and Go-Ahead Singapore. | New notices that change a bus or train service: diversions, closures, new and changed services, not fares or awards. |
+
+**Station lifts**: **Every lift** tells you of every station lift going out of
+service or working again; **My navs** only those at the stations your
+[favourite navs](nav.md) use, noted each time you open one. Off unless you pick
+it.
 
 You start on **All** for trains and traffic, with the newsfeed off. Sending
 `/sub` again shows the buttons without changing anything, and turning them all
@@ -49,7 +54,8 @@ with whatever applies to you:
 
 ## See what's happening now
 
-Send `/alerts` at any time. It shows the train summary, the incidents that can
+Send `/alerts` at any time. It shows the train summary, 🛗 the lifts out of
+service at stations (each with its station and the part it serves), the incidents that can
 block or reroute a bus, a count of the others by type, and the newsfeed: LTA's
 notices for today and the next two weeks, with their buses, and the operators'
 latest news. **Refresh** brings it up to date. You don't need to be subscribed.

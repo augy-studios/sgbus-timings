@@ -75,6 +75,11 @@
   const POI_STOP_ZOOM = 15;
   const POI_CAMPUS_ZOOM = 14;
   const STOP_DOT = { fill: '#ffffff', stroke: '#1f9d55' };
+  // A station's ring for how crowded it is now (js/crowd.js, COLOURS; keep in step): low,
+  // moderate, high.
+  const CROWD_RING = { l: '#1e9e4a', m: '#e0a100', h: '#d93025' };
+  // A station with a lift out of service (js/lifts.js): a dark badge at its top right, edged white.
+  const LIFT_BADGE = { fill: '#1f2937', edge: '#ffffff' };
   // An interchange's pill: as tall as a station's dot with its white edge, and longer by 60% of
   // that for each line after the first. MapLibre's is drawn this tall and scaled down with the
   // zoom, its edge 2px where a dot's is 17px across, as at zoom 15.
@@ -324,12 +329,32 @@
           'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], toGl(POI_CAMPUS_ZOOM), 2, toGl(19), 3.5],
         },
       });
+      // How crowded each station is now: a ring round its dot or pill (js/crowd.js).
+      add({
+        id: 'sg-poi-crowd', type: 'circle', source: 'sg-poi', minzoom: toGl(POI_STATION_ZOOM),
+        filter: ['all', ['==', ['get', 'kind'], 'station'], ['has', 'crowd']],
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], toGl(POI_STATION_ZOOM), 6.5, toGl(15), 10, toGl(19), 14],
+          'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], toGl(POI_STATION_ZOOM), 2, toGl(19), 3.5],
+          'circle-stroke-color': ['match', ['get', 'crowd'], 'h', CROWD_RING.h, 'm', CROWD_RING.m, CROWD_RING.l],
+        },
+      });
       add({
         id: 'sg-poi-station', type: 'circle', source: 'sg-poi', minzoom: toGl(POI_STATION_ZOOM),
         filter: ['all', ['==', ['get', 'kind'], 'station'], ['!', ['has', 'pill']]],
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], toGl(POI_STATION_ZOOM), 3.5, toGl(15), 6.5, toGl(19), 10],
           'circle-color': ['get', 'color'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2,
+        },
+      });
+      // A lift out of service: a badge at the top right of the dot or pill (js/lifts.js).
+      add({
+        id: 'sg-poi-lift', type: 'circle', source: 'sg-poi', minzoom: toGl(POI_STATION_ZOOM + 1),
+        filter: ['all', ['==', ['get', 'kind'], 'station'], ['has', 'liftOff']],
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], toGl(POI_STATION_ZOOM + 1), 3, toGl(19), 5],
+          'circle-color': LIFT_BADGE.fill, 'circle-stroke-color': LIFT_BADGE.edge, 'circle-stroke-width': 1.5,
+          'circle-translate': ['interpolate', ['linear'], ['zoom'], toGl(POI_STATION_ZOOM + 1), ['literal', [6, -6]], toGl(19), ['literal', [11, -11]]],
         },
       });
       // Interchanges: as tall as the dots beside them (radius and edge, 11px, 17px, 24px), and
@@ -523,7 +548,7 @@
           type: 'FeatureCollection',
           features: list.map((p, i) => {
             poiPicks.set(i, p.pick);
-            const props = { id: i, kind: p.kind, color: p.color || '#7a4fd6', ...(p.colors?.length > 1 && { pill: pillId(p.colors) }) };
+            const props = { id: i, kind: p.kind, color: p.color || '#7a4fd6', ...(p.colors?.length > 1 && { pill: pillId(p.colors) }), ...(p.crowd && { crowd: p.crowd }), ...(p.liftOff && { liftOff: true }) };
             return { type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: props };
           }),
         };
@@ -661,6 +686,10 @@
           : p.kind === 'campus'
             ? { radius: 5, color: p.color || '#7a4fd6', weight: 2.5, fillColor: STOP_DOT.fill, fillOpacity: 1 }
             : { radius: 7, color: '#ffffff', weight: 2, fillColor: p.color || '#7a4fd6', fillOpacity: 1 };
+        // How crowded it is now, a ring under it (js/crowd.js).
+        if (p.kind === 'station' && CROWD_RING[p.crowd]) {
+          L.circleMarker([p.lat, p.lng], { radius: p.colors?.length > 1 ? 12 : 10, color: CROWD_RING[p.crowd], weight: 3, fill: false, interactive: false }).addTo(poiLayer);
+        }
         const marker = p.kind === 'station' && p.colors?.length > 1
           ? L.marker([p.lat, p.lng], { icon: pillIcon(p.colors), keyboard: false })
           : L.circleMarker([p.lat, p.lng], style);
@@ -668,6 +697,11 @@
           L.DomEvent.stopPropagation(e);
           hooks.onPick?.(p.pick);
         }).addTo(poiLayer);
+        // A lift out of service: a badge at its top right (js/lifts.js).
+        if (p.kind === 'station' && p.liftOff && z >= POI_STATION_ZOOM + 1) {
+          const at = map.latLngToLayerPoint([p.lat, p.lng]).add([8, -8]);
+          L.circleMarker(map.layerPointToLatLng(at), { radius: 4, color: LIFT_BADGE.edge, weight: 1.5, fillColor: LIFT_BADGE.fill, fillOpacity: 1, interactive: false }).addTo(poiLayer);
+        }
       }
     }
     map.on('moveend zoomend', drawPois);

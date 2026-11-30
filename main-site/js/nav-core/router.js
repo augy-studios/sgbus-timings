@@ -9,6 +9,7 @@
 // Times are estimates (see network.js): riding, walking, and an average wait to board.
 
 import { STATION_ACCESS_MIN, WALK_M_PER_MIN, nodesNear } from "./network.js";
+import { LOOP_KEY, SHUTTLE_KEY } from "./crowd.js";
 
 const MAX_VEHICLES = 4;
 // The expected wait to board, about half the gap between buses or trains.
@@ -70,7 +71,7 @@ function access(graph, lat, lng) {
 // added on top of the ride at each crossing (network.js, `cross`).
 // `ride(run)`, when given, says whether a run may be ridden at all on this way (campus.js,
 // rideable: the shuttles' fares and who may ride them); one that may not is never boarded.
-export function plan(graph, from, to, { open = null, customs = null, wait = null, ride = null } = {}) {
+export function plan(graph, from, to, { open = null, customs = null, wait = null, ride = null, change = null } = {}) {
   // The crossings a ride from the run's `from`-th node to its i-th passes, each with its time.
   const held = (run, fromIndex, i, base) => {
     if (!customs || !run.cross?.length) return null;
@@ -144,6 +145,10 @@ export function plan(graph, from, to, { open = null, customs = null, wait = null
           // you left is a detour, not a choice.
           if (ridden(graph, label).has(run.key)) continue;
           if (ride && !ride(run)) continue;
+          // Off the Circle Line's loop onto the Dhoby Ghaut shuttle: only where `change` says,
+          // the least crowded of the stations they share (crowd.js).
+          if (change && run.key === SHUTTLE_KEY && label.prev.kind === "ride" && graph.runs[label.prev.run].key === LOOP_KEY
+            && !change(graph.runs[label.prev.run], label.prev.to)) continue;
           const last = lastRide(graph, label);
           const waited = run.campus && wait ? wait(run, i, label.t) : WAIT_MIN[run.mode];
           if (waited == null) continue;
@@ -289,7 +294,8 @@ function toOption(graph, { total, label, end }, from = null, to = null) {
       const leg = {
         mode: run.mode === "B" ? "bus" : "train",
         route: run.route,
-        towards: run.towards,
+        // On the Circle Line's loop, the next station (network.js, railSequences).
+        towards: run.loop ? graph.nodes[run.nodes[from + 1]].name : run.towards,
         from: nodeRef(graph.nodes[run.nodes[from]]),
         to: nodeRef(graph.nodes[run.nodes[to]]),
         stops: to - from,
@@ -312,6 +318,8 @@ function toOption(graph, { total, label, end }, from = null, to = null) {
       // A campus shuttle: its university and colour, for saying so (js/nav.js); no live times.
       if (run.campus) Object.assign(leg, { campus: run.campus });
       else Object.assign(leg, { name: run.name, color: run.color, lrt: run.lrt });
+      // The Circle Line's Dhoby Ghaut shuttle, for saying where to change to it (js/crowd.js).
+      if (run.key === SHUTTLE_KEY) leg.dhobyShuttle = true;
       legs.push(leg);
       rides.push([run, from, leg.board]);
     }

@@ -373,13 +373,24 @@
         ? (s.StationSearch.all() || []).find((st) => st.codes.includes(code)) || { name: s.MRT?.stationName(code) || code, codes: [code] }
         : s.StationSearch.find(q) || s.StationSearch.find(`${q} MRT`);
       if (!station) throw new Fail(`No MRT or LRT station matched "${q}". Try its name, such as Tampines, or its code, such as EW2.`);
-      const data = await get(`/api/trains?codes=${encodeURIComponent(station.codes.join(','))}`);
-      if (opts.json) return out(JSON.stringify(data, null, 2));
+      const codes = encodeURIComponent(station.codes.join(','));
+      // With how crowded each line is (api/crowd.js, api/crowd-forecast.js) and its lifts out of
+      // service (api/lifts.js), as the web app's station card has them (js/crowd.js, js/lifts.js).
+      const [data, crowd, forecast, lifts] = await Promise.all([
+        get(`/api/trains?codes=${codes}`),
+        get('/api/crowd').catch(() => null),
+        get(`/api/crowd-forecast?codes=${codes}`).catch(() => null),
+        get('/api/lifts').catch(() => null),
+      ]);
+      if (opts.json) return out(JSON.stringify({ ...data, crowd, forecast, lifts }, null, 2));
       const now = Date.now();
       const at = (t) => data.start + t * 1000;
-      const lines = [bold(`Trains at ${station.name}`), dim(data.live
+      const lines = [bold(`Trains at ${station.name}`)];
+      lines.push(...crowdLines(station.codes, crowd, forecast), ...liftLines(station.codes, lifts?.lifts));
+      if (lines.length > 1) lines.push('');
+      lines.push(dim(data.live
         ? 'Live: LTA reports a disruption here. Changed and cancelled trains are marked.'
-        : 'Timetable times from LTA. LTA gives live train times only during a disruption.')];
+        : 'Timetable times from LTA. LTA gives live train times only during a disruption.'));
       for (const p of data.platforms) {
         const next = p.trains.filter((x) => at(x[0]) >= now - 30000).slice(0, 4);
         const heads = [...new Set(next.map((x) => p.heads[x[1]]))];
@@ -404,6 +415,43 @@
     }
     // "08:31", by Singapore's clock.
     const sgClock = (ms) => new Date(ms + SG_OFFSET_MS).toISOString().slice(11, 16);
+
+    // A station's crowd, a line each of its lines: "CC10  Low now · busiest today around 08:00",
+    // then LTA's time. [] with nothing to say. In step with js/crowd.js (a reading over 20 minutes
+    // old isn't now) and the bot's crowd.py.
+    const CROWD_WORD = { l: 'Low', m: 'Moderate', h: 'High' };
+    function crowdLines(codes, crowd, forecast) {
+      const fresh = crowd?.stations && crowd.at && Date.now() - crowd.at < 20 * 60000 ? crowd.stations : {};
+      // An interchange's lines that match, now and in the forecast, share one line (js/crowd.js, groups).
+      const groups = [];
+      for (const code of codes) {
+        const level = fresh[code];
+        const slots = forecast?.stations?.[code];
+        if (!level && !slots) continue;
+        const same = groups.find((g) => g.level === level && g.slots === slots);
+        if (same) same.codes.push(code);
+        else groups.push({ codes: [code], level, slots });
+      }
+      const out2 = [];
+      for (const { codes: cs, level, slots } of groups) {
+        const c = cs.join(', ');
+        const busy = slots ? [...slots].map((l, i) => (l === 'h' && slots[i - 1] !== 'h' ? `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}` : null)).filter(Boolean) : [];
+        const now2 = level ? ({ l: green, m: yellow, h: red }[level])(`${CROWD_WORD[level]} now`) : dim('no reading now');
+        const later = slots ? (busy.length ? ` · busiest today around ${busy.slice(0, 3).join(' and ')}` : ' · not crowded at any time today') : '';
+        out2.push(`  ${pad(c, 6)} ${now2}${later}`);
+      }
+      if (!out2.length) return [];
+      const note = crowd?.at && Object.keys(fresh).length ? `LTA's crowd levels at ${sgClock(crowd.at)}, read every 10 minutes.` : "No crowd levels now; that's LTA's forecast for today.";
+      return [bold('How crowded'), ...out2, dim(`  ${note}`)];
+    }
+
+    // A station's lifts out of service, each by the part it serves (js/lifts.js). [] with none.
+    const liftText = (l) => (l.id ? `${l.desc || 'A lift'} (lift ${l.id})` : l.desc || 'A lift');
+    function liftLines(codes, lifts) {
+      const here = (lifts || []).filter((l) => l.codes.some((c) => codes.includes(c)));
+      if (!here.length) return [];
+      return [yellow(here.length === 1 ? '1 lift out of service' : `${here.length} lifts out of service`), ...here.map((l) => `  ${liftText(l)}`)];
+    }
 
     async function postalPlace(code) {
       const p = await get(`/api/postal-code?code=${code}`);
@@ -1046,6 +1094,19 @@
         }
         for (const m of train.Message || []) if (m.Content?.trim()) lines.push(dim(`  ${m.Content.trim()}`));
       }
+      // Lifts out of service at stations (api/_lifts/lta.js), as the web app's Station lifts;
+      // none from a server from before them.
+      if (data.lifts !== undefined) {
+        lines.push('', bold('Station lifts'));
+        if (!data.lifts) lines.push(dim("Couldn't reach LTA for lift maintenance."));
+        else if (!data.lifts.length) lines.push(green('Every station lift is working.'));
+        else {
+          lines.push(yellow(data.lifts.length === 1 ? '1 lift out of service' : `${data.lifts.length} lifts out of service`));
+          const shownLifts = opts.all ? data.lifts : data.lifts.slice(0, 15);
+          for (const l of shownLifts) lines.push(`  ${l.station} ${dim(l.codes.join(' '))}  ${liftText(l)}`);
+          if (shownLifts.length < data.lifts.length) lines.push(dim(`  and ${data.lifts.length - shownLifts.length} more: --all for every one.`));
+        }
+      }
       lines.push('', bold('Traffic'));
       const traffic = data.traffic;
       if (!traffic) lines.push(dim("Couldn't reach LTA for traffic alerts."));
@@ -1221,7 +1282,7 @@
       "  sgbus <name, road or station>   find stops: sgbus bedok int, sgbus 'Bedok MRT'",
       '  sgbus <postal code>             the stops nearest an address: sgbus 519599',
       '  sgbus near <postal | lat,lng>   the same, or from a point',
-      '  sgbus trains <station>          the next trains: sgbus trains tampines, sgbus trains EW2',
+      '  sgbus trains <station>          the next trains, how crowded, lifts out: sgbus trains tampines',
       "  sgbus bus <bus> [--dir 2] [--from <stop>]   a bus's route; just sgbus 22 works too",
       '',
       'Getting somewhere',
@@ -1249,7 +1310,7 @@
       ['  sgbus routine run [--notify]    send the ones due now (the sgbus-routines.timer does this)', 'linux'],
       '',
       'Around Singapore',
-      '  sgbus alerts [--all]            train disruptions and traffic incidents',
+      '  sgbus alerts [--all]            train disruptions, station lifts out and traffic incidents',
       "  sgbus weather                   today's weather, PSI and PM2.5",
       '  sgbus calendar                  your events with a location, the next two weeks',
       '  sgbus calendar set <iCal link>  link your calendar; calendar rm unlinks it',

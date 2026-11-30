@@ -246,7 +246,13 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `shuttle-ends-test.mjs`: a shuttle that's ending (IKEA's, 31 December 2026): Discontinued, Explorer's lines and stops, Navigate before and after its last day by the trip's date, live times and the notice
 - `team-api-test.mjs`: `api/team.js` against a stand-in for Supabase
 - `trip-live-test.mjs`: the Get Off Alert's server half leaves a trip to the app while the app has your location
-- `trip-last-call-test.mjs`: the Get Off Alert's server half sends the last call ("Ring the bell NOW", "Get off at the next station") and the trip's end, only to an app that has them
+- `trip-last-call-test.mjs`: the Get Off Alert's server half sends the last call ("Ring the bell NOW", "Get off at the next station") only once it's sure you've left the stop before yours, and the trip's end, only to an app that has them
+- `crowd-test.mjs`: `api/_crowd/lta.js`'s crowd levels and forecast made compact (a stopped line left out), and the Circle Line's change to the Dhoby Ghaut shuttle at the least crowded of Stadium, Nicoll Highway and Promenade
+- `crowd-test.cjs`: crowd levels on Explorer's station card (light and dark, WCAG AA), a station's ring, and Navigate's train rides and shuttle change; lifts out of service on the card, Navigate and Service Alerts (`SHOTS=<folder>` saves screenshots)
+- `cli-crowd-lifts-test.mjs`: the command line's `sgbus trains` (how crowded, lifts out) and `sgbus alerts` (Station lifts), against a stand-in for the site
+- `explorer-hop-test.cjs`: Explorer's arrows round a card: every neighbour of a station on every line (an interchange, a branch), each pointing the way it lies; a bus stop's next and previous stops, narrowed by Arrows follow and kept as it hops; tapping and the arrow keys hop; a shuttle stop's (`SHOTS=<folder>` saves screenshots)
+- `lift-alerts-test.mjs`: Service Alerts' Station lifts: a lift going out of service or back found by the poll, and told by each device's mode (every lift, its navs' stations, or off), with the sign-up's checks
+- `lifts-test.mjs`: `api/_lifts/lta.js` makes LTA's lift maintenance list plain: sentence case, lift IDs and exits kept, sorted by station
 - `trains-a11y-test.cjs`: train times, the map's station card, a Navigate ride's trains and the place form meet WCAG AA contrast in light, dark and High contrast, and say in words what their colours mean (`SHOTS=<folder>` saves each)
 - `trains-test.mjs`: `api/trains.js` and `api/trains-all.js`'s train times from a made-up timetable and disruption feed: which days run which trains, after midnight, interchanges, and a disruption's cancellations and delays
 - `achievements-words-test.cjs`: Achievements' feats and notes in every language

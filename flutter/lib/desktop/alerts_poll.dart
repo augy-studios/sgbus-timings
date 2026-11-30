@@ -7,7 +7,9 @@
 // - after that, a train update when anything about the trains changes ("disruptions": only while
 //   one's on, and as it clears), and each traffic incident not seen in the last six hours
 //   ("disruptions": only those that can block a bus);
-// - the newsfeed: what's new since the last look, all of it or only LTA's and the service changes.
+// - the newsfeed: what's new since the last look, all of it or only LTA's and the service changes;
+// - Station lifts (diffLifts): each lift gone out of service or back since the last look, every one
+//   ("all") or only those at your favourite navs' stations ("mine", Alerts.liftStations).
 //
 // Changing the choice in the Service Alerts screen starts afresh at once, as the site's
 // desktopWatch does. The disruptions bar on the main window is updated from the same check.
@@ -16,6 +18,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../api/api.dart';
+import '../data/lifts.dart';
 import '../data/store.dart';
 import '../features/alerts/alerts.dart';
 import '../i18n/i18n.dart';
@@ -39,6 +42,7 @@ class AlertsPoll {
   static ({String key, bool disrupted})? _train;
   static Map<String, int>? _seen;
   static Set<String>? _news;
+  static Map<String, Map>? _lifts;
   static String? _modesKey;
 
   /// Goes up each time the person's choice changes, so a look that started before the change
@@ -102,6 +106,7 @@ class AlertsPoll {
     _train = null;
     _seen = null;
     _news = null;
+    _lifts = null;
   }
 
   /// The site's /api/service-alerts answer, or null offline.
@@ -116,15 +121,46 @@ class AlertsPoll {
   /// What to say for this look, if anything: (title, body). Notes what's been seen for next time.
   /// One notification sums up the trains and the traffic together, titled "Service Alerts" when
   /// it has both.
-  static (String, String)? check(Map<String, dynamic> data, Map<String, String> modes, int now) {
+  static (String, String)? check(Map<String, dynamic> data, Map<String, String> modes, int now, {List<String>? liftStations}) {
     final train = data['train'];
     final traffic = data['traffic'];
+    final lifts = data['lifts'];
     final trainNews = train is Map ? _trainNews(train, modes['train']) : null;
+    final liftNews = lifts is List ? _liftNews(lifts, modes['lifts'], liftStations ?? (modes['lifts'] == 'mine' ? Alerts.liftStations() : const [])) : null;
     final trafficNews = traffic is List ? _trafficNews(traffic, modes['traffic'], now) : null;
-    if (trainNews != null && trafficNews != null) {
-      return (tr('alerts.title', 'Service Alerts'), '${trainNews.$2}\n${trafficNews.$2}');
-    }
-    return trainNews ?? trafficNews;
+    final told = [?trainNews, ?liftNews, ?trafficNews];
+    if (told.length > 1) return (tr('alerts.title', 'Service Alerts'), told.map((t) => t.$2).join('\n'));
+    return told.firstOrNull;
+  }
+
+  /// The lifts' part of a look, as the server's diffLifts and notificationFor: (title, body) for each
+  /// lift gone out of service or back since the last look that [mode] wants to hear, up to three told
+  /// and the rest counted. Notes the lifts out now, for the next look.
+  static (String, String)? _liftNews(List lifts, String? mode, List<String> stations) {
+    String key(Map l) => '${(l['codes'] as List? ?? const []).join('/')}|${l['id'] ?? ''}|${l['desc'] ?? ''}';
+    final now = {for (final l in lifts.whereType<Map>()) key(l): l};
+    final was = _lifts;
+    _lifts = now;
+    if (was == null || (mode != 'all' && mode != 'mine')) return null;
+    final mine = stations.toSet();
+    bool wanted(Map l) => mode == 'all' || (l['codes'] as List? ?? const []).any((c) => mine.contains('$c'));
+    final out = [for (final e in now.entries) if (!was.containsKey(e.key) && wanted(e.value)) Lift.from(e.value)];
+    final back = [for (final e in was.entries) if (!now.containsKey(e.key) && wanted(e.value)) Lift.from(e.value)];
+    if (out.isEmpty && back.isEmpty) return null;
+    final lines = [
+      for (final l in out) tr('alerts.liftOut', 'Lift out of service at {stn}: {lift}.', {'stn': l.station, 'lift': l.text}),
+      for (final l in back) tr('alerts.liftBack', 'Lift working again at {stn}: {lift}.', {'stn': l.station, 'lift': l.text}),
+    ];
+    final body = [
+      ...lines.take(3),
+      if (lines.length > 3) tr('alerts.moreLiftChanges', 'And {n} more lift changes.', {'n': lines.length - 3}),
+    ].join('\n');
+    final title = back.isEmpty
+        ? (out.length == 1 ? tr('alerts.liftOutTitle', 'Lift out of service') : Lifts.countText(out.length))
+        : out.isEmpty
+            ? (back.length == 1 ? tr('alerts.liftBackTitle', 'Lift working again') : tr('alerts.liftsBackTitle', '{n} lifts working again', {'n': back.length}))
+            : tr('lifts.title', 'Station lifts');
+    return (title, body);
   }
 
   /// The trains' part of a look: (title, body) when something about them changed and [mode]
@@ -226,6 +262,7 @@ class AlertsPoll {
     _choiceSoon?.cancel();
     _choiceSoon = null;
     _train = null;
+    _lifts = null;
     _seen = null;
     _news = null;
     _modesKey = null;

@@ -697,7 +697,7 @@ const navWorker = { worker: null, failed: false, seq: 0, waiting: new Map(), sto
 async function planOnPhone(from, to, when = null, via = null) {
   const point = (p) => ({ lat: p.lat, lng: p.lng });
   const customs = LS.getCustoms() === 'auto' ? null : Number(LS.getCustoms());
-  const ask = { from: point(from), to: point(to), via: via ? point(via) : null, when: when ? { mode: when.mode, at: when.at } : null, open: BusNet.openAccess(), customs, shuttles: { paid: LS.getShuttlesPaid() }, now: Date.now() };
+  const ask = { from: point(from), to: point(to), via: via ? point(via) : null, when: when ? { mode: when.mode, at: when.at } : null, open: BusNet.openAccess(), customs, shuttles: { paid: LS.getShuttlesPaid() }, crowd: window.Crowd?.fresh() || null, now: Date.now() };
   return phoneCall({ ask });
 }
 
@@ -796,6 +796,8 @@ async function runNav() {
     // A shared way (openNavAt) opens once, if it's still one of the ways.
     nav.option = nav.pickWay ? nav.options.find((o) => wayKey(o) === nav.pickWay) || null : null;
     nav.pickWay = null;
+    // A favourite nav's stations, for Station lifts' "My navs' stations" (js/alerts.js).
+    window.Alerts?.noteNavStations(nav.from, nav.to, nav.via, nav.options);
     renderNav();
   } catch (e) {
     if (token !== nav.token) return;
@@ -1287,6 +1289,11 @@ async function renderNavOption(o) {
           ? I18n.t('nav.trainRideTowards', 'From {from}, towards {towards}: {n} stops to {to}, ~{min} min', { from: placeName(leg.from), towards: leg.towards, n: leg.stops, to: placeName(leg.to), min: Math.round(leg.minutes) })
           : I18n.t('nav.trainRide', 'From {from}: {n} stops to {to}, ~{min} min', { from: placeName(leg.from), n: leg.stops, to: placeName(leg.to), min: Math.round(leg.minutes) }))}</div>` +
         ((nav.when || o.offline) && leg.board != null ? `<div class="legNote">${escapeHtml(I18n.t('nav.boardAround', 'Board around {time}.', { time: When.clock(leaveMs + leg.board * 60000) }))}</div>` : '') +
+        // Setting off now: how crowded the station it's boarded at is (js/crowd.js).
+        (live && window.Crowd ? Crowd.legHtml(leg, o.legs.slice(0, k).reverse().find((l) => l.mode !== 'walk')) : '') +
+        // A lift out of service where it's boarded or left (js/lifts.js): today's list, so not
+        // offline, when there's none to be had.
+        (!o.offline && window.Lifts ? Lifts.legHtml(leg, o.legs.slice(0, k).reverse().find((l) => l.mode !== 'walk')) : '') +
         (() => {
           const trains = leg.board != null ? legTrainsHtml(leg, leaveMs + (leg.board - (leg.wait || 0)) * 60000) : '';
           // Until the ride's own trains are in (or with none to be had), the plan's last train.
@@ -1359,6 +1366,13 @@ async function renderNavOption(o) {
     Promise.all(wanted.map((c) => Trains.load(c.split('/')).then((d) => navTrains.set(Trains.codesKey(c.split('/')), d)))).then(() => {
       if (token === nav.token && nav.option === o) draw(shown);
     });
+  }
+  // The crowd at its stations now, and lifts out of service, drawn in the same way.
+  if (live && window.Crowd && trainFroms.length) {
+    Crowd.load().then(() => { if (token === nav.token && nav.option === o) draw(shown); }).catch(() => {});
+  }
+  if (!o.offline && window.Lifts && trainFroms.length) {
+    Lifts.load().then(() => { if (token === nav.token && nav.option === o) draw(shown); }).catch(() => {});
   }
   if (!live) return;
 
@@ -1434,6 +1448,8 @@ function toggleFavNav(from, to, via = null) {
     navs.push({ from: navEnd(from), to: navEnd(to), ...(via?.lat != null && via?.lng != null && { via: navEnd(via) }) });
     LS.setFavNavs(navs);
   }
+  // Its stations noted (or forgotten) now, from the ways on show, for Station lifts.
+  window.Alerts?.noteNavStations(from, to, via, nav.options);
   renderFavs();
 }
 

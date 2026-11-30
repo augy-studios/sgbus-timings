@@ -1,7 +1,7 @@
 // Bump on every deploy that changes anything this worker serves. The browser
 // compares this file byte for byte, so an unchanged VERSION means nobody is
 // offered the update bar and the old cache keeps answering.
-const VERSION = "v188";
+const VERSION = "v200";
 const CACHE = `sgbus-${VERSION}`;
 
 const ASSETS = [
@@ -54,6 +54,11 @@ const ASSETS = [
   "/js/station-search.js",
   // A station's train times (js/trains.js), from a station search and on Navigate's train rides.
   "/js/trains.js",
+  // How crowded stations are (js/crowd.js), on Explorer and Navigate. Never kept: crowds now.
+  "/js/crowd.js",
+  // Lifts out of service at stations (js/lifts.js). Never kept either: a stale list misleads.
+  "/js/lifts.js",
+  "/js/nav-core/crowd.js",
   "/data/rail-stations.json",
   "/js/journeys.js",
   "/js/planner.js",
@@ -79,6 +84,8 @@ const ASSETS = [
   "/js/telegram.js",
   "/js/map.js",
   "/js/map-card.js",
+  // Explorer's arrows round a card (js/map-hop.js).
+  "/js/map-hop.js",
   // The MRT and LRT tracks a train ride's drawn along on the live map (js/rail-tracks.js).
   "/js/rail-tracks.js",
   "/data/rail-tracks.json",
@@ -610,6 +617,9 @@ self.addEventListener("fetch", (event) => {
     // Train times keep their own offline copy, for their service day only (js/trains.js): an
     // older one from here would be another day's.
     if (url.pathname === "/api/trains") return;
+    // Crowd levels now (js/crowd.js): an old one shown as now would mislead. The page keeps
+    // the forecast itself, for its day.
+    if (url.pathname === "/api/crowd" || url.pathname === "/api/crowd-forecast" || url.pathname === "/api/lifts") return;
     // Service Alerts sign-up talks to the server and nothing else: a cached answer
     // could hand back a key from before the server's keys changed.
     if (url.pathname.startsWith("/api/push/")) return;

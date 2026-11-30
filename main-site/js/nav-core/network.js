@@ -84,24 +84,39 @@ export function metresTo(node, lat, lng) {
 }
 
 // The order each line's trains really run in. The station codes give most of it; what they
-// can't show is listed here: the Changi Airport shuttle off Tanah Merah, the Circle Line's
-// loop through Bayfront back to Promenade, and the LRTs, which loop round from their hub.
-// Each comes back as both directions. A line whose codes change in a new snapshot fails
-// loudly in `railRuns` rather than routing through a station that isn't there.
+// can't show is listed here: the Changi Airport shuttle off Tanah Merah, the Circle Line, and
+// the LRTs, which loop round from their hub. Each comes back as both directions. A line whose
+// codes change in a new snapshot fails loudly in `railRuns` rather than routing through a
+// station that isn't there.
 //
-// Each comes back as { key, label, codes }: `key` tells the services apart (riding one
-// into the other is a change of train), `label` is the code a person reads.
+// The Circle Line has run as a closed loop since its stage 6 opened: Promenade, Paya Lebar,
+// HarbourFront, Keppel, Bayfront and back to Promenade. Dhoby Ghaut, Bras Basah and Esplanade
+// are off it, on a shuttle to Stadium, so MacPherson to Esplanade is a change at Stadium or
+// Promenade (LTA's timetable, api/_trains/: barely a train a day runs through). The loop has no
+// ends, so it comes twice, cut at Promenade and at Farrer Road, across from it: any ride along
+// it is within one of the two. Both have the one key, so a way rides at most one of them.
+//
+// Each comes back as { key, label, codes, loop }: `key` tells the services apart (riding one
+// into the other is a change of train), `label` is the code a person reads, and `loop` marks
+// a loop with no end to be towards (railRuns).
 function railSequences(line) {
   const num = (c) => Number(c.replace(/^\D+/, ""));
   const pre = (c) => c.replace(/\d+$/, "");
   const sorted = (p) => line.codes.filter((c) => pre(c) === p).sort((a, b) => num(a) - num(b));
-  const one = (key, codes, label = line.code) => ({ key, label, codes });
+  const one = (key, codes, label = line.code, loop = false) => ({ key, label, codes, loop });
   switch (line.code) {
     case "EW":
       return [one("EW", sorted("EW")), one("CG", [...sorted("CG").reverse(), "EW4"], "CG")];
     case "CC": {
+      // Keep in step with _railSequences in flutter/lib/data/nav_core.dart.
       const cc = sorted("CC");
-      return [one("CC", cc.filter((c) => num(c) <= 29)), one("CC6", [...cc.filter((c) => num(c) >= 29), "CC4"])];
+      const ring = cc.filter((c) => num(c) >= 4);
+      const cut = ring.indexOf("CC20");
+      return [
+        one("CC", [...ring, ring[0]], line.code, true),
+        one("CC", [...ring.slice(cut), ...ring.slice(0, cut + 1)], line.code, true),
+        one("CC1", cc.filter((c) => num(c) <= 6)),
+      ];
     }
     case "BP":
       return [one("BP", [...sorted("BP"), "BP6"])];
@@ -118,7 +133,7 @@ function railRuns(rail, nodes, stationNode) {
   const runs = [];
   for (const line of rail.lines) {
     const speed = LRT_LINES.has(line.code) ? LRT_M_PER_MIN : MRT_M_PER_MIN;
-    for (const { key, label, codes: seq } of railSequences(line)) {
+    for (const { key, label, codes: seq, loop } of railSequences(line)) {
       const ids = seq.map((code) => {
         const i = line.codes.indexOf(code);
         if (i === -1) throw new Error(`rail.json: ${line.code} has no station ${code}; update railSequences`);
@@ -135,10 +150,13 @@ function railRuns(rail, nodes, stationNode) {
           mode: "T",
           key: `T:${key}`,
           route: label,
-          name: label === "CG" ? "East-West Line (Changi Airport branch)" : line.name,
+          name: label === "CG" ? "East-West Line (Changi Airport branch)" : key === "CC1" ? "Circle Line (Dhoby Ghaut shuttle)" : line.name,
           color: line.color,
           lrt: LRT_LINES.has(line.code),
           towards: nodes[path[path.length - 1]].name,
+          // A loop's far end is only where it's cut: a ride on it is towards its next station
+          // (router.js, toOption), as the station signs' facilities have it (js/mrt-doors.js).
+          ...(loop && { loop: true }),
           nodes: path,
           cum,
         });

@@ -6,7 +6,9 @@ description: Every bus stop and MRT and LRT station on the live map, with a stop
 **Explorer** is the [live map](live-map.md) with nothing to follow: every bus
 stop and every MRT and LRT station round you, each a dot you can tap. An
 interchange is a pill instead, in each of its lines' colours: green, red, purple,
-orange, blue, brown and the LRT's grey, always in that order. Open it with the
+orange, blue, brown and the LRT's grey, always in that order. A ring round a
+station says [how crowded](#how-crowded) its busiest line is now, and a small dark
+badge at its top right that [a lift there is out of service](#lifts-out-of-service). Open it with the
 map button in the Edge Tray.
 
 <figure>
@@ -64,6 +66,37 @@ as [Navigate](nav.md) does.
 Tap the arrows at the sides, or swipe across, for the station's other platforms,
 the way each line goes.
 
+### How crowded
+
+Above the platforms, **How crowded** says how busy the station is now:
+**Low**, **Moderate** or **High**, from LTA's platform crowd levels, read every
+10 minutes, with the time LTA read them. Under it is today's forecast from
+05:00 to 01:00, a bar for each half hour in green, amber or red, with now
+outlined. At an interchange, LTA's levels are the same on every line, so it
+shows one; if a line ever differs, each gets a row of its own, named by its
+line's chip.
+
+On the map, each station has a ring in the colour of its busiest line now:
+green for low, amber for moderate, red for high. It's asked for again every
+3 minutes while Explorer's open. With no reading (offline, or LTA's down),
+there's no ring, and the card shows only the forecast, or nothing.
+
+Every MRT and LRT line has them, the LRTs too.
+
+### Lifts out of service
+
+When a lift at the station is out of service, the card says so under **How
+crowded**: how many, and each by the part of the station it serves and its lift
+ID, such as **Exit A street level – concourse (lift B2L01)**, from LTA's lift
+maintenance list. Use another exit or the station's other lifts, or ask the
+station staff. Its dot on the map has a small dark badge at the top right. Every
+station's are in [Service Alerts](service-alerts.md).
+
+<figure>
+<img src="/screenshots/web/explorer-crowd.png" alt="Outram Park's card, EW16, NE3 and TE17: How crowded, Moderate, today's forecast as a bar for each half hour from 05:00 to 01:00 with now outlined, LTA's crowd levels at 08:26, and 1 lift out of service, Exit H street level – concourse (lift H1L02)." width="340" height="286" loading="lazy">
+<figcaption>How crowded, and a lift out, on Outram Park’s card.</figcaption>
+</figure>
+
 <figure>
 <img src="/screenshots/web/explorer-station-next.png" alt="Dhoby Ghaut's card on its next platform, the North-South Line towards Marina South Pier, next stop City Hall, with its next trains and last train, its own doors for the escalators, lift and stairs, and 2 of 6 under it." width="340" height="562" loading="lazy">
 <figcaption>The next platform: the other way on the North-South Line.</figcaption>
@@ -119,6 +152,32 @@ shuttle has ended, its card still lists it but says **Discontinued** in place of
 its times, with no live times, and its routes and its own stops move to
 **Discontinued shuttles** in [Layers](#layers). A bus stop that public buses
 use stays a normal bus stop.
+
+## Next door
+
+Round a stop's or station's card, an arrow for each stop or station next to
+it, pointing the way it really lies on the map, in its line's or bus's colour.
+Tap one and the map glides there and opens its card. On a computer, the arrow
+keys do the same, taking the arrow nearest their way. Point at an arrow, or on
+a phone press and hold it, to see where it goes.
+
+- **A station** has an arrow for every station next to it on every line: at an
+  interchange such as Dhoby Ghaut, both ways on each line; at a branch such as
+  Tanah Merah or Promenade, all three ways. Where the next station is next on two
+  lines, as City Hall and Raffles Place are, and Promenade and Bayfront, its
+  arrow is split in both lines' colours on a slant, as the interchange pills
+  are.
+- **A bus stop** has an arrow for each stop a bus goes to next or came from,
+  with the buses named, marked **Next:** or **Before:**. Pick a bus under
+  **Arrows follow** and the arrows show only that bus's stops, and it stays
+  picked as you hop along its route. A shuttle route through the stop can be
+  followed too.
+- **A shuttle stop** has an arrow for the stops next to it on each route.
+
+<figure>
+<img src="/screenshots/web/explorer-hop.png" alt="Explorer at Outram Park, its card open, with six arrows round it in the East-West, North East and Thomson-East Coast Lines' colours, each pointing the way its next station lies. Outram Park's dot has an amber ring." width="390" height="844" loading="lazy">
+<figcaption>Outram Park’s arrows: both ways on each of its three lines.</figcaption>
+</figure>
 
 ## Directions
 

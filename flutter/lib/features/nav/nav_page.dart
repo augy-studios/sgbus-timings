@@ -13,6 +13,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../alerts/alerts.dart';
 import '../../api/api.dart';
 import '../../api/net.dart';
 import '../../app/links.dart';
@@ -34,6 +35,7 @@ import '../../i18n/i18n.dart';
 import '../../native/native_bridge.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/crowd.dart';
 import '../../widgets/place_search.dart';
 import '../map/live_map.dart';
 import '../share/share_card.dart';
@@ -269,6 +271,8 @@ class NavState extends ChangeNotifier {
       others = (data['others'] as Map?)?.cast<String, dynamic>();
       traffic = data['traffic'] != null;
       onemap = data['onemap'] == true;
+      // A favourite nav's stations, for Station lifts' "My navs' stations" (features/alerts).
+      Alerts.noteNavStations(from!.toJson(), to!.toJson(), via?.toJson(), options);
     } on LocationError catch (e) {
       if (token == _token) _error = () => e.message;
     } on ApiError catch (e) {
@@ -331,6 +335,8 @@ class NavState extends ChangeNotifier {
         {'from': from!.toJson(), 'to': to!.toJson(), if (via != null) 'via': via!.toJson()},
       ]);
     }
+    // Its stations noted (or forgotten) now, from the ways on show, for Station lifts.
+    Alerts.noteNavStations(from!.toJson(), to!.toJson(), via?.toJson(), options);
     notifyListeners();
   }
 }
@@ -1128,6 +1134,10 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
                     tr('nav.boardAround', 'Board around {time}.', {'time': When.clock(leaveMs + ((leg['board'] as num) * 60000).round())}),
                     style: TextStyle(color: sg.muted),
                   ),
+                // Setting off now: how crowded the station it's boarded at is (widgets/crowd.dart).
+                if (live) CrowdLegNote(leg: leg, prev: legs.take(k).where((l) => l['mode'] != 'walk').lastOrNull),
+                // A lift out of service where it's boarded or left (data/lifts.dart): not offline.
+                if (o['offline'] != true) LiftsLegNote(leg: leg, prev: legs.take(k).where((l) => l['mode'] != 'walk').lastOrNull),
                 // Its next trains, from when you're on the platform (leg_trains.dart).
                 if (leg['board'] is num)
                   LegTrains(leg: leg, reachMs: leaveMs + (((leg['board'] as num) - ((leg['wait'] as num?) ?? 0)) * 60000).round())

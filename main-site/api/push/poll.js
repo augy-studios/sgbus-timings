@@ -1,11 +1,12 @@
-// Run by Vercel Cron every minute (vercel.json): polls LTA's train alerts and traffic
-// incidents, and pushes what changed to every device with Service Alerts on, filtered by
-// its train and traffic modes. The rules are api/_push/alerts.js, the same as the Telegram bot's
+// Run by Vercel Cron every minute (vercel.json): polls LTA's train alerts, traffic incidents and
+// lifts out of service at stations, and pushes what changed to every device with Service Alerts
+// on, filtered by its train, traffic and lifts modes (lifts 'mine' by its stations). The rules are api/_push/alerts.js, the same as the Telegram bot's
 // (telegram-bot/src/service_alerts.py), which polls for its own subscribers.
 
 import webpush from 'web-push';
 import { sendPush } from '../_push/send.js';
-import { diffTraffic, diffTrain, modesOf, notificationFor, updateFor } from '../_push/alerts.js';
+import { diffLifts, diffTraffic, diffTrain, modesOf, notificationFor, updateFor } from '../_push/alerts.js';
+import { liftsOut } from '../_lifts/lta.js';
 import { fetchTrafficIncidents, fetchTrainAlerts } from '../_push/lta.js';
 import { devices, getStates, setState, storeConfigured, takeLock } from '../_push/store.js';
 
@@ -42,29 +43,34 @@ export default async function handler(req, res) {
 }
 
 async function poll(accountKey) {
-  const [train, traffic] = await Promise.allSettled([fetchTrainAlerts(accountKey), fetchTrafficIncidents(accountKey)]);
+  // Lifts: a failed fetch (null) is a rejection, so it's never taken for every lift working again.
+  const liftsNow = liftsOut().then((d) => (d ? d.lifts : Promise.reject(new Error('lifts unavailable'))));
+  const [train, traffic, lifts] = await Promise.allSettled([fetchTrainAlerts(accountKey), fetchTrafficIncidents(accountKey), liftsNow]);
 
   // Every state in one read, and each written back only if it changed: most minutes, nothing does.
-  const states = await getStates(['train', 'traffic', 'error:train', 'error:traffic']);
-  const feeds = { train: states.train, traffic: states.traffic };
-  const before = { train: JSON.stringify(feeds.train), traffic: JSON.stringify(feeds.traffic) };
-  // Each feed is diffed on its own, so one being down doesn't hold the other back.
+  const states = await getStates(['train', 'traffic', 'lifts', 'error:train', 'error:traffic', 'error:lifts']);
+  const feeds = { train: states.train, traffic: states.traffic, lifts: states.lifts };
+  const before = { train: JSON.stringify(feeds.train), traffic: JSON.stringify(feeds.traffic), lifts: JSON.stringify(feeds.lifts) };
+  // Each feed is diffed on its own, so one being down doesn't hold the others back.
   const trainUpdate = (await noteFeed('train', train, states['error:train'])) ? diffTrain(feeds, train.value) : null;
   const newIncidents = (await noteFeed('traffic', traffic, states['error:traffic'])) ? diffTraffic(feeds, traffic.value) : [];
-  await Promise.all(['train', 'traffic'].map((f) => feeds[f] && JSON.stringify(feeds[f]) !== before[f] && setState(f, feeds[f])));
+  const liftChange = (await noteFeed('lifts', lifts, states['error:lifts'])) ? diffLifts(feeds, lifts.value) : { out: [], back: [] };
+  await Promise.all(['train', 'traffic', 'lifts'].map((f) => feeds[f] && JSON.stringify(feeds[f]) !== before[f] && setState(f, feeds[f])));
 
-  if (!trainUpdate && !newIncidents.length) return { changed: false };
+  if (!trainUpdate && !newIncidents.length && !liftChange.out.length && !liftChange.back.length) return { changed: false };
 
   const payloads = {};
   const sends = [];
   for (const [deviceId, device] of await devices.all()) {
     if (!device) continue;
     const modes = modesOf(device);
-    const key = `${modes.train}|${modes.traffic}`;
+    const stations = modes.lifts === 'mine' ? (device.liftStations || []) : [];
+    // Devices that hear the same share one payload; lifts 'mine' goes by the stations too.
+    const key = `${modes.train}|${modes.traffic}|${modes.lifts}|${stations.slice().sort().join(',')}`;
     if (!(key in payloads)) {
-      const { train: t, incidents } = updateFor(modes, trainUpdate, newIncidents);
-      payloads[key] = t || incidents.length
-        ? JSON.stringify({ type: 'service-alert', ...notificationFor(t, incidents), url: '/#alerts' })
+      const { train: t, incidents, lifts: l } = updateFor(modes, trainUpdate, newIncidents, liftChange, stations);
+      payloads[key] = t || incidents.length || l.out.length || l.back.length
+        ? JSON.stringify({ type: 'service-alert', ...notificationFor(t, incidents, l), url: '/#alerts' })
         : null;
     }
     if (payloads[key]) sends.push([deviceId, device, payloads[key]]);
@@ -77,7 +83,7 @@ async function poll(accountKey) {
     sent += results.filter((r) => r === 'sent').length;
     dropped += results.filter((r) => r === 'dropped').length;
   }
-  return { changed: true, train: Boolean(trainUpdate), incidents: newIncidents.length, sent, dropped };
+  return { changed: true, train: Boolean(trainUpdate), incidents: newIncidents.length, lifts: liftChange.out.length + liftChange.back.length, sent, dropped };
 }
 
 async function send(deviceId, device, payload) {

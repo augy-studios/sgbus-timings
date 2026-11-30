@@ -35,6 +35,7 @@ import { joinWays } from "./_nav/via.js";
 import { lastTrains } from "./_nav/last-trains.js";
 import { getTimetable } from "./trains.js";
 import { getTraffic } from "./_lib/traffic.js";
+import { crowdNow } from "./_crowd/lta.js";
 
 const RATE_LIMIT = 30; // navs per IP per minute
 // A time can be picked up to a week ahead (the pickers offer seven days), and a minute or
@@ -47,11 +48,18 @@ const LIVE_MIN = 30;
 // How long a plan waits, once made, for LTA's train timetable (for the last trains), which a
 // newly started function fetches while it plans. Past this, the plan goes without them.
 const TIMETABLE_WAIT_MS = 3000;
+// How long a plan waits for LTA's crowd levels, for where the Circle Line's loop changes to the
+// Dhoby Ghaut shuttle (js/nav-core/crowd.js). Kept for a minute once had; past this, the plan
+// goes without them, changing at the first station in order.
+const CROWD_WAIT_MS = 1500;
+const crowdSoon = () => (process.env.LTA_ACCOUNT_KEY
+  ? Promise.race([crowdNow().then((c) => c?.stations ?? null).catch(() => null), new Promise((r) => setTimeout(() => r(null), CROWD_WAIT_MS))])
+  : Promise.resolve(null));
 
 // The ways with a stop on the way: OneMap checks each half from when it sets off, three calls
 // a half, and the best of each are joined.
-async function viaWays(graph, from, via, to, when, own, shuttles) {
-  const { first, second, fits } = planViaFor(graph, from, via, to, when, own, shuttles);
+async function viaWays(graph, from, via, to, when, own, shuttles, crowd) {
+  const { first, second, fits } = planViaFor(graph, from, via, to, when, own, shuttles, crowd);
   const [one, two] = await Promise.all([
     checkWithOneMap(first.options, from, via, new Date(first.setOff)),
     checkWithOneMap(second.options, via, to, new Date(second.setOff)),
@@ -105,12 +113,14 @@ export default async function handler(req, res) {
     const live = when.mode !== "arrive" && Math.abs(when.ms - Date.now()) <= LIVE_MIN * 60000;
     // Fetched alongside the plan, kept for six hours (api/trains.js); none without the key.
     const timetable = process.env.LTA_ACCOUNT_KEY ? getTimetable().catch(() => null) : Promise.resolve(null);
-    const [graph, alerts, traffic] = await Promise.all([
+    const [graph, alerts, traffic, crowd] = await Promise.all([
       // &restricted=1: Settings' Restricted areas, riding to and through the stops behind a
       // checkpoint (_nav/network.js).
       getGraph(originOf(req), { open: req.query.restricted === "1" }),
       process.env.LTA_ACCOUNT_KEY ? fetchTrainAlerts(process.env.LTA_ACCOUNT_KEY).catch(() => null) : null,
       live ? getTraffic() : null,
+      // Only for setting off about now: crowds later are anyone's guess.
+      live ? crowdSoon() : null,
     ]);
     const own = ["15", "30", "45", "60"].includes(req.query.customs) ? Number(req.query.customs) : null;
     // &shuttles=paid: Settings' Shuttle buses on Free and paid; otherwise free ones only
@@ -120,10 +130,10 @@ export default async function handler(req, res) {
     let options, checked, others, setOff;
     if (via) {
       // Walking, cycling or driving the whole way would skip the stop, so none is offered.
-      ({ options, checked, setOff } = await viaWays(planned, from, via, to, when, own, shuttles));
+      ({ options, checked, setOff } = await viaWays(planned, from, via, to, when, own, shuttles, crowd));
       others = {};
     } else {
-      const ours = planFor(planned, from, to, when, own, shuttles);
+      const ours = planFor(planned, from, to, when, own, shuttles, crowd);
       const best = ours.options.find((o) => !o.walkOnly)?.minutes ?? GUESS_MIN;
       setOff = ours.setOff;
       [{ options, checked }, others] = await Promise.all([

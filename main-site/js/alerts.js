@@ -27,6 +27,15 @@
   const MODE_KEY = "sgbus.alertMode"; // the single mode from before train and traffic were split
   const DEVICE_KEY = "sgbus.pushDeviceId";
   const MODES = ["all", "disruptions", "off"];
+  // Station lifts (api/_push/alerts.js, LIFT_MODES): every lift going out of service or back, only
+  // those at the stations of your favourite navs ("mine"), or none.
+  const LIFT_MODES = ["all", "mine", "off"];
+  // Each favourite nav's stations, by its two ends (and stop): the codes of the stations its best
+  // way boards, changes at and gets off at, noted whenever its ways come in (noteNavStations). Only
+  // these codes are sent, and only for "mine".
+  const NAV_STATIONS_KEY = "sgbus.navStations";
+  const MAX_LIFT_STATIONS = 80;
+  const STATION_CODE = /^[A-Z]{1,3}\d{0,2}[A-Z]?$/;
 
   // Keep in step with BLOCKING_TYPES in api/_push/alerts.js and
   // telegram-bot/src/service_alerts.py.
@@ -81,9 +90,11 @@
     }
   }
 
-  function render({ train, traffic, fetchedAt }) {
+  function render({ train, traffic, lifts, fetchedAt }) {
     const time = new Date(fetchedAt || Date.now()).toLocaleTimeString(LOCALE, { timeZone: "Asia/Singapore" });
-    return renderTrain(train) + renderTraffic(traffic) + `<p class="estimateNote">${esc(I18n.t("alerts.updated", "From LTA, updated {time}", { time }))}</p>`;
+    // Lifts out of service at stations (js/lifts.js), under the trains: none from a server
+    // from before them (`lifts` undefined), rather than saying LTA couldn't be reached.
+    return renderTrain(train) + (lifts !== undefined && window.Lifts ? Lifts.alertsHtml(lifts) : "") + renderTraffic(traffic) + `<p class="estimateNote">${esc(I18n.t("alerts.updated", "From LTA, updated {time}", { time }))}</p>`;
   }
 
   function renderTrain(value) {
@@ -327,12 +338,12 @@
     try {
       const saved = JSON.parse(localStorage.getItem(MODES_KEY) || "null");
       if (saved && MODES.includes(saved.train) && MODES.includes(saved.traffic)) {
-        return { ...saved, newsfeed: MODES.includes(saved.newsfeed) ? saved.newsfeed : "off" };
+        return { ...saved, newsfeed: MODES.includes(saved.newsfeed) ? saved.newsfeed : "off", lifts: LIFT_MODES.includes(saved.lifts) ? saved.lifts : "off" };
       }
       const old = localStorage.getItem(MODE_KEY);
-      if (old === "all" || old === "disruptions") return { train: old, traffic: old, newsfeed: "off" };
+      if (old === "all" || old === "disruptions") return { train: old, traffic: old, newsfeed: "off", lifts: "off" };
     } catch {}
-    return { train: "off", traffic: "off", newsfeed: "off" };
+    return { train: "off", traffic: "off", newsfeed: "off", lifts: "off" };
   }
 
   function storeModes(modes) {
@@ -343,7 +354,42 @@
     } catch {}
   }
 
-  const anyOn = (modes) => modes.train !== "off" || modes.traffic !== "off" || (modes.newsfeed || "off") !== "off";
+  const anyOn = (modes) => modes.train !== "off" || modes.traffic !== "off" || (modes.newsfeed || "off") !== "off" || (modes.lifts || "off") !== "off";
+
+  // ---------- favourite navs' stations, for Station lifts' "mine" ----------
+  const navPoint = (p) => `${Number(p.lat).toFixed(5)},${Number(p.lng).toFixed(5)}`;
+  // As js/sync.js keys a nav.
+  const navKey = (n) => `${navPoint(n.from)}>${navPoint(n.to)}${n.via?.lat != null ? `/via/${navPoint(n.via)}` : ""}`;
+  function readNavStations() {
+    try { return JSON.parse(localStorage.getItem(NAV_STATIONS_KEY) || "{}") || {}; } catch { return {}; }
+  }
+  // Every station of every favourite nav, at most MAX_LIFT_STATIONS.
+  function liftStations() {
+    const kept = readNavStations();
+    const all = new Set();
+    for (const n of LS.getFavNavs()) for (const c of kept[navKey(n)] || []) all.add(c);
+    return [...all].slice(0, MAX_LIFT_STATIONS);
+  }
+  // A nav's ways are in (js/nav.js): if it's a favourite, its best way's stations are kept, and
+  // with Station lifts on "mine", the server's told if they've changed. Navs no longer saved go.
+  function noteNavStations(from, to, via, options) {
+    if (!from || !to) return;
+    const key = navKey({ from, to, via });
+    const favs = new Set(LS.getFavNavs().map(navKey));
+    const kept = readNavStations();
+    for (const k of Object.keys(kept)) if (!favs.has(k)) delete kept[k];
+    if (favs.has(key)) {
+      const best = (options || []).find((o) => !o.walkOnly && o.legs?.some((l) => l.mode === "train"));
+      const codes = best ? [...new Set(best.legs.filter((l) => l.mode === "train").flatMap((l) => [l.from?.code, l.to?.code])
+        .flatMap((c) => String(c || "").split("/")).map((c) => c.trim().toUpperCase()).filter((c) => STATION_CODE.test(c)))] : [];
+      if (codes.length) kept[key] = codes;
+    }
+    const before = localStorage.getItem(NAV_STATIONS_KEY) || "{}";
+    const after = JSON.stringify(kept);
+    if (after === before) return;
+    try { localStorage.setItem(NAV_STATIONS_KEY, after); } catch {}
+    if (storedModes().lifts === "mine") resync();
+  }
 
   function deviceId() {
     let id = null;
@@ -365,6 +411,10 @@
     all: I18n.t("alerts.note.trafficAll", "every new traffic incident in Singapore"),
     disruptions: I18n.t("alerts.note.trafficDis", "accidents, breakdowns, road blocks and diversions"),
   };
+  const LIFT_NOTES = {
+    all: I18n.t("alerts.note.liftsAll", "every station lift going out of service or working again"),
+    mine: I18n.t("alerts.note.liftsMine", "lifts going out of service or working again at your favourite navs' stations"),
+  };
   const NEWSFEED_NOTES = {
     all: I18n.t("alerts.note.newsAll", "every new notice and piece of news from LTA and the bus and train operators"),
     disruptions: I18n.t("alerts.note.newsDis", "new notices that change a bus or train service"),
@@ -378,13 +428,13 @@
   };
 
   function noteFor(modes) {
-    const parts = [TRAIN_NOTES[modes.train], TRAFFIC_NOTES[modes.traffic], NEWSFEED_NOTES[modes.newsfeed]].filter(Boolean);
+    const parts = [TRAIN_NOTES[modes.train], TRAFFIC_NOTES[modes.traffic], NEWSFEED_NOTES[modes.newsfeed], LIFT_NOTES[modes.lifts]].filter(Boolean);
     if (!parts.length) return I18n.t("alerts.notesOff", "Notifications are off. This window still shows what's happening now.");
     return I18n.t("alerts.notesOn", "You'll be notified of {list}.", { list: parts.join(I18n.t("alerts.andOf", ", and of ")) });
   }
 
   function showModes(modes, problem) {
-    for (const kind of ["train", "traffic", "newsfeed"]) {
+    for (const kind of ["train", "traffic", "newsfeed", "lifts"]) {
       document.querySelectorAll(`[data-alert-kind="${kind}"] [data-alert-mode]`).forEach((btn) => {
         const on = btn.dataset.alertMode === modes[kind];
         btn.classList.toggle("active", on);
@@ -459,7 +509,11 @@
     const res = await fetch(`${API_BASE}/devices/${deviceId()}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subscription: sub.toJSON(), train: modes.train, traffic: modes.traffic, newsfeed: modes.newsfeed || "off" }),
+      body: JSON.stringify({
+        subscription: sub.toJSON(), train: modes.train, traffic: modes.traffic, newsfeed: modes.newsfeed || "off", lifts: modes.lifts || "off",
+        // Only for "mine", and only the stations' codes.
+        ...(modes.lifts === "mine" && { liftStations: liftStations() }),
+      }),
     });
     if (!res.ok) throw new Error(`alerts server replied ${res.status}`);
   }
@@ -529,7 +583,7 @@
       if (pushSupported()) perm = await permission();
     } catch {}
     if (perm !== "granted") {
-      const off = { train: "off", traffic: "off" };
+      const off = { train: "off", traffic: "off", newsfeed: "off", lifts: "off" };
       storeModes(off);
       showModes(off);
       return;
@@ -540,7 +594,7 @@
     // day to keep it fresh, rather than on every load: each telling is a write to its store.
     // The desktop app watches by itself, every load.
     if (!inDesktop()) {
-      let key = JSON.stringify(modes);
+      let key = JSON.stringify(modes) + (modes.lifts === "mine" ? liftStations().join(",") : "");
       try {
         key += (await subscription()).endpoint;
         const last = JSON.parse(localStorage.getItem(SYNCED_KEY) || "null");
@@ -722,6 +776,6 @@
     resync();
   }
 
-  window.Alerts = { open, close, pushTarget, notices, stopNotes };
+  window.Alerts = { open, close, pushTarget, notices, stopNotes, noteNavStations, liftStations };
   init();
 })();

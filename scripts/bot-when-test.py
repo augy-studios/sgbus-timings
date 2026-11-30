@@ -23,9 +23,14 @@ BACK = ('nav_back', '🔙 Back to Navigate')
 PANEL = {'from': {'label': 'Home', 'lat': 1.3, 'lng': 103.8}, 'to': {'label': 'Work', 'lat': 1.28, 'lng': 103.85}}
 
 
+def data_of(b):
+    """A button's callback data: on it in Telethon before 1.46, in its `type` from 1.46 on."""
+    return b.data if hasattr(b, 'data') else b.type.data
+
+
 def taps(rows):
     """Each button: its text, and what it does ({action, payload})."""
-    return [(b.text, buttons.resolve_button(b.data)) for row in rows for b in row]
+    return [(b.text, buttons.resolve_button(data_of(b))) for row in rows for b in row]
 
 
 # ---------- the quick ones ----------

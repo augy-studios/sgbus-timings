@@ -135,6 +135,13 @@ disruption on, ⏰ a bus you'd catch near its last of the day (**⏰ last 38
 off (**⏰ 2nd last EW train, last 00:12**), and 🚦 a bus slowed by the traffic
 right now (**🚦 38 +6 min in traffic**).
 
+Open a way setting off now, and each train ride says how crowded the station you
+board at is (**👥 Crowd at MacPherson now: 🟢 Low**). A way round the Circle Line
+to Dhoby Ghaut, Bras Basah or Esplanade changes to the Dhoby Ghaut shuttle at the
+least crowded of Stadium, Nicoll Highway and Promenade, and says so, as on
+[the web app](../web/nav.md#the-circle-lines-dhoby-ghaut-shuttle). A train ride also warns of a lift out
+of service where it's boarded or left (**🛗 Lift out of service at Boon Keng: Platform – concourse.**).
+
 Setting off now, bus times allow for the traffic right now, from LTA's live
 speeds on every road. Under the ways, **🚶 Walk there** says how long walking the
 whole way takes, where it might compete, and **🚲 Cycle there** how long cycling

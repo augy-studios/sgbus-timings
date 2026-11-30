@@ -9,6 +9,8 @@ import re
 from datetime import date, timedelta
 from urllib.parse import quote
 
+from . import crowd as crowd_levels
+from . import lifts as lift_list
 from . import ways as W
 from .bus_services import service_category
 from .bus_stops import get_bus_stop_by_code
@@ -378,12 +380,15 @@ def option_is_live(option: dict, when) -> bool:
     return not when or live_lead(span(when, option["minutes"])[0]) is not None
 
 
-def build_nav_option(start, end, option: dict, timings: dict, when=None, clock_times=False, via=None, direct: "dict | None" = None, fare_type: str = "adult"):
+def build_nav_option(start, end, option: dict, timings: dict, when=None, clock_times=False, via=None, direct: "dict | None" = None, fare_type: str = "adult",
+                     crowd: "dict | None" = None, lifts: "list | None" = None):
     """One way, leg by leg. `timings` maps a bus leg's index to the arrivals at its stop
     (lta.fetch_arrivals, or None when LTA has none), and `direct` that index to the buses that
     go straight to where it's left; for a way setting off too far ahead for those
     (option_is_live), each bus and train says when it's boarded instead, by the clock.
-    `clock_times` shows the ETAs as the time each bus comes (Settings' Bus times)."""
+    `clock_times` shows the ETAs as the time each bus comes (Settings' Bus times). `crowd`: the
+    crowd levels now (crowd.fetch_now), for each train ride's station when setting off now;
+    `lifts` the lifts out of service (lifts.fetch_lifts), for where each train ride's boarded or left."""
     direct = direct or {}
     ends = [start["label"], *([via["label"]] if via else []), end["label"]]
     fare = _fare(option, fare_type)
@@ -436,6 +441,15 @@ def build_nav_option(start, end, option: dict, timings: dict, when=None, clock_t
             if board:
                 md.append(escape_md(board))
                 plain.append(board)
+            # Setting off now: how crowded the station it's boarded at is (crowd.py).
+            if live:
+                prev = next((x for x in reversed(legs[:k]) if x["mode"] != "walk"), None)
+                for note in crowd_levels.leg_lines(leg, prev, crowd):
+                    md.append(escape_md(note))
+                    plain.append(note)
+            for note in lift_list.leg_lines(leg, next((x for x in reversed(legs[:k]) if x["mode"] != "walk"), None), lifts):
+                md.append(escape_md(note))
+                plain.append(note)
             if leg.get("lastTrain"):
                 note = f"   ⏰ {last_train_text(leg)}"
                 md.append(escape_md(note))

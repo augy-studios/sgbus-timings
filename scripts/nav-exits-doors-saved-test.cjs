@@ -264,7 +264,9 @@ const shot = async (page, name, sel = '#navSection .card') => {
     ok('4. Language picked in the page tells the app', st.calls.at(-1) === 'zh-SG' && st.lang === 'zh-SG', JSON.stringify(st));
     await page.waitForTimeout(500);
     await page.evaluate(() => { __fakeApp.setLang(''); __fakeApp.emit('SgBus', 'language', { lang: '' }); });
-    await page.waitForFunction(() => window.I18n && !I18n.chosen(), null, { timeout: 15000 });
+    // Dropping the choice reloads the page: wait for the reload, not just the choice gone,
+    // which it is a moment before the page comes back in the phone's language.
+    await reloaded(page, 'en');
     ok('4. "System default" in Android drops the page\'s choice', (await lang(page)) === 'en' && await page.evaluate(() => I18n.chosen()) === null);
     ok('5. no page errors (app language)', errors.length === 0, errors.join(' | '));
     await context.close();

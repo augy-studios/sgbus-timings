@@ -334,7 +334,11 @@ Tap a way to see it part by part:
   trains that reach where you get off, by LTA's timetable, from when you'd be
   on the platform (during a disruption, with LTA's changes), and when the last
   train there leaves today. If the one you'd catch is one of the last three, it
-  warns you in orange, as a bus ride's last bus does. For almost every
+  warns you in orange, as a bus ride's last bus does. Setting off now, it says
+  how crowded the station you board at is (**Crowd at MacPherson now: Low**),
+  as [Explorer](explorer.md#how-crowded) has it. Where a lift is out of service
+  at the station you board or get off at, it says which, in orange; at a change
+  between two trains, once. Ways are planned as ever. For almost every
   MRT station, it also says [which door to stand at](#which-door-to-stand-at).
 - **Buses**, with how many stops, where to get off, and the **live timings** at
   the stop you board it: every bus that goes straight to where you get off,
@@ -362,6 +366,28 @@ Tap a way to see it part by part:
 </figure>
 
 
+
+### The Circle Line's Dhoby Ghaut shuttle
+
+The Circle Line runs as a loop through Promenade, HarbourFront and Bayfront.
+Dhoby Ghaut, Bras Basah and Esplanade are off it, on the **Dhoby Ghaut
+shuttle** to Stadium, so a way there round the loop changes to the shuttle at
+Stadium, Nicoll Highway or Promenade. Setting off now, it changes at the least
+crowded of the three. Coming via Paya Lebar, it tries Stadium first, then Nicoll
+Highway, then Promenade. Coming via Bayfront, it tries them the other way round,
+in the order you reach them. The first that's **Low** wins; with none Low, the
+least crowded. The shuttle ride says why it's there. With no crowd levels, it
+changes at the first one: Stadium, or Promenade from Bayfront.
+
+<figure>
+<img src="/screenshots/web/nav-crowd.png" alt="A Circle Line ride from MacPherson towards Paya Lebar, 5 stops to Nicoll Highway: Crowd at MacPherson now, Low, then a lift out of service at MacPherson and one at Nicoll Highway, in orange, and the next trains by the timetable." width="316" height="310" loading="lazy">
+<figcaption>A train ride setting off now: the crowd where it’s boarded, and the lifts out.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/web/nav-shuttle-change.png" alt="The Circle Line (Dhoby Ghaut shuttle) from Nicoll Highway towards Dhoby Ghaut, 2 stops to Esplanade: Crowd at Nicoll Highway now, Low, and Change to the Dhoby Ghaut shuttle at Nicoll Highway: the least crowded of Stadium, Nicoll Highway and Promenade now." width="316" height="281" loading="lazy">
+<figcaption>The shuttle ride, and why it changes there.</figcaption>
+</figure>
 
 ### The nearest exit
 

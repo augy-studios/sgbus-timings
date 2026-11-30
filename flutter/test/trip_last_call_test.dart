@@ -2,7 +2,9 @@
 // the end of a ride, "Ring the bell NOW" on a bus or "Get off at the next station" on a train,
 // buzzing "NOW" in Morse code (TripPlugin.alert's kind "now"); and as you arrive, "Trip ended",
 // buzzing "END" (kind "end"). The last call stands for the Get Off Alert on a short ride, and
-// neither comes while you wait at the stop.
+// neither comes while you wait at the stop. The last call comes only once it's sure you've left the
+// stop before the last: on a bus a good fix well past it, on a train underground the clock a third
+// of the way on.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sgbus_timings/data/location.dart';
 import 'package:sgbus_timings/data/rewards.dart';
@@ -40,6 +42,9 @@ Future<void> _start(List<TripLeg> legs) async {
 
 void _at(int stop) => Trip.I.onFix(Fix(_pts[stop][0], _pts[stop][1], accuracy: 10));
 
+/// A fix `share` of the way from stop 4 to stop 5.
+void _past4(double share, {double accuracy = 10}) => Trip.I.onFix(Fix(_pts[4][0] + share * 0.0036, _pts[4][1], accuracy: accuracy));
+
 List<String> get _kinds => [for (final a in _alerts) a[0]];
 
 void main() {
@@ -50,7 +55,7 @@ void main() {
     When.now = DateTime.now;
   });
 
-  test('a bus: OFF two stops before, NOW a stop before, END as you arrive', () async {
+  test('a bus: OFF two stops before, NOW once past the stop before, END as you arrive', () async {
     await _start([_bus(5)]);
     _at(0);
     for (final s in [1, 2, 3]) {
@@ -60,6 +65,15 @@ void main() {
     expect(_kinds, ['off']);
     _later(60);
     _at(4);
+    expect(_kinds, ['off'], reason: 'at the stop before the last, not yet left it');
+    _later(40);
+    _past4(0.1);
+    expect(_kinds, ['off'], reason: 'only just past it');
+    _later(40);
+    _past4(0.3, accuracy: 140);
+    expect(_kinds, ['off'], reason: "a fix too rough to be sure: the stop's within it");
+    _later(40);
+    _past4(0.35);
     expect(_kinds, ['off', 'now']);
     expect(_alerts.last.sublist(1), ['Ring the bell NOW', 'Next stop: S5.']);
     expect(Trip.I.nowAlerted, contains(0));
@@ -93,6 +107,9 @@ void main() {
     Trip.I.debugTick();
     expect(_kinds, ['off']);
     _later(90);
+    Trip.I.debugTick();
+    expect(_kinds, ['off'], reason: 'only a little past the station before the last');
+    _later(30);
     Trip.I.debugTick();
     expect(_kinds, ['off', 'now']);
     expect(_alerts.last.sublist(1), ['Get off at the next station', 'Next station: S5.']);

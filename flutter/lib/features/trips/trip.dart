@@ -221,6 +221,14 @@ class Trip extends ChangeNotifier {
   /// The last call, a stop before the end of a ride: "Ring the bell NOW" on a bus, "Get off at the
   /// next station" on a train, buzzing "NOW" in Morse code (the site's NOW_STOPS, js/trip.js).
   static const nowStops = 1;
+  /// Given only once it's sure you've left the stop before the last (Augy, 29 November 2026), never
+  /// as you come up to it or wait there (`past`, _surePast): on a bus by a good fix this share of the
+  /// way on from that stop and further from it than the fix's accuracy plus [pastM]; on a train by
+  /// such a fix, or underground by the clock [trainPastShare] of the way on. The site's PAST_SHARE,
+  /// PAST_M and TRAIN_PAST_SHARE (js/trip.js); keep in step, and with api/_push/trip.js.
+  static const pastShare = 0.15;
+  static const pastM = 20.0;
+  static const trainPastShare = 1 / 3;
   static const goodFixM = 150.0;
   static const walkArriveM = 40.0;
 
@@ -277,6 +285,8 @@ class Trip extends ChangeNotifier {
   final Set<int> alerted = {};
   /// The rides whose last call was given (nowStops).
   final Set<int> nowAlerted = {};
+  /// The ride it's sure you've left the stop before the last on (_surePast), or -1.
+  int past = -1;
   /// Whether the trip's end was said ("END" in Morse code), here or by the server.
   bool endAlerted = false;
   int startedAt = 0;
@@ -355,6 +365,7 @@ class Trip extends ChangeNotifier {
     _left.clear();
     alerted.clear();
     nowAlerted.clear();
+    past = -1;
     endAlerted = false;
     times.clear();
     arrived = false;
@@ -442,6 +453,7 @@ class Trip extends ChangeNotifier {
     legStartedAt = (s['legStartedAt'] as num?)?.toInt() ?? startedAt;
     alerted.addAll(((s['alerted'] as List?) ?? const []).map((e) => (e as num).toInt()));
     nowAlerted.addAll(((s['nowAlerted'] as List?) ?? const []).map((e) => (e as num).toInt()));
+    past = (s['past'] as num?)?.toInt() ?? -1;
     endAlerted = s['endAlerted'] == true;
     seen = [for (var i = 0; i < legs.length; i++) i < ((s['seen'] as List?)?.length ?? 0) ? ((s['seen'] as List)[i] as Map?)?.cast<String, dynamic>() : null];
     via = (s['via'] as Map?)?.cast<String, Object?>();
@@ -458,7 +470,7 @@ class Trip extends ChangeNotifier {
   void _save() => Store.I.putJson(savedKey, {
         'id': id, 'title': title, 'legs': [for (final l in legs) l.toJson()], 'from': from, 'to': to, 'origin': origin, 'leg': leg, 'pos': pos,
         'boarded': boarded, 'startedAt': startedAt, 'legStartedAt': legStartedAt, 'alerted': alerted.toList(),
-        'nowAlerted': nowAlerted.toList(), 'endAlerted': endAlerted,
+        'nowAlerted': nowAlerted.toList(), 'past': past, 'endAlerted': endAlerted,
         'seen': seen, 'via': via, 'paceAsked': paceAsked, 'onLegAt': onLegAt, 'realignedAt': realignedAt,
         if (anchor != null) 'anchor': {'pos': anchor!.pos, 't': anchor!.t},
       });
@@ -544,6 +556,7 @@ class Trip extends ChangeNotifier {
     if (alerted.contains(leg) && _wellShort()) {
       alerted.remove(leg);
       nowAlerted.remove(leg);
+      _unpast(leg);
       _alertText = null;
       realignedAt = now;
     }
@@ -576,6 +589,7 @@ class Trip extends ChangeNotifier {
     if (along != null && along <= far) {
       pos = math.max(pos, along);
       onLegAt = now;
+      if (_surePast(l, p, along, acc)) past = leg;
     }
     // Ahead of anywhere you could be: no move, and the clock's anchor kept as it was.
     if (tooFar || (along != null && along > far)) {
@@ -716,7 +730,10 @@ class Trip extends ChangeNotifier {
       alerted.remove(leg);
       _alertText = null;
     }
-    if (pos.floor() < last - nowStops) nowAlerted.remove(leg);
+    if (pos.floor() < last - nowStops) {
+      nowAlerted.remove(leg);
+      _unpast(leg);
+    }
     _changed();
     _check();
     return true;
@@ -746,6 +763,7 @@ class Trip extends ChangeNotifier {
     times.remove(leg);
     if (alerted.remove(leg)) _alertText = null;
     nowAlerted.remove(leg);
+    _unpast(leg);
     _changed();
     return true;
   }
@@ -1100,6 +1118,9 @@ class Trip extends ChangeNotifier {
     final guess = _clockPos(l);
     if (guess == null) return;
     pos = math.max(pos, guess);
+    // Underground, the clock's all a train has: past the station before the last once it's well on
+    // from it. Never a bus: the clock can't be sure where it's got to.
+    if (l.kind == 'train' && guess >= l.points.length - 1 - nowStops + trainPastShare) past = leg;
     // Past the wait, on the clock: a train you can't be seen on, or with no location at all.
     if (l.ride && !boarded && guess > 0) {
       boarded = true;
@@ -1124,6 +1145,20 @@ class Trip extends ChangeNotifier {
     _changed();
   }
 
+  /// Whether a good fix at `along` (stops along the leg) shows you've left the stop before the last
+  /// for sure ([pastShare], [pastM]). The site's surePast.
+  bool _surePast(TripLeg l, List<double> p, double along, double acc) {
+    final last = l.points.length - 1;
+    if (last < 1 || acc > goodFixM) return false;
+    final stop = last - nowStops;
+    return along >= stop + pastShare && metresAB(p, l.points[math.max(0, stop)]) > acc + pastM;
+  }
+
+  /// Not past the stop before the last on ride `i` after all: moved back, or a new place.
+  void _unpast(int i) {
+    if (past == i) past = -1;
+  }
+
   int stopsLeft() {
     final l = current;
     if (l == null) return 0;
@@ -1136,7 +1171,7 @@ class Trip extends ChangeNotifier {
     final left = (l.points.length - 1) - pos;
     // The last call, a stop before the end: it stands for the Get Off Alert too, if that's not
     // gone yet, so a short ride doesn't buzz twice at once.
-    if (left <= nowStops + 0.1 && !nowAlerted.contains(leg)) {
+    if (past == leg && !nowAlerted.contains(leg)) {
       nowAlerted.add(leg);
       alerted.add(leg);
       final (:title, :body) = lastCallText(l, left.round());
@@ -1324,6 +1359,7 @@ class Trip extends ChangeNotifier {
     arrived = false;
     alerted.removeWhere((i) => i > leg || (i == leg && pos.floor() < last - alertStops));
     nowAlerted.removeWhere((i) => i > leg || (i == leg && pos.floor() < last - nowStops));
+    if (past > leg || (past == leg && pos.floor() < last - nowStops)) past = -1;
     _changed();
   }
 
@@ -1331,7 +1367,7 @@ class Trip extends ChangeNotifier {
   /// for Undo.
   void replan(List<TripLeg> next, {String? note}) {
     if (!active || next.isEmpty) return;
-    _before = {'legs': legs, 'leg': leg, 'pos': pos, 'boarded': boarded, 'alerted': alerted.toList(), 'nowAlerted': nowAlerted.toList(), 'seen': List.of(seen)};
+    _before = {'legs': legs, 'leg': leg, 'pos': pos, 'boarded': boarded, 'alerted': alerted.toList(), 'nowAlerted': nowAlerted.toList(), 'past': past, 'seen': List.of(seen)};
     next = acrossTheCauseway(next);
     legs = [...legs.take(leg), ...next];
     seen = [...seen.take(leg), ...List<Map<String, dynamic>?>.filled(next.length, null)];
@@ -1341,6 +1377,7 @@ class Trip extends ChangeNotifier {
     _fetchRoads();
     alerted.removeWhere((i) => i >= leg);
     nowAlerted.removeWhere((i) => i >= leg);
+    if (past >= leg) past = -1;
     legStartedAt = When.nowMs();
     switchedNote = note;
     _changed();
@@ -1352,13 +1389,14 @@ class Trip extends ChangeNotifier {
     if (!active || next.isEmpty || j < leg || j >= legs.length) return;
     final cut = k != null && k > 0 && (j > leg || k > pos) ? legs[j].cutAt(k) : null;
     if (cut == null && j == leg) return replan(next, note: note);
-    _before = {'legs': legs, 'leg': leg, 'pos': pos, 'boarded': boarded, 'alerted': alerted.toList(), 'nowAlerted': nowAlerted.toList(), 'seen': List.of(seen)};
+    _before = {'legs': legs, 'leg': leg, 'pos': pos, 'boarded': boarded, 'alerted': alerted.toList(), 'nowAlerted': nowAlerted.toList(), 'past': past, 'seen': List.of(seen)};
     next = acrossTheCauseway(next);
     legs = [...legs.take(j), ?cut, ...next];
     _fetchRoads();
     seen = [...seen.take(j), if (cut != null) j < seen.length ? seen[j] : null, ...List<Map<String, dynamic>?>.filled(next.length, null)];
     alerted.removeWhere((i) => i >= j);
     nowAlerted.removeWhere((i) => i >= j);
+    if (past >= j) past = -1;
     switchedNote = note;
     _changed();
   }
@@ -1376,6 +1414,7 @@ class Trip extends ChangeNotifier {
     nowAlerted
       ..clear()
       ..addAll((b['nowAlerted'] as List).cast<int>());
+    past = b['past'] as int;
     seen = (b['seen'] as List).cast<Map<String, dynamic>?>();
     _before = null;
     switchedNote = null;

@@ -58,7 +58,10 @@ import '../../api/api.dart';
 import '../../api/net.dart';
 import '../../app/nav.dart';
 import '../../data/campus.dart';
+import '../../data/crowd.dart';
 import '../../data/geo.dart';
+import '../../data/lifts.dart';
+import '../../data/network.dart';
 import '../../data/location.dart';
 import '../../data/rail_tracks.dart';
 import '../../data/stations.dart';
@@ -442,6 +445,8 @@ class _LiveMapState extends State<LiveMap> {
 
   // A trip.
   Timer? _tripTimer;
+  // Explorer's crowd levels, asked again every 3 minutes while it's open (data/crowd.dart).
+  Timer? _crowdTimer;
   int _builtLeg = -1;
   List<TripLeg>? _builtLegs;
   ({List<List<double>> path, List<int> stops})? _tripTrack;
@@ -488,6 +493,9 @@ class _LiveMapState extends State<LiveMap> {
     LiveMap._leftFrom = _leavingFrom;
     _watch?.cancel();
     _tripTimer?.cancel();
+    _crowdTimer?.cancel();
+    Crowd.changes.removeListener(_crowdChanged);
+    Lifts.changes.removeListener(_crowdChanged);
     _flush?.cancel();
     _speedStale?.cancel();
     ink.removeListener(_inkChanged);
@@ -726,6 +734,20 @@ class _LiveMapState extends State<LiveMap> {
       filter: ['==', ['get', 'kind'], 'discontinued'],
       enableInteraction: false,
     );
+    // How crowded each station is now: a ring round its dot, in its busiest line's level's colour.
+    await m.addCircleLayer(
+      'sg-poi',
+      'sg-poi-crowd',
+      CircleLayerProperties(
+        circleRadius: ['interpolate', ['linear'], ['zoom'], LiveMap.stationZoom, 6.5, 14, 10, 18, 14],
+        circleColor: 'rgba(0,0,0,0)',
+        circleStrokeColor: ['match', ['get', 'crowd'], 'h', _hex(Color(Crowd.ring['h']!)), 'm', _hex(Color(Crowd.ring['m']!)), _hex(Color(Crowd.ring['l']!))],
+        circleStrokeWidth: ['interpolate', ['linear'], ['zoom'], LiveMap.stationZoom, 2, 18, 3.5],
+      ),
+      minzoom: LiveMap.stationZoom,
+      filter: ['all', ['==', ['get', 'kind'], 'station'], ['has', 'crowd']],
+      enableInteraction: false,
+    );
     await m.addCircleLayer(
       'sg-poi',
       'sg-poi-station',
@@ -737,6 +759,21 @@ class _LiveMapState extends State<LiveMap> {
       ),
       minzoom: LiveMap.stationZoom,
       filter: ['==', ['get', 'kind'], 'station'],
+      enableInteraction: false,
+    );
+    // A station with a lift out of service: a dark badge at the top right of its dot, edged white.
+    await m.addCircleLayer(
+      'sg-poi',
+      'sg-poi-lift',
+      CircleLayerProperties(
+        circleRadius: ['interpolate', ['linear'], ['zoom'], LiveMap.stationZoom + 1, 3, 18, 5],
+        circleColor: '#1f2937',
+        circleStrokeColor: '#ffffff',
+        circleStrokeWidth: 1.5,
+        circleTranslate: [6, -6],
+      ),
+      minzoom: LiveMap.stationZoom + 1,
+      filter: ['all', ['==', ['get', 'kind'], 'station'], ['has', 'liftOff']],
       enableInteraction: false,
     );
     await m.addFillLayer('sg-fill', 'sg-fill', const FillLayerProperties(fillColor: ['get', 'fill'], fillOpacity: ['get', 'opacity']), enableInteraction: false);
@@ -822,6 +859,10 @@ class _LiveMapState extends State<LiveMap> {
             'color': _hex(p.color ?? Colors.white),
             // An interchange: its first line's colour, edged in its second's.
             'edge': _hex(p.colors.length > 1 ? p.colors[1] : Colors.white),
+            // How crowded its busiest line is now: a ring round it (data/crowd.dart).
+            'crowd': ?(p.kind == 'station' ? Crowd.busiest(p.pick.codes.join('/')) : null),
+            // A lift out of service there: a badge at its top right.
+            'liftOff': ?(p.kind == 'station' && Lifts.at(p.pick.codes.join('/')).isNotEmpty ? true : null),
           }),
     ]));
     await m.setGeoJsonSource('sg-fill', collection([
@@ -917,8 +958,32 @@ class _LiveMapState extends State<LiveMap> {
     _placeCard();
   }
 
+  /// The bus or shuttle route a stop card's arrows follow (map_hop.dart), kept as the card hops
+  /// along it, while it calls where the card is.
+  String? _follow;
+
+  /// A card's arrow: the map glides to the stop or station next door, no longer following you, and
+  /// its card opens. The site's hopTo (js/map.js).
+  void _hopTo(MapPick pick) {
+    final f = _follow;
+    if (f != null) {
+      final keep = f.startsWith('campus:')
+          ? (Campus.at(pick.code ?? '')?.routes.any((r) => 'campus:${r.route.key}' == f) ?? false)
+          : pick.kind == 'stop' && BusNet.servicesAtStop(pick.code!).contains(f);
+      if (!keep) _follow = null;
+    }
+    final at = _cardLatLng(pick);
+    if (at != null) {
+      _setFollowing(false);
+      _centre = LatLng(at[0], at[1]);
+      _map?.animateCamera(CameraUpdate.newLatLng(_centre), duration: const Duration(milliseconds: 350));
+    }
+    _openCard(pick);
+  }
+
   void _closeCard() {
     if (card != null) setState(() => card = null);
+    _follow = null;
   }
 
   Future<void> _placeCard() async {
@@ -1719,7 +1784,22 @@ class _LiveMapState extends State<LiveMap> {
 
   static const _colourOrder = [0xFF009645, 0xFFD42E12, 0xFF9900AA, 0xFFFA9E0D, 0xFF005EC4, 0xFF9D5B25, 0xFF748477];
 
+  // New crowd levels: Explorer's station rings drawn again.
+  void _crowdChanged() => ink.changed();
+
   Future<void> _explore() async {
+    // How crowded each station is now, and which have a lift out of service (data/lifts.dart).
+    for (final n in [Crowd.changes, Lifts.changes]) {
+      n.removeListener(_crowdChanged);
+      n.addListener(_crowdChanged);
+    }
+    Crowd.load();
+    Lifts.load();
+    _crowdTimer?.cancel();
+    _crowdTimer = Timer.periodic(const Duration(minutes: 3), (_) {
+      Crowd.load();
+      Lifts.load();
+    });
     RailTracks.lines().then((lines) {
       if (!mounted) return;
       ink.rails = [for (final l in lines) (color: lineColour(l.line), points: l.points)];
@@ -2114,6 +2194,11 @@ class _LiveMapState extends State<LiveMap> {
               _leaveBy(() => StopScreen.open(code, service: service));
             },
             onDirections: (label, lat, lng) => _leaveBy(() => openNav(from: NavEnd.parse('here'), to: NavEnd(label, lat, lng))),
+            // The arrows to the stops and stations next door (map_hop.dart).
+            bearing: LiveMap.preview ? 0 : (_map?.cameraPosition?.bearing ?? 0),
+            follow: _follow,
+            onFollow: (v) => setState(() => _follow = v),
+            onHop: _hopTo,
           ),
         // How it's going, at the foot: the next turn, the trip's status, the traffic.
         if (step.isNotEmpty || note.isNotEmpty || _estAt != null)
@@ -2308,8 +2393,14 @@ class _PreviewPainter extends CustomPainter {
         canvas.drawCircle(s, r, stroke(LiveMap.busColour, 2 + (zoom - LiveMap.stopZoom) / 4));
       } else {
         final r = zoom < 14 ? 3.5 + (zoom - 10) / 4 * 3 : 6.5 + (zoom - 14) / 4 * 3.5;
+        if (Crowd.ring[Crowd.busiest(p.pick.codes.join('/'))] case final c?) canvas.drawCircle(s, r + 3.5, stroke(Color(c), 2.5));
         canvas.drawCircle(s, r, Paint()..color = p.color ?? Colors.white);
         canvas.drawCircle(s, r, stroke(p.colors.length > 1 ? p.colors[1] : Colors.white, 2.5));
+        if (zoom >= LiveMap.stationZoom + 1 && Lifts.at(p.pick.codes.join('/')).isNotEmpty) {
+          final b = s + Offset(r * 0.8 + 2, -r * 0.8 - 2);
+          canvas.drawCircle(b, 4, Paint()..color = const Color(0xFF1F2937));
+          canvas.drawCircle(b, 4, stroke(Colors.white, 1.5));
+        }
       }
     }
     for (final d in ink.allDiscs) {

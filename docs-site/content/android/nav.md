@@ -174,7 +174,12 @@ Tap a way to see it part by part:
   [live map](live-map.md), and **Citymapper** in Citymapper's app or website. A walk to or from a
   station says [which exit](#the-nearest-exit).
 - **Trains**, with the line, the direction to take, how many stops, and where to get off, with
-  [which door to stand at](#which-door-to-stand-at).
+  [which door to stand at](#which-door-to-stand-at). Setting off now, it says how crowded the station
+  you board at is. A way round the Circle Line to Dhoby Ghaut, Bras Basah or Esplanade changes to the
+  Dhoby Ghaut shuttle at the least crowded of Stadium, Nicoll Highway and Promenade, as on
+  [the web app](../web/nav.md#the-circle-lines-dhoby-ghaut-shuttle). Offline, it uses the last crowd
+  levels if they're from the last 20 minutes. Where a lift is out of service at the station you board or get
+  off at, it says which.
 - **Buses**, with how many stops and where to get off, and the **live timings** of that bus at
   the stop you board it. A button opens that stop's timings for the bus and every other bus that
   goes straight to where you get off, with **Back to Navigate** on them to come back. **Route on the map** shows just the part you ride: its stops and

@@ -200,5 +200,11 @@
   "liveUpdates.on": "On: your trip stays at the top of your notifications and on the lock screen.",
   "liveUpdates.off": "Off: turn it on in App info, then Notifications, then Live Updates.",
   "trip.stripSays": "{stats} to {to}",
-  "alerts.releasesPlay": "Once Google Play has it for your phone. It checks once a day."
+  "alerts.releasesPlay": "Once Google Play has it for your phone. It checks once a day.",
+  "alerts.liftOut": "Lift out of service at {stn}: {lift}.",
+  "alerts.liftBack": "Lift working again at {stn}: {lift}.",
+  "alerts.moreLiftChanges": "And {n} more lift changes.",
+  "alerts.liftOutTitle": "Lift out of service",
+  "alerts.liftBackTitle": "Lift working again",
+  "alerts.liftsBackTitle": "{n} lifts working again"
 }

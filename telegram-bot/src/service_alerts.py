@@ -20,7 +20,16 @@ from .db import db
 # The newsfeed (notices.py) is a third kind: 'all' every new notice and piece of news,
 # 'disruptions' only those that change a service. Off unless chosen.
 MODES = ("all", "disruptions", "off")
-KINDS = ("train", "traffic", "newsfeed")
+KINDS = ("train", "traffic", "newsfeed", "lifts")
+# Station lifts (lifts.py) are a fourth: 'all' every lift going out of service or back, 'mine' only
+# those at the stations of the chat's favourite navs (navs.lift_stations), 'off'. Off unless
+# chosen. As the site's LIFT_MODES (main-site/api/_push/alerts.js); keep in step.
+LIFT_MODES = ("all", "mine", "off")
+
+
+def modes_for(kind: str) -> tuple:
+    """The choices a kind has."""
+    return LIFT_MODES if kind == "lifts" else MODES
 
 # LTA incident types, lowercased, that can stop or reroute a bus. The rest (heavy
 # traffic, roadworks, weather, unattended vehicles and so on) are "All updates" only.
@@ -99,11 +108,11 @@ def update_for(modes: dict, train_update: "dict | None", new_incidents: list) ->
 
 
 def get_modes(chat_id: int) -> "dict | None":
-    """The chat's {"train", "traffic", "newsfeed"} modes, or None if it isn't subscribed."""
+    """The chat's {"train", "traffic", "newsfeed", "lifts"} modes, or None if it isn't subscribed."""
     row = db.execute(
-        "SELECT train_mode, traffic_mode, newsfeed_mode FROM service_alert_subs WHERE chat_id = ?", (chat_id,)
+        "SELECT train_mode, traffic_mode, newsfeed_mode, lifts_mode FROM service_alert_subs WHERE chat_id = ?", (chat_id,)
     ).fetchone()
-    return {"train": row["train_mode"], "traffic": row["traffic_mode"], "newsfeed": row["newsfeed_mode"]} if row else None
+    return {"train": row["train_mode"], "traffic": row["traffic_mode"], "newsfeed": row["newsfeed_mode"], "lifts": row["lifts_mode"]} if row else None
 
 
 def subscribe(chat_id: int) -> None:
@@ -118,7 +127,7 @@ def subscribe(chat_id: int) -> None:
 def set_mode(chat_id: int, kind: str, mode: str) -> "dict | None":
     """Subscribes if needed and sets one kind's mode. Turning the last kind off
     unsubscribes. Returns the modes now in force, or None once unsubscribed."""
-    if kind not in KINDS or mode not in MODES:
+    if kind not in KINDS or mode not in modes_for(kind):
         raise ValueError(f"unknown Service Alerts choice: {kind} {mode}")
     subscribe(chat_id)
     with db:
@@ -136,7 +145,7 @@ def unsubscribe(chat_id: int) -> None:
 
 
 def list_subscribers() -> list:
-    return db.execute("SELECT chat_id, train_mode, traffic_mode, newsfeed_mode FROM service_alert_subs").fetchall()
+    return db.execute("SELECT chat_id, train_mode, traffic_mode, newsfeed_mode, lifts_mode FROM service_alert_subs").fetchall()
 
 
 # ---------- what changed since the last poll ----------
@@ -156,6 +165,34 @@ def _set_state(feed: str, state: dict) -> None:
             """,
             (feed, json.dumps(state), _now_ms()),
         )
+
+
+def _lift_key(lift: dict) -> str:
+    return f"{'/'.join(lift.get('codes') or [])}|{lift.get('id') or ''}|{lift.get('desc') or ''}"
+
+
+def diff_lifts(lifts: list) -> dict:
+    """Records the lifts out and returns {"out", "back"}: those gone out of service and those back
+    since the last poll. Nothing on the first poll, which only records. As the site's diffLifts."""
+    prev = _get_state("lifts")
+    keys = sorted(_lift_key(l) for l in lifts)
+    if not prev or prev.get("keys") != keys:
+        _set_state("lifts", {"keys": keys, "lifts": lifts})
+    if not prev:
+        return {"out": [], "back": []}
+    was = set(prev.get("keys") or [])
+    now = set(keys)
+    return {
+        "out": [l for l in lifts if _lift_key(l) not in was],
+        "back": [l for l in prev.get("lifts") or [] if _lift_key(l) not in now],
+    }
+
+
+def lifts_for(mode: str, change: dict, stations: list) -> dict:
+    """What one chat hears of the lifts' change, by its lifts mode and, for 'mine', its stations."""
+    mine = set(stations)
+    keep = lambda l: mode == "all" or (mode == "mine" and any(c in mine for c in l.get("codes") or []))  # noqa: E731
+    return {"out": [l for l in change.get("out") or [] if keep(l)], "back": [l for l in change.get("back") or [] if keep(l)]}
 
 
 def diff_newsfeed(items: list) -> list:

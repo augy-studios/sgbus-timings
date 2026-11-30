@@ -570,6 +570,29 @@
   // A stop with campus shuttles by its key (an LTA stop's code, or a campus stop's id), or null.
   const at = (key) => model?.stops.get(String(key)) || null;
 
+  // The stops next to a stop on each shuttle route through it, for Explorer's arrows
+  // (js/map-hop.js): [{ key, lta, name, lat, lng, route: { key, code, colour, uni }, way: 'next' |
+  // 'prev' }]. A loop runs on round from its last stop to its first. With `only`, one route's.
+  function neighbours(key, only = null) {
+    const out = [];
+    const here = at(key);
+    if (!here) return out;
+    for (const { route } of here.routes) {
+      if (only && route.key !== only) continue;
+      const keys = route.keys;
+      keys.forEach((k, i) => {
+        if (k !== here.key) return;
+        const prev = i > 0 ? keys[i - 1] : route.loop ? keys[keys.length - 2] : null;
+        const next = i < keys.length - 1 ? keys[i + 1] : route.loop ? keys[1] : null;
+        for (const [nk, way] of [[prev, 'prev'], [next, 'next']]) {
+          const s = nk && nk !== here.key ? model.stops.get(nk) : null;
+          if (s) out.push({ key: s.key, lta: s.lta, name: s.name, lat: s.lat, lng: s.lng, route: { key: route.key, code: route.code, colour: route.colour, uni: route.uni }, way });
+        }
+      });
+    }
+    return out;
+  }
+
   function nameIn(route) {
     return (id) => {
       const k = route.keys[route.ids.indexOf(id)];
@@ -737,7 +760,7 @@
   const api = {
     MERGE_M, hhmm, clock, parseLoc, readTimings, build, season, status, describe, inkOn, sgDay, creditsIn,
     ended, dateText, endingOn, endsNotice, anyEnded,
-    load, at, listHtml, live, lines, roadKey, loadRoads, road, uniName: (uni) => model?.config?.[uni]?.name || String(uni || '').toUpperCase(), dots, credits, search, route, isReady: () => !!model,
+    load, at, neighbours, listHtml, live, lines, roadKey, loadRoads, road, uniName: (uni) => model?.config?.[uni]?.name || String(uni || '').toUpperCase(), dots, credits, search, route, isReady: () => !!model,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.Campus = api;

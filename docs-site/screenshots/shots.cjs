@@ -2272,5 +2272,136 @@ async function drawConsole(browser, shots) {
     await el(fourth.page, '#trainsModal .modal', 'trains-last.png');
     await fourth.ctx.close();
   }
+  // 2.9.0's crowd levels, lifts out of service and Explorer's arrows (js/crowd.js, js/lifts.js,
+  // js/map-hop.js), always still: the crowds, forecast and lifts are made up, and the trains are
+  // the live site's usual weekday (/api/trains-all) from STILL_AT. Explorer is at Outram Park.
+  if (want('crowd-lifts')) {
+    const fs = require('fs');
+    const { pathToFileURL } = require('url');
+    const site = path.resolve(__dirname, '../../main-site');
+    const all = await liveJson('trains-all');
+    const sgt = new Date(STILL_AT.getTime() + 8 * 3600000);
+    const day = sgt.toISOString().slice(0, 10);
+    const start = Date.parse(`${day}T00:00:00+08:00`);
+    const now = Math.round((STILL_AT.getTime() - start) / 1000);
+    const trainsFor = (codes) => ({
+      day, start, now, live: false, feedAt: null,
+      platforms: all.platforms.filter((p) => codes.includes(p.code)).map((p) => {
+        const wd = p.trains.wd || [];
+        const trains = [];
+        for (let i = 0; i < wd.length; i += 3) if (wd[i] >= now - 30) trains.push([wd[i], wd[i + 1], wd[i + 2], 0]);
+        return { id: p.id, code: p.code, name: p.name, line: p.line, colour: p.colour, platform: p.platform, heads: p.heads, ways: p.ways, trains, first: wd.length ? [wd[0], wd[1]] : null };
+      }).filter((p) => p.trains.length || p.first),
+    });
+    // Outram Park moderate on all three lines (LTA has them the same), its neighbours mixed; for
+    // Navigate, Stadium busy and Nicoll Highway low, so the change moves on to Nicoll Highway.
+    const CROWD = {
+      at: STILL_AT.getTime() - 4 * 60000,
+      stations: {
+        EW16: 'm', NE3: 'm', TE17: 'm', EW15: 'h', NE4: 'm', DT19: 'm', EW17: 'l', TE16: 'l', TE18: 'l', NE1: 'l', CC29: 'l', EW14: 'h', NS26: 'h', DT18: 'l', TE19: 'l', TE20: 'm',
+        CC10: 'l', DT26: 'm', CC6: 'h', CC5: 'l', CC4: 'm', DT30: 'l', CC3: 'l', CC1: 'm', NS24: 'm', NE6: 'm',
+      },
+    };
+    // A day's 48 half hours from midnight, low but for a morning peak from 07:00 and an evening
+    // one from 17:30.
+    const peaks = (am, pm) => { const d = Array(48).fill('l'); d.splice(14, am.length, ...am); d.splice(35, pm.length, ...pm); return d.join(''); };
+    const OUTRAM = peaks('mmmmmm', 'mmhm');
+    const FORECAST = { EW16: OUTRAM, NE3: OUTRAM, TE17: OUTRAM, CC10: peaks('mmhhhm', 'mmhm'), DT26: peaks('mm', 'm') };
+    const LIFTS = [
+      { codes: ['EW16', 'NE3', 'TE17'], station: 'Outram Park', id: 'H1L02', desc: 'Exit H street level – concourse' },
+      { codes: ['DT26'], station: 'MacPherson', id: 'B2L01', desc: 'Exit A street level – concourse' },
+      { codes: ['CC5'], station: 'Nicoll Highway', id: '', desc: 'Platform – concourse' },
+      { codes: ['NE9'], station: 'Boon Keng', id: '', desc: 'Platform – concourse' },
+      { codes: ['NE14'], station: 'Hougang', id: 'B1L01', desc: 'Exit B street level – concourse' },
+      { codes: ['DT28'], station: 'Kaki Bukit', id: '', desc: 'Platform – concourse' },
+      { codes: ['NS8'], station: 'Marsiling', id: '', desc: 'Exit C street level – concourse' },
+    ];
+    const answerAll = async (ctx) => {
+      const json = (r, body) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+      await ctx.route(/\/api\/trains\?/, (r) => json(r, trainsFor((new URL(r.request().url()).searchParams.get('codes') || '').split(','))));
+      await ctx.route(/\/api\/crowd(\?|$)/, (r) => json(r, CROWD));
+      await ctx.route(/\/api\/crowd-forecast\?/, (r) => json(r, { day, stations: Object.fromEntries((new URL(r.request().url()).searchParams.get('codes') || '').split(',').filter((c) => FORECAST[c]).map((c) => [c, FORECAST[c]])) }));
+      await ctx.route(/\/api\/lifts(\?|$)/, (r) => json(r, { at: STILL_AT.getTime() - 6 * 60000, lifts: LIFTS }));
+      await ctx.route(/\/api\/service-alerts(\?|$)/, (r) => json(r, { train: { Status: 1, AffectedSegments: [], Message: [] }, traffic: [], lifts: LIFTS, fetchedAt: STILL_AT.getTime() - 60000 }));
+    };
+    const quiet = { sgbus_gta6_offer: '1', sgbus_ikea_offer: '1' };
+    const OUTRAM_AT = { latitude: 1.280685, longitude: 103.840241 };
+
+    // Explorer, "you" at Outram Park: its card, the arrows round it to the stations next door on
+    // each line, and the rings of how crowded the stations round it are.
+    {
+      const { ctx, page } = await open(browser, { width: 390, height: 844, touch: true, still: true, geo: OUTRAM_AT, extra: quiet });
+      await answerAll(ctx);
+      await page.click('#explorerBtn');
+      await page.waitForTimeout(8000);
+      const box = await page.locator('#liveMap').boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForSelector('.mcHops .mcHop', { timeout: 30000 }).catch(() => console.log('no arrows'));
+      await page.waitForSelector('.mcBubble .crowdBox', { timeout: 30000 }).catch(() => console.log('no crowd on the card'));
+      await page.waitForTimeout(2500);
+      await page.screenshot({ path: OUT + 'explorer-hop.png' });
+      console.log('wrote explorer-hop.png 390 844');
+      await ctx.close();
+    }
+    // The card on its own, taller, so How crowded and the lift out show whole.
+    {
+      const { ctx, page } = await open(browser, { width: 390, height: 1400, touch: true, still: true, geo: OUTRAM_AT, extra: quiet });
+      await answerAll(ctx);
+      await page.click('#explorerBtn');
+      await page.waitForTimeout(8000);
+      const box = await page.locator('#liveMap').boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForSelector('.mcBubble .liftsBox', { timeout: 30000 }).catch(() => console.log('no lifts on the card'));
+      await page.waitForTimeout(2000);
+      const c = await page.locator('.mcBubble').boundingBox();
+      const l = await page.locator('.mcBubble .liftsBox').boundingBox();
+      await page.screenshot({ path: OUT + 'explorer-crowd.png', clip: { x: c.x, y: c.y, width: c.width, height: l.y + l.height + 12 - c.y } });
+      console.log('wrote explorer-crowd.png', Math.round(c.width), Math.round(l.y + l.height + 12 - c.y));
+      await ctx.close();
+    }
+    // Navigate, MacPherson to Esplanade setting off now, by train: the crowd where each ride's
+    // boarded, the change to the Dhoby Ghaut shuttle at Nicoll Highway, and the lifts out.
+    {
+      const imp = (f) => import(pathToFileURL(path.join(site, 'js/nav-core', f)).href);
+      const [{ buildGraph }, { plan }, { shuttleChange }] = await Promise.all([imp('network.js'), imp('router.js'), imp('crowd.js')]);
+      const graph = buildGraph(JSON.parse(fs.readFileSync(path.join(site, 'data/rail.json'), 'utf8')), [], { runs: {}, services: {} });
+      const MAC = { label: 'MacPherson station', lat: 1.32667, lng: 103.89 };
+      const ESP = { label: 'Esplanade station', lat: 1.29345, lng: 103.85546 };
+      const options = plan(graph, MAC, ESP, { change: shuttleChange(graph, CROWD.stations) });
+      const { ctx, page } = await open(browser, { width: 420, height: 2400, still: true, extra: quiet });
+      await answerAll(ctx);
+      await ctx.route(/\/api\/nav\?/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ options, onemap: false, alerts: { lines: [] }, when: { mode: 'now', ms: STILL_AT.getTime() }, traffic: null, others: {} }) }));
+      await page.evaluate((h) => { location.hash = h; }, `#nav/${enc(MAC)}/${enc(ESP)}`);
+      await idle(page, '#navBody');
+      const idx = await page.evaluate(() => [...document.querySelectorAll('#navBody [data-nav-option]')].findIndex((b) => /shuttle|Nicoll/i.test(b.textContent)));
+      await page.click(`#navBody [data-nav-option="${Math.max(0, idx)}"]`);
+      await page.waitForFunction(() => document.querySelectorAll('#navBody .crowdNote').length >= 2, null, { timeout: 15000 }).catch(() => console.log('no crowd notes'));
+      await page.waitForSelector('#navBody .legTrains', { timeout: 30000 }).catch(() => console.log('no trains on the ride'));
+      await page.waitForTimeout(1200);
+      await blur(page);
+      await el(page, '#navBody .stepLeg:has(.crowdNote) >> nth=0', 'nav-crowd.png');
+      await el(page, '#navBody .stepLeg:has-text("Dhoby Ghaut shuttle") >> nth=0', 'nav-shuttle-change.png');
+      await ctx.close();
+    }
+    // Service Alerts: Station lifts, and its choice under Notify me.
+    {
+      const { ctx, page } = await open(browser, { width: 420, height: 2400, still: true, extra: quiet });
+      await answerAll(ctx);
+      await ctx.route(/\/api\/notices/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ notices: [], news: [] }) }));
+      await page.click('#alertsBtn');
+      await page.waitForSelector('#alertsBody .liftsAll', { timeout: 30000 }).catch(() => console.log('no lifts in Service Alerts'));
+      await page.waitForTimeout(1200);
+      const m = await page.locator('#alertsSection .card').boundingBox();
+      const a = await page.locator('#alertsBody .alertsHead', { hasText: 'Station lifts' }).boundingBox();
+      const b = await page.locator('#alertsBody .liftsAll').boundingBox();
+      await page.screenshot({ path: OUT + 'alerts-lifts.png', clip: { x: m.x, y: a.y - 12, width: m.width, height: b.y + b.height + 12 - (a.y - 12) } });
+      console.log('wrote alerts-lifts.png', Math.round(m.width), Math.round(b.y + b.height + 24 - a.y));
+      const l = await page.locator('#alertLiftsLabel').boundingBox();
+      const t = await page.locator('[data-alert-kind="lifts"]').boundingBox();
+      await page.screenshot({ path: OUT + 'alerts-lifts-modes.png', clip: { x: m.x, y: l.y - 10, width: m.width, height: t.y + t.height + 4 - (l.y - 10) } });
+      console.log('wrote alerts-lifts-modes.png', Math.round(m.width), Math.round(t.y + t.height + 14 - l.y));
+      await ctx.close();
+    }
+  }
   await browser.close();
 })();

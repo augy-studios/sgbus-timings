@@ -2,7 +2,7 @@
 // ValidationError, which the server turns into a 400. The subscription checks
 // are alarm-clock's push-server/validate.js.
 
-import { MODES } from './alerts.js';
+import { LIFT_MODES, MAX_LIFT_STATIONS, MODES, STATION_CODE_RE } from './alerts.js';
 
 // The server POSTs to whatever endpoint a subscription names, so only the
 // browsers' own push services are accepted. Otherwise anyone could point it at
@@ -33,8 +33,9 @@ export function isId(value) {
   return typeof value === 'string' && ID_RE.test(value);
 }
 
-// { subscription, train, traffic, newsfeed }: each mode one of MODES, and at least one on, or the
-// device should have been deleted rather than stored.
+// { subscription, train, traffic, newsfeed, lifts, liftStations }: each mode one of MODES (lifts one
+// of LIFT_MODES), and at least one on, or the device should have been deleted rather than stored.
+// `liftStations`, for lifts 'mine': station codes only, the stations of the device's favourite navs.
 export function parseDevice(body) {
   if (!body || typeof body !== 'object') fail('body must be an object');
   for (const kind of ['train', 'traffic']) {
@@ -43,8 +44,18 @@ export function parseDevice(body) {
   // The newsfeed came later: a page from before it sends none.
   const newsfeed = body.newsfeed ?? 'off';
   if (!MODES.includes(newsfeed)) fail(`newsfeed must be one of ${MODES.join(', ')}`);
-  if (body.train === 'off' && body.traffic === 'off' && newsfeed === 'off') fail('turn at least one kind of alert on, or delete the device');
-  return { subscription: parseSubscription(body.subscription), train: body.train, traffic: body.traffic, newsfeed };
+  // Station lifts came later still: none from a page from before them.
+  const lifts = body.lifts ?? 'off';
+  if (!LIFT_MODES.includes(lifts)) fail(`lifts must be one of ${LIFT_MODES.join(', ')}`);
+  const stations = body.liftStations ?? [];
+  if (!Array.isArray(stations) || stations.length > MAX_LIFT_STATIONS) fail(`liftStations must be a list of at most ${MAX_LIFT_STATIONS} station codes`);
+  for (const c of stations) if (typeof c !== 'string' || !STATION_CODE_RE.test(c)) fail('liftStations must be station codes, such as CC6');
+  if (body.train === 'off' && body.traffic === 'off' && newsfeed === 'off' && lifts === 'off') fail('turn at least one kind of alert on, or delete the device');
+  return {
+    subscription: parseSubscription(body.subscription), train: body.train, traffic: body.traffic, newsfeed, lifts,
+    // Kept only while they're of use.
+    ...(lifts === 'mine' && { liftStations: [...new Set(stations)] }),
+  };
 }
 
 // A trip for the Get Off Alert (js/trip.js): the subscription to push to, the legs, and how

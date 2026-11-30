@@ -11,11 +11,19 @@
 //                last three of the day red and its last train today (data/trains.dart), then
 //                the doors nearest the escalators, lifts and stairs, and where each leads
 //                (data/doors.dart). Platforms the doors don't know are listed under the pages.
+//                Above them, how crowded each line is now and today's forecast (widgets/crowd.dart).
+//
+// Round each card, an arrow for each stop or station next to it, at the way it lies on the map
+// (map_hop.dart): a tap, or the arrow key nearest its way, hops the card there. A stop's card can have
+// them follow one bus (Arrows follow), kept as it hops along it. The site's js/map-card.js.
 //
 // Both end with Directions: Navigate's Bus and train, from where you are. A stop's has Show bus
 // timings above it.
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/net.dart';
@@ -28,10 +36,12 @@ import '../../data/stops.dart';
 import '../../data/trains.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
+import '../../widgets/crowd.dart';
 import '../nav/doors.dart';
 import '../timings/campus_ui.dart';
 import '../timings/trains_screen.dart';
 import 'live_map.dart';
+import 'map_hop.dart';
 
 class MapCardBubble extends StatefulWidget {
   const MapCardBubble({
@@ -43,8 +53,18 @@ class MapCardBubble extends StatefulWidget {
     required this.onClose,
     required this.onTimings,
     required this.onDirections,
+    this.bearing = 0,
+    this.follow,
+    this.onFollow,
+    this.onHop,
   });
   final MapPick pick;
+  /// The map's turn, degrees: the arrows point the way each neighbour lies on the screen.
+  final double bearing;
+  /// A bus ("12") or shuttle route ("campus:nus:A1") the arrows follow, or null for every one.
+  final String? follow;
+  final ValueChanged<String?>? onFollow;
+  final ValueChanged<MapPick>? onHop;
   final Offset at; // the dot, on the screen
   final Size area;
   final double topLimit;
@@ -71,8 +91,147 @@ class _MapCardBubbleState extends State<MapCardBubble> {
     if (mounted && got != null) setState(() => _trains = got);
   }
 
+// ---------- the arrows to the stops and stations next door (map_hop.dart) ----------
+  List<HopTarget> _hops = const [];
+  List<double> _hopDegs = const [];
+
+  Future<void> _loadHops() async {
+    final got = await MapHop.neighbours(widget.pick, follow: widget.follow).catchError((_) => <HopTarget>[]);
+    if (mounted) setState(() => _hops = got);
+  }
+
+  @override
+  void didUpdateWidget(MapCardBubble old) {
+    super.didUpdateWidget(old);
+    if (old.follow != widget.follow) _loadHops();
+  }
+
+  // The arrow keys hop too, to the arrow nearest the key's way, while nothing's being typed.
+  bool _onKey(KeyEvent e) {
+    if (e is! KeyDownEvent || _hops.isEmpty || widget.onHop == null) return false;
+    if (FocusManager.instance.primaryFocus?.context?.widget is EditableText) return false;
+    final keyDeg = switch (e.logicalKey) {
+      LogicalKeyboardKey.arrowRight => 0.0,
+      LogicalKeyboardKey.arrowDown => 90.0,
+      LogicalKeyboardKey.arrowLeft => 180.0,
+      LogicalKeyboardKey.arrowUp => -90.0,
+      _ => null,
+    };
+    if (keyDeg == null) return false;
+    final i = MapHop.nearestTo(_hopDegs, keyDeg);
+    if (i == null) return false;
+    widget.onHop!(_hops[i].pick);
+    return true;
+  }
+
+  (double, double)? _hereLatLng() {
+    final p = widget.pick;
+    if (p.kind == 'station') return (p.lat!, p.lng!);
+    if (p.kind == 'campus') {
+      final c = Campus.at(p.code!);
+      return c == null ? null : (c.lat, c.lng);
+    }
+    final s = Stops.of(p.code ?? '');
+    return s?.lat == null ? null : (s!.lat!, s.lng!);
+  }
+
+  /// The arrows, each round the card at its way from the dot, spread so none sits on another.
+  List<Widget> _arrows(double x, double y, double w, double h) {
+    final here = _hereLatLng();
+    if (here == null || _hops.isEmpty) return const [];
+    _hopDegs = MapHop.spread([for (final n in _hops) MapHop.angle(here.$1, here.$2, n.lat, n.lng, widget.bearing)]);
+    const out = 26.0, half = 18.0;
+    final cx = x + w / 2, cy = y + h / 2;
+    final arrows = <Widget>[];
+    for (var i = 0; i < _hops.length; i++) {
+      final n = _hops[i];
+      final r = _hopDegs[i] * math.pi / 180;
+      final c = math.cos(r), s = math.sin(r);
+      final t = math.min(c.abs() > 1e-6 ? (w / 2 + out) / c.abs() : double.infinity, s.abs() > 1e-6 ? (h / 2 + out) / s.abs() : double.infinity);
+      final ax = (cx + t * c).clamp(half + 4, widget.area.width - half - 4);
+      final ay = (cy + t * s).clamp(half + 4, widget.area.height - half - 4);
+      final name = switch (n.way) {
+        'next' => tr('mapCard.hopNext', 'Next: {stop}', {'stop': n.name}),
+        'prev' => tr('mapCard.hopPrev', 'Before: {stop}', {'stop': n.name}),
+        _ => n.name,
+      };
+      final what = n.label.isNotEmpty ? '$name · ${n.label}' : name;
+      arrows.add(Positioned(
+        left: ax - half,
+        top: ay - half,
+        child: Tooltip(
+          message: what,
+          child: Semantics(
+            button: true,
+            label: tr('mapCard.hopTo', 'Go to {what}', {'what': what}),
+            excludeSemantics: true,
+            // One colour, or split on the interchange pills' slant where it leads on more than one
+            // line, its arrow then white with a dark outline.
+            child: Material(
+              color: n.colour,
+              shape: const CircleBorder(side: BorderSide(color: Colors.white, width: 2)),
+              clipBehavior: Clip.antiAlias,
+              elevation: LiveMap.preview ? 0 : 4,
+              child: CustomPaint(
+                key: ValueKey('hopFill:${n.pick.key}'),
+                painter: n.colours.length > 1 ? HopSplit(n.colours) : null,
+                child: InkWell(
+                  key: ValueKey('hop:${n.pick.key}'),
+                  customBorder: const CircleBorder(),
+                  onTap: widget.onHop == null ? null : () => widget.onHop!(n.pick),
+                  child: SizedBox(
+                    width: half * 2,
+                    height: half * 2,
+                    child: Transform.rotate(
+                      angle: r,
+                      child: n.colours.length > 1
+                          ? const Icon(Icons.arrow_forward, size: 18, color: Colors.white, shadows: [Shadow(blurRadius: 1.5), Shadow(blurRadius: 1.5)])
+                          : Icon(Icons.arrow_forward, size: 18, color: inkOn(n.colour)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+    }
+    return arrows;
+  }
+
+  /// A stop card's Arrows follow: every bus, or one bus or shuttle route through it.
+  Widget _followRow(String code, List<String> buses) {
+    final routes = [for (final r in Campus.at(code)?.routes ?? const <({CampusRoute route, int i})>[]) r.route];
+    if (buses.length + routes.length < 2 || widget.onFollow == null) return const SizedBox.shrink();
+    final sg = context.sg;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(children: [
+        Icon(Icons.route_outlined, size: 18, color: sg.muted),
+        const SizedBox(width: 6),
+        Text(tr('mapCard.followLabel', 'Arrows follow'), style: TextStyle(color: sg.muted, fontSize: 13)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: DropdownButton<String>(
+            key: const ValueKey('mapCard.follow'),
+            isExpanded: true,
+            isDense: true,
+            value: widget.follow ?? '',
+            items: [
+              DropdownMenuItem(value: '', child: Text(tr('mapCard.followAll', 'Every bus'))),
+              for (final no in buses) DropdownMenuItem(value: no, child: Text(tr('mapCard.followBus', 'Bus {no}', {'no': no}))),
+              for (final r in routes) DropdownMenuItem(value: 'campus:${r.key}', child: Text('${Campus.uniName(r.uni)} ${r.code}')),
+            ],
+            onChanged: (v) => widget.onFollow!(v == null || v.isEmpty ? null : v),
+          ),
+        ),
+      ]),
+    );
+  }
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _trainsTick?.cancel();
     super.dispose();
   }
@@ -142,6 +301,8 @@ class _MapCardBubbleState extends State<MapCardBubble> {
       _trainsTick = Timer.periodic(const Duration(seconds: 15), (_) => _loadTrains());
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    _loadHops();
+    HardwareKeyboard.instance.addHandler(_onKey);
   }
 
   void _measure() {
@@ -186,11 +347,18 @@ class _MapCardBubbleState extends State<MapCardBubble> {
     final y = below ? (widget.at.dy + gap).clamp(0.0, widget.area.height - _size.height - 8) : widget.at.dy - gap - _size.height;
     final tail = (widget.at.dx - x).clamp(20.0, w - 20);
     final off = widget.at.dx < -20 || widget.at.dy < -20 || widget.at.dx > widget.area.width + 20 || widget.at.dy > widget.area.height + 20;
-    return Positioned(
-      left: x,
-      top: y,
-      width: w,
-      child: Visibility(
+    // The card, and round it its arrows (none while it's off the screen). Empty space lets taps
+    // through to the map.
+    return Positioned.fill(
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned(left: x, top: y, width: w, child: _card(off, below, tail, sg)),
+        if (!off) ..._arrows(x, y, w, _size.height),
+      ]),
+    );
+  }
+
+  Widget _card(bool off, bool below, double tail, SgColors sg) {
+    return Visibility(
         visible: !off,
         maintainState: true,
         maintainSize: true,
@@ -215,8 +383,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _head(List<Widget> children) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -290,6 +457,8 @@ class _MapCardBubbleState extends State<MapCardBubble> {
               );
             }(),
         ]),
+      // Arrows follow: every bus, or one (map_hop.dart).
+      _followRow(code, buses),
       if (buses.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -319,17 +488,21 @@ class _MapCardBubbleState extends State<MapCardBubble> {
     return Semantics(
       label: tr('campus.card', '{uni} shuttle stop {name}', {'uni': uni, 'name': s.name}),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // Whose shuttle on a line of its own over the stop's name, wrapping as it must: a hotel's or a
+        // mall's name can be long ("Novotel and Mercure on Stevens"), and beside the stop's it left the
+        // stop's no room (the site's .mcUni).
         _head([
-          Container(
-            margin: const EdgeInsets.only(top: 8, right: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(8)),
-            child: Text(uni, style: TextStyle(color: colour.computeLuminance() > 0.45 ? Colors.black : Colors.white, fontWeight: FontWeight.w700)),
-          ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.only(top: 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  key: const ValueKey('mapCard.uni'),
+                  margin: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(8)),
+                  child: Text(uni, softWrap: true, style: TextStyle(color: colour.computeLuminance() > 0.45 ? Colors.black : Colors.white, fontWeight: FontWeight.w700)),
+                ),
                 Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 if (s.road.isNotEmpty || code.isNotEmpty) Text('${s.road}$code', style: TextStyle(color: sg.muted, fontSize: 13)),
               ]),
@@ -459,6 +632,10 @@ class _MapCardBubbleState extends State<MapCardBubble> {
         ),
       ]),
       const SizedBox(height: 8),
+      // How crowded each line is now, and today's forecast (data/crowd.dart).
+      CrowdBox(codes: p.codes.join('/'), code: _code),
+      // Its lifts out of service (data/lifts.dart).
+      LiftsBox(codes: p.codes.join('/')),
       body,
       _button(Icons.directions, tr('stop.tool.directions', 'Directions'), () => widget.onDirections(name, p.lat!, p.lng!)),
     ]);
@@ -497,4 +674,35 @@ class _Tail extends CustomPainter {
 
   @override
   bool shouldRepaint(_Tail old) => old.x != x || old.below != below || old.colour != colour;
+}
+
+/// An arrow's circle in several colours, split as the map's interchange pills are (the site's
+/// pillCanvas and hopSplit): equal shares, each boundary leaning right by 0.4 of the height over its
+/// height.
+class HopSplit extends CustomPainter {
+  HopSplit(this.colours);
+  final List<Color> colours;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final seg = w / colours.length;
+    final lean = h * 0.2;
+    for (var i = 0; i < colours.length; i++) {
+      final x0 = i == 0 ? -h : i * seg;
+      final x1 = i == colours.length - 1 ? w + h : (i + 1) * seg + 0.5;
+      canvas.drawPath(
+        Path()
+          ..moveTo(x0 + lean, 0)
+          ..lineTo(x1 + lean, 0)
+          ..lineTo(x1 - lean, h)
+          ..lineTo(x0 - lean, h)
+          ..close(),
+        Paint()..color = colours[i],
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(HopSplit old) => !listEquals(old.colours, colours);
 }

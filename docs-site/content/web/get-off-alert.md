@@ -186,8 +186,13 @@ Two stops before you get off, the phone:
 A stop before you get off, the **last call**: the phone buzzes **"NOW" in Morse
 code** (– ·  – – –  · – –), and the notification and the bar say **Ring the bell
 NOW** on a bus, with the stop it's for, or **Get off at the next station** on a
-train. It takes the Get Off Alert's place, so a ride of a stop or two buzzes
-once, not twice. When you arrive at the end of the trip, the phone buzzes **"END"
+train. It comes only once the trip is sure you've left the stop before yours,
+never as you come up to it or wait there. On a bus, that's your location showing
+you well past it, so without location there's no last call. On a train
+underground, it's the timetable, a third of the way on from the station before
+yours. It takes the Get Off Alert's place, so a ride of a stop or two buzzes
+once, not twice. With the site in the background, a bus's last call comes once
+the bus LTA shows you on is past that stop. When you arrive at the end of the trip, the phone buzzes **"END"
 in Morse code** (·  – ·  – · ·) and says **Trip ended**. Under where you arrived,
 it sums the trip up: about what its rides cost by card, as
 [Navigate](nav.md#live-buses-and-the-fare) works out fares, how far you went, and

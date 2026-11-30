@@ -70,6 +70,12 @@ its swatch locked and the wheel to win it after 31 December, and GTA VI's wheel 
 December) and `coins-history` (History under the wheel, from a made-up log) are always still;
 the shots after an event's day move the page's clock on.
 
+1 December 2026's `crowd-lifts` (Explorer at Outram Park with its arrows, how crowded and a lift
+out; a Navigate ride's crowd and lifts and the Dhoby Ghaut shuttle change; Service Alerts' Station
+lifts and its choice) is always still: the crowds, forecast and lifts are made up, and the trains
+are the live site's usual weekday (`/api/trains-all`). The app's `explorer-outram` is the same, from
+`flutter/test/fixtures/` (`crowd`, `crowd-forecast`, `lifts`, `trains-outram`).
+
 `STILL=1` takes any group still instead: the page's clock stopped on a Friday morning
 (`STILL_AT`) and every stop's timings made up from its real routes, so a shot comes out the
 same whenever it's taken. The help desk #13 groups (`near-me`, `bug-report`, `explorer-back`,

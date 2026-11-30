@@ -12,9 +12,13 @@ from telethon.errors import (
 from ..lta import fetch_traffic_incidents, fetch_train_alerts
 from ..notices import changes_service, fetch_notices
 from ..reply import send_rich_message
+from ..lifts import fetch_lifts
+from ..navs import lift_stations
 from ..service_alerts import (
+    diff_lifts,
     diff_newsfeed,
     diff_traffic,
+    lifts_for,
     diff_train,
     get_modes,
     list_subscribers,
@@ -65,15 +69,15 @@ def register_servicealerts(client):
 
     @client.on(events.NewMessage(pattern=r"^/alerts(@\w+)?$"))
     async def alerts(event):
-        train, traffic, notices = await fetch_alerts_now()
-        await send_rich_message(client, event.chat_id, format_alerts_now(train, traffic, notices), alerts_buttons())
+        (train, traffic, notices), lifts = await asyncio.gather(fetch_alerts_now(), fetch_lifts())
+        await send_rich_message(client, event.chat_id, format_alerts_now(train, traffic, notices, lifts), alerts_buttons())
 
 
 # ---------- polling ----------
 
 # The last failure per feed, so an LTA outage is logged once when it starts and once when
 # it clears rather than on every poll.
-_last_error: dict[str, "str | None"] = {"train": None, "traffic": None}
+_last_error: dict[str, "str | None"] = {"train": None, "traffic": None, "lifts": None}
 
 
 def _note_feed(feed: str, result) -> bool:
@@ -90,17 +94,26 @@ def _note_feed(feed: str, result) -> bool:
     return True
 
 
-async def poll_service_alerts(client) -> None:
-    train, traffic = await asyncio.gather(fetch_train_alerts(), fetch_traffic_incidents(), return_exceptions=True)
+async def _lifts_or_fail():
+    """The lifts out now; a failed fetch raises, so it's never taken for every lift working again."""
+    lifts = await fetch_lifts(fresh=True)
+    if lifts is None:
+        raise RuntimeError("lifts unavailable")
+    return lifts
 
-    # Each feed is diffed on its own, so one being down doesn't hold the other back.
+
+async def poll_service_alerts(client) -> None:
+    train, traffic, lifts = await asyncio.gather(fetch_train_alerts(), fetch_traffic_incidents(), _lifts_or_fail(), return_exceptions=True)
+
+    # Each feed is diffed on its own, so one being down doesn't hold the others back.
     train_update = diff_train(train) if _note_feed("train", train) else None
     new_incidents = diff_traffic(traffic) if _note_feed("traffic", traffic) else []
-    if not train_update and not new_incidents:
+    lift_change = diff_lifts(lifts) if _note_feed("lifts", lifts) else {"out": [], "back": []}
+    if not train_update and not new_incidents and not lift_change["out"] and not lift_change["back"]:
         return
 
     # Sent in the background, so a long subscriber list doesn't hold up routines.
-    asyncio.get_event_loop().create_task(_broadcast(client, train_update, new_incidents))
+    asyncio.get_event_loop().create_task(_broadcast(client, train_update, new_incidents, lift_change))
 
 
 async def poll_newsfeed(client) -> None:
@@ -132,17 +145,21 @@ async def _broadcast_newsfeed(client, fresh: list, sources: dict) -> None:
         await asyncio.sleep(_SEND_GAP_SECONDS)
 
 
-async def _broadcast(client, train_update, new_incidents) -> None:
+async def _broadcast(client, train_update, new_incidents, lift_change=None) -> None:
+    lift_change = lift_change or {"out": [], "back": []}
     messages = {}
     for row in list_subscribers():
         chat_id = row["chat_id"]
         modes = {"train": row["train_mode"], "traffic": row["traffic_mode"]}
-        key = (modes["train"], modes["traffic"])
+        lift_mode = row["lifts_mode"] if "lifts_mode" in row.keys() else "off"
+        # 'mine' goes by the chat's own stations, so its message is its own.
+        stations = lift_stations(chat_id) if lift_mode == "mine" and (lift_change["out"] or lift_change["back"]) else []
+        key = (modes["train"], modes["traffic"], lift_mode, tuple(stations))
         if key not in messages:
             train, incidents = update_for(modes, train_update, new_incidents)
-            messages[key] = (
-                format_alert_update(train["value"] if train else None, incidents) if (train or incidents) else None
-            )
+            lifts = lifts_for(lift_mode, lift_change, stations)
+            heard = train or incidents or lifts["out"] or lifts["back"]
+            messages[key] = format_alert_update(train["value"] if train else None, incidents, lifts) if heard else None
         rich = messages[key]
         if not rich:
             continue

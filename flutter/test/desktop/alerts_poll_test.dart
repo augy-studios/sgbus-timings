@@ -33,6 +33,38 @@ void main() {
     Api.fake = null;
   });
 
+  group('station lifts', () {
+    const boon = {'codes': ['NE9'], 'station': 'Boon Keng', 'id': 'B2L01', 'desc': 'Platform – concourse'};
+    const mac = {'codes': ['DT26'], 'station': 'MacPherson', 'id': '', 'desc': 'Exit A street level – concourse'};
+    const liftsAll = {'train': 'off', 'traffic': 'off', 'newsfeed': 'off', 'lifts': 'all'};
+    const liftsMine = {'train': 'off', 'traffic': 'off', 'newsfeed': 'off', 'lifts': 'mine'};
+
+    test('the first look only notes the lifts out', () {
+      expect(AlertsPoll.check({'lifts': [boon]}, liftsAll, 0), isNull);
+      expect(AlertsPoll.check({'lifts': [boon]}, liftsAll, 1), isNull);
+    });
+
+    test('then each lift gone out of service, and each back in it', () {
+      AlertsPoll.check({'lifts': [boon]}, liftsAll, 0);
+      expect(AlertsPoll.check({'lifts': [boon, mac]}, liftsAll, 1), ('Lift out of service', 'Lift out of service at MacPherson: Exit A street level – concourse.'));
+      expect(AlertsPoll.check({'lifts': [mac]}, liftsAll, 2), ('Lift working again', 'Lift working again at Boon Keng: Platform – concourse (lift B2L01).'));
+    });
+
+    test("'My navs' stations' only hears those stations' lifts", () {
+      AlertsPoll.check({'lifts': []}, liftsMine, 0, liftStations: ['DT26']);
+      expect(AlertsPoll.check({'lifts': [boon]}, liftsMine, 1, liftStations: ['DT26']), isNull);
+      expect(AlertsPoll.check({'lifts': [boon, mac]}, liftsMine, 2, liftStations: ['DT26'])?.$1, 'Lift out of service');
+    });
+
+    test('with a train update too, one notification titled Service Alerts', () {
+      final both = {..._all, 'lifts': 'all'};
+      AlertsPoll.check({'train': _normal, 'lifts': []}, both, 0);
+      final told = AlertsPoll.check({'train': _disrupted, 'lifts': [mac]}, both, 1);
+      expect(told?.$1, 'Service Alerts');
+      expect(told?.$2, contains('Lift out of service at MacPherson'));
+    });
+  });
+
   group('trains', () {
     test('the first look only notes how they are, even mid-disruption', () {
       expect(AlertsPoll.check({'train': _disrupted}, _all, 0), isNull);

@@ -200,5 +200,11 @@
   "liveUpdates.on": "已开启：你的行程会一直显示在通知最上方和锁屏上。",
   "liveUpdates.off": "已关闭：到应用信息，然后通知，然后实时动态开启。",
   "trip.stripSays": "{stats}，到 {to}",
-  "alerts.releasesPlay": "当 Google Play 为你的手机提供新版本时通知。每天检查一次。"
+  "alerts.releasesPlay": "当 Google Play 为你的手机提供新版本时通知。每天检查一次。",
+  "alerts.liftOut": "{stn}有电梯暂停服务：{lift}。",
+  "alerts.liftBack": "{stn}的电梯已恢复运作：{lift}。",
+  "alerts.moreLiftChanges": "另有 {n} 项电梯变动。",
+  "alerts.liftOutTitle": "电梯暂停服务",
+  "alerts.liftBackTitle": "电梯恢复运作",
+  "alerts.liftsBackTitle": "{n} 部电梯恢复运作"
 }

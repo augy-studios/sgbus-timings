@@ -366,6 +366,14 @@
                             <button class="mode-btn" type="button" data-alert-mode="all" aria-pressed="false" data-i18n="alerts.all_news">All news</button>
                             <button class="mode-btn" type="button" data-alert-mode="disruptions" aria-pressed="false" data-i18n="alerts.service_changes_only">Service changes only</button>
                         </div>
+                        <!-- Lifts going out of service or back at stations (js/alerts.js, api/_push/alerts.js):
+                             every one, or those at your favourite navs' stations -->
+                        <p class="modal-section-label" id="alertLiftsLabel"><span data-icon="lift"></span> <span data-i18n="alerts.station_lifts">Station lifts</span></p>
+                        <div class="mode-toggle alertModes" data-alert-kind="lifts" role="group" aria-labelledby="alertLiftsLabel">
+                            <button class="mode-btn" type="button" data-alert-mode="off" aria-pressed="false" data-i18n="alerts.off">Off</button>
+                            <button class="mode-btn" type="button" data-alert-mode="all" aria-pressed="false" data-i18n="alerts.every_lift">Every lift</button>
+                            <button class="mode-btn" type="button" data-alert-mode="mine" aria-pressed="false" data-i18n="alerts.my_navs_stations">My navs' stations</button>
+                        </div>
                     </div>
                     <p id="alertsNote" class="mode-note" role="status"></p>
                     <!-- New versions of the app: the Android app (with Firebase) and the desktop
@@ -1730,6 +1738,10 @@
     <script src="/js/contractions.js"></script>
     <script src="/js/station-search.js"></script>
     <script src="/js/trains.js"></script>
+    <!-- How crowded stations are, for Explorer and Navigate: js/crowd.js -->
+    <script src="/js/crowd.js"></script>
+    <!-- Lifts out of service at stations, for Explorer, Navigate and Service Alerts: js/lifts.js -->
+    <script src="/js/lifts.js"></script>
     <script src="/js/journeys.js"></script>
     <script src="/js/planner.js"></script>
     <script src="/js/p2p.js"></script>
@@ -1748,6 +1760,8 @@
     <script src="/js/map-marks.js"></script>
     <script src="/js/map-save.js"></script>
     <script src="/js/map.js"></script>
+    <!-- Explorer's arrows to the stops and stations next door: js/map-hop.js -->
+    <script src="/js/map-hop.js"></script>
     <script src="/js/map-card.js"></script>
     <script src="/js/card.js"></script>
     <script src="/js/offline-share.js"></script>

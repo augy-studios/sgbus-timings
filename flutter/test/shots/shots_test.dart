@@ -5,6 +5,7 @@ import 'package:sgbus_timings/features/favs/favs_page.dart';
 import 'package:sgbus_timings/features/weather/weather.dart';
 import 'package:sgbus_timings/features/glance/glance_page.dart';
 import 'package:sgbus_timings/features/map/live_map.dart';
+import 'package:sgbus_timings/features/map/map_hop.dart';
 import 'package:sgbus_timings/features/misc/misc.dart';
 import 'package:sgbus_timings/data/doors.dart';
 import 'dart:convert';
@@ -219,5 +220,21 @@ void main() {
         }
       },
     );
+    // 2.9.0: Explorer at Outram Park, its card with how crowded it is, a lift out and the arrows
+    // round it to the stations next door (made up in the harness: /crowd, /crowd-forecast, /lifts).
+    Locate.fake = const Fix(1.280685, 103.840241, accuracy: 8);
+    MapHop.rail = jsonDecode(File('../main-site/data/rail.json').readAsStringSync()) as Map;
+    await shot(t, 'explorer-outram', () => const LiveMap(MapMode.explore), then: (t) async {
+      for (var i = 0; i < 6; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      openMapCard(const MapPick.station('Outram Park', ['EW16', 'NE3', 'TE17'], 1.280685, 103.840241));
+      for (var i = 0; i < 8; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    });
+    Locate.fake = const Fix(1.324736, 103.929256, accuracy: 8);
   });
 }

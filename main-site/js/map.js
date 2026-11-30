@@ -971,7 +971,21 @@
   function openCard(pick) {
     if (!pick) return;
     cardPick = pick;
-    MapCard.open(pick, { panel: $('#mapPanel'), ink, onDirections: directionsTo, onTimings: timingsAt });
+    MapCard.open(pick, { panel: $('#mapPanel'), ink, onDirections: directionsTo, onTimings: timingsAt, onHop: hopTo });
+  }
+
+  // A card's arrow (js/map-hop.js): the map glides to the stop or station next door, not
+  // following you any more, and its card opens.
+  async function hopTo(pick) {
+    let at = null;
+    if (pick.kind === 'station') at = [pick.lat, pick.lng];
+    else if (pick.kind === 'stop') { const s = (await ensureStopsIndex().catch(() => null))?.[pick.code]; if (s?.lat != null) at = [s.lat, s.lng]; }
+    else if (pick.kind === 'campus') { const c = window.Campus?.at(pick.key); if (c) at = [c.lat, c.lng]; }
+    if (at) {
+      setFollowing(false);
+      ink.panTo(at, 350);
+    }
+    openCard(pick);
   }
 
   // `then` once the map's gone: its step back in the page's history first, so whatever `then`
@@ -1022,9 +1036,17 @@
     }
     // The shuttles' stops LTA hasn't got; those it has are its stops' dots already.
     dots.push(...shuttleDots());
-    for (const s of stations || []) dots.push({ kind: 'station', lat: s.lat, lng: s.lng, color: lineColour(s.codes[0]), colors: stationColours(s.codes), pick: stationPick(s) });
+    for (const s of stations || []) dots.push({ kind: 'station', lat: s.lat, lng: s.lng, color: lineColour(s.codes[0]), colors: stationColours(s.codes), pick: stationPick(s), codes: s.codes });
     exploreDots = dots;
+    crowdDots();
     drawDots();
+    // How crowded each station is now, rings round the dots (js/crowd.js), and a badge on each
+    // with a lift out of service (js/lifts.js), asked again while Explorer's open; drawn again
+    // whenever new ones come in.
+    const fetchLive = () => { window.Crowd?.load().catch(() => {}); window.Lifts?.load().catch(() => {}); };
+    fetchLive();
+    clearInterval(crowdTimer);
+    crowdTimer = setInterval(() => { if (mode === 'explore') fetchLive(); else clearInterval(crowdTimer); }, CROWD_EVERY_MS);
     drawShuttles();
     // Back from Bus timings or Navigate: on the stop or station it was left from, card open.
     const back = leftFrom;
@@ -1127,6 +1149,23 @@
   }
   function drawRails() {
     if (mode === 'explore') ink.rails(layersOff().has('rails') ? [] : exploreRails);
+  }
+  // Each station dot's ring for its busiest line now (js/crowd.js): none without a reading.
+  const CROWD_EVERY_MS = 3 * 60 * 1000;
+  let crowdTimer = null;
+  function crowdDots() {
+    for (const d of exploreDots) {
+      if (d.kind !== 'station') continue;
+      d.crowd = window.Crowd?.busiest(d.codes) || null;
+      d.liftOff = !!window.Lifts?.at(d.codes).length;
+    }
+  }
+  for (const ev of ['crowdchange', 'liftschange']) {
+    window.addEventListener(ev, () => {
+      if (mode !== 'explore') return;
+      crowdDots();
+      drawDots();
+    });
   }
   function drawDots() {
     if (mode !== 'explore') return;

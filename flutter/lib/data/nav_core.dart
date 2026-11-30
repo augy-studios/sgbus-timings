@@ -72,7 +72,7 @@ class NavNode {
 }
 
 class NavRun {
-  NavRun({required this.mode, required this.key, required this.route, required this.towards, required this.nodes, required this.cum, this.cross = const [], this.times, this.dir, this.name, this.color, this.lrt, this.campus, this.at, this.shuttle});
+  NavRun({required this.mode, required this.key, required this.route, required this.towards, required this.nodes, required this.cum, this.cross = const [], this.times, this.dir, this.name, this.color, this.lrt, this.campus, this.at, this.shuttle, this.loop = false});
   final String mode; // B, T
   final String key;
   final String route;
@@ -88,6 +88,9 @@ class NavRun {
   final Map<String, Object?>? campus;
   final List<int>? at;
   final CampusRoute? shuttle;
+
+  /// The Circle Line's loop, cut only to make a run: a ride on it is towards its next station.
+  final bool loop;
 }
 
 /// A bus service as the graph needs it, whether from /api/bus-routes as it came or BusNet's copy.
@@ -141,7 +144,58 @@ List<String> jsOrder(Iterable<String> keys) {
   return [...nums, ...keys.where((k) => !whole.hasMatch(k))];
 }
 
-List<({String key, String label, List<String> codes})> _railSequences(Map line) {
+// ---------- the Dhoby Ghaut shuttle's change, by crowd ----------
+// Where a Circle Line ride round the loop changes to the Dhoby Ghaut shuttle, for Dhoby Ghaut, Bras
+// Basah and Esplanade: the least crowded of Stadium, Nicoll Highway and Promenade by LTA's crowd
+// levels now. Via Paya Lebar they're tried Stadium first, via Bayfront Promenade first; the first at
+// Low is taken, else the least crowded, the earlier on a tie; with no levels, the first. The site's
+// main-site/js/nav-core/crowd.js; keep in step.
+
+const loopKey = 'T:CC';
+const shuttleKey = 'T:CC1';
+const _viaPayaLebar = ['CC6', 'CC5', 'CC4'];
+const _viaBayfront = ['CC4', 'CC5', 'CC6'];
+const _crowdRank = {'l': 0, 'm': 1, 'h': 2};
+
+/// The change station's code from those in `order`, by `crowd` ({'CC6': 'l', ...}).
+String pickChange(List<String> order, Map<String, String>? crowd) {
+  var best = order.first;
+  var bestRank = 99;
+  for (final code in order) {
+    final rank = _crowdRank[crowd?[code]] ?? 1;
+    if (rank == 0) return code;
+    if (rank < bestRank) {
+      best = code;
+      bestRank = rank;
+    }
+  }
+  return best;
+}
+
+int? _ccNum(NavNode n) {
+  for (final c in n.code.split('/')) {
+    final m = RegExp(r'^CC(\d+)$').firstMatch(c);
+    if (m != null) return int.parse(m.group(1)!);
+  }
+  return null;
+}
+
+/// For [plan]'s `change`: whether a way off the loop run `loop`, ridden to its node `to`, may get on
+/// the shuttle there.
+bool Function(NavRun loop, int to) shuttleChange(NavGraph g, Map<String, String>? crowd) => (loop, to) {
+      if (to < 1) return true;
+      final here = _ccNum(g.nodes[loop.nodes[to]]);
+      final before = _ccNum(g.nodes[loop.nodes[to - 1]]);
+      if (here == null || before == null) return true;
+      final order = before == 34 || before < here ? _viaBayfront : _viaPayaLebar;
+      return 'CC$here' == pickChange(order, crowd);
+    };
+
+/// The order each line's trains really run in, as railSequences in
+/// main-site/js/nav-core/network.js, which says why; keep in step. The Circle Line is a loop
+/// (Promenade, HarbourFront, Bayfront, Promenade), cut twice so any ride is within one cut,
+/// and a shuttle from Dhoby Ghaut to Stadium.
+List<({String key, String label, List<String> codes, bool loop})> _railSequences(Map line) {
   final code = '${line['code']}';
   final codes = [for (final c in line['codes'] as List) '$c'];
   int numOf(String c) => int.parse(c.replaceFirst(RegExp(r'^\D+'), ''));
@@ -156,13 +210,19 @@ List<({String key, String label, List<String> codes})> _railSequences(Map line) 
     return out;
   }
 
-  ({String key, String label, List<String> codes}) one(String key, List<String> c, [String? label]) => (key: key, label: label ?? code, codes: c);
+  ({String key, String label, List<String> codes, bool loop}) one(String key, List<String> c, [String? label, bool loop = false]) => (key: key, label: label ?? code, codes: c, loop: loop);
   switch (code) {
     case 'EW':
       return [one('EW', sorted('EW')), one('CG', [...sorted('CG').reversed, 'EW4'], 'CG')];
     case 'CC':
       final cc = sorted('CC');
-      return [one('CC', cc.where((c) => numOf(c) <= 29).toList()), one('CC6', [...cc.where((c) => numOf(c) >= 29), 'CC4'])];
+      final ring = cc.where((c) => numOf(c) >= 4).toList();
+      final cut = ring.indexOf('CC20');
+      return [
+        one('CC', [...ring, ring.first], code, true),
+        one('CC', [...ring.sublist(cut), ...ring.sublist(0, cut + 1)], code, true),
+        one('CC1', cc.where((c) => numOf(c) <= 6).toList()),
+      ];
     case 'BP':
       return [one('BP', [...sorted('BP'), 'BP6'])];
     case 'SK':
@@ -201,10 +261,11 @@ List<NavRun> _railRuns(Map rail, List<NavNode> nodes, List<int> stationNode) {
           mode: 'T',
           key: 'T:${s.key}',
           route: s.label,
-          name: s.label == 'CG' ? 'East-West Line (Changi Airport branch)' : '${line['name']}',
+          name: s.label == 'CG' ? 'East-West Line (Changi Airport branch)' : s.key == 'CC1' ? 'Circle Line (Dhoby Ghaut shuttle)' : '${line['name']}',
           color: line['color'] as String?,
           lrt: lrt,
           towards: nodes[path.last].name,
+          loop: s.loop,
           nodes: path,
           cum: cum,
         ));
@@ -610,6 +671,7 @@ List<Map<String, dynamic>> plan(
   num Function(String way, double t)? customs,
   double? Function(NavRun run, int i, double t)? wait,
   bool Function(NavRun run)? ride,
+  bool Function(NavRun loop, int to)? change,
 }) {
   List<_Crossed>? held(NavRun run, int fromIndex, int i, double base) {
     if (customs == null || run.cross.isEmpty) return null;
@@ -692,6 +754,9 @@ List<Map<String, dynamic>> plan(
         for (final label in frontier[node] ?? const <_Label>[]) {
           if (ridden(label).contains(run.key)) continue;
           if (ride != null && !ride(run)) continue;
+          // Off the Circle Line's loop onto the Dhoby Ghaut shuttle: only where `change` says, the
+          // least crowded of the stations they share (shuttleChange).
+          if (change != null && run.key == shuttleKey && label.kind == 'ride' && g.runs[label.run].key == loopKey && !change(g.runs[label.run], label.to)) continue;
           final last = lastRide(label);
           final waited = run.campus != null && wait != null ? wait(run, i, label.t) : _waitMin[run.mode];
           if (waited == null) continue;
@@ -776,7 +841,7 @@ Map<String, dynamic> _toOption(NavGraph g, double total, _Label label, (double, 
       final leg = <String, dynamic>{
         'mode': run.mode == 'B' ? 'bus' : 'train',
         'route': run.route,
-        'towards': run.towards,
+        'towards': run.loop ? g.nodes[run.nodes[l.from + 1]].name : run.towards,
         'from': g.nodes[run.nodes[l.from]].ref,
         'to': g.nodes[run.nodes[l.to]].ref,
         'stops': l.to - l.from,
@@ -801,6 +866,8 @@ Map<String, dynamic> _toOption(NavGraph g, double total, _Label label, (double, 
         leg['color'] = run.color;
         leg['lrt'] = run.lrt;
       }
+      // The Circle Line's Dhoby Ghaut shuttle, for saying where to change to it (data/crowd.dart).
+      if (run.key == shuttleKey) leg['dhobyShuttle'] = true;
       legs.add(leg);
       rides.add((run, l.from, (leg['board'] as double)));
     }
@@ -873,17 +940,20 @@ class NavAt {
   final int ms;
 }
 
-({List<Map<String, dynamic>> options, int setOff}) planFor(NavGraph g, NavPoint from, NavPoint to, NavAt when, int? own, {bool paid = false}) {
+/// `crowd`: LTA's crowd levels now ({'CC6': 'l', ...}, data/crowd.dart), for where the Circle Line's
+/// loop changes to the Dhoby Ghaut shuttle (shuttleChange); without them, the first station in order.
+({List<Map<String, dynamic>> options, int setOff}) planFor(NavGraph g, NavPoint from, NavPoint to, NavAt when, int? own, {bool paid = false, Map<String, String>? crowd}) {
   final c = g.campusConfig;
   bool ride(NavRun run) => rideable(run, from, to, paid: paid);
+  final change = shuttleChange(g, crowd);
   if (when.mode != 'arrive') {
-    return (options: plan(g, from, to, open: _openFrom(when.ms, c), customs: _customsFrom(when.ms, own), wait: _waitFrom(when.ms, c), ride: ride), setOff: when.ms);
+    return (options: plan(g, from, to, open: _openFrom(when.ms, c), customs: _customsFrom(when.ms, own), wait: _waitFrom(when.ms, c), ride: ride, change: change), setOff: when.ms);
   }
   final guess = when.ms - _guessMin * 60000;
-  final first = plan(g, from, to, customs: _customsFrom(guess, own), wait: _waitFrom(guess, c), ride: ride);
+  final first = plan(g, from, to, customs: _customsFrom(guess, own), wait: _waitFrom(guess, c), ride: ride, change: change);
   final lead = first.isEmpty ? _guessMin : first.first['minutes'] as int;
   final start = when.ms - lead * 60000;
-  final options = plan(g, from, to, open: _openFrom(start, c), customs: _customsFrom(start, own), wait: _waitFrom(start, c), ride: ride)
+  final options = plan(g, from, to, open: _openFrom(start, c), customs: _customsFrom(start, own), wait: _waitFrom(start, c), ride: ride, change: change)
       .where((o) => runsThroughout(o, _openFrom(when.ms - (o['minutes'] as int) * 60000, c)))
       .toList();
   return (options: options, setOff: when.ms - (options.isEmpty ? lead : options.first['minutes'] as int) * 60000);
@@ -926,19 +996,19 @@ Map<String, dynamic> _join(Map<String, dynamic> a, Map<String, dynamic> b, NavPo
 }
 
 /// The ways in the shape /api/nav answers them, each marked `offline`.
-List<Map<String, dynamic>> planOnPhone(NavGraph g, NavPoint from, NavPoint to, {NavPoint? via, required NavAt when, int? customs, bool paid = false}) {
+List<Map<String, dynamic>> planOnPhone(NavGraph g, NavPoint from, NavPoint to, {NavPoint? via, required NavAt when, int? customs, bool paid = false, Map<String, String>? crowd}) {
   final own = const [15, 30, 45, 60].contains(customs) ? customs : null;
   List<Map<String, dynamic>> options;
   if (via == null) {
-    options = planFor(g, from, to, when, own, paid: paid).options;
+    options = planFor(g, from, to, when, own, paid: paid, crowd: crowd).options;
   } else if (when.mode != 'arrive') {
-    final first = planFor(g, from, via, when, own, paid: paid);
+    final first = planFor(g, from, via, when, own, paid: paid, crowd: crowd);
     final lead = first.options.isEmpty ? 0 : first.options.first['minutes'] as int;
-    final second = planFor(g, via, to, NavAt('leave', when.ms + lead * 60000), own, paid: paid);
+    final second = planFor(g, via, to, NavAt('leave', when.ms + lead * 60000), own, paid: paid, crowd: crowd);
     options = _joinWays(first.options, second.options, via, (a, b) => runsThroughout(b, _openFrom(when.ms + (a['minutes'] as int) * 60000, g.campusConfig)));
   } else {
-    final second = planFor(g, via, to, when, own, paid: paid);
-    final first = planFor(g, from, via, NavAt('arrive', second.setOff), own, paid: paid);
+    final second = planFor(g, via, to, when, own, paid: paid, crowd: crowd);
+    final first = planFor(g, from, via, NavAt('arrive', second.setOff), own, paid: paid, crowd: crowd);
     options = _joinWays(first.options, second.options, via, (a, b) {
       final am = a['minutes'] as int, bm = b['minutes'] as int;
       return runsThroughout(a, _openFrom(when.ms - (am + bm) * 60000, g.campusConfig)) && runsThroughout(b, _openFrom(when.ms - bm * 60000, g.campusConfig));

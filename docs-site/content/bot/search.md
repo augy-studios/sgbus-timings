@@ -31,7 +31,11 @@ question it has just asked, is treated as a search.
   in one piece still come first.
 - **An MRT or LRT station**, such as `bedok mrt`, `senja lrt` or
   `botanic gardens station`, lists the stops within about 250 m of its exits,
-  nearest first, whatever they're named.
+  nearest first, whatever they're named. **🚆 Train times** above them sends its
+  next trains, starting with **How crowded**: each line's crowd now, 🟢 Low,
+  🟡 Moderate or 🔴 High, from LTA's crowd levels, and when today's forecast has
+  it busiest (**CC10 🟢 Low now · busiest today around 08:00 and 18:00**), then
+  any lifts out of service there (**🛗 1 lift out of service**).
 - **A 6-digit postal code**, such as `519599`, lists the stops nearest that
   address. See [Stops near you](nearby.md#stops-near-an-address).
 

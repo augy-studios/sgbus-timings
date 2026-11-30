@@ -78,7 +78,9 @@ export async function warm({ open = false } = {}) {
 // answers them. `open` is Settings' Restricted areas and `customs` its Immigration time in
 // minutes (null for by the time of day), and `now` the page's clock. Throws with a message to
 // show when it can't.
-export async function planOffline({ from, to, via = null, when = null, open = false, customs = null, shuttles = {}, now = Date.now() }) {
+// `crowd`: the page's crowd levels, if it has fresh ones (js/crowd.js), for the Circle Line's
+// change to the Dhoby Ghaut shuttle (crowd.js).
+export async function planOffline({ from, to, via = null, when = null, open = false, customs = null, shuttles = {}, crowd = null, now = Date.now() }) {
   if (!stops?.length) throw new Error("The bus stops aren't saved on this phone yet. Open the app once with a connection.");
   try {
     await load();
@@ -92,10 +94,10 @@ export async function planOffline({ from, to, via = null, when = null, open = fa
   const t0 = performance.now();
   let options;
   if (via) {
-    const { first, second, fits } = planViaFor(graph, from, via, to, at, own, shuttles);
+    const { first, second, fits } = planViaFor(graph, from, via, to, at, own, shuttles, crowd);
     options = joinWays(first.options, second.options, via, { fits });
   } else {
-    options = planFor(graph, from, to, at, own, shuttles).options;
+    options = planFor(graph, from, to, at, own, shuttles, crowd).options;
   }
   for (const o of options) o.offline = true;
   return {

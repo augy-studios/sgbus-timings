@@ -22,6 +22,7 @@ import '../../api/api.dart';
 import '../../app/nav.dart';
 import '../../app/shell.dart';
 import '../../data/favs.dart';
+import '../../data/lifts.dart';
 import '../../data/mrt.dart';
 import '../../data/stops.dart';
 import '../../data/store.dart';
@@ -135,18 +136,78 @@ class Alerts {
 
   // ---------- notifications ----------
 
+  /// Station lifts: every lift going out of service or back, only those at your favourite navs'
+  /// stations ("mine"), or none (the site's LIFT_MODES, api/_push/alerts.js).
+  static const liftModes = ['all', 'mine', 'off'];
+  static const _off = {'train': 'off', 'traffic': 'off', 'newsfeed': 'off', 'lifts': 'off'};
+
   static Map<String, String> modes() {
     final saved = Store.I.map(modesKey);
     const all = ['all', 'disruptions', 'off'];
     if (all.contains(saved['train']) && all.contains(saved['traffic'])) {
-      return {'train': saved['train'] as String, 'traffic': saved['traffic'] as String, 'newsfeed': all.contains(saved['newsfeed']) ? saved['newsfeed'] as String : 'off'};
+      return {
+        'train': saved['train'] as String,
+        'traffic': saved['traffic'] as String,
+        'newsfeed': all.contains(saved['newsfeed']) ? saved['newsfeed'] as String : 'off',
+        'lifts': liftModes.contains(saved['lifts']) ? saved['lifts'] as String : 'off',
+      };
     }
     final old = Store.I.get(modeKey);
-    if (all.contains(old)) return {'train': old!, 'traffic': old, 'newsfeed': 'off'};
-    return {'train': 'off', 'traffic': 'off', 'newsfeed': 'off'};
+    if (all.contains(old)) return {'train': old!, 'traffic': old, 'newsfeed': 'off', 'lifts': 'off'};
+    return Map.of(_off);
   }
 
-  static bool anyOn(Map<String, String> m) => m['train'] != 'off' || m['traffic'] != 'off' || (m['newsfeed'] ?? 'off') != 'off';
+  static bool anyOn(Map<String, String> m) =>
+      m['train'] != 'off' || m['traffic'] != 'off' || (m['newsfeed'] ?? 'off') != 'off' || (m['lifts'] ?? 'off') != 'off';
+
+  // ---------- favourite navs' stations, for Station lifts' "mine" ----------
+  // Each favourite nav's stations by its two ends (and stop): the codes of those its best way boards,
+  // changes at and gets off at, noted whenever its ways come in. Only these codes are sent, and only
+  // for "mine". The site's NAV_STATIONS_KEY, noteNavStations and liftStations (js/alerts.js).
+  static const navStationsKey = 'sgbus.navStations';
+  static const _maxLiftStations = 80;
+  static final _stationCode = RegExp(r'^[A-Z]{1,3}\d{0,2}[A-Z]?$');
+  static String _point(Object? p) => p is Map && p['lat'] is num && p['lng'] is num
+      ? '${(p['lat'] as num).toStringAsFixed(5)},${(p['lng'] as num).toStringAsFixed(5)}'
+      : '';
+  static String navKey(Map n) => '${_point(n['from'])}>${_point(n['to'])}${_point(n['via']).isNotEmpty ? '/via/${_point(n['via'])}' : ''}';
+
+  /// Every station of every favourite nav, at most 80.
+  static List<String> liftStations() {
+    final kept = Store.I.map(navStationsKey);
+    final all = <String>{};
+    for (final n in Favs.I.navs()) {
+      for (final c in (kept[navKey(n)] as List? ?? const [])) {
+        all.add('$c');
+      }
+    }
+    return all.take(_maxLiftStations).toList();
+  }
+
+  /// A nav's ways are in: if it's a favourite, its best way's stations are kept, and with Station lifts
+  /// on "mine", the server's told if they've changed. Navs no longer saved go.
+  static void noteNavStations(Map from, Map to, Map? via, List<Map> options) {
+    final key = navKey({'from': from, 'to': to, 'via': via});
+    final favs = {for (final n in Favs.I.navs()) navKey(n)};
+    final before = Store.I.map(navStationsKey);
+    final kept = {for (final e in before.entries) if (favs.contains(e.key)) e.key: e.value};
+    if (favs.contains(key)) {
+      final best = options.where((o) => o['walkOnly'] != true && (o['legs'] as List? ?? const []).any((l) => l is Map && l['mode'] == 'train')).firstOrNull;
+      if (best != null) {
+        final codes = <String>{
+          for (final l in (best['legs'] as List).whereType<Map>())
+            if (l['mode'] == 'train')
+              for (final end in [l['from'], l['to']])
+                for (final c in '${(end as Map?)?['code'] ?? ''}'.split('/'))
+                  if (_stationCode.hasMatch(c.trim().toUpperCase())) c.trim().toUpperCase(),
+        };
+        if (codes.isNotEmpty) kept[key] = codes.toList();
+      }
+    }
+    if (jsonEncode(kept) == jsonEncode(before)) return;
+    Store.I.putJson(navStationsKey, kept);
+    if (modes()['lifts'] == 'mine') resync();
+  }
 
   static void storeModes(Map<String, String> m) {
     Store.I.remove(modeKey);
@@ -208,7 +269,15 @@ class Alerts {
   static Future<void> subscribe(Map<String, String> m) async {
     if (polled) return;
     final fcm = await token();
-    await _put('push/devices/${deviceId()}', {'subscription': {'fcm': fcm}, 'train': m['train'], 'traffic': m['traffic'], 'newsfeed': m['newsfeed'] ?? 'off'});
+    await _put('push/devices/${deviceId()}', {
+      'subscription': {'fcm': fcm},
+      'train': m['train'],
+      'traffic': m['traffic'],
+      'newsfeed': m['newsfeed'] ?? 'off',
+      'lifts': m['lifts'] ?? 'off',
+      // Only for "mine", and only the stations' codes.
+      if (m['lifts'] == 'mine') 'liftStations': liftStations(),
+    });
   }
 
   static Future<void> _put(String path, Object body) async {
@@ -237,11 +306,11 @@ class Alerts {
       perm = 'prompt';
     }
     if (perm != 'granted') {
-      storeModes({'train': 'off', 'traffic': 'off', 'newsfeed': 'off'});
+      storeModes(Map.of(_off));
       return;
     }
     try {
-      final key = '${Store.I.get(modesKey)}${await token()}';
+      final key = '${Store.I.get(modesKey)}${m['lifts'] == 'mine' ? liftStations().join(',') : ''}${await token()}';
       final last = Store.I.map(syncedKey);
       if (last['key'] == key && DateTime.now().millisecondsSinceEpoch - ((last['at'] as num?) ?? 0) < 86400000) return;
       await subscribe(m);
@@ -351,6 +420,7 @@ class _AlertsPageState extends State<AlertsPage> {
   @override
   void dispose() {
     AppNav.page.removeListener(_page);
+    _liftFind.dispose();
     super.dispose();
   }
 
@@ -391,7 +461,11 @@ class _AlertsPageState extends State<AlertsPage> {
       'all': tr('alerts.note.newsAll', 'every new notice and piece of news from LTA and the bus and train operators'),
       'disruptions': tr('alerts.note.newsDis', 'new notices that change a bus or train service'),
     };
-    final parts = [trains[m['train']], traffic[m['traffic']], news[m['newsfeed']]].whereType<String>().toList();
+    final lifts = {
+      'all': tr('alerts.note.liftsAll', 'every station lift going out of service or working again'),
+      'mine': tr('alerts.note.liftsMine', "lifts going out of service or working again at your favourite navs' stations"),
+    };
+    final parts = [trains[m['train']], traffic[m['traffic']], news[m['newsfeed']], lifts[m['lifts']]].whereType<String>().toList();
     if (parts.isEmpty) return tr('alerts.notesOff', "Notifications are off. This window still shows what's happening now.");
     return tr('alerts.notesOn', "You'll be notified of {list}.", {'list': parts.join(tr('alerts.andOf', ', and of '))});
   }
@@ -508,6 +582,64 @@ class _AlertsPageState extends State<AlertsPage> {
     for (final m in ((value['Message'] as List?) ?? const []).cast<Map>()) {
       final c = '${m['Content'] ?? ''}'.trim();
       if (c.isNotEmpty) out.add(_line('• $c'));
+    }
+    return out;
+  }
+
+  String _liftFilter = '';
+  final _liftFind = TextEditingController();
+
+  /// Station lifts: every station's lift out of service, with a filter by station past five.
+  List<Widget> _lifts(Object? lifts) {
+    final sg = context.sg;
+    final out = [_head(Icons.elevator_outlined, tr('lifts.title', 'Station lifts'))];
+    if (lifts is! List) return [...out, _line(tr('lifts.failed', 'Couldn’t reach LTA for lift maintenance.'))];
+    Lifts.take(lifts);
+    final all = [for (final l in lifts) if (l is Map) Lift.from(l)];
+    if (all.isEmpty) return [...out, _line(tr('lifts.allOk', 'Every station lift is working.'), dot: sg.ok)];
+    out.add(_line(Lifts.countText(all.length), dot: sg.warn));
+    bool matches(Lift l) => _liftFilter.isEmpty || '${l.station} ${l.codes.join(' ')}'.toLowerCase().contains(_liftFilter);
+    final shown = all.where(matches).toList();
+    // Past five, a field to filter them by station or code, as Settings' Find a setting is, with a
+    // clear button once something's typed, and how many it shows (the site's .liftsFind).
+    if (all.length > 5) {
+      out.add(Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 2),
+        child: TextField(
+          controller: _liftFind,
+          textInputAction: TextInputAction.search,
+          autocorrect: false,
+          onChanged: (v) => setState(() => _liftFilter = v.trim().toLowerCase()),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: tr('lifts.filter', 'Filter by station'),
+            suffixIcon: _liftFind.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: tr('places.clear', 'Clear'),
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() {
+                      _liftFind.clear();
+                      _liftFilter = '';
+                    }),
+                  ),
+          ),
+        ),
+      ));
+      if (_liftFilter.isNotEmpty) {
+        out.add(Semantics(
+          liveRegion: true,
+          child: Text(
+            shown.isEmpty
+                ? tr('lifts.noMatch', 'No station matches “{q}”.', {'q': _liftFind.text.trim()})
+                : tr('lifts.shown', 'Showing {n} of {total}', {'n': shown.length, 'total': all.length}),
+            style: TextStyle(color: sg.muted, fontSize: 13),
+          ),
+        ));
+      }
+    }
+    for (final l in shown) {
+      out.add(_line('• ${l.station} ${l.codes.join(' ')}: ${l.text}'));
     }
     return out;
   }
@@ -687,6 +819,8 @@ class _AlertsPageState extends State<AlertsPage> {
           if (_failed && d == null) EmptyNote(tr('alerts.loadFailed', 'Couldn’t reach LTA for service alerts. Check your connection, then tap Refresh.'), icon: Icons.cloud_off),
           if (d != null) ...[
             TourTarget(id: 'alerts.body', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _train(d['train']))),
+            // Lifts out of service at stations (data/lifts.dart); none from a server from before them.
+            if (d.containsKey('lifts')) ..._lifts(d['lifts']),
             ..._traffic(d['traffic']),
             if (at != null)
               Padding(
@@ -707,6 +841,9 @@ class _AlertsPageState extends State<AlertsPage> {
                   [('off', off), ('all', tr('alerts.all_updates', 'All updates')), ('disruptions', tr('alerts.disruptions_only', 'Disruptions only'))]),
               _modeRow(tr('html.newsfeed_lta_and_the_operators', 'Newsfeed (LTA and the operators)'), 'newsfeed',
                   [('off', off), ('all', tr('alerts.all_news', 'All news')), ('disruptions', tr('alerts.service_changes_only', 'Service changes only'))]),
+              // Lifts going out of service or back (the site's Station lifts row).
+              _modeRow(tr('alerts.station_lifts', 'Station lifts'), 'lifts',
+                  [('off', off), ('all', tr('alerts.every_lift', 'Every lift')), ('mine', tr('alerts.my_navs_stations', "My navs' stations"))]),
               if (_releases != null)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

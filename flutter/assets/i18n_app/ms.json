@@ -200,5 +200,11 @@
   "liveUpdates.on": "Hidup: perjalanan anda kekal di atas pemberitahuan dan pada skrin kunci.",
   "liveUpdates.off": "Mati: hidupkannya dalam Maklumat apl, kemudian Pemberitahuan, kemudian Kemas Kini Langsung.",
   "trip.stripSays": "{stats} ke {to}",
-  "alerts.releasesPlay": "Apabila Google Play mempunyainya untuk telefon anda. Ia menyemak sekali sehari."
+  "alerts.releasesPlay": "Apabila Google Play mempunyainya untuk telefon anda. Ia menyemak sekali sehari.",
+  "alerts.liftOut": "Lif tidak berfungsi di {stn}: {lift}.",
+  "alerts.liftBack": "Lif berfungsi semula di {stn}: {lift}.",
+  "alerts.moreLiftChanges": "Dan {n} lagi perubahan lif.",
+  "alerts.liftOutTitle": "Lif tidak berfungsi",
+  "alerts.liftBackTitle": "Lif berfungsi semula",
+  "alerts.liftsBackTitle": "{n} lif berfungsi semula"
 }

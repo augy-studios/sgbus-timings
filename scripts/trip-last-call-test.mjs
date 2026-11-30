@@ -2,6 +2,8 @@
 // while the app is in the background: a stop before the end of each ride, "Ring the bell NOW" on a
 // bus and "Get off at the next station" on a train, and "Trip ended" at the end. Only for an app
 // that sends nowAlerted: an older one has no channel for them, and gets the Get Off Alert as before.
+// The last call only once it's sure you've left the stop before the last: a tracked bus past it,
+// never the clock, and a train by the clock a third of the way on.
 //
 //   node scripts/trip-last-call-test.mjs
 import { merge } from "../main-site/api/push/trips/[id].js";
@@ -35,12 +37,22 @@ const at = (trip, leg, pos) => Object.assign(trip, { leg, track: { pos, t: now }
   ok("3 stops from the end: the Get Off Alert", r.alert && !r.lastCall, JSON.stringify(r.alert));
 
   r = step(at(trip, 0, 3.6), null, now);
-  ok("a stop before the end of a bus ride: Ring the bell NOW", r.lastCall?.title === "Ring the bell NOW" && !r.alert, JSON.stringify(r.lastCall));
-  ok("with the stop it's for", r.lastCall?.body === "Next stop: Bef Siemens Ctr.", r.lastCall?.body);
-  ok("given once", trip.nowAlerted[0] === true && !step(at(trip, 0, 3.8), null, now).lastCall);
+  ok("coming up to the stop before the last: no last call yet", !r.lastCall, JSON.stringify(r));
+  r = step(at(trip, 0, 4), null, now);
+  ok("at the stop before the last: still none", !r.lastCall, JSON.stringify(r));
+  r = step(at(trip, 0, 4.1), null, now);
+  ok("only just past it: still none", !r.lastCall, JSON.stringify(r));
 
-  r = step(at(trip, 2, 2.6), null, now);
-  ok("on a train: Get off at the next station", r.lastCall?.title === "Get off at the next station" && r.lastCall?.body === "Next station: Bugis.", JSON.stringify(r.lastCall));
+  r = step(at(trip, 0, 4.2), null, now);
+  ok("the bus well past the stop before the last: Ring the bell NOW", r.lastCall?.title === "Ring the bell NOW" && !r.alert, JSON.stringify(r.lastCall));
+  ok("with the stop it's for", r.lastCall?.body === "Next stop: Bef Siemens Ctr.", r.lastCall?.body);
+  ok("given once", trip.nowAlerted[0] === true && !step(at(trip, 0, 4.5), null, now).lastCall);
+
+  r = step(at(trip, 2, 3.2), null, now);
+  ok("a train a little past the station before the last: none yet", !r.lastCall, JSON.stringify(r));
+  trip.alerted[2] = false;
+  r = step(at(trip, 2, 3.4), null, now);
+  ok("on a train a third of the way on: Get off at the next station", r.lastCall?.title === "Get off at the next station" && r.lastCall?.body === "Next station: Bugis.", JSON.stringify(r.lastCall));
   ok("standing for its Get Off Alert, not as well", !r.alert && trip.alerted[2] === true);
 
   r = step(at(trip, 2, 4), null, now);
@@ -51,7 +63,7 @@ const at = (trip, leg, pos) => Object.assign(trip, { leg, track: { pos, t: now }
 {
   const words = { ringNow: "Tekan loceng SEKARANG", nextStop: "Perhentian seterusnya: {stop}." };
   const trip = parseTrip(body({ nowAlerted: [false, false, false], words }), now);
-  const r = step(at(trip, 0, 3.6), null, now);
+  const r = step(at(trip, 0, 4.5), null, now);
   ok("the app's words", r.lastCall?.title === "Tekan loceng SEKARANG" && r.lastCall?.body === "Perhentian seterusnya: Bef Siemens Ctr.", JSON.stringify(r.lastCall));
 }
 
@@ -69,6 +81,15 @@ const at = (trip, leg, pos) => Object.assign(trip, { leg, track: { pos, t: now }
   const trip = parseTrip({ ...body({ nowAlerted: [false] }), legs: short, alerted: [false], readied: [false] }, now);
   const r = step(at(trip, 0, 0), null, now);
   ok("a one-stop bus ride: no last call at the first stop", !r.lastCall, JSON.stringify(r));
+}
+
+// ---- a bus by the clock alone: never sure ----
+{
+  const trip = parseTrip(body({ nowAlerted: [false, false, false] }), now);
+  // On board for long enough that the clock has the bus at the end, with no bus tracked.
+  Object.assign(trip, { leg: 0, track: null, fixAt: 0, clockRuns: true, anchor: { pos: 1, t: now - 30 * 60000 } });
+  const r = step(trip, null, now);
+  ok("a bus nobody's tracking: no last call from the clock", !r.lastCall && trip.nowAlerted[0] === false, JSON.stringify(r));
 }
 
 // ---- an older app ----

@@ -9,6 +9,7 @@ import 'dart:isolate';
 import '../api/api.dart';
 import '../i18n/i18n.dart';
 import 'campus.dart';
+import 'crowd.dart';
 import 'nav_core.dart';
 import 'network.dart';
 import 'stations.dart';
@@ -141,6 +142,8 @@ class NavOffline {
       'open': BusNet.openAccess,
       'customs': customs,
       'paid': Store.I.get('sgbus_shuttles') == 'paid',
+      // Fresh crowd levels, for where the Circle Line's loop changes to the Dhoby Ghaut shuttle.
+      'crowd': Crowd.fresh(),
     });
     return {
       'options': got,
@@ -186,6 +189,7 @@ class NavOffline {
           when: NavAt('${a['mode']}', a['ms'] as int),
           customs: a['customs'] as int?,
           paid: a['paid'] == true,
+          crowd: (a['crowd'] as Map?)?.cast<String, String>(),
         );
         reply.send({'id': a['id'], 'data': options});
       } catch (e) {

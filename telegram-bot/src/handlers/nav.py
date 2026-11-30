@@ -2,11 +2,14 @@ import asyncio
 
 from telethon import events
 
+from ..crowd import fetch_now as fetch_crowd
+from ..lifts import fetch_lifts
 from ..flows import Flow, end_flow, get_flow, register_flow, set_flow
 from ..journeys import direct_services
 from ..lta import fetch_arrivals
 from ..nav_api import NavError, places, plan
 from ..nav_view import MAX_OPTIONS, NO_MATCH, build_mynavs_view, build_nav_option, build_nav_panel, first_bus, nav_place_buttons, option_is_live
+from ..navs import note_nav_stations
 from ..navs import clear_nav_draft, draft_place, draft_via, draft_when, get_favourite_nav, get_nav_draft, row_via, start_nav_draft
 from ..reply import edit_rich_message, send_rich_message
 from ..user_settings import get_clock_times, get_fare_type, get_has_bike
@@ -67,6 +70,9 @@ async def _ways(start, end, when, chat_id=None, via=None) -> dict:
         result = await plan(start, end, when, bike=bool(chat_id) and get_has_bike(chat_id), via=via)
     except NavError as err:
         return {"error": str(err)}
+    # A favourite nav's stations, for Station lifts' "My navs' stations" (navs.py).
+    if chat_id:
+        note_nav_stations(chat_id, start, end, via, (result or {}).get("options") or [])
     return {"result": result, **await _live(chat_id, result, when)}
 
 
@@ -135,11 +141,15 @@ async def show_option(client, event, start, end, option, when=None, via=None):
     that goes straight to where it's left, when it sets off soon enough for those to matter."""
     buses = [(k, leg) for k, leg in enumerate(option["legs"] if option_is_live(option, when) else ())
              if leg["mode"] == "bus" and not leg.get("campus") and (leg.get("from") or {}).get("code")]
-    found = await asyncio.gather(*(_arrivals(leg["from"]["code"]) for _, leg in buses))
+    trains = option_is_live(option, when) and any(leg["mode"] == "train" for leg in option["legs"])
+    any_train = any(leg["mode"] == "train" for leg in option["legs"])
+    found, crowd, lifts = await asyncio.gather(asyncio.gather(*(_arrivals(leg["from"]["code"]) for _, leg in buses)),
+                                               fetch_crowd() if trains else asyncio.sleep(0, None),
+                                               fetch_lifts() if any_train else asyncio.sleep(0, None))
     timings = {k: a if a and a.get("services") else None for (k, _), a in zip(buses, found)}
     direct = {k: _direct(leg["from"]["code"], (leg.get("to") or {}).get("code")) for k, leg in buses}
     rich, buttons = build_nav_option(start, end, option, timings, when, clock_times=get_clock_times(event.sender_id), via=via,
-                                     direct=direct, fare_type=get_fare_type(event.chat_id))
+                                     direct=direct, fare_type=get_fare_type(event.chat_id), crowd=crowd, lifts=lifts)
     await edit_rich_message(client, event, rich, buttons)
 
 

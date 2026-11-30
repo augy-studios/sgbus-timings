@@ -1,6 +1,8 @@
 // Service Alerts right now: LTA's train service alerts and traffic incidents,
 // for the card in js/alerts.js. Either is null when LTA couldn't be reached for
-// it, so one feed being down doesn't blank the other.
+// it, so one feed being down doesn't blank the other. With them, the lifts out of
+// service at stations (api/_lifts/lta.js, as api/lifts.js has them), null likewise.
+import { liftsOut } from "./_lifts/lta.js";
 
 // LTA turns away the odd request, TrainServiceAlerts more than most, so each feed gets this
 // many more tries, the waits growing between them (as in api/bus-routes.js).
@@ -33,7 +35,7 @@ export default async function handler(req, res) {
     res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
     if (req.method === "OPTIONS") return res.status(204).end();
 
-    const [train, traffic] = await Promise.allSettled([dm("TrainServiceAlerts"), dm("TrafficIncidents")]);
+    const [train, traffic, lifts] = await Promise.allSettled([dm("TrainServiceAlerts"), dm("TrafficIncidents"), liftsOut()]);
 
     const trainValue = train.status === "fulfilled" ? (train.value?.value ?? train.value) : null;
     const incidents = traffic.status === "fulfilled"
@@ -50,5 +52,6 @@ export default async function handler(req, res) {
 
     // One feed down: not kept at the edge, so the next look asks LTA again.
     res.setHeader("Cache-Control", trainValue && incidents ? "s-maxage=30, stale-while-revalidate=60" : "no-store");
-    return res.status(200).json({ train: trainValue, traffic: incidents, fetchedAt: Date.now() });
+    const liftList = lifts.status === "fulfilled" ? lifts.value?.lifts ?? null : null;
+    return res.status(200).json({ train: trainValue, traffic: incidents, lifts: liftList, fetchedAt: Date.now() });
 }

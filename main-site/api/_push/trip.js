@@ -18,6 +18,12 @@
 
 export const ALERT_STOPS = 2;
 export const NOW_STOPS = 1;
+// The last call only once it's sure you've left the stop before the last, as in js/trip.js
+// (PAST_SHARE, TRAIN_PAST_SHARE there; keep in step): on a bus, the bus it's following on LTA's
+// arrivals (`track`) that far on from that stop, never the clock; on a train, the clock a third
+// of the way on. No LEAD_STOPS for it: early is what it mustn't be.
+const PAST_SHARE = 0.15;
+const TRAIN_PAST_SHARE = 1 / 3;
 // Near enough to the leg to be on it: the straight line between two stops, or as much of it
 // as the road may bend away from it (BEND_SHARE), on a long stretch like an expressway.
 const ON_ROUTE_M = 250;
@@ -200,9 +206,10 @@ export function step(trip, buses, now) {
   const left = Math.max(0, Math.round(last - pos));
   // No alert for a walk: it's by the clock here, and there's nothing to get off. The last call,
   // for an app that has it, stands for the Get Off Alert if that's not gone yet, as in the app.
-  // On a bus, only once it's left the first stop: not while you wait for it.
-  const nowDue = trip.nowAlerted && leg.kind !== 'walk' && pos >= last - NOW_STOPS - LEAD_STOPS && pos > 0
-    && !trip.nowAlerted[trip.leg];
+  // Only once it's sure you've left the stop before the last (PAST_SHARE).
+  const past = leg.kind === 'bus' ? track != null && track.pos >= last - NOW_STOPS + PAST_SHARE
+    : leg.kind === 'train' && pos >= last - NOW_STOPS + TRAIN_PAST_SHARE;
+  const nowDue = trip.nowAlerted && past && pos > 0 && !trip.nowAlerted[trip.leg];
   if (nowDue) {
     trip.nowAlerted[trip.leg] = true;
     trip.alerted[trip.leg] = true;

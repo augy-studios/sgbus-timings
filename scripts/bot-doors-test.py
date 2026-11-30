@@ -53,7 +53,8 @@ const window = {};
 const ctx = { window, I18n, fetch: async () => ({ ok: true, json: async () => data }), console };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync("main-site/js/mrt-doors.js", "utf8"), ctx);
-window.MrtDoors.load().then(() => { console.log(JSON.stringify(legs.map(([l, n]) => window.MrtDoors.tip(l, n)))); process.exit(0); });
+// Written in full before it exits: process.exit() right after console.log cuts a pipe off at 64 KB.
+window.MrtDoors.load().then(() => process.stdout.write(JSON.stringify(legs.map(([l, n]) => window.MrtDoors.tip(l, n))), () => process.exit(0)));
 '''], input=json.dumps({'data': DATA, 'legs': legs}), capture_output=True, text=True, cwd=ROOT, timeout=120)
 if res.returncode:
     print(res.stderr[-800:])

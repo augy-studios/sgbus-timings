@@ -1,6 +1,6 @@
 # SG Bus Timings - Patch Notes
 
-**Latest update: 28 November 2026**
+**Latest update: 1 December 2026**
 **Live at: https://sgbus.uwuapps.org**
 **Guide: https://guide.sgbus.uwuapps.org**
 **Telegram bot: https://t.me/sgbus_app**
@@ -8,6 +8,34 @@
 Newest first. Each update covers the web app and the Telegram bot.
 
 ---
+
+## 1 December 2026: Crowd levels, station lifts and Explorer's arrows (2.9.0)
+
+### Website, Android and desktop apps
+
+- **How crowded** - A station's card in Explorer says how busy each line is now, **Low**, **Moderate** or **High**, from LTA's platform crowd levels, read every 10 minutes, with today's forecast as a bar for each half hour from 05:00 to 01:00. Every MRT and LRT line has them.
+- **Rings on the map** - Each station's dot in Explorer has a ring in the colour of its busiest line now: green, amber or red.
+- **Crowds on Navigate** - Setting off now, each train ride says how crowded the station you board at is.
+- **The Circle Line's Dhoby Ghaut shuttle** - A way round the Circle Line to Dhoby Ghaut, Bras Basah or Esplanade changes to the shuttle at the least crowded of Stadium, Nicoll Highway and Promenade, and says why.
+- **Lifts out of service** - Service Alerts has **Station lifts**: every lift out of service, by station, the part it serves and its lift ID, with a filter past five. A station's card lists its own, its dot gets a small dark badge, and Navigate warns where a train ride is boarded or left.
+- **Station lifts notifications** - Under Notify me: **Every lift**, or **My navs' stations**, only those at the stations your favourite navs use. Only those stations' codes go to the server.
+- **Next door** - Arrows round a stop's or station's card in Explorer, one for each stop or station next to it, pointing the way it lies. Tap one to hop there. A station has one for every line's both ways; a bus stop one for each stop a bus goes to next or came from, and **Arrows follow** narrows them to one bus. On a computer, the arrow keys hop too.
+- **A surer last call** - "Ring the bell NOW" and "Get off at the next station" come only once the trip is sure you've left the stop before yours, never as you come up to it or wait there.
+
+### Telegram bot
+
+- **How crowded** - A station's **🚆 Train times** starts with each line's crowd now and when today's forecast has it busiest, then any lifts out there.
+- **/nav** - Each train ride says the crowd where it's boarded, the Dhoby Ghaut shuttle change is at the least crowded station, and lifts out are warned of.
+- **Station lifts** - In /alerts, and a fourth row of buttons in /sub: **Every lift**, **My navs** or **Off**.
+
+### Linux command line 2.9.0
+
+- **`sgbus trains`** - How crowded each line is now, today's busiest times and the lifts out.
+- **`sgbus alerts`** - Station lifts, between Trains and Traffic.
+
+### Wear OS 2.9.0
+
+- No changes of its own: numbered 2.9.0 to stay in step with the phone.
 
 ## 28 November 2026: IKEA colours, and 75 coins a spin (2.8.2)
 

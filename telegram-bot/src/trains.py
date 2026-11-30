@@ -3,16 +3,20 @@ disruption's cancellations and delays over it when LTA's feed has any (main-site
 LTA gives no live train times otherwise, so these are the timetable's, and say so.
 
 A station search ("Tampines MRT") offers them with a button above its bus stops
-(handlers/search.py); the button's message lists each platform's next trains, with Refresh.
+(handlers/search.py); the button's message lists each platform's next trains, with Refresh,
+under how crowded each line is now and today's forecast (crowd.py).
 
 Keep in step with main-site/js/trains.js, which reads the same answer."""
 
+import asyncio
 import time
 from datetime import datetime, timedelta, timezone
 
 import httpx
 from telethon import Button
 
+from . import crowd as crowd_levels
+from . import lifts as lift_list
 from .buttons import make_button
 from .config import config
 from .format import escape_md
@@ -80,20 +84,28 @@ def last_train_ms(data: dict, platform: dict) -> "float | None":
     return data["start"] + runs[-1][0] * 1000 if runs else None
 
 
-def trains_text(data: "dict | None", name: str, now_ms: "float | None" = None) -> dict:
-    """The message for a station's trains, as {markdown, fallback}."""
+def trains_text(data: "dict | None", name: str, now_ms: "float | None" = None, crowd: "list | None" = None, lifts: "list | None" = None) -> dict:
+    """The message for a station's trains, as {markdown, fallback}. `crowd`: its crowd lines
+    (crowd.station_lines), first; `lifts`: its lifts out of service (lifts.station_lines), next."""
     now_ms = now_ms if now_ms is not None else time.time() * 1000
     title = f"Trains at {name}"
+    crowd_md, crowd_plain = [], []
+    if crowd:
+        crowd_md = ["", f"**{escape_md(crowd[0])}**", *(escape_md(x) for x in crowd[1:-1]), f"_{escape_md(crowd[-1])}_"]
+        crowd_plain = ["", *crowd]
+    if lifts:
+        crowd_md += ["", f"**{escape_md(lifts[0])}**", *(escape_md(x) for x in lifts[1:])]
+        crowd_plain += ["", *lifts]
     if not data or not data.get("platforms"):
         text = "Couldn't get the train times. Try again in a moment."
-        return {"markdown": f"**{escape_md(title)}**\n\n{escape_md(text)}", "fallback": f"{title}\n\n{text}"}
+        return {"markdown": "\n".join([f"**{escape_md(title)}**", *crowd_md, "", escape_md(text)]), "fallback": "\n".join([title, *crowd_plain, "", text])}
     note = (
         "Live: LTA reports a disruption here. Changed and cancelled trains are marked."
         if data.get("live")
         else "Timetable times from LTA. LTA gives live train times only during a disruption."
     )
-    md = [f"**{escape_md(title)}**", "", f"_{escape_md(note)}_"]
-    plain = [title, "", note]
+    md = [f"**{escape_md(title)}**", *crowd_md, "", f"_{escape_md(note)}_"]
+    plain = [title, *crowd_plain, "", note]
     for p in data["platforms"]:
         trains = next_trains(data, p, now_ms)
         heads = list(dict.fromkeys(t["head"] for t in trains)) or p["heads"]
@@ -137,8 +149,8 @@ def trains_button_label(name: str) -> str:
 
 async def build_trains_view(codes: list, name: str):
     """The message and its Refresh button for a station's trains."""
-    data = await fetch_trains(codes)
-    rich = trains_text(data, name)
+    data, now, forecast, lifts_out = await asyncio.gather(fetch_trains(codes), crowd_levels.fetch_now(), crowd_levels.fetch_forecast(codes), lift_list.fetch_lifts())
+    rich = trains_text(data, name, crowd=crowd_levels.station_lines(codes, now, forecast), lifts=lift_list.station_lines(lifts_out, codes))
     buttons = [[Button.inline("🔄 Refresh", make_button("trains_refresh", {"codes": codes, "name": name}))]]
     return rich, buttons
 

@@ -3996,6 +3996,9 @@ body.touring { overflow: hidden; }
     font-variant-numeric: tabular-nums;
 }
 .mcClose { flex: none; margin: -4px -4px 0 0; }
+/* A shuttle stop's operator over its name (js/map-card.js, campusCard): as long as its name, wrapped. */
+.mcCode.mcUni { align-self: flex-start; max-width: 100%; overflow-wrap: anywhere; line-height: 1.3; }
+.mcTitle strong { overflow-wrap: anywhere; }
 .mcCodes { display: flex; flex-wrap: wrap; gap: 6px; }
 /* A station's code, a pill in its line's colour. */
 .lineCode {
@@ -4604,3 +4607,79 @@ body.coins-hidden #coinsBtn { display: none !important; }
 .legTrains .legTrain small { font-weight: 600; margin-left: 3px; }
 /* Dark: a lighter red, 4.5:1 on dark cards and their stripes (#ff7b72 was 4.2:1). */
 :root[data-mode="dark"] .trainLastLine.lastThree, :root[data-mode="dark"] .trainRow.last .trainWhen, :root[data-mode="dark"] .legTrains .legTrain.last { color: #ffa198; }
+
+/* How crowded a station is (js/crowd.js): a pill with the level's word, and today's forecast as a
+   strip of half hours, now outlined. Pill fills pass WCAG AA with their text in every theme; the
+   strip's cells are graphics (3:1), and the strip has its words for a screen reader. */
+.crowdBox { margin: 4px 0 8px; display: grid; gap: 4px; }
+.crowdHead { margin: 0; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.875rem; }
+.crowdHead svg, .crowdNote svg { width: 16px; height: 16px; flex: none; }
+.crowdRow { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.crowdLines { display: flex; flex-wrap: wrap; gap: 4px; }
+.crowdPill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--surface-strong); color: var(--muted-strong); }
+.crowdPill.crowd-l { background: #166534; color: #fff; }
+.crowdPill.crowd-m { background: #fbbf24; color: #3d2a00; }
+.crowdPill.crowd-h { background: #b91c1c; color: #fff; }
+.crowdStrip { display: grid; grid-template-columns: repeat(40, 1fr); gap: 1px; height: 12px; }
+.crowdCell { display: block; border-radius: 2px; background: color-mix(in srgb, var(--muted-strong) 25%, transparent); }
+.crowdCell.crowd-l { background: #22a35a; }
+.crowdCell.crowd-m { background: #f0b429; }
+.crowdCell.crowd-h { background: #d93025; }
+.crowdCell.now { outline: 2px solid var(--ink); outline-offset: 1px; position: relative; z-index: 1; }
+.crowdTimes { display: flex; justify-content: space-between; font-size: 0.6875rem; color: var(--muted-strong); }
+.crowdNote { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+:root[data-contrast="more"] .crowdPill { border: 1px solid currentColor; }
+:root[data-contrast="more"] .crowdCell { outline: 1px solid var(--ink); }
+
+/* Lifts out of service at a station (js/lifts.js): on its Explorer card and Navigate's rides. */
+.liftsBox { margin: 4px 0 8px; display: grid; gap: 2px; }
+.liftsHead { margin: 0; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.875rem; color: var(--warn, #9a3412); }
+.liftsHead svg, .liftNote svg { width: 16px; height: 16px; flex: none; }
+.liftsList { margin: 0; padding-left: 20px; font-size: 0.875rem; }
+.liftNote { display: flex; align-items: flex-start; gap: 6px; }
+/* The Service Alerts filter: the site's input, a magnifier at its start and its own clear button
+   at its end, in place of the browser's. */
+.liftsFind { position: relative; margin: 6px 0 4px; }
+.liftsFind > .ico { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted-strong); pointer-events: none; }
+.liftsFind > .ico svg { width: 100%; height: 100%; }
+.liftsFilter { padding: 12px 44px 12px 42px; height: auto; }
+.liftsFilter::-webkit-search-cancel-button, .liftsFilter::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.liftsFindClear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--muted-strong); cursor: pointer; }
+.liftsFindClear:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.liftsFindClear:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 1px; }
+.liftsFindClear svg { width: 16px; height: 16px; }
+.liftsShown { margin: 0 0 4px; font-size: 0.8125rem; color: var(--muted-strong); }
+.liftsShown:empty { display: none; }
+.liftCodes { color: var(--muted-strong); font-size: 0.8125rem; }
+
+/* Explorer's arrows round a card (js/map-card.js, js/map-hop.js): one for each stop or station
+   next door, at the way it lies on the map, in its line's or bus's colour. Its name shows on hover,
+   on keyboard focus, and on a long press. */
+.mcHops { position: absolute; inset: 0; pointer-events: none; z-index: 1051; }
+.mcHop {
+    position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; padding: 0;
+    display: grid; place-items: center; border-radius: 999px; cursor: pointer; pointer-events: auto;
+    background: var(--hop); color: var(--hop-ink); border: 2px solid #fff;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28); transition: transform 0.15s;
+}
+.mcHop:hover { transform: scale(1.08); }
+/* An arrow to a station on more than one line: its circle split on the pills' slant (--hop is the
+   gradient), the arrow white with a dark outline, so it reads on every colour. */
+.mcHop.split .mcHopIco svg { color: #fff; filter: drop-shadow(0 0 0.6px #000) drop-shadow(0 0 0.6px #000) drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)); }
+.mcHop:focus-visible { outline: 3px solid var(--brand-ink); outline-offset: 2px; }
+.mcHopIco { display: grid; place-items: center; width: 18px; height: 18px; transition: transform 0.2s; }
+.mcHopIco svg { width: 18px; height: 18px; }
+.mcHopTip {
+    position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+    white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis;
+    padding: 3px 8px; border-radius: 8px; font-size: 0.75rem; font-weight: 600;
+    background: var(--ink); color: var(--bg); opacity: 0; pointer-events: none; transition: opacity 0.15s;
+}
+.mcHop.tipLeft .mcHopTip { left: auto; right: calc(100% + 6px); }
+.mcHop:hover .mcHopTip, .mcHop:focus-visible .mcHopTip, .mcHop.tipOn .mcHopTip { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .mcHop, .mcHopIco, .mcHopTip { transition: none; } }
+:root[data-contrast="more"] .mcHop { border-color: var(--ink); }
+/* A stop card's "Arrows follow": every bus, or one. */
+.mcFollow { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; font-size: 0.8125rem; color: var(--muted-strong); }
+.mcFollow .ico svg { width: 16px; height: 16px; }
+.mcFollow select { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--surface-border); background: var(--surface-strong); color: var(--ink); font: inherit; }

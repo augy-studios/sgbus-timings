@@ -15,7 +15,7 @@ newsfeed.
 <figcaption>Trains and roads, as LTA reports them right now.</figcaption>
 </figure>
 
-Tap **Service alerts**, the bell in the Edge Tray. A window opens over the page, with three parts.
+Tap **Service alerts**, the bell in the Edge Tray. A window opens over the page, with four parts.
 
 **Trains** says either that every train service is running normally, or, for
 each line with a problem:
@@ -24,6 +24,17 @@ each line with a problem:
 - the stations affected;
 - where free buses and free shuttles are running, if LTA lists them;
 - LTA's service notices, such as planned early closures.
+
+**Station lifts** says every station lift is working, or how many are out of
+service, from LTA's lift maintenance list: each with its station, its code, the
+part of the station it serves and its lift ID. Past five, a box filters them by
+station. The same lifts show on [Explorer](explorer.md#lifts-out-of-service) and
+on [Navigate's](nav.md#open-a-way) train rides.
+
+<figure>
+<img src="/screenshots/web/alerts-lifts.png" alt="Station lifts: 7 lifts out of service, a Filter by station box, then each with its station, codes, the part it serves and its lift ID, such as Outram Park EW16 NE3 TE17: Exit H street level – concourse (lift H1L02)." width="342" height="347" loading="lazy">
+<figcaption>Station lifts, every station’s.</figcaption>
+</figure>
 
 **Roads** counts the traffic incidents LTA reports across Singapore. Those that
 can block or reroute a bus, accidents, breakdowns, road blocks, diversions,
@@ -90,6 +101,21 @@ newsfeed are chosen separately, each **Off** or one of two:
 | | All news | Service changes only |
 |---|---|---|
 | **Newsfeed** (LTA and the operators) | Every new notice from LTA and every new piece of news from the operators. | New notices that change a bus or train service: diversions, closures, new and changed services, not fares or awards. |
+
+| | Every lift | My navs' stations |
+|---|---|---|
+| **Station lifts** | Every lift at an MRT or LRT station going out of service, or working again. | Only the lifts at the stations your [favourite navs](nav.md#save-it) use. |
+
+**Station lifts** starts **Off**. For **My navs' stations**, each favourite nav
+keeps the stations its best way boards, changes at and gets off at, noted each
+time you open it (or save it with its ways on show). Only those station codes,
+such as DT26, go to the server, and only while this choice is on; nothing else
+about your navs does. A nav you unsave takes its stations with it.
+
+<figure>
+<img src="/screenshots/web/alerts-lifts-modes.png" alt="Station lifts, with Off, Every lift and My navs' stations." width="342" height="94" loading="lazy">
+<figcaption>Station lifts, chosen like the others.</figcaption>
+</figure>
 
 <figure>
 <img src="/screenshots/web/alerts-newsfeed-modes.png" alt="Newsfeed (LTA and the operators), with Off, All news and Service changes only." width="310" height="119" loading="lazy">

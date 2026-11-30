@@ -1,3 +1,5 @@
+import asyncio
+
 from telethon import events, types
 from telethon.errors import MessageNotModifiedError
 
@@ -13,10 +15,11 @@ from ..trains import build_trains_view
 from ..route_drafts import panel_awaiting, start_route_draft
 from ..route_view import build_route_view_async, toggle_route_favourite
 from ..routines import delete_routine
+from ..lifts import fetch_lifts
 from ..service_alerts import KINDS as ALERT_KINDS
-from ..service_alerts import MODES as ALERT_MODES
+from ..service_alerts import modes_for as alert_modes_for
 from ..service_alerts import set_mode as set_alert_mode
-from ..service_alerts_view import MODE_LABELS, alerts_buttons, format_alerts_now, format_subscription, sub_mode_buttons
+from ..service_alerts_view import LIFT_LABELS, MODE_LABELS, NEWSFEED_LABELS, alerts_buttons, format_alerts_now, format_subscription, sub_mode_buttons
 from ..stop_buses_view import build_stop_buses_view
 from ..stop_view import build_stop_view
 from ..user_settings import (
@@ -595,7 +598,7 @@ def register_callbacks(client):
                 # (and nothing for the newsfeed, which came later).
                 kinds = [payload["kind"]] if payload.get("kind") in ALERT_KINDS else ["train", "traffic"]
                 mode = payload.get("mode")
-                if mode not in ALERT_MODES:
+                if any(mode not in alert_modes_for(kind) for kind in kinds):
                     await event.answer()
                     return
                 modes = None
@@ -605,8 +608,9 @@ def register_callbacks(client):
                     await event.edit(format_subscription(modes), buttons=sub_mode_buttons(modes))
                 except MessageNotModifiedError:
                     pass  # the choice already picked, tapped again
-                what = "Train alerts" if kinds == ["train"] else "Traffic alerts" if kinds == ["traffic"] else "Alerts"
-                await event.answer(f"{what}: {MODE_LABELS[mode].lower()}")
+                what = {("train",): "Train alerts", ("traffic",): "Traffic alerts", ("newsfeed",): "Newsfeed", ("lifts",): "Station lifts"}.get(tuple(kinds), "Alerts")
+                label = LIFT_LABELS[mode] if kinds == ["lifts"] else NEWSFEED_LABELS[mode] if kinds == ["newsfeed"] else MODE_LABELS[mode]
+                await event.answer(f"{what}: {label.lower() if mode != 'mine' else label}")
                 return
 
             if action == "nav_set":
@@ -685,8 +689,8 @@ def register_callbacks(client):
                 return
 
             if action == "alerts_refresh":
-                train, traffic, notices = await fetch_alerts_now()
-                await edit_rich_message(client, event, format_alerts_now(train, traffic, notices), alerts_buttons())
+                (train, traffic, notices), lifts = await asyncio.gather(fetch_alerts_now(), fetch_lifts())
+                await edit_rich_message(client, event, format_alerts_now(train, traffic, notices, lifts), alerts_buttons())
                 await event.answer("Refreshed")
                 return
 
