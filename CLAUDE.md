@@ -207,7 +207,8 @@ Android app's update page reads the notes. In short:
 5. Attach the APKs before you publish.
 6. Within the hour, check that the Actions run is green and the assets are complete.
 
-From 2.4.1 the APKs and desktop installers stay out of git; the ones up to 2.4.0 are committed.
+The `.aab` and `-mapping.txt` are committed in `release/<version>/` (no file over GitHub's 100 MB
+limit). The APKs from 2.4.1 and the desktop installers only go on the release (`.gitignore`).
 
 ## Git
 

@@ -33,18 +33,19 @@ Each release carries:
   latest-linux.yml, latest-linux-arm64.yml Linux       what the AppImage reads to update itself
 ```
 
-The command-line edition's two files are a few hundred KB, so they're committed with the
-APKs, and GitHub Actions also builds and attaches them.
+The command-line edition's two files are a few hundred KB. They're committed, and GitHub Actions
+also builds and attaches them.
 
 The `latest*.yml` files must be on every release: without them no copy of the desktop app can
 tell there's a new version (`flutter/lib/desktop/updater.dart`, and electron-updater in the old
 Electron app, 2.4.8 and before, which reads the same files). There are no `.blockmap` files any
 more (`flutter/installers/README.md`).
 
-The APKs up to 2.4.0 are committed alongside the code they were built from. From 2.4.1 the
-phone's APK is around 100 MB, and the desktop installers are large too. GitHub refuses any file
-over 100 MB in git, so these are kept out of git (`.gitignore`) and only uploaded to the GitHub
-release.
+The APKs go only on the GitHub release, so they're kept out of git (`.gitignore`); the ones up to
+2.4.0 were committed before that, and stay. The Play bundle (`.aab`) and its R8 `-mapping.txt`
+are committed alongside the code they were built from, though they never go on a GitHub release.
+GitHub refuses a push with any file over 100 MB (100 MiB, 104,857,600 bytes). The desktop
+installers aren't kept here at all.
 
 Share them through a **GitHub Release**, where anyone can download them from
 <https://github.com/augy-studios/sgbus-timings/releases>.
@@ -80,8 +81,9 @@ one won't take it as an update: `flutter/README.md`, "Build the APK"), `appVersi
 
 ## Put it on GitHub
 
-1. Commit and push your changes, so the release points at the code it was built from. The APKs
-   stay out of the commit: step 6's upload is where they go.
+1. Commit and push your changes, with the `.aab` and `-mapping.txt` in `release/<version>/`, so
+   the release points at the code it was built from. The APKs stay out of the commit: step 6's
+   upload is where they go.
 2. Open <https://github.com/augy-studios/sgbus-timings/releases/new>.
 3. **Choose a tag**: type a new one, such as `android-v2.5.0`, and pick
    **Create new tag: android-v2.5.0 on publish**. Leave the target as `main`. Keep to
