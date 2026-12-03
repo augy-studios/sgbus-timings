@@ -12,3 +12,7 @@ release/*/sgbus.exe
 # Python byte-code caches (e.g. from flutter/installers/macos/make-mac-icon.py)
 __pycache__/
 *.pyc
+
+# wingetcreate saves the manifests it makes in manifests/ where it's run (cli/windows/WINGET.md).
+# They're sent to microsoft/winget-pkgs, not kept here.
+/manifests/

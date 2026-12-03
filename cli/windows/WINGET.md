@@ -67,6 +67,11 @@ for each field; the answers are in `release/<version>/winget/UwuApps.SGBus.local
 or by hand with the artifact's files. A new package gets a closer look from a moderator, so it
 can take a few days. After that, each version is an update.
 
+`wingetcreate new` takes the identifier and version from `sgbus.exe`'s file details, which are
+Node's: it offers `Node.js.Node.js` and Node's version. Type `UwuApps.SGBus` and the release's
+version over them. It saves the manifests in `manifests/` where it's run (ignored by git); check
+them before submitting (`winget validate --manifest <folder>`, then `wingetcreate submit <folder>`).
+
 ## Doing it automatically
 
 Once the package exists, updates can be sent from the release workflow instead of by hand, with
