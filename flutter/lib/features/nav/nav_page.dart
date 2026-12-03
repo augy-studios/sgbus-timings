@@ -35,6 +35,7 @@ import '../../i18n/i18n.dart';
 import '../../native/native_bridge.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/waze.dart';
 import '../../widgets/crowd.dart';
 import '../../widgets/place_search.dart';
 import '../map/live_map.dart';
@@ -566,6 +567,7 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
                 padding: const EdgeInsets.only(left: 6),
                 child: Pill(
                   icon: p.icon,
+                  lucide: p.picked,
                   label: p.name,
                   unset: p.unset,
                   tooltip: p.unset ? tr('nav.setInPlaces', 'Set your {place} in Places', {'place': p.name.toLowerCase()}) : null,
@@ -663,7 +665,17 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            trailing: TextButton(onPressed: () => AppNav.open('mapGo', {'kind': kind, 'from': nav.from, 'to': nav.to}), child: Text(go)),
+            trailing: TextButton(
+              key: ValueKey('nav.other.$kind'),
+              onPressed: () async {
+                void open() => AppNav.open('mapGo', {'kind': kind, 'from': nav.from, 'to': nav.to});
+                final to = nav.to;
+                // Driving: Waze instead? (widgets/waze.dart)
+                if (kind != 'drive' || to == null || to.here) return open();
+                if (await askWaze(context, lat: to.lat, lng: to.lng, place: to.label) == 'stay') open();
+              },
+              child: Text(go),
+            ),
           ),
       const SizedBox(height: 8),
       Text(
@@ -1085,6 +1097,12 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
                       onPressed: () => Native.call('SgBus', 'openLink', {'url': Links.citymapper(endLat, endLng, to, from: startAt)}).catchError((_) => null),
                       icon: const Icon(Icons.directions),
                       label: const Text('Citymapper'),
+                    ),
+                    TextButton.icon(
+                      key: const ValueKey('walk.google'),
+                      onPressed: () => Native.call('SgBus', 'openLink', {'url': Links.googleMaps(endLat, endLng, from: startAt)}).catchError((_) => null),
+                      icon: const Icon(Icons.map),
+                      label: const Text('Google Maps'),
                     ),
                   ]);
                 }(),

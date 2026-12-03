@@ -57,6 +57,27 @@ Tap a bus stop on the timeline to see that stop's timings for your bus and the
 other buses that go straight from there to where you get off: the timeline
 closes and the page scrolls down to them, with the trip still running.
 
+### Your bus's timings
+
+While you wait at the stop, a line over the bar says your bus's next three
+times there, checked every 30 seconds: **255 at Sing Huat Hardware: 1 min,
+13 min, 20 min**. Tap it for that stop's timings. If the stop can't be asked for
+a minute, the line goes rather than show old times.
+
+<figure>
+<img src="/screenshots/web/trip-waiting.png" alt="The trip bar at Bedok Int, waiting for the bus: a line over it says Bus 38 at Bedok Int: 4 min, 15 min, and Timings. Under it, To Our Tampines Hub, Bus 38: 28 stops to Tampines Int, part 2 of 3, about 43 min left, with the map, share, Back, Next and End trip buttons, and the strip of stops." width="366" height="236" loading="lazy">
+<figcaption>Waiting at the stop: your bus's next times, and Timings.</figcaption>
+</figure>
+
+Each bus ride on the timeline has a **Timings** button beside it, for its bus at
+the stop you get on at. It's there for a bus after a change too, so you can see
+when it's coming before you get there.
+
+<figure>
+<img src="/screenshots/web/trip-timeline-timings.png" alt="The trip bar opened into its timeline: Change my way, then Bus 38 to Tampines Int with a Timings button beside it, and its stops from Bedok Int, where a blue dot is, through Panasonic, Fujitec S'pore Ltd and on to Bef Simei Ave. Under them, the line with the bus's next times and the bar." width="366" height="656" loading="lazy">
+<figcaption>A bus ride's own Timings button, on the timeline.</figcaption>
+</figure>
+
 While you wait at the stop for a bus, the bar also lists the other buses that go
 straight to the same stop, with how long each is: **Also direct: 51 in 3 min**.
 Any of them gets you there without a change. The timeline lists them under each
@@ -155,6 +176,10 @@ train on your way. It lists each bus or train still ahead on your trip, such as
 - **Cycle all the way there** or **Drive all the way there** switches the rest
   of the trip to cycling or driving directions to where you're going.
 
+Driving first asks **Drive with Waze?**. **Open Waze** opens Waze's directions to
+where you're driving, and the trip still switches to driving, so the ride after
+and its alerts carry on; **Stay here** just switches it.
+
 Either way, the live map opens on the way there, and the bar says what changed,
 with **Undo**. Closing it instead leaves the trip as it was.
 
@@ -207,6 +232,23 @@ stop. **Next** moves it on by hand, and **Back** takes it back to the part
 before: where you'd got to on it, or its start if you'd finished it, with its
 alert ready to go off again. Your location then puts you where you really are.
 **End trip** stops it.
+
+### Spoken stops
+
+<figure>
+<img src="/screenshots/web/settings-spoken.png" alt="Spoken stops in Settings, On picked: on a trip, each stop is said as it comes, and the Get Off Alert too, in the phone's voice. Put earphones or hearing aids in: the site can't tell where its sound goes." width="358" height="121" loading="lazy">
+<figcaption>Spoken stops, in Settings' Trips and alerts.</figcaption>
+</figure>
+
+Turn on **Spoken stops** in [Settings](settings.md) and the phone says each stop
+as you pass it, such as "Next stop: Orchard Station" (on a train, "Next
+station"). The Get Off Alert and the last call are said too, and "You've arrived"
+at the end. It uses your phone's own voice, in the language the site is in. With
+no voice for Chinese, Malay or Tamil, nothing's said.
+
+Put earphones or hearing aids in first: the site can't tell where its sound
+goes, so it may say them out loud. The [Android app](../android/get-off-alert.md#spoken-stops)
+only ever says them in earphones.
 
 ## Waiting for the bus
 

@@ -43,7 +43,7 @@
   function load() {
     const others = Places.all()
       .filter((p) => p.key.startsWith('p:'))
-      .map((p) => ({ id: p.id, name: p.name, label: p.label, lat: p.lat, lng: p.lng, ...(p.stop && { stop: p.stop }), ...buses(p) }));
+      .map((p) => ({ id: p.id, name: p.name, label: p.label, lat: p.lat, lng: p.lng, ...(p.stop && { stop: p.stop }), ...(p.picked && { icon: p.picked }), ...buses(p) }));
     const config = {
       favs: LS.getFavs().map((f) => ({ code: f.code, name: f.name || nameOf(f.code) || f.code })),
       buses: LS.getFavBuses(),
@@ -126,7 +126,7 @@
         rm: () => Calendar.unlink(),
       },
       routinesNote: routinesHere() ? null
-        : "Routines are in the Android app, which sends them with the page closed, and in the Linux app's sgbus. A browser can't send them.",
+        : "Routines are in the Android app, which sends them with the page closed, and in sgbus, the command line for Linux and Windows. A browser can't send them.",
     });
   }
 
@@ -235,8 +235,44 @@
   // What was typed, after the prompt, as a terminal leaves it on screen.
   function echo(text) {
     const el = row(`\x1b[32msgbus\x1b[0m\x1b[2m>\x1b[0m `);
+    el.classList.add('termEcho');
     el.appendChild(document.createTextNode(text));
     screen.appendChild(el);
+  }
+
+  // A list's numbered lines, made buttons: a click (or Enter on one) runs what its number picks,
+  // as if typed (core.offered: each line's { label, words }). Only the lines of the command just
+  // run, back to its echo, and each number once, from the top.
+  function clickable(items) {
+    const rows = [];
+    for (let el = screen.lastElementChild; el && !el.classList.contains('termEcho'); el = el.previousElementSibling) rows.unshift(el);
+    let next = 1;
+    for (const el of rows) {
+      const m = el.textContent.match(/^\s*(\d+)\.\s/);
+      if (!m || Number(m[1]) !== next || next > items.length) continue;
+      const item = items[next - 1];
+      el.classList.add('termPick');
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      el.title = item.label;
+      el.addEventListener('click', () => pick(item));
+      el.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        pick(item);
+      });
+      next += 1;
+    }
+    if (next > 1) print(core.ansi(core.dim(`Tap or click one, or type its number.`)));
+  }
+
+  // A numbered line picked: what it runs, echoed as a command and run.
+  function pick(item) {
+    if (busy) return;
+    const text = core.commandText(item.words);
+    echo(text);
+    remember(text);
+    execute(item.words);
   }
 
   const clearScreen = () => screen.replaceChildren();
@@ -344,9 +380,15 @@
     if (first === 'exit' || first === 'quit' || first === 'q') return close();
     if (first === 'clear') return clearScreen();
     if (first === 'help' && words.length === 1) return print(`${core.promptHelp()}\n`);
+    return execute(words);
+  }
+
+  async function execute(words) {
     setBusy(true);
     try {
       await core.run(words);
+      const items = core.offered();
+      if (items) clickable(items);
     } catch (e) {
       core.report(e);
     } finally {

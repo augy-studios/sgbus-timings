@@ -2,6 +2,8 @@
 // that need the phone's own parts (NFC, the camera, reminders), with Native.fake standing in for
 // them, so each shows what a phone with them shows.
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +28,7 @@ import 'package:sgbus_timings/features/favs/favs_page.dart';
 import 'package:sgbus_timings/features/glance/glance_page.dart';
 import 'package:sgbus_timings/features/map/live_map.dart';
 import 'package:sgbus_timings/features/misc/magic_cup.dart';
+import 'package:sgbus_timings/features/misc/extras.dart';
 import 'package:sgbus_timings/features/misc/misc.dart';
 import 'package:sgbus_timings/features/nav/nav_page.dart';
 import 'package:sgbus_timings/features/places/places_page.dart';
@@ -33,6 +36,7 @@ import 'package:sgbus_timings/features/planner/planner.dart';
 import 'package:sgbus_timings/features/reminders/exact_alarms.dart';
 import 'package:sgbus_timings/features/reminders/reminders.dart';
 import 'package:sgbus_timings/features/settings/settings_screen.dart';
+import 'package:sgbus_timings/features/settings/theme_screen.dart';
 import 'package:sgbus_timings/features/share/offline_share.dart';
 import 'package:sgbus_timings/features/share/share_card.dart';
 import 'package:sgbus_timings/features/sync/sync.dart';
@@ -44,9 +48,15 @@ import 'package:sgbus_timings/features/timings/make_it.dart';
 import 'package:sgbus_timings/features/timings/stop_screen.dart';
 import 'package:sgbus_timings/features/timings/timings_page.dart';
 import 'package:sgbus_timings/features/tour/tour.dart';
+import 'package:sgbus_timings/features/trips/recap.dart';
 import 'package:sgbus_timings/features/trips/trip.dart';
+import 'package:sgbus_timings/features/trips/trip_watch.dart';
+import 'package:sgbus_timings/features/trips/trips_page.dart';
 import 'package:sgbus_timings/features/weather/weather.dart';
 import 'package:sgbus_timings/native/native_bridge.dart';
+import 'package:sgbus_timings/theme/theme.dart';
+import 'package:sgbus_timings/widgets/icon_pick.dart';
+import 'package:sgbus_timings/widgets/waze.dart';
 
 import 'harness.dart';
 
@@ -253,10 +263,35 @@ void main() {
     final direct = directAlong({'route': '65', 'from': {'code': '70231'}, 'to': {'code': '60219'}});
     await shot(t, 'stop-direct', () => StopScreen(code: '70231', service: direct.join(','), ctx: const StopContext('nav')));
 
-    // On the bus, a stop before Tampines Int: the last call on the trip bar.
+    // The ride as a trip's bus part.
     final pts = [for (final c in r.codes) [Stops.of(c)!.lat!, Stops.of(c)!.lng!]];
     final leg = TripLeg(kind: 'bus', label: 'Bus ${r.no}', to: Stops.nameOf('75009'), points: pts, names: [for (final c in r.codes) Stops.nameOf(c)],
         minutes: r.codes.length * 1.2, service: r.no, board: '84009', alight: '75009', codes: r.codes);
+
+    // 3 December 2026: at Bedok Int, waiting for the bus. The trip's watch asks the stop's timings
+    // (made up, stillArrivals), and the bar's note gives the bus's next times with Timings; the
+    // trip screen's stops ahead give the bus part its own Timings.
+    if (want('trip-waiting') || want('trip-timings')) {
+      TripWatch.I.start();
+      await t.runAsync(() => Trip.I.start(title: 'To Our Tampines Hub', legs: [leg], to: const {'label': 'Our Tampines Hub', 'lat': 1.353134, 'lng': 103.940408}));
+      Locate.fake = Fix(pts[0][0], pts[0][1], accuracy: 8);
+      Trip.I.onFix(Fix(pts[0][0], pts[0][1], accuracy: 8));
+      for (var i = 0; i < 10 && TripWatch.I.mineText() == null; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 1));
+      }
+      expect(TripWatch.I.mineText(), isNotNull, reason: "the bus's times heard");
+      Shell.top
+        ..clear()
+        ..add(TripBar.top);
+      AppNav.page.value = 'glance';
+      await shot(t, 'trip-waiting', () => Shell(pages: {'glance': () => const GlancePage()}));
+      await shot(t, 'trip-timings', () => const TripScreen());
+      await t.runAsync(() => Trip.I.stop(record: false));
+      Shell.top.clear();
+    }
+
+    // On the bus, a stop before Tampines Int: the last call on the trip bar.
     await t.runAsync(() => Trip.I.start(title: 'To Our Tampines Hub', legs: [leg], to: const {'label': 'Our Tampines Hub', 'lat': 1.353134, 'lng': 103.940408}));
     Trip.I.boarded = true;
     Trip.I.pos = pts.length - 2.0;
@@ -335,5 +370,131 @@ void main() {
       await settle(t);
     });
     When.now = () => stillAt;
+  });
+
+  // Bus timings' search and Navigate's From, each on its Places tab (the places' own icons), and
+  // Navigate's Favourites tab (a list's icon on its stop), as the site's `search-tabs`.
+  testWidgets('guide: search tabs', timeout: _t, (t) async {
+    await _ready(t, {
+      'sgbus_places': '[{"id":"gym","name":"Gym","label":"Our Tampines Hub","lat":1.353134,"lng":103.940408,"icon":"dumbbell"},'
+          '{"id":"mum","name":"Mum\'s","label":"Blk 101 Simei Street 1","lat":1.34085,"lng":103.951434,"icon":"heart"},'
+          '{"id":"uni","name":"Uni","label":"NUS Raffles Hall","lat":1.3008,"lng":103.7728,"icon":"graduation-cap","stop":"16009"}]',
+      'sgbus_fav_lists': '[{"id":"wkd","name":"Weekends","icon":"tent","items":["stop:84031"]}]',
+    });
+    await shot(t, 'search-places', () => onPage('timings', const TimingsPage()), withNav: true, then: (t) async {
+      await t.tap(find.byType(TextField).first);
+      await settle(t);
+      await t.tap(find.byKey(const ValueKey('tab:places')));
+      await settle(t);
+    });
+    NavState.I
+      ..from = null
+      ..to = null;
+    for (final tab in ['places', 'favs']) {
+      await shot(t, 'nav-from-$tab', () => onPage('nav', const NavPage()), withNav: true, then: (t) async {
+        await t.tap(find.text('From').first);
+        await settle(t);
+        await t.tap(find.byKey(ValueKey('tab:$tab')));
+        await settle(t);
+      });
+    }
+    // The terminal's numbered list: each line one to tap, or its number to type.
+    await shot(t, 'terminal-picks', () => const TerminalScreen(), then: (t) async {
+      await t.enterText(find.byType(TextField).first, 'search bedok stn');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await settle(t);
+    });
+  });
+
+  // December 2026's new parts: the share reminder, Report a bug? on a hard shake, Drive with Waze?,
+  // a place's icon picker, Spoken stops in Settings, and the year in a video: its window on the
+  // last page with the song playing on (its pill), and that page as shared.
+  testWidgets('guide: december', timeout: const Timeout(Duration(minutes: 10)), (t) async {
+    int oct(int d, int h) => DateTime.parse('2026-10-${'$d'.padLeft(2, '0')}T${'$h'.padLeft(2, '0')}:05:00+08:00').millisecondsSinceEpoch;
+    Map ride(String kind, String route, String from, String to, double min) => {
+          'kind': kind, 'route': route, if (kind == 'bus') 'op': 'SBST' else ...{'color': '', 'lrt': false},
+          'from': from, 'to': to, 'waitMin': 4, 'rideMin': min, 'done': true,
+        };
+    Map trip(String id, int at, String to, double lat, double lng, List<Map> legs) => {
+          'id': 'y-$id', 'startedAt': at, 'endedAt': at + 3600000, 'title': '', 'arrived': true, 'walkMin': 6, 'legs': legs,
+          'from': {'label': 'Bedok Mall', 'lat': 1.324736, 'lng': 103.929256}, 'to': {'label': to, 'lat': lat, 'lng': lng},
+        };
+    final trips = [
+      for (final d in [12, 13, 14, 15, 16, 19, 20, 21, 22, 23]) trip('work-$d', oct(d, 8), 'One Raffles Place', 1.28435, 103.851073, [ride('train', 'EW', 'Bedok', 'Raffles Place', 24)]),
+      for (final d in [5, 18, 26]) trip('gym-$d', oct(d, 10), 'Our Tampines Hub', 1.353134, 103.940408, [ride('bus', '69', 'Bedok Int', 'Our Tampines Hub', 25)]),
+      trip('long', oct(25, 9), 'Changi Airport', 1.357338, 103.988565, [ride('bus', '9', 'Bedok Int', 'Changi Airport', 48), ride('train', 'CG', 'Expo', 'Changi Airport', 8)]),
+    ];
+    await _ready(t, {Trip.tripsKey: jsonEncode(trips), Trip.speakKey: 'true'});
+    final dir = Directory.systemTemp.createTempSync('recap_shots');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    RecapMaker.folder = () async => dir;
+    var finished = Completer<void>();
+    List<int>? shared;
+    Native.fake([..._features, 'trip', 'recapvideo', 'shareimage'], (plugin, method, options) async {
+      if (method == 'recapFinish') {
+        if (!finished.isCompleted) finished.complete();
+        return {'name': 'sgbus-2026.mp4', 'size': 2345678};
+      }
+      if (method == 'shareImage') shared = base64Decode('${options?['data'] ?? ''}');
+      if (method.startsWith('recap') || method == 'shareImage') return <String, dynamic>{};
+      return _answer(plugin, method, options);
+    });
+    await shot(t, 'share-tip', () => onPage('trips', const TripsPage()), withNav: true, then: _sheet((c) => showDialog<void>(context: c, builder: (_) => const ShareTipWindow())));
+    await shot(t, 'bug-shake', () => onPage('glance', const GlancePage()), withNav: true, then: _sheet((c) => showDialog<void>(context: c, builder: (_) => const ShakeBugWindow())));
+    await shot(t, 'waze', () => onPage('nav', const NavPage()), withNav: true, then: _sheet((c) => askWaze(c, lat: 1.357338, lng: 103.988565, place: 'Changi Airport')));
+    await shot(t, 'icon-pick', () => onPage('places', const PlacesPage()), withNav: true, then: _sheet((c) => pickIcon(c, title: 'Gym', current: 'dumbbell')));
+    await shot(t, 'settings-spoken', () => const SettingsGroup(group: 'trips'));
+    // Your colours in Theme, scrolled to its hue slider and four intensities.
+    Store.I.put('sgbus_colours_unlocked', '1');
+    await shot(t, 'theme-hue', () => const ThemeScreen(), then: (t) async {
+      await t.scrollUntilVisible(find.text('Intensity'), 300, scrollable: find.byType(Scrollable).first);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -260));
+      await settle(t);
+    });
+    if (want('recap')) {
+      finished = Completer<void>();
+      await shot(t, 'recap', () => onPage('trips', const TripsPage()), withNav: true, then: (t) async {
+        unawaited(RecapWindow.open(2026));
+        await t.pump();
+        // Every frame drawn and handed to the (faked) encoder, then played back with the song:
+        // 21 seconds on, the last page, the pill's bars moving.
+        // The frames are drawn in the test's own time, so it's moved on while they're drawn.
+        final until = DateTime.now().add(const Duration(minutes: 8));
+        while (!finished.isCompleted && DateTime.now().isBefore(until)) {
+          await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+          await t.pump(const Duration(milliseconds: 1));
+        }
+        expect(finished.isCompleted, isTrue, reason: 'the video made');
+        for (var i = 0; i < 6; i++) {
+          await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await t.pump();
+        }
+        await t.pump(const Duration(seconds: 21));
+        await t.pump(const Duration(milliseconds: 16));
+      });
+    }
+    // The picture Share my stats sends: Your trips' button pressed, and what reaches the share sheet.
+    if (want('trips-stats-image')) {
+      await shot(t, 'trips-stats-image', () => onPage('trips', const TripsPage()), withNav: true, then: (t) async {
+        shared = null;
+        await t.runAsync(() => TripsPage.shareStats!());
+        expect(shared, isNotNull, reason: 'the picture shared');
+      });
+      outDir.createSync(recursive: true);
+      File('${outDir.path}/trips-stats-image.png').writeAsBytesSync(shared!);
+    }
+    if (want('recap-page')) {
+      RecapLook? look;
+      AppLook.I.materialYou = true;
+      await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: Builder(builder: (c) {
+        look = RecapLook.of(c);
+        return const SizedBox();
+      })));
+      await t.runAsync(() async {
+        final png = await RecapMaker.page(RecapData.of(trips, 2026), look!);
+        outDir.createSync(recursive: true);
+        File('${outDir.path}/recap-page.png').writeAsBytesSync(png);
+      });
+    }
   });
 }

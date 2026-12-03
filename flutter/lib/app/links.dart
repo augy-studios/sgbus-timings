@@ -97,6 +97,9 @@ class Links {
     if ((m = RegExp(r'^share\/([a-z0-9]{10})$').firstMatch(hash)) != null) return AppNav.open('share', {'id': m![1]});
     if ((m = RegExp(r'^team\/([a-z0-9]{10})$').firstMatch(hash)) != null) return AppNav.open('team', {'code': m![1]});
     if (hash == 'near') return AppNav.open('near');
+    // What was said to Google Assistant or Gemini (res/xml/shortcuts.xml), searched as the mic's
+    // is. In step with the site's routeFromHash.
+    if ((m = RegExp(r'^find\/(.+)$').firstMatch(hash)) != null) return AppNav.open('find', {'text': m![1]});
     if (hash == 'nav') return AppNav.open('nav');
     if (hash == 'route') return AppNav.open('planner');
     if ((m = _routeRe.firstMatch(hash)) != null) {
@@ -225,6 +228,14 @@ class Links {
   static String citymapper(double lat, double lng, String name, {String? road, ({double lat, double lng})? from}) => 'https://citymapper.com/directions?endcoord=$lat%2C$lng&endname=${Uri.encodeComponent(name)}'
       '${road != null && road.isNotEmpty ? '&endaddress=${Uri.encodeComponent(road)}' : ''}'
       '${from != null ? '&startcoord=${from.lat}%2C${from.lng}' : ''}';
+
+  /// Walking directions in Google Maps (the site's directionsUrl, 'google'): its app where it's
+  /// installed, its website otherwise, to the point itself. Without [from], from where you are.
+  static String googleMaps(double lat, double lng, {({double lat, double lng})? from}) =>
+      'https://www.google.com/maps/dir/?api=1&destination=$lat%2C$lng&travelmode=walking${from != null ? '&origin=${from.lat}%2C${from.lng}' : ''}';
+
+  /// Driving directions in Waze (the site's Waze.url, js/waze.js): its app, or its website.
+  static String waze(double lat, double lng) => 'https://waze.com/ul?ll=$lat%2C$lng&navigate=yes';
 
   /// Navigate's Bus only, with what's set of it.
   static String route(String? start, String? end, WhenPick? when) => start == null && end == null && when == null ? '$site/#route' : '$site/#route/${start ?? '-'}/${end ?? '-'}${When.hashPart(when)}';

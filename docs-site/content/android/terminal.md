@@ -3,7 +3,7 @@ title: The sgbus terminal
 description: The Linux command line's sgbus prompt inside the Android app, with a bar of keys a phone's keyboard hasn't got.
 ---
 
-The **sgbus terminal** is the [Linux command line](../web/linux-cli.md)'s `sgbus>` prompt, inside the app. Type what you want instead of tapping for it: `84009` for a stop's timings, `nav home
+The **sgbus terminal** is the [command line](../web/linux-cli.md)'s `sgbus>` prompt, inside the app. Type what you want instead of tapping for it: `84009` for a stop's timings, `nav home
 work` for the way to work, `favs -w` to keep your favourite stops' timings on screen.
 
 <figure>
@@ -36,6 +36,20 @@ help                  the rest
 ```
 
 Put an end with spaces in quotes: `nav "Bedok Mall" work`.
+
+## Pick from a list
+
+Every list is numbered: stops found by name, stops near a place, a bus's route, journeys and
+ways, your favourites, places, routines and calendar events. Tap a numbered line to pick it,
+or type its number on its own right after the list (`3`). A stop shows its timings; a stop on a
+bus's route, that bus's timings there; a journey or a way, it step by step; a place, the stops
+near it; an event, the way there. Right after a list, type `bus 3` for bus 3, and `pick 3` picks
+from the last list shown.
+
+<figure>
+<img src="/screenshots/android/terminal-picks.png" alt="The app's sgbus terminal: search bedok stn, then Bus stops, numbered 1 to 6, from 84031 Bedok Stn Exit B, starred as a favourite, to 84539 Bedok Nth Stn Exit B, each with its road, then: Tap one, or type its number." width="412" height="892" loading="lazy">
+<figcaption>Tap a numbered line to pick it.</figcaption>
+</figure>
 
 ## The keys
 

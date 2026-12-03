@@ -31,6 +31,8 @@ often won't let custom links be tapped, so the https links are the safe choice.
   `#map/<lat,lng~Name>` for a place.
 - `https://sgbus.uwuapps.org/#board/84009`: stop 84009 as a full-screen departures board.
 - `https://sgbus.uwuapps.org/#near`: the stops around the person.
+- `https://sgbus.uwuapps.org/#find/Bedok%20Int`: searches for a stop's name, a stop code or a bus
+  as if typed, and opens the first match.
 - `https://sgbus.uwuapps.org/#nav`: Navigate, empty. `#alerts`: train and traffic alerts.
 
 Don't make up stop codes: look them up (below) or ask.

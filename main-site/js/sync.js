@@ -63,6 +63,12 @@ const FAV_KINDS = [
   // isn't set, never replaced, and the rest by where they are. Trips (js/history.js) by id.
   // A device from before these sends none and ignores them, as with navs.
   { kind: 'place', list: 'places', label: I18n.t('settings.places', 'Places'),    key: (p) => Places.syncKey(p) },
+  // The order your own places and your lists are in, and the icons they wear, as { field,
+  // value }: 'places' (Places.arrangeValue) and 'lists' (favListsArrangeValue in script.js).
+  // Keyed by value, as a setting is, so one that differs is offered, and taking it replaces
+  // this device's whole order and every icon (Augy, 30 November 2026). A place or list itself
+  // carries its icon too, for one that's new here. A device from before these ignores them.
+  { kind: 'arrange', list: 'arrange', label: I18n.t('sync.kind.arrange', 'Order and icons'), key: (a) => `arrange:${a.field}=${a.value}` },
   { kind: 'trip',  list: 'trips',  label: I18n.t('sync.kind.trips', 'Trips'),     key: (t) => `trip:${t.id}` },
   // Past searches (js/recents.js), merged in by when each was searched.
   { kind: 'search', list: 'searches', label: I18n.t('sync.kind.searches', 'Past searches'), key: (r) => `search:${Recents.syncKey(r)}` },
@@ -144,6 +150,11 @@ const SYNC_SETTINGS = {
     get: () => { try { return localStorage.getItem('sgbus_shake') === 'off' ? 'off' : 'on'; } catch { return 'on'; } },
     set: (v) => { try { localStorage.setItem('sgbus_shake', v); } catch { /* this visit only */ } tap(`[data-shake="${v}"]`); },
   },
+  shakeBug: {
+    label: I18n.t('settings.shake_to_report_a_bug', 'Shake to report a bug'), values: ['on', 'off'], start: 'on', text: onOff,
+    get: () => { try { return localStorage.getItem('sgbus_shake_bug') === 'off' ? 'off' : 'on'; } catch { return 'on'; } },
+    set: (v) => { try { localStorage.setItem('sgbus_shake_bug', v); } catch { /* this visit only */ } tap(`[data-shake-bug="${v}"]`); },
+  },
   confetti: {
     label: I18n.t('settings.birthday_confetti', 'Birthday confetti'), values: ['on', 'off'], start: 'on', text: onOff,
     get: () => (LS.getConfetti() ? 'on' : 'off'), set: (v) => tap(`[data-confetti="${v}"]`),
@@ -222,14 +233,27 @@ function ownSettings() {
 // The kinds this device keeps, for the other side to offer only those.
 function ownKinds() {
   return [
-    ...LEGACY_KINDS, 'calendar', 'stopbus', 'favlist', 'coins',
+    ...LEGACY_KINDS, 'calendar', 'stopbus', 'favlist', 'coins', ...ARRANGE_FIELDS.map((f) => `arrange:${f}`),
     ...(Reminders.has('routines') ? ['routine'] : []),
     ...(Reminders.has('lastbus') ? ['lastbus'] : []),
     ...Object.keys(SYNC_SETTINGS).filter(settingHere).map((field) => `setting:${field}`),
   ];
 }
 
-const keeps = (kinds, { kind, item }) => kinds.includes(kind === 'setting' ? `setting:${item.field}` : kind);
+const keeps = (kinds, { kind, item }) => kinds.includes(kind === 'setting' ? `setting:${item.field}` : kind === 'arrange' ? `arrange:${item.field}` : kind);
+
+// The arrangements a device can keep: its own places', and its lists'.
+const ARRANGE_FIELDS = ['places', 'lists'];
+function ownArrange() {
+  const out = [];
+  const places = Places.arrangeValue();
+  if (places) out.push({ field: 'places', value: places });
+  const lists = favListsArrangeValue();
+  if (lists) out.push({ field: 'lists', value: lists });
+  return out;
+}
+const arrangeOk = (a) => typeof a?.value === 'string' && a.value.length <= 20000
+  && (a.field === 'places' ? !!Places.cleanArrange(a.value) : a.field === 'lists' ? !!cleanFavListsArrange(a.value) : false);
 
 const sync = {
   role: null,        // 'host' | 'guest' | 'bot' (hosting for the Telegram bot) while a session runs
@@ -370,10 +394,10 @@ function ownFavs() {
   return {
     profile: ownProfile(),
     stops: LS.getFavs(), buses: LS.getFavBuses(), routes: LS.getFavRoutes(), navs: LS.getFavNavs(),
-    stopBuses: LS.getFavStopBuses(), favLists: LS.getFavLists().map((l) => ({ name: l.name, items: l.items })),
+    stopBuses: LS.getFavStopBuses(), favLists: LS.getFavLists().map((l) => ({ name: l.name, items: l.items, ...(window.PlaceIcons?.has(l.icon) && { icon: l.icon }) })),
     places: Places.syncList(), trips: TripHistory.list().slice(0, SYNC_MAX_ITEMS), searches: Recents.syncList(),
     routines: Reminders.syncRoutines(), lastbus: Reminders.syncLastBus(), calendar: Calendar.syncList(),
-    settings: ownSettings(), coins: window.Coins?.syncList() || [],
+    settings: ownSettings(), coins: window.Coins?.syncList() || [], arrange: ownArrange(),
   };
 }
 
@@ -389,7 +413,7 @@ function pickFavs(favs, keys) {
 // What the other side said it keeps: the kinds it named that this version knows.
 function cleanKinds(raw) {
   if (!Array.isArray(raw)) return LEGACY_KINDS;
-  const known = new Set([...FAV_KINDS.map((k) => k.kind), ...Object.keys(SYNC_SETTINGS).map((f) => `setting:${f}`)]);
+  const known = new Set([...FAV_KINDS.map((k) => k.kind), ...Object.keys(SYNC_SETTINGS).map((f) => `setting:${f}`), ...ARRANGE_FIELDS.map((f) => `arrange:${f}`)]);
   return raw.filter((k) => typeof k === 'string' && known.has(k));
 }
 
@@ -427,6 +451,7 @@ function cleanFavs(raw) {
       .map((l) => ({
         name: l.name.trim().slice(0, 40),
         items: [...new Set(l.items.filter((k) => typeof k === 'string' && /^(stop:\d{5}|bus:[0-9A-Z]{1,5}|stopbus:\d{5}\/[0-9A-Z]{1,5})$/.test(k)))].slice(0, SYNC_MAX_ITEMS),
+        ...(window.PlaceIcons?.has(l.icon) && { icon: l.icon }),
       }))
       .filter((l) => !/^favou?rites$/i.test(l.name) && once(`favlist:${l.name.toLowerCase()}=${[...l.items].sort().join(',')}`))
       .slice(0, 20),
@@ -464,6 +489,9 @@ function cleanFavs(raw) {
       .filter((c) => typeof c?.id === 'string' && /^[\w-]{4,40}$/.test(c.id) && Number.isInteger(c.balance) && c.balance > 0 && c.balance <= 1e7)
       .slice(0, 1)
       .map((c) => ({ id: c.id, balance: c.balance })),
+    arrange: list(raw.arrange)
+      .filter((a) => arrangeOk(a) && once(`arrange:${a.field}`))
+      .map((a) => ({ field: a.field, value: a.value })),
   };
 }
 
@@ -483,6 +511,7 @@ function mergeFavs(favs) {
   const searches = [];
   const routines = [];
   const lastbus = [];
+  const arrange = [];
   const kinds = ownKinds();
   let added = 0;
   let profile = false;
@@ -526,11 +555,16 @@ function mergeFavs(favs) {
       places.push(item);
       continue;
     }
+    // Once the places and lists that came with it are in (below).
+    if (kind === 'arrange') {
+      arrange.push(item);
+      continue;
+    }
     // Into the list of the same name if there's one, adding only what it hasn't got.
     if (kind === 'favlist') {
       const same = favLists.find((l) => l.name.toLowerCase() === item.name.toLowerCase());
       if (same) same.items = [...new Set([...same.items, ...item.items])];
-      else if (favLists.length < 20) favLists.push({ id: `l${Date.now().toString(36)}${favLists.length}`, name: item.name, items: item.items });
+      else if (favLists.length < 20) favLists.push({ id: `l${Date.now().toString(36)}${favLists.length}`, name: item.name, items: item.items, ...(item.icon && { icon: item.icon }) });
       else continue;
       listsChanged = true;
       added++;
@@ -585,6 +619,13 @@ function mergeFavs(favs) {
   if (searches.length) added += Recents.merge(searches);
   if (routines.length) added += Reminders.mergeRoutines(routines);
   if (lastbus.length) added += Reminders.mergeLastBus(lastbus);
+  // The other's order and icons, over whatever's here now.
+  for (const a of arrange) {
+    const changed = a.field === 'places' ? Places.applyArrange(a.value) : applyFavListsArrange(a.value);
+    if (!changed) continue;
+    added++;
+    if (a.field === 'lists') favouritesChanged();
+  }
   return added;
 }
 
@@ -986,6 +1027,7 @@ function favTitle(kind, item) {
   if (kind === 'calendar') return I18n.t('sync.calendarLink', 'Your calendar’s link');
   if (kind === 'coins') return I18n.t('sync.coinsN', '{n} uwuCoins', { n: item.balance });
   if (kind === 'setting') return SYNC_SETTINGS[item.field].label;
+  if (kind === 'arrange') return item.field === 'places' ? I18n.t('sync.arrangePlaces', 'Your places’ order and icons') : I18n.t('sync.arrangeLists', 'Your lists’ order and icons');
   return `${nameOf(item.start) || item.startName || item.start} → ${nameOf(item.end) || item.endName || item.end}`;
 }
 
@@ -996,6 +1038,14 @@ function syncDays(days) {
   if (set === '1,2,3,4,5') return I18n.t('routine.days.weekdays', 'Weekdays');
   if (set === '6,7') return I18n.t('routine.days.weekends', 'Weekends');
   return days.map((d) => ['', I18n.t('campus.dow.mon', 'Mon'), I18n.t('campus.dow.tue', 'Tue'), I18n.t('campus.dow.wed', 'Wed'), I18n.t('campus.dow.thu', 'Thu'), I18n.t('campus.dow.fri', 'Fri'), I18n.t('campus.dow.sat', 'Sat'), I18n.t('campus.dow.sun', 'Sun')][d]).join(', ');
+}
+
+// An arrangement's line: the lists by name, in order; places by how many, as their names are
+// the other device's.
+function arrangeText(item) {
+  if (item.field === 'lists') return (cleanFavListsArrange(item.value) || []).map(([name]) => name).join(', ');
+  const n = (Places.cleanArrange(item.value) || []).length;
+  return n === 1 ? I18n.t('sync.arrangeOne', '1 place, taking its icon') : I18n.t('sync.arrangeMany', '{n} places, in their order, with their icons', { n });
 }
 
 function favSubtitle(kind, item) {
@@ -1021,6 +1071,7 @@ function favSubtitle(kind, item) {
   if (kind === 'calendar') return item.url.replace(/^(\w+:\/\/[^/]+).*$/, '$1/…');
   if (kind === 'coins') return I18n.t('sync.coinsSub', 'Taking them adds them to yours');
   if (kind === 'setting') return SYNC_SETTINGS[item.field].text(item.value);
+  if (kind === 'arrange') return arrangeText(item);
   return `${item.start} → ${item.end}`;
 }
 

@@ -1,7 +1,9 @@
 // Places (the site's js/places.js): Home, Work and any other place saved, each with a name of
 // your own if you like ("Gym", "Mum's"). Tapping a place plans the way there from where you are
-// (Navigate); its menu edits it, shares it as a "How to get to" link, or deletes it (clears Home
-// or Work). Every place is also a button under Navigate's ends, and a chip on Glance.
+// (Navigate); its menu edits it, changes its icon, shares it as a "How to get to" link, or
+// deletes it (clears Home or Work). Your own places go in the order you drag them into by their
+// handles, under Home and Work, which stay at the top. Every place is also a button under
+// Navigate's ends, and a chip on Glance, wearing its icon.
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/nav.dart';
@@ -11,6 +13,8 @@ import '../../desktop/adaptive.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/icon_pick.dart';
+import '../../widgets/place_icon.dart';
 import '../tour/tour.dart';
 import '../../widgets/place_search.dart';
 import '../share/share_card.dart';
@@ -61,24 +65,34 @@ class _PlacesPageState extends State<PlacesPage> {
     setState(() {});
   }
 
+  Future<void> _pickIcon(Place p) async {
+    final picked = await pickIcon(context, title: tr('places.iconFor', 'Icon for {place}', {'place': p.name}), current: p.picked);
+    if (picked != null) Places.setIcon(p.key, picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final sg = context.sg;
     final all = Places.all(unset: true);
-    return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
-        Text(tr('panel.places', 'Places'), style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 6),
-        Text(tr('places.tap_a_place_for_the', "Tap a place for the way there from where you are. Each one is also a button under Navigate's From and To."),
-            style: TextStyle(color: sg.muted)),
-        const SizedBox(height: 12),
-        for (final p in all)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: SgCard(
+    final own = all.where((p) => p.key.startsWith('p:')).toList();
+    final canMove = own.length > 1;
+    Widget card(Place p, {int? index}) => Padding(
+          key: ValueKey('place:${p.key}'),
+          padding: const EdgeInsets.only(bottom: 8),
+          child: SgCard(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               child: ListTile(
-                leading: Icon(p.icon, color: sg.brandInk),
+                leading: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (index != null)
+                    ReorderableDragStartListener(
+                      index: index,
+                      child: Tooltip(
+                        message: tr('places.moveName', 'Move {place}. Drag, or use the up and down arrow keys.', {'place': p.name}),
+                        child: Padding(padding: const EdgeInsets.only(right: 8), child: Icon(Icons.drag_indicator, color: sg.muted, key: ValueKey('handle:${p.key}'))),
+                      ),
+                    ),
+                  PlaceIcon.of(p.picked, p.icon, color: sg.brandInk),
+                ]),
                 title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: p.unset
                     ? Text(tr('places.notSet', 'Not set yet. Tap to set your {place}.', {'place': p.name.toLowerCase()}))
@@ -90,6 +104,7 @@ class _PlacesPageState extends State<PlacesPage> {
                         tooltip: tr('cal.moreFor', 'More for {title}', {'title': p.name}),
                         onSelected: (v) {
                           if (v == 'edit') _edit(p);
+                          if (v == 'icon') _pickIcon(p);
                           if (v == 'share') ShareCard.place(context, label: p.key == 'home' || p.key == 'work' ? p.label : p.name, lat: p.lat, lng: p.lng, note: tr('places.shareNote', "Anyone with this link can see where this place is. Place links don't expire."));
                           if (v == 'delete') _delete(p);
                         },
@@ -97,6 +112,7 @@ class _PlacesPageState extends State<PlacesPage> {
                           final fixed = p.key == 'home' || p.key == 'work';
                           return [
                             PopupMenuItem(value: 'edit', child: Text(fixed ? tr('places.editName', 'Edit {place}', {'place': p.name}) : tr('places.edit', 'Edit'))),
+                            if (!fixed) PopupMenuItem(value: 'icon', child: Text(tr('places.changeIcon', 'Change icon'))),
                             PopupMenuItem(value: 'share', child: Text(fixed ? tr('places.shareName', 'Share {place}', {'place': p.name}) : tr('history.share', 'Share'))),
                             PopupMenuItem(value: 'delete', child: Text(fixed ? tr('places.clear', 'Clear') : tr('history.delete', 'Delete'))),
                           ];
@@ -104,7 +120,26 @@ class _PlacesPageState extends State<PlacesPage> {
                       )),
               ),
             ),
-          ),
+          );
+    return SafeArea(
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+        Text(tr('panel.places', 'Places'), style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 6),
+        Text(tr('places.tap_a_place_for_the', "Tap a place for the way there from where you are. Each one is also a button under Navigate's From and To."),
+            style: TextStyle(color: sg.muted)),
+        const SizedBox(height: 12),
+        for (final p in all.where((p) => !p.key.startsWith('p:'))) card(p),
+        // Your own places, in the order you drag them into.
+        ReorderableListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          onReorderItem: (from, to) {
+            Places.move(from, to);
+            setState(() {});
+          },
+          children: [for (final (i, p) in own.indexed) card(p, index: canMove ? i : null)],
+        ),
         const SizedBox(height: 4),
         Align(
           alignment: Alignment.centerLeft,
@@ -122,7 +157,7 @@ class _PlacesPageState extends State<PlacesPage> {
 /// sheet, or a dialog on the desktop.
 Future<void> editPlace(BuildContext context, [Place? p]) async {
     final fixed = p != null && (p.key == 'home' || p.key == 'work');
-    final result = await AppSheet.show<({PlacePick place, String name, String buses})>(
+    final result = await AppSheet.show<({PlacePick place, String name, String buses, String? icon})>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _PlaceForm(place: p, fixed: fixed),
@@ -138,7 +173,12 @@ Future<void> editPlace(BuildContext context, [Place? p]) async {
       final list = Places.custom();
       final id = p?.id;
       final i = list.indexWhere((x) => x['id'] == id);
-      final item = {'id': id ?? Places.newId(), 'name': result.name.trim().length > 40 ? result.name.trim().substring(0, 40) : result.name.trim(), ...clean};
+      final item = {
+        'id': id ?? Places.newId(),
+        'name': result.name.trim().length > 40 ? result.name.trim().substring(0, 40) : result.name.trim(),
+        ...clean,
+        'icon': ?Places.cleanIcon(result.icon),
+      };
       if (i >= 0) {
         list[i] = item;
       } else {
@@ -161,6 +201,7 @@ class _PlaceFormState extends State<_PlaceForm> {
   PlacePick? _pick;
   late final _name = TextEditingController(text: widget.place != null && !widget.fixed && widget.place!.name != widget.place!.label ? widget.place!.name : '');
   late final _buses = TextEditingController(text: widget.place != null && !widget.place!.unset ? NavWays.placeBuses(widget.place!.lat, widget.place!.lng).join(', ') : '');
+  late String? _icon = widget.place?.picked;
 
   @override
   void dispose() {
@@ -208,6 +249,21 @@ class _PlaceFormState extends State<_PlaceForm> {
               hintText: _pick != null ? tr('places.eg', 'e.g. {place}', {'place': _pick!.label}) : tr('places.egDefault', "e.g. Gym, Mum's place"),
             ),
           ),
+          // Its icon (icon_pick.dart): your own places only, Home and Work keep theirs.
+          Text(tr('places.icon', 'Icon'), style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const ValueKey('place.icon'),
+              onPressed: () async {
+                final picked = await pickIcon(context, title: tr('places.pickIcon', 'Pick an icon'), current: _icon);
+                if (picked != null) setState(() => _icon = Places.cleanIcon(picked));
+              },
+              icon: PlaceIcon.of(_icon, Icons.place_outlined, color: sg.brandInk),
+              label: Text(_icon != null ? tr('places.changeIcon', 'Change icon') : tr('places.pickIcon', 'Pick an icon')),
+            ),
+          ),
         ],
         // Buses you'd rather take to this place (ways.dart): Your bus, and first in Best, going here.
         const SizedBox(height: 12),
@@ -225,7 +281,7 @@ class _PlaceFormState extends State<_PlaceForm> {
           TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('places.cancel', 'Cancel'))),
           const SizedBox(width: 8),
           FilledButton(
-            onPressed: _pick == null ? null : () => Navigator.pop(context, (place: _pick!, name: _name.text, buses: _buses.text)),
+            onPressed: _pick == null ? null : () => Navigator.pop(context, (place: _pick!, name: _name.text, buses: _buses.text, icon: _icon)),
             child: Text(tr('places.save', 'Save')),
           ),
         ]),

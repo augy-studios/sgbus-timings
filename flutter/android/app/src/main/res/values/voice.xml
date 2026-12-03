@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ask by voice (xml/shortcuts.xml): the names Google Assistant and Gemini know each shortcut
+     by ("Open Navigate in SG Bus"), and what can be said for Get me to ($place is where).
+     English, as App Actions are; not for translating. -->
+<resources>
+    <string-array name="voice_near" translatable="false">
+        <item>Stops near me</item>
+        <item>Near me</item>
+        <item>Nearby stops</item>
+        <item>Bus stops near me</item>
+        <item>Nearby</item>
+    </string-array>
+    <string-array name="voice_nav" translatable="false">
+        <item>Navigate</item>
+        <item>Navigation</item>
+        <item>Directions</item>
+        <item>Journey planner</item>
+    </string-array>
+    <string-array name="voice_alerts" translatable="false">
+        <item>Service alerts</item>
+        <item>Alerts</item>
+        <item>Train disruptions</item>
+        <item>MRT alerts</item>
+    </string-array>
+    <string-array name="voice_card" translatable="false">
+        <item>Card value</item>
+        <item>Card balance</item>
+        <item>EZ-Link balance</item>
+        <item>My card</item>
+    </string-array>
+    <string-array name="voice_get_me_to" translatable="false">
+        <item>get me to $place</item>
+        <item>take me to $place</item>
+        <item>how do I get to $place</item>
+        <item>directions to $place</item>
+        <item>bus to $place</item>
+        <item>go to $place</item>
+    </string-array>
+</resources>

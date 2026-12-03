@@ -18,8 +18,10 @@ import '../app/nav.dart';
 import '../app/pages.dart';
 import '../data/favs.dart';
 import '../data/store.dart';
+import '../features/tour/tour.dart';
 import '../i18n/i18n.dart';
 import '../theme/theme.dart';
+import '../widgets/place_icon.dart';
 
 /// The navigation rail down the window's left, from 720 px wide, in place of the Edge Tray
 /// (app/edge_tray.dart): the pages first, the one on show picked, then the Edge Tray's extras
@@ -100,13 +102,14 @@ class _RailState extends State<DeskRail> {
       destinations: [
         for (final p in tabs)
           NavigationRailDestination(
-            icon: p.id == 'favs' && favs > 0 ? Badge(label: Text('$favs'), child: Icon(p.icon)) : Icon(p.icon),
+            // Each page's icon, for a guide to light (ShareTip's: rail.page.trips).
+            icon: TourTarget(id: 'rail.page.${p.id}', child: p.id == 'favs' && favs > 0 ? Badge(label: Text('$favs'), child: Icon(p.icon)) : Icon(p.icon)),
             label: Text(p.label(), textAlign: TextAlign.center, maxLines: 2),
           ),
       ],
       trailing: Column(children: [
         if (extras.isNotEmpty) _railRule(sg),
-        for (final e in extras) _RailButton(icon: e.icon, face: e.face, label: e.label(), badge: e.badge?.call(), onTap: e.open),
+        for (final e in extras) _RailButton(icon: e.icon, face: e.face, glyph: e.glyph, label: e.label(), badge: e.badge?.call(), onTap: e.open),
         _railRule(sg),
         _RailButton(icon: Icons.settings_outlined, label: tr('settings.settings', 'Settings'), onTap: () => AppNav.open('settings')),
         _RailButton(icon: Icons.palette_outlined, label: tr('theme.title', 'Theme'), onTap: () => AppNav.open('theme')),
@@ -125,13 +128,16 @@ class _RailState extends State<DeskRail> {
 
 /// One of the rail's extras (or Settings, Theme): a round icon button with its name as a tooltip.
 class _RailButton extends StatelessWidget {
-  const _RailButton({required this.icon, required this.label, required this.onTap, this.face, this.badge});
+  const _RailButton({required this.icon, required this.label, required this.onTap, this.face, this.glyph, this.badge});
   final IconData icon;
   final String label;
   final VoidCallback onTap;
 
   /// A picture of its own in place of the icon (SimplyGo's logo, the uwuCoin).
   final Widget Function(double size)? face;
+
+  /// A vendored icon by name in place of [icon] (TrayExtra.glyph).
+  final String? glyph;
 
   /// A number on its corner (the uwuCoins balance).
   final String? badge;
@@ -141,7 +147,8 @@ class _RailButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sg = context.sg;
-    final picture = face?.call(32) ?? Icon(icon, size: 20, color: sg.ink);
+    final g = glyph;
+    final picture = face?.call(32) ?? (g != null ? LucideIcon(g, size: 20, color: sg.ink) : Icon(icon, size: 20, color: sg.ink));
     final b = badge;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),

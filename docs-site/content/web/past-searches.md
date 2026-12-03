@@ -40,12 +40,20 @@ isn't kept as one.
 | Tab | Shows |
 |---|---|
 | Clock | Your past searches |
-| Star | Your saved [places](places.md), Home and Work first. In the main search, your favourite stops and buses instead. |
+| Bookmark | Your saved [places](places.md), as in the Edge Tray: Home and Work first, each place with its icon, and **Edit places**. On Bus timings, a place opens its stop, or the stops near it. |
+| Star | Your [favourite](favourites.md) stops, each wearing its list's icon. In the main search, your favourite buses too. |
 | Calendar | In Navigate only: your [calendar](calendar.md)'s events with a location |
 
+The main search has Favourites first; Navigate's boxes have Places first.
+
 <figure>
-<img src="/screenshots/web/recents-saved.png" alt="The star tab: Home, Bedok Mall; Work, One Raffles Place; Gym, Our Tampines Hub; Mum's, Blk 101 Simei Street 1; and Edit places at the bottom." width="360" height="332" loading="lazy">
-<figcaption>The star tab, with your places.</figcaption>
+<img src="/screenshots/web/search-places.png" alt="The main search box tapped into, on its bookmark tab: Home, Bedok Mall; Work, One Raffles Place; Gym, Our Tampines Hub, with a dumbbell; Mum's, Blk 101 Simei Street 1, with a heart; Uni, NUS Raffles Hall, with a mortarboard; and Edit places at the bottom." width="247" height="446" loading="lazy">
+<figcaption>The bookmark tab: your places, each with its icon.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/web/nav-from-favs.png" alt="Navigate's From box tapped into, on its star tab: Bedok Int, bus stop 84009, with a star, and Tampines Int, bus stop 75009, with a tent, the icon of the list it's in." width="285" height="261" loading="lazy">
+<figcaption>In Navigate, the star tab: your favourite stops, a list's icon on its stops.</figcaption>
 </figure>
 
 ## A search's menu

@@ -1,14 +1,34 @@
 ---
-title: The command line on Linux
-description: sgbus, SG Bus Timings in a Linux terminal: timings, search, routes, Navigate, favourites, routines, service alerts and the weather, on a desktop, a server or a Raspberry Pi.
+title: The command line on Linux and Windows
+description: sgbus, SG Bus Timings in a terminal on Linux or Windows: timings, search, routes, Navigate, favourites, routines, service alerts and the weather, on a desktop, a server or a Raspberry Pi.
 ---
 
-**sgbus** is SG Bus Timings in a terminal, for Linux: everything the web app and the
+**sgbus** is SG Bus Timings in a terminal, for Linux and Windows: everything the web app and the
 [Telegram bot](../bot/start.md) do that doesn't need a screen. It works on a desktop, over
 SSH on a server, or on a Raspberry Pi, and finds the same journeys as the web app, as it runs
 the same route planner and search.
 
-## Install it
+## Install it on Windows
+
+On Windows 10 or 11, install it with winget, in Command Prompt, PowerShell or Windows Terminal:
+
+```powershell
+winget install UwuApps.SGBus
+```
+
+Then type `sgbus 84009`. It's one file, `sgbus.exe`, with everything it needs inside it. Later,
+`winget upgrade UwuApps.SGBus` brings the newest version.
+
+Without winget, download `sgbus.exe` from the
+[latest release](https://github.com/augy-studios/sgbus-timings/releases/latest) and put it in a
+folder on your PATH; `sgbus update` replaces it with a newer one. If you already have Node.js,
+`sgbus-<version>-windows.zip` from the same page is the small version: unzip it and follow its
+`README.txt`.
+
+What you save is kept in `%APPDATA%\sgbus`. Routines arrive as Windows notifications once Task
+Scheduler runs them every minute: `sgbus routine add` prints the one line to set that up.
+
+## Install it on Linux
 
 It needs Node.js 18 or newer. Debian 12 and later and Ubuntu 24.04 and later have it; on
 Ubuntu 22.04, install Node.js 20 from [NodeSource](https://github.com/nodesource/distributions)
@@ -40,7 +60,8 @@ curl -Lo ~/.local/bin/sgbus https://github.com/augy-studios/sgbus-timings/releas
 chmod +x ~/.local/bin/sgbus
 ```
 
-`sgbus help` lists everything, and `sgbus update` gets a newer version.
+`sgbus help` lists everything, and `sgbus update` gets a newer version. `sgbus privacy`
+gives the [privacy policy](https://sgbus.uwuapps.org/privacy)'s link.
 
 ## Its own prompt
 
@@ -55,6 +76,21 @@ what you typed before, even from last time, and Tab finishes a command or a plac
 name. Ctrl+C stops timings kept on screen with `-w` and goes back to the prompt.
 `help` lists the commands, and `exit` or Ctrl+D leaves. Everything below works there as
 it does on its own line.
+
+## Pick from a list
+
+Every list is numbered: stops found by name, stops near a place, a bus's route, journeys and
+ways, your favourites, places, routines and calendar events. Under one, a line lets you pick:
+press Up and Down, then Enter, or type the option's number. Esc leaves the list, and at the
+`sgbus>` prompt typing a letter leaves it and starts your next command.
+
+Right after a list, its number on its own picks from it (`3`); to ask for bus 3 then, type
+`bus 3`. `sgbus pick 3` picks from the last list shown, even in a new command.
+
+<figure>
+<img src="/screenshots/web/cli-pick.png" alt="A terminal: sgbus search 'bedok stn', then Bus stops, numbered 1 to 6, from 84031 Bedok Stn Exit B to 84539 Bedok Nth Stn Exit B, each with its road. Under them, in green, the picker's line: 3. Bedok Resvr Stn Exit A (84201), then, dimmed: up and down arrows then Enter, or its number, Esc." width="643" height="244" loading="lazy">
+<figcaption>Down twice: the line under the list picks the third.</figcaption>
+</figure>
 
 ## A stop's timings
 
@@ -170,3 +206,5 @@ The same commands work in the web app, with nothing to install: open the
 [sgbus terminal](terminal.md) from Settings, with **Ctrl+`**, or by typing `sgbus`
 in your browser's console, and type them at its `sgbus>` prompt. What it saves is
 the web app's own: `fav add 84009` there is a favourite on Bus timings too.
+The [Android and desktop app](../android/terminal.md) have the same commands too. Only
+`update`, `routine run` and `shell` are the command line's own.

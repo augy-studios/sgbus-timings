@@ -641,7 +641,7 @@
     }
     const remaining = Math.max(0, walk.total - near.along);
     const mins = Math.max(1, Math.round((remaining / Math.max(1, walk.total)) * walk.minutes));
-    $('#mapSub').textContent = `${distText(remaining)} · ${mins} min · arrive ${clock(Date.now() + mins * 60000)}`;
+    $('#mapSub').textContent = `${distText(remaining)} · ${mins} min · ${I18n.t('map.arrive', 'arrive {time}', { time: clock(Date.now() + mins * 60000) })}`;
 
     // The next turn: the first step whose place is still ahead of you along the route.
     let next = null;
@@ -652,7 +652,44 @@
         break;
       }
     }
-    $('#mapStep').textContent = next ? I18n.t('map.inDist', 'In {d}: {step}', { d: distText(next.inM), step: next.text }) : I18n.t('map.ahead', '{place} is {d} ahead', { place: place.label, d: distText(left) });
+    $('#mapStep').textContent = next ? I18n.t('map.inDist', 'In {d}: {step}', { d: distText(next.inM), step: stepText(next) }) : I18n.t('map.ahead', '{place} is {d} ahead', { place: place.label, d: distText(left) });
+  }
+
+  // A walk's turn in your language (bug report 20261202-4E5C), from its `turn`, `road` and `exit`
+  // (api/_lib/foot.js), or, from a route without them (an older answer still cached), from its
+  // English `text` where it's one of the usual forms; else that text as it is. In step with the
+  // app's walkStepText (live_map.dart).
+  function stepWords(turn, road, exit) {
+    const v = { road, n: exit || 1 };
+    const said = {
+      depart: () => (road ? I18n.t('map.step.departRoad', 'Head along {road}', v) : I18n.t('map.step.depart', 'Head off')),
+      left: () => (road ? I18n.t('map.step.leftRoad', 'Turn left onto {road}', v) : I18n.t('map.step.left', 'Turn left')),
+      right: () => (road ? I18n.t('map.step.rightRoad', 'Turn right onto {road}', v) : I18n.t('map.step.right', 'Turn right')),
+      'slight-left': () => (road ? I18n.t('map.step.slightLeftRoad', 'Bear left onto {road}', v) : I18n.t('map.step.slightLeft', 'Bear left')),
+      'slight-right': () => (road ? I18n.t('map.step.slightRightRoad', 'Bear right onto {road}', v) : I18n.t('map.step.slightRight', 'Bear right')),
+      'sharp-left': () => (road ? I18n.t('map.step.sharpLeftRoad', 'Turn sharp left onto {road}', v) : I18n.t('map.step.sharpLeft', 'Turn sharp left')),
+      'sharp-right': () => (road ? I18n.t('map.step.sharpRightRoad', 'Turn sharp right onto {road}', v) : I18n.t('map.step.sharpRight', 'Turn sharp right')),
+      straight: () => (road ? I18n.t('map.step.straightRoad', 'Go straight along {road}', v) : I18n.t('map.step.straight', 'Go straight')),
+      uturn: () => I18n.t('map.step.uturn', 'Turn around'),
+      roundabout: () => (road ? I18n.t('map.step.roundaboutRoad', 'At the roundabout, take exit {n} onto {road}', v) : I18n.t('map.step.roundabout', 'At the roundabout, take exit {n}', v)),
+      arrive: () => I18n.t('map.step.arrive', "You've arrived"),
+    }[turn];
+    return said ? said() : null;
+  }
+  const STEP_RE = /^(?:(head)(?:\s+(?:north|south|east|west|north-?east|north-?west|south-?east|south-?west))?|(?:turn\s+|bear\s+|keep\s+|go\s+)?(sharp\s+|slight\s+)?(left|right|straight)|(continue)|(turn\s+around|u-?turn))(?:\s+(?:on|onto|along|into)\s+(.+?))?\.?$/i;
+  function stepText(s) {
+    if (s.turn) return stepWords(s.turn, s.road, s.exit) || s.text;
+    const text = String(s.text || '').trim();
+    if (/^you'?ve arrived\.?$/i.test(text)) return stepWords('arrive');
+    const round = /^at the roundabout, take exit (\d+)(?:\s+onto\s+(.+))?$/i.exec(text);
+    if (round) return stepWords('roundabout', round[2], Number(round[1]));
+    const m = STEP_RE.exec(text);
+    if (!m) return text;
+    const bear = /^bear\s|^keep\s/i.test(text);
+    const turn = m[1] ? 'depart' : m[4] ? 'straight' : m[5] ? 'uturn'
+      : m[3].toLowerCase() === 'straight' ? 'straight'
+      : `${m[2] ? `${m[2].trim().toLowerCase()}-` : bear ? 'slight-' : ''}${m[3].toLowerCase()}`;
+    return stepWords(turn, m[6]) || text;
   }
 
   // ---------- a trip ----------

@@ -16,6 +16,7 @@ A Progressive Web App (PWA) for real-time Singapore bus arrival timings.
 
 ### Bus Stop Search
 - Search by stop name (e.g. `Orchard`) or 5-digit stop code (e.g. `84009`)
+- Tapped while empty, it drops down your past searches, your **Favourites** (each wearing its list's icon) and your **Places**; a place picked opens its stop, or the stops near it (`js/recents.js`, `openSavedPlaceStops` in `script.js`)
 - Search by bus number (e.g. `22`, `NR7`) to open that bus's route
 - Autocomplete dropdown with matching buses and up to 20 stops
 - Filter results to a specific service by appending the bus number (e.g. `84009 174`)
@@ -26,12 +27,13 @@ A Progressive Web App (PWA) for real-time Singapore bus arrival timings.
 - Star bus stops, buses and planned routes; each appears as a one-tap chip
 - Favourite buses are starred and pinned in every stop's timings
 - **Buses at stops**: the star on a bus's row in a stop's timings saves that bus at that stop only, as LTA's MyTransport does (`sgbus_fav_stop_buses`, `toggleFavStopBus` in `script.js`). Favourites lists them under **Buses at stops**, a chip per stop; tapped, the stop's timings for just those buses, **Show all services** a tap away. They're pinned in that stop's timings, and on Glance that stop's card has just them
-- **Lists**: tabs at the top of Favourites. **Favourites** comes first, has every favourite and can't be deleted or renamed; **New list** makes a named group of some of them (stops, buses and buses at stops), with **Choose what's in it**, **Rename** and **Delete list** (`sgbus_fav_lists`, `renderFavLists` in `script.js`). A chip's cross in a list takes it out of that list only; a favourite removed from Favourites leaves every list too. Navs and bus-only routes are in Favourites only
+- **Lists**: tabs at the top of Favourites. **Favourites** comes first, has every favourite and can't be deleted or renamed; **New list** makes a named group of some of them (stops, buses and buses at stops), with **Choose what's in it**, **Rename**, **Change icon**, **Reorder lists** (drag each list's handle) and **Delete list** (`sgbus_fav_lists`, `renderFavLists` in `script.js`). A chip's cross in a list takes it out of that list only; a favourite removed from Favourites leaves every list too. Navs and bus-only routes are in Favourites only
+- A list's icon (one of the icons below, `icon` on the list) is on its tab, and a stop or bus in it wears it in place of the star: the search boxes' Favourites tabs, Glance's stops menu and stop cards, and Explorer's card (`favIconFor`, `customIconAt` in `script.js`)
 - Each list with a stop in it is a choice of its own in Glance's stops menu (`js/glance.js`, `keepTo`): its stops, each card keeping to the list's buses there, or every bus at a stop the list has no buses for
 - Choose whether favourite buses and stops pin to the top or bottom of lists
 - Favourites are persisted in your browser's local storage
 - Favourites open in their own window from the star at the top of the Edge Tray
-- **Sync favourites with another device** (stops, buses, buses at stops, routes, navs and lists) from Settings: show a code (with a link and QR code) on one device, enter it on the other, then tick which favourites to import or export, or select all. Copying only adds, never removes
+- **Sync favourites with another device** (stops, buses, buses at stops, routes, navs and lists) from Settings: show a code (with a link and QR code) on one device, enter it on the other, then tick which favourites to import or export, or select all. Copying only adds, never removes, except where there's one of a thing: your name, a setting, and **Order and icons** (your places' order and icons, and your lists'), where taking the other's replaces this device's whole order and every icon (kind `arrange`, `js/sync.js`). A place or list carries its icon too
   - Peer to peer over WebRTC, STUN only, as in [STUN-p2p-spec.md](../docs/STUN-p2p-spec.md): both devices must be on the same wifi, or one on the other's hotspot
   - PeerJS's public broker introduces the two devices and sees their IP addresses, and each device learns the other's; the favourites themselves never pass through a server
 
@@ -63,6 +65,7 @@ A Progressive Web App (PWA) for real-time Singapore bus arrival timings.
 
 ### Service Alerts
 - **Service alerts** under the search box opens a card with train service alerts (disrupted lines, affected stations, free buses and shuttles, service notices) and traffic incidents across Singapore, the ones that can block or reroute a bus listed first. From `/api/service-alerts`, never served from the offline cache
+- Its tabs: **All**, **Trains**, **Station lifts**, **Roads**, **Newsfeed**, and **Notifications** for what to be notified of (`showTab` in `js/alerts.js`, kept in `sgbus.alertsTab`)
 - **Notify me** turns on notifications that arrive with the app closed, chosen separately for **train service alerts** and **traffic alerts**: each **Off**, **All updates**, or **Disruptions only** (train disruptions / accidents, breakdowns, road blocks, diversions and the like). The same choices as the Telegram bot's `/sub`
 - Web Push, sent by a Vercel cron function (`api/push/poll.js`, every minute) with subscriptions kept in Upstash Redis. One-off setup in [SERVICE-ALERTS-SETUP.md](SERVICE-ALERTS-SETUP.md). On iPhone and iPad, only from the app added to the Home Screen
 - Tapping a notification opens the card, as does `#alerts`
@@ -97,14 +100,18 @@ A Progressive Web App (PWA) for real-time Singapore bus arrival timings.
 - Every trip taken with the Get Off Alert is kept in **Your trips** (the bar chart in the Edge Tray), by week, once at least one ride was taken (`js/history.js`)
 - Each ride's wait and ride time, measured from when the fixes showed you board where they could, the plan's otherwise; walking is always the plan's
 - **Trip Mix** (walking, waiting, riding) and **Trip Modes** (rides by bus operator, MRT and LRT); a trip can be planned again, shared as a directions link, or deleted
+- **Share my stats** and **Save as image**: Total Stats, Trip Mix and Trip Modes as one 1080 × 1350 picture, drawn on the device in the colours on show (`statsImage` in `js/history.js`), through the share sheet where the browser can send a picture, otherwise saved
 
 ### Places
 - **Places** (the bookmark in the Edge Tray) keeps Home, Work and any other place, named as you like (`js/places.js`); each is a button under Navigate's ends, on both its tabs
+- Your own places go in the order you drag them into by their handles (or the arrow keys on a focused handle), under Home and Work, which stay at the top (`wireReorder` in `js/ui.js`)
+- Each of your own places can wear an icon, picked from its menu's **Change icon** or the form's **Icon** (`js/icon-pick.js`): about 300, Lucide's (lucide.dev, ISC), Tabler's for the place types Google Maps has and Lucide lacks (tabler.io/icons, MIT, stored as `tb-<name>`), and a few drawn in their style (rice, noodles, bubble tea, satay, dumplings, durian, a picnic basket and blanket, a dharma wheel), by category (general, food and drink, shopping, health, school and work, sport and fun, outdoors and pets, places of worship, love and dates, travel, home and errands), made into `js/place-icons.js` and the app's `lib/data/place_icons_data.dart` by `node scripts/vendor-place-icons.mjs`. It shows wherever the place does: Places, Navigate's buttons and Places tab, Glance, Bus timings' search and Explorer's card
+- Navigate's From and To also offer your favourite stops, on their own **Favourites** tab
 - Each place can have **buses you like to take here** (`sgbus_place_buses`, by its point, `js/ways.js`): going there, Navigate tags a way on one as Your bus and puts it first in Best
 - Tap one for the way there; its menu edits, shares (a `/go` link) or deletes it
 
 ### Past searches and calendar
-- Tapping into a search box drops down past searches (last 24 hours, then earlier) with tabs for saved places and, in Navigate, calendar events (`js/recents.js`). Kept in the browser, last 50, not synced
+- Tapping into a search box drops down past searches (last 24 hours, then earlier) with tabs for your Places (the Edge Tray's bookmark), your Favourites and, in Navigate, calendar events (`js/recents.js`). Past searches are kept in the browser, last 50
 - **Calendar**: a private iCal link, read through `POST /api/calendar` (https only, public hosts, not stored or logged), or an imported `.ics` file read in the browser, or, in the Android app, the phone's own calendar. Events with a location for the next 14 days; tap one to Navigate there arriving by its start (`js/calendar.js`)
 
 ### The live map
@@ -174,7 +181,7 @@ A Progressive Web App (PWA) for real-time Singapore bus arrival timings.
 - **To see it without riding every line**, type `simulateAllLines()` in the browser's console (help desk #13; `js/celebrate.js`). It plays the celebration this browser would show, as a preview: no rides saved and no feat done. `simulateAllLines('3d')`, `('flat')` or `('plain')` shows that one whatever the phone is (3D still needs WebGL); `simulateAllLines({ unlock: true })` does the feat too, with no rides saved and no coins given (`{ unlock: true, as: 'flat' }` picks the one), and `simulateAllLines('undo')` takes it away again, with eggs and colours picked since, but never a real one. `simulateAllLines('help')` prints this. It's only that browser's own storage. In the Android app up to 2.3.1, the site in a WebView: a debug build and Chrome's `chrome://inspect` on the computer (a release build's WebView can't be inspected). From 2.4.0 the Android and desktop apps draw their own screens (`flutter/`), with no page console to type it in
 - While Your colours is on, Theme's brand colour swatches step aside, with a note that **Back to the usual colours** brings them back
 - **Past trips** (`js/retrofit.js`): once on each device, trips in Your trips from before uwuCoins (2.3.0) that got there earn what they would have (`Coins.forPast`: the same sums, the km from the time ridden at 19 km/h by bus and 40 by train), and do the trip feats (`Eggs.pastTrip`). Trips from before rides were judged (27 October 2026) need the location to have seen a boarding (a measured wait, or a bus's measured ride), and their rides are kept by line and bus (`RideCheck.addPast`), for the line and bus feats; trips from the week between need a ride judged real then. Said once in the feat window, or the celebration with every line. Kept under `sgbus_retrofit`; `simulatePastTrips()` in the console says what it gave. `node scripts/retrofit-test.cjs` tests it
-- `node scripts/ride-check-test.cjs` tests it in Chrome under Playwright, with the location and clock moved along by hand: a genuine ride counts, one with no movement, gone through too fast, never seen along the way or with no location doesn't, and only the ninth line's genuine ride does the feat, worth 100 uwuCoins, opening the celebration, the flat one on a phone with little memory (with confetti, without three.js), or the plain window without WebGL; every theme Your colours makes reads; and `simulateAllLines()`'s preview, each forced celebration, its unlock and its undo
+- `node scripts/ride-check-test.cjs` tests it in Chrome under Playwright, with the location and clock moved along by hand: a genuine ride counts, one with no movement, gone through too fast, never seen along the way or with no location doesn't, and only the ninth line's genuine ride does the feat, worth 100 uwuCoins, opening the celebration, the flat one on a phone with little memory (with confetti, without three.js), or the plain window without WebGL; every theme Your colours makes reads, with its hue slider and four intensities; and `simulateAllLines()`'s preview, each forced celebration, its unlock and its undo
 
 
 ### Personalisation
@@ -197,7 +204,7 @@ A Progressive Web App (PWA) for real-time Singapore bus arrival timings.
 ### PWA / Offline Support
 - Installable on mobile and desktop as a standalone app
 - Service Worker with Workbox for offline caching
-- Offline (`js/offline.js`), the pages and buttons that need a connection step aside. Explorer stays once Singapore's map is saved from it (`js/map-save.js`, `data-map-saved`), its stop cards without Show bus timings; the trip bar's **Share my ETA** goes, and the share card makes no short link, though Offline Sharing still sends a place or directions phone to phone
+- Offline (`js/offline.js`), the pages and buttons that need a connection step aside. Explorer stays once a map is saved from it, Singapore's or the bigger Malaysia, Singapore and Brunei pack (`js/map-save.js`, `data-map-saved`), its stop cards without Show bus timings; the trip bar's **Share my ETA** goes, and the share card makes no short link, though Offline Sharing still sends a place or directions phone to phone
 - Three app shortcuts (`manifest.json`): Stops near me, Navigate and Service alerts, with icons in `images/icons/`
 - A **Bus timings** widget for the Windows 11 Widgets board (Edge-installed app only): pick a stop and optionally its buses, like the bot's routines. An Adaptive Card (`widgets/timings.json`) filled in by `sw.js`; small, medium and large show 2, 4 and up to 12 buses
 
@@ -245,7 +252,9 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `campus-roads-test.mjs`: every shuttle route's kept road, for its stops as they are and through each stop; needs the network
 - `shuttle-ends-test.mjs`: a shuttle that's ending (IKEA's, 31 December 2026): Discontinued, Explorer's lines and stops, Navigate before and after its last day by the trip's date, live times and the notice
 - `team-api-test.mjs`: `api/team.js` against a stand-in for Supabase
+- `privacy-tray-test.mjs`: the privacy policy at `/privacy` (every Android permission explained, its links) and the Edge Tray's icons on the website and in the app
 - `trip-live-test.mjs`: the Get Off Alert's server half leaves a trip to the app while the app has your location
+- `walk-steps-test.mjs`: a walk's turns on the live map in your language, from the routers' `turn`, `road` and `exit`, or an older answer's English
 - `trip-last-call-test.mjs`: the Get Off Alert's server half sends the last call ("Ring the bell NOW", "Get off at the next station") only once it's sure you've left the stop before yours, and the trip's end, only to an app that has them
 - `crowd-test.mjs`: `api/_crowd/lta.js`'s crowd levels and forecast made compact (a stopped line left out), and the Circle Line's change to the Dhoby Ghaut shuttle at the least crowded of Stadium, Nicoll Highway and Promenade
 - `crowd-test.cjs`: crowd levels on Explorer's station card (light and dark, WCAG AA), a station's ring, and Navigate's train rides and shuttle change; lifts out of service on the card, Navigate and Service Alerts (`SHOTS=<folder>` saves screenshots)
@@ -265,19 +274,30 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `explore-return-test.cjs`: Explorer comes back to the stop or station you left it on
 - `feat-share-test.cjs`: sharing a feat; needs `main-site`'s packages (`npm install`) for its card
 - `glance-list-test.cjs`: Glance on a list of more than four stops
+- `place-icons-test.cjs`: your places dragged and moved by key into order, Home and Work fixed; icons for places and lists and where they show; the search boxes' Favourites and Places tabs; Service alerts' tabs; the stats picture; sync's order and icons (`SHOTS=<folder>` saves screenshots)
 - `i18n-routines-test.cjs`: Routines' form and the location messages in each language
 - `layers-test.cjs`: Explorer's Layers, and Discontinued shuttles once a shuttle has ended
 - `layout-check-test.cjs`: the phone layout with the Edge Tray open on both sides
 - `map-save-3d-test.cjs`: the map saved for offline, in 3D, with the connection cut
+- `voice-actions-test.cjs`: Ask by voice: the Android app's App Actions (`res/xml/shortcuts.xml`, `values/voice.xml`), and the `#find/` link they open, searched as the mic's words are (`js/voice.js`)
+- `spoken-stops-test.cjs`: Settings' Spoken stops (`js/speak.js`): each next stop said on a ride, then the Get Off Alert, in the app's language; nothing when off
+- `map-pack-test.cjs`: the bigger offline map (Malaysia, Singapore and Brunei, `api/mappack.js`): stopped and carried on, every piece kept, and offline `sw.js` answering a tile from it (`js/pmtiles-lite.js`); Singapore's own pack stands in, fetched once, or `PACK=<file>`
 - `nav-exits-doors-saved-test.cjs`: 3 November 2026's Navigate changes and the Android app's language
+- `maps-waze-test.cjs`: Google Maps beside Citymapper on Directions, Drive it asking Drive with Waze? first, and the privacy policy in Settings and `sgbus privacy`
 - `near-stops-test.cjs`: Stops near me in Bus timings
 - `pace-test.cjs`: Are you walking? on a trip's walk
 - `retrofit-test.cjs`: trips from before uwuCoins earn their coins and feats, once
 - `ride-check-test.cjs`: only rides really taken do the every-line feat
 - `shuttle-ends-test.cjs`: an ending shuttle's notice on Navigate's ways and a trip's timeline, and Discontinued in Bus timings, before and after its last day
+- `shake-bug-test.cjs`: a violent shake asks Report a bug? first, a firm one on a stop's timings still refreshes them, and Shake to report a bug's switch
+- `recap-test.cjs`: Your year in a video (`js/recap.js`): the year's numbers, every scene, the video recorded with the song from Your trips' button, the song playing on over the last page, that page shared as a PNG, and December's window (about 40 seconds)
+- `share-tip-test.cjs`: the reminder to share your trip stats, once, and Bring me there's tour to Share my stats (`SHOTS=<folder>` saves screenshots)
+- `desktop-map-pointer-test.cjs`: the desktop app's map page: a hand over the stops, shuttle stops, stations and dots a click opens, as on the website's map
+- `guide-jxl-test.cjs`: the guide's JPEG XL screenshots: each current, lossless, in a `<picture>` with the PNG as the fallback, and shown in Chromium with JPEG XL and without it; builds `docs-site/dist`
 - `team-run-test.cjs`: team runs, on three phones
 - `train-handoff-test.cjs`: trains on a trip, and the stop on the way
 - `trains-test.cjs`: train times from a station search, a disruption's changes, offline at a station never opened, and the last train and last three marked on the window, the map's station card and a Navigate ride (`SHOTS=<folder>` saves screenshots)
+- `trip-board-times-test.cjs`: your bus's next three times on the trip bar while you wait, and Timings on each bus part of the timeline (`SHOT=<file.png>` saves the bar)
 - `trip-widget-test.cjs`: the bot's live trip widget and Follow in Telegram; needs the bot's packages (`telegram-bot/requirements.txt`)
 
 The bot's own are `scripts/bot-*-test.py` (`telegram-bot/README.md`), and the planner's against the app's, `flutter test test/nav_core_test.dart`.

@@ -26,6 +26,7 @@ straight to one.
 | **Calendar** | **Calendar settings** links your calendar: see [Calendar](calendar.md). |
 | **sgbus terminal** | **Open the sgbus terminal** opens the Linux app's `sgbus>` prompt, full screen: see [The sgbus terminal](terminal.md). |
 | **Report a bug** | In **Help and extras**: tell Augy what went wrong, and it reaches him on Telegram. See [Report a bug](#report-a-bug). |
+| **Privacy policy** | In **Help and extras**: opens the [privacy policy](https://sgbus.uwuapps.org/privacy), what SG Bus Timings keeps about you, where, and how to have it deleted. See also [Privacy and your data](../help/privacy.md). |
 | **uwuCoins** | In **Help and extras**: your coins and the wheel to spin them on. See [uwuCoins](uwucoins.md). |
 | **Achievements** | The feats, each with how far along you are, and the Easter eggs found. See [uwuCoins](uwucoins.md#achievements). |
 | **Show me around** | A button for each page's [tour](main-screen.md#the-tours), to see it again as it shows the first time that page opens. |
@@ -34,6 +35,7 @@ straight to one.
 | **Pin favourite buses in timings** | **Top** or **Bottom** of a stop's timings. |
 | **Bus times** | **Minutes and seconds** (the default), how long till each bus comes, such as 3 mins 20s; or **Clock time**, the time it comes, such as 14:32. A stop's timings, the incoming buses bar, [Glance](main-screen.md#glance), the departures board, [Navigate](nav.md), the [route planner](route-planner.md) and the desktop app's widgets all follow it. It syncs with the [Telegram bot](../bot/settings.md#bus-times). |
 | **Get Off Alert on a trip** | **On** (the default) or **Off**: see [Get Off Alert](get-off-alert.md). |
+| **Spoken stops** | **Off** (the default) or **On**: on a trip, each stop is said as it comes, and the Get Off Alert too, in the phone's voice. Put earphones in. See [Spoken stops](get-off-alert.md#spoken-stops). |
 | **Restricted areas** | **Keep out** (the default) or **I have a pass**: for people who work inside Changi Airport's cargo area or at MINDEF's stops on Gombak Drive. With a pass, [Navigate](nav.md) and the [route planner](route-planner.md) get on and off at those stops, and ride through the cargo area, as at any other. |
 | **Immigration time** | How long a journey across the Causeway counts for getting off, clearing both checkpoints and getting on again. **By the time** (the default): about 15 minutes when it's quiet, up to an hour at the rush. Or your own: **15 min**, **30 min**, **45 min** or **1 hr**. See [Navigate](nav.md#across-the-causeway). |
 | **Cycling** | **No bike** (the default) or **I have a bike**. With a bike, [Navigate](nav.md#traffic-walking-and-cycling) also says how long cycling there takes, and a [trip](get-off-alert.md#a-faster-way) tells you when cycling the rest of the way is quicker. |
@@ -118,6 +120,16 @@ Home and Work moved to [Places](places.md), with any other places you save.
 
 Something not working? Open [Settings](#settings), **Help and extras**, and tap
 **Report a bug**.
+
+Or, on an Android phone, shake it hard for a moment, on any page: **Report a
+bug?** asks first, and **Continue** opens it. A firm shake on a stop's timings
+still just refreshes them. **Shake to report a bug** in **Trips and alerts**
+turns it off.
+
+<figure>
+<img src="/screenshots/web/bug-shake.png" alt="Report a bug? Are you sure you want to report a bug? Close and Continue." width="396" height="169" loading="lazy">
+<figcaption>After a hard shake.</figcaption>
+</figure>
 
 1. Under **What went wrong?**, say what you did, what happened, and what you
    expected.

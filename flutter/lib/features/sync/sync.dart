@@ -78,6 +78,10 @@ final _kinds = <_Kind>[
       (l) => 'favlist:${'${(l as Map)['name']}'.toLowerCase()}=${([for (final i in l['items'] as List) '$i']..sort()).join(',')}'),
   _Kind('nav', 'navs', () => tr('favs.group.navs', 'Navs'), _navKey),
   _Kind('place', 'places', () => tr('settings.places', 'Places'), _placeKey),
+  // Your own places' and your lists' order and icons, as { field, value }, keyed by value as a
+  // setting is: taking it replaces this phone's whole order and every icon (js/sync.js, kind
+  // arrange; Places.arrangeValue, Favs.arrangeValue).
+  _Kind('arrange', 'arrange', () => tr('sync.kind.arrange', 'Order and icons'), (a) => 'arrange:${(a as Map)['field']}=${a['value']}'),
   _Kind('trip', 'trips', () => tr('sync.kind.trips', 'Trips'), (t) => 'trip:${(t as Map)['id']}'),
   _Kind('search', 'searches', () => tr('sync.kind.searches', 'Past searches'), (r) => 'search:${Recent.from(r)?.key ?? ''}'),
   _Kind('routine', 'routines', () => tr('settings.routines', 'Routines'), _routineKey),
@@ -137,6 +141,8 @@ final _settings = <String, _Setting>{
       (v) => Store.I.put('sgbus_pip', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff, here: () => Native.has('pip')),
   'shake': _Setting(() => tr('settings.shake_to_refresh', 'Shake to refresh'), 'on', () => Store.I.get('sgbus_shake') == 'off' ? 'off' : 'on',
       (v) => Store.I.put('sgbus_shake', v), values: () => const ['on', 'off'], text: _onOff),
+  'shakeBug': _Setting(() => tr('settings.shake_to_report_a_bug', 'Shake to report a bug'), 'on', () => Store.I.get('sgbus_shake_bug') == 'off' ? 'off' : 'on',
+      (v) => Store.I.put('sgbus_shake_bug', v), values: () => const ['on', 'off'], text: _onOff),
   'confetti': _Setting(() => tr('settings.birthday_confetti', 'Birthday confetti'), 'on', () => Store.I.get('sgbus_confetti') == 'off' ? 'off' : 'on',
       (v) => Store.I.put('sgbus_confetti', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff),
   'tray.side': _Setting(() => tr('settings.edge_tray_side', 'Edge Tray side'), 'right', () => Store.I.get('sgbus_tray_side') == 'left' ? 'left' : 'right',
@@ -189,13 +195,22 @@ List<Map<String, String>> _ownSettings() => [
     ];
 
 List<String> _ownKinds() => [
-      ..._legacyKinds, 'calendar', 'stopbus', 'favlist', 'coins',
+      ..._legacyKinds, 'calendar', 'stopbus', 'favlist', 'coins', 'arrange:places', 'arrange:lists',
       if (Native.has('routines')) 'routine',
       if (Native.has('lastbus')) 'lastbus',
       for (final f in _settings.keys) if (_here(f)) 'setting:$f',
     ];
 
-bool _keeps(List<String> kinds, String kind, Object? item) => kinds.contains(kind == 'setting' ? 'setting:${(item as Map)['field']}' : kind);
+bool _keeps(List<String> kinds, String kind, Object? item) =>
+    kinds.contains(kind == 'setting' ? 'setting:${(item as Map)['field']}' : kind == 'arrange' ? 'arrange:${(item as Map)['field']}' : kind);
+
+List<Map<String, String>> _ownArrange() {
+  final places = Places.arrangeValue();
+  final lists = Favs.I.arrangeValue();
+  return [if (places.isNotEmpty) {'field': 'places', 'value': places}, if (lists.isNotEmpty) {'field': 'lists', 'value': lists}];
+}
+
+bool _arrangeOk(Map a) => a['field'] == 'places' ? Places.cleanArrange(a['value']) != null : a['field'] == 'lists' ? Favs.cleanArrange(a['value']) != null : false;
 
 final _birthday = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
@@ -210,7 +225,7 @@ Map<String, List<Object?>> ownFavs() {
     'routes': f.routes(),
     'navs': f.navs(),
     'stopBuses': [for (final b in f.stopBuses()) {'code': b.code, 'service': b.service}],
-    'favLists': [for (final l in f.lists()) {'name': l.name, 'items': l.items}],
+    'favLists': [for (final l in f.lists()) {'name': l.name, 'items': l.items, 'icon': ?l.icon}],
     'places': [
       for (final p in Places.all())
         {
@@ -220,6 +235,7 @@ Map<String, List<Object?>> ownFavs() {
           'lat': p.lat,
           'lng': p.lng,
           'stop': ?p.stop,
+          'icon': ?p.picked,
         },
     ],
     'trips': Store.I.list('sgbus_trips').take(_maxItems).toList(),
@@ -229,6 +245,7 @@ Map<String, List<Object?>> ownFavs() {
     'calendar': Calendar.syncList(),
     'settings': _ownSettings(),
     'coins': Coins.syncList(),
+    'arrange': _ownArrange(),
   };
 }
 
@@ -275,7 +292,7 @@ Map<String, List<Object?>>? cleanFavs(Object? raw) {
               for (final k in l['items'] as List)
                 if (k is String && RegExp(r'^(stop:\d{5}|bus:[0-9A-Z]{1,5}|stopbus:\d{5}/[0-9A-Z]{1,5})$').hasMatch(k)) k,
             }.take(_maxItems).toList();
-            return {'name': name.length > 40 ? name.substring(0, 40) : name, 'items': items};
+            return {'name': name.length > 40 ? name.substring(0, 40) : name, 'items': items, 'icon': ?Places.cleanIcon(l['icon'])};
           }(),
     ].where((l) => !RegExp(r'^favou?rites$', caseSensitive: false).hasMatch('${l['name']}') && once(_kinds[5].key(l))).take(20).toList(),
     'routes': [
@@ -298,6 +315,7 @@ Map<String, List<Object?>>? cleanFavs(Object? raw) {
             'lat': p['lat'],
             'lng': p['lng'],
             if (stop(p['stop'])) 'stop': p['stop'],
+            if (p['key'] != 'home' && p['key'] != 'work' && Places.cleanIcon(p['icon']) != null) 'icon': p['icon'],
           },
     ].where((p) => once(_placeKey(p))).toList(),
     'trips': [for (final t in list(raw['trips'])) ?_cleanTrip(t)].where((t) => once('trip:${t['id']}')).toList(),
@@ -343,6 +361,10 @@ Map<String, List<Object?>>? cleanFavs(Object? raw) {
         if (c['id'] is String && RegExp(r'^[\w-]{4,40}$').hasMatch(c['id'] as String) && c['balance'] is int && (c['balance'] as int) > 0 && (c['balance'] as int) <= 10000000)
           {'id': c['id'], 'balance': c['balance']},
     ].take(1).toList(),
+    'arrange': [
+      for (final a in list(raw['arrange']).whereType<Map>())
+        if (_arrangeOk(a) && once('arrange:${a['field']}')) {'field': a['field'], 'value': a['value']},
+    ],
   };
 }
 
@@ -395,7 +417,7 @@ int mergeFavs(Map<String, List<Object?>> favs) {
   final stopBuses = <Map<String, Object?>>[for (final b in f.stopBuses()) {'code': b.code, 'service': b.service}];
   final lists = f.lists();
   var listsChanged = false;
-  final places = <Map>[], trips = <Map>[], searches = <Recent>[], routines = <Map>[], lastbus = <Map>[];
+  final places = <Map>[], trips = <Map>[], searches = <Recent>[], routines = <Map>[], lastbus = <Map>[], arrange = <Map>[];
   final kinds = _ownKinds();
   var added = 0;
   for (final it in _items(favs)) {
@@ -422,14 +444,16 @@ int mergeFavs(Map<String, List<Object?>> favs) {
         added++;
       case 'place':
         places.add(item as Map);
+      case 'arrange':
+        arrange.add(item as Map);
       case 'favlist':
         final m = item as Map;
         final at = lists.indexWhere((l) => l.name.toLowerCase() == '${m['name']}'.toLowerCase());
         if (at != -1) {
           final same = lists[at];
-          lists[at] = FavList(same.id, same.name, {...same.items, ...[for (final i in m['items'] as List) '$i']}.toList());
+          lists[at] = same.copyWith(items: {...same.items, ...[for (final i in m['items'] as List) '$i']}.toList());
         } else if (lists.length < Favs.listsMax) {
-          lists.add(FavList(f.newListId(), '${m['name']}', [for (final i in m['items'] as List) '$i']));
+          lists.add(FavList(f.newListId(), '${m['name']}', [for (final i in m['items'] as List) '$i'], icon: Places.cleanIcon(m['icon'])));
         } else {
           continue;
         }
@@ -478,7 +502,7 @@ int mergeFavs(Map<String, List<Object?>> favs) {
         Places.setFixed('${p['key']}', {'label': p['label'], 'lat': p['lat'], 'lng': p['lng'], 'stop': ?p['stop']});
         added++;
       } else if (haveP.add('place:${_pt(p)}')) {
-        list.add({'id': Places.newId(), 'name': p['name'], 'label': p['label'], 'lat': p['lat'], 'lng': p['lng'], 'stop': ?p['stop']});
+        list.add({'id': Places.newId(), 'name': p['name'], 'label': p['label'], 'lat': p['lat'], 'lng': p['lng'], 'stop': ?p['stop'], 'icon': ?Places.cleanIcon(p['icon'])});
         added++;
       }
     }
@@ -494,6 +518,10 @@ int mergeFavs(Map<String, List<Object?>> favs) {
   if (searches.isNotEmpty) added += Recents.merge(searches);
   if (routines.isNotEmpty) added += Reminders.mergeRoutines(routines);
   if (lastbus.isNotEmpty) added += Reminders.mergeLastBus(lastbus);
+  // The other's order and icons, over whatever's here now.
+  for (final a in arrange) {
+    if (a['field'] == 'places' ? Places.applyArrange(a['value']) : Favs.I.applyArrange(a['value'])) added++;
+  }
   return added;
 }
 
@@ -705,7 +733,7 @@ class _SyncScreenState extends State<SyncScreen> {
       case 'favs':
         final favs = cleanFavs(m['favs']);
         if (favs == null) return;
-        final known = {for (final k in _kinds) k.kind, for (final f in _settings.keys) 'setting:$f'};
+        final known = {for (final k in _kinds) k.kind, for (final f in _settings.keys) 'setting:$f', 'arrange:places', 'arrange:lists'};
         setState(() {
           _theirs = favs;
           _theirKinds = m['kinds'] is List ? [for (final k in m['kinds'] as List) if (k is String && known.contains(k)) k] : _legacyKinds;
@@ -811,6 +839,7 @@ class _SyncScreenState extends State<SyncScreen> {
       'calendar' => tr('sync.calendarLink', 'Your calendar’s link'),
       'coins' => tr('sync.coinsN', '{n} uwuCoins', {'n': m['balance']}),
       'setting' => _settings['${m['field']}']?.label() ?? '${m['field']}',
+      'arrange' => m['field'] == 'places' ? tr('sync.arrangePlaces', 'Your places’ order and icons') : tr('sync.arrangeLists', 'Your lists’ order and icons'),
       _ => '${nameOf(m['start'], m['startName'])} → ${nameOf(m['end'], m['endName'])}',
     };
   }
@@ -836,6 +865,12 @@ class _SyncScreenState extends State<SyncScreen> {
       'calendar' => '${m['url']}'.replaceFirst(RegExp(r'^(\w+://[^/]+).*$'), r'$1/…'),
       'coins' => tr('sync.coinsSub', 'Taking them adds them to yours'),
       'setting' => _settings['${m['field']}']?.text?.call('${m['value']}') ?? '${m['value']}',
+      // The lists by name, in order; places by how many, as their names are the other's.
+      'arrange' => m['field'] == 'lists'
+          ? [for (final (name, _) in Favs.cleanArrange(m['value']) ?? const <(String, String)>[]) name].join(', ')
+          : (Places.cleanArrange(m['value'])?.length ?? 0) == 1
+              ? tr('sync.arrangeOne', '1 place, taking its icon')
+              : tr('sync.arrangeMany', '{n} places, in their order, with their icons', {'n': Places.cleanArrange(m['value'])?.length ?? 0}),
       _ => '${m['start']} → ${m['end']}',
     };
   }

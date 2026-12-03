@@ -2,6 +2,8 @@
 # GitHub's 100 MB limit (it refuses the push), except the APKs, which live on the GitHub releases.
 # The ones up to 2.4.0 were committed before this, and stay.
 release/*/*.apk
+# sgbus.exe (cli/build-exe.mjs), about 80 MB a version, goes on the GitHub release only.
+release/*/sgbus.exe
 
 
 # Agent worktrees (help desk and workspace boards).

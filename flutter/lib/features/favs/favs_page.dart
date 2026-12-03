@@ -1,8 +1,9 @@
 // Favourites (the site's favourites, script.js's renderFavs): every favourite stop, bus, bus at a
 // stop, bus-only route and nav, each a chip that opens it and has an x to take it out. Lists you
 // make (help desk #6) each group some of them: a tab each beside Favourites, with Choose what's
-// in it, Rename and Delete list; in a list, a chip's x takes it out of the list only. The list on
-// show is the one Glance shows too.
+// in it, Rename, Change icon, Reorder lists and Delete list; in a list, a chip's x takes it out of
+// the list only. A list's icon is on its tab, and worn by its stops in the search boxes, Glance
+// and Explorer (Favs.iconFor). The list on show is the one Glance shows too.
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/net.dart';
@@ -16,6 +17,8 @@ import '../../desktop/adaptive.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/icon_pick.dart';
+import '../../widgets/place_icon.dart';
 import '../timings/bus_screen.dart';
 import '../timings/stop_screen.dart';
 
@@ -107,7 +110,7 @@ class _FavsPageState extends State<FavsPage> {
   Future<void> _rename(FavList list) async {
     final name = await _askName(tr('favs.lists.name.rename', 'Rename {name}', {'name': list.name}), list.name, list.id);
     if (name == null) return;
-    Favs.I.setLists([for (final l in Favs.I.lists()) l.id == list.id ? FavList(l.id, name, l.items) : l]);
+    Favs.I.setLists([for (final l in Favs.I.lists()) l.id == list.id ? l.copyWith(name: name) : l]);
   }
 
   Future<void> _delete(FavList list) async {
@@ -126,12 +129,65 @@ class _FavsPageState extends State<FavsPage> {
     Favs.I.setListOn(null);
   }
 
+  Future<void> _icon(FavList list) async {
+    final picked = await pickIcon(context, title: tr('places.iconFor', 'Icon for {place}', {'place': list.name}), current: list.icon, fallback: Icons.star_outline_rounded);
+    if (picked != null) Favs.I.setListIcon(list.id, picked);
+  }
+
+  // Reorder lists: each with a handle to drag, in a sheet; each move kept as it's made.
+  Future<void> _reorder() => AppSheet.show<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+          final sg = ctx.sg;
+          final lists = Favs.I.lists();
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(tr('favs.lists.reorder', 'Reorder lists'), style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ReorderableListView(
+                  shrinkWrap: true,
+                  buildDefaultDragHandles: false,
+                  onReorderItem: (from, to) {
+                    Favs.I.moveList(from, to);
+                    set(() {});
+                  },
+                  children: [
+                    for (final (i, l) in lists.indexed)
+                      ListTile(
+                        key: ValueKey('order:${l.id}'),
+                        contentPadding: EdgeInsets.zero,
+                        leading: ReorderableDragStartListener(
+                          index: i,
+                          child: Tooltip(
+                            message: tr('places.moveName', 'Move {place}. Drag, or use the up and down arrow keys.', {'place': l.name}),
+                            child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.drag_indicator, color: sg.muted)),
+                          ),
+                        ),
+                        title: Row(children: [
+                          PlaceIcon.of(l.icon, Icons.bookmark_border, color: sg.brandInk, size: 20),
+                          const SizedBox(width: 10),
+                          Flexible(child: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700))),
+                        ]),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('common.done', 'Done'))),
+            ]),
+          );
+        }),
+      );
+
   void _listOut(FavList list, List<String> keys) =>
-      Favs.I.setLists([for (final l in Favs.I.lists()) l.id == list.id ? FavList(l.id, l.name, l.items.where((k) => !keys.contains(k)).toList()) : l]);
+      Favs.I.setLists([for (final l in Favs.I.lists()) l.id == list.id ? l.copyWith(items: l.items.where((k) => !keys.contains(k)).toList()) : l]);
 
   void _toggleIn(FavList list, String key, bool on) => Favs.I.setLists([
         for (final l in Favs.I.lists())
-          l.id == list.id ? FavList(l.id, l.name, on ? [...l.items.where((k) => k != key), key] : l.items.where((k) => k != key).toList()) : l
+          l.id == list.id ? l.copyWith(items: on ? [...l.items.where((k) => k != key), key] : l.items.where((k) => k != key).toList()) : l
       ]);
 
   /// Favourites: the lists' tabs, then each kind of favourite as chips, or the list's picker.
@@ -198,6 +254,7 @@ class _FavsPageState extends State<FavsPage> {
             scrollDirection: Axis.horizontal,
             child: Row(children: [
               Pill(
+                icon: Icons.star_outline_rounded,
                 label: tr('favs.title', 'Favourites'),
                 on: list == null,
                 onTap: () {
@@ -209,6 +266,8 @@ class _FavsPageState extends State<FavsPage> {
                 Padding(
                   padding: const EdgeInsets.only(left: 8),
                   child: Pill(
+                    icon: Icons.bookmark_border,
+                    lucide: l.icon,
                     label: l.name,
                     on: list?.id == l.id,
                     onTap: () {
@@ -229,6 +288,8 @@ class _FavsPageState extends State<FavsPage> {
             Wrap(spacing: 8, runSpacing: 8, children: [
               Pill(icon: Icons.check, label: tr('favs.lists.pick', 'Choose what’s in it'), on: _picking, onTap: () => setState(() => _picking = !_picking)),
               Pill(icon: Icons.edit_outlined, label: tr('favs.lists.rename', 'Rename'), onTap: () => _rename(list)),
+              Pill(key: const ValueKey('favs.icon'), icon: Icons.star_outline_rounded, lucide: list.icon, label: tr('places.changeIcon', 'Change icon'), onTap: () => _icon(list)),
+              if (lists.length > 1) Pill(key: const ValueKey('favs.reorder'), icon: Icons.drag_indicator, label: tr('favs.lists.reorder', 'Reorder lists'), onTap: _reorder),
               Pill(icon: Icons.delete_outline, label: tr('favs.lists.delete', 'Delete list'), onTap: () => _delete(list)),
             ]),
           ],

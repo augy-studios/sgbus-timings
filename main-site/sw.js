@@ -1,8 +1,11 @@
 // Bump on every deploy that changes anything this worker serves. The browser
 // compares this file byte for byte, so an unchanged VERSION means nobody is
 // offered the update bar and the old cache keeps answering.
-const VERSION = "v200";
+const VERSION = "v217";
 const CACHE = `sgbus-${VERSION}`;
+
+// The bigger offline map's reader (js/pmtiles-lite.js), for vectorTile below.
+importScripts("/js/pmtiles-lite.js");
 
 const ASSETS = [
   "/",
@@ -38,11 +41,17 @@ const ASSETS = [
   // The first open's choice, Minimal or Full (js/first-run.js).
   "/js/first-run.js",
   "/js/icons.js",
+  "/js/place-icons.js",
   "/js/ui.js",
+  "/js/icon-pick.js",
   "/js/confetti.js",
   "/js/desktop-location.js",
   "/js/geo-retry.js",
   "/js/gta6.js",
+  "/js/share-tip.js",
+  "/js/recap.js",
+  "/js/waze.js",
+  "/js/pmtiles-lite.js",
   // The magic cup, as the language changes (js/magic-cup.js).
   "/js/magic-cup.js",
   "/magic-cup-texture.png",
@@ -102,6 +111,7 @@ const ASSETS = [
   "/js/card.js",
   "/js/offline-share.js",
   "/js/reminders.js",
+  "/js/speak.js",
   "/js/shake.js",
   "/js/voice.js",
   "/js/scan.js",
@@ -194,6 +204,10 @@ const isOfmFresh = (url) => url.hostname === OFM_HOST && (url.pathname.startsWit
 // address it came from in x-saved-from: that week's is served from here as it is, and any week's
 // when the network can't be reached, as the map asks for this week's once it's been online.
 const SAVED_MAP_CACHE = "sgbus-map-saved";
+// The bigger map saved for offline (js/map-save.js): uwuMaps' Malaysia, Singapore and Brunei pack,
+// in 4 MiB pieces at /__pack/<id>/<build>/<n>, whole once /__pack/<id>/<build>/complete is there.
+// A tile the network can't give, and the Singapore map hasn't, is read from it (packTile).
+const PACK_CACHE = "sgbus-map-pack";
 const savedKey = (url) => url.replace(/^(https:\/\/[^/]+\/planet\/)[^/]+\//, "$1saved/");
 
 // No skipWaiting() here: a new worker installs and then waits until somebody
@@ -213,7 +227,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
-        keys.filter((key) => ![CACHE, WIDGET_CACHE, TILE_CACHE, MAP_CACHE, VECTOR_CACHE, SAVED_MAP_CACHE].includes(key)).map((key) => caches.delete(key))
+        keys.filter((key) => ![CACHE, WIDGET_CACHE, TILE_CACHE, MAP_CACHE, VECTOR_CACHE, SAVED_MAP_CACHE, PACK_CACHE].includes(key)).map((key) => caches.delete(key))
       )
     )
   );
@@ -234,6 +248,8 @@ self.addEventListener("message", (event) => {
   if (type === "map-save-tile") {
     event.waitUntil(saveMapTile(event.data.url).catch(() => ({ ok: false })).then((r) => event.ports[0]?.postMessage(r)));
   }
+  // The bigger map saved, updated or removed (js/map-save.js): opened afresh when next wanted.
+  if (type === "map-pack-changed") packOpen = null;
 });
 
 /* -- Push: Service Alerts, sent by the cron function in api/push/poll.js -- */
@@ -743,6 +759,8 @@ async function vectorTile(request) {
     res = await fetch(request);
   } catch (err) {
     if (saved) return saved;
+    const fromPack = await packTile(request.url).catch(() => null);
+    if (fromPack) return fromPack;
     throw err;
   }
   if (res.ok) {
@@ -750,8 +768,65 @@ async function vectorTile(request) {
     if (++vectorPuts % 50 === 0) trimTiles(cache, VECTOR_MAX);
   } else if (saved) {
     return saved;
+  } else {
+    const fromPack = await packTile(request.url).catch(() => null);
+    if (fromPack) return fromPack;
   }
   return res;
+}
+
+// The bigger map, opened from its pieces once whole: a PmtilesLite reader, or null with none.
+let packOpen = null;
+function packReader() {
+  if (!packOpen) packOpen = openPack().catch(() => null);
+  return packOpen;
+}
+async function openPack() {
+  if (!(await caches.has(PACK_CACHE))) return null;
+  const cache = await caches.open(PACK_CACHE);
+  const done = (await cache.keys()).map((k) => new URL(k.url).pathname).find((p) => /^\/__pack\/[a-z-]+\/\d+\/complete$/.test(p));
+  if (!done) return null;
+  const base = done.replace(/complete$/, "");
+  const info = await (await cache.match(done)).json();
+  // A few pieces read, kept: a tile and its directory are often in the same one.
+  const pieces = new Map();
+  const piece = (n) => {
+    if (!pieces.has(n)) {
+      if (pieces.size >= 6) pieces.delete(pieces.keys().next().value);
+      pieces.set(n, cache.match(base + n).then((r) => {
+        if (!r) throw new Error(`piece ${n} is missing`);
+        return r.arrayBuffer();
+      }));
+    }
+    return pieces.get(n);
+  };
+  const getBytes = async (offset, length) => {
+    const end = Math.min(offset + length, info.size);
+    const out = new Uint8Array(Math.max(0, end - offset));
+    for (let at = offset; at < end;) {
+      const n = Math.floor(at / info.part);
+      const buf = await piece(n);
+      const from = at - n * info.part;
+      const take = Math.min(buf.byteLength - from, end - at);
+      out.set(new Uint8Array(buf, from, take), at - offset);
+      at += take;
+    }
+    return out.buffer;
+  };
+  return PmtilesLite.open(getBytes);
+}
+
+// An OpenFreeMap vector tile's address (/planet/<week>/<z>/<x>/<y>.pbf) answered from the bigger
+// map, unzipped as OpenFreeMap sends it; null where it hasn't the tile, or there's none.
+async function packTile(url) {
+  const m = /\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(new URL(url).pathname);
+  if (!m) return null;
+  const p = await packReader();
+  if (!p) return null;
+  const t = await p.tile(Number(m[1]), Number(m[2]), Number(m[3]));
+  if (!t) return null;
+  const body = p.header.tileCompression === 2 ? await new Response(new Blob([t]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : t;
+  return new Response(body, { headers: { "content-type": "application/x-protobuf", "x-from-pack": "1" } });
 }
 
 // A tile of the map being saved: { ok, bytes, sent }, `bytes` as kept and `sent` as it came over

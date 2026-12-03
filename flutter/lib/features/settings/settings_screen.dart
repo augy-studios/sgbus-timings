@@ -10,6 +10,7 @@ import '../../app/edge_tray.dart';
 import '../../app/nav.dart';
 import '../nav/ways.dart';
 import '../trips/live_updates.dart';
+import '../trips/trip.dart';
 import '../../app/pages.dart';
 import '../../data/favs.dart';
 import '../../data/network.dart';
@@ -436,6 +437,19 @@ class _SettingsGroupState extends State<SettingsGroup> {
             note: tr('settings.earphones_only_with_earphones_in',
                 'Earphones only: with earphones in, the beeps play just in them; without, the phone only buzzes. Never out loud on a quiet bus.'),
           ),
+        // Spoken stops: Android says them in earphones only (StopSpeaker.java, trip.dart).
+        if (Native.has('trip'))
+          Choice(
+            label: tr('settings.spoken_stops', 'Spoken stops'),
+            value: Trip.speaking ? 'on' : 'off',
+            options: _onOffOptions,
+            onChanged: (v) {
+              _set(Trip.speakKey, v == 'on' ? 'true' : 'false');
+              if (v == 'on') Trip.sampleSpeech(context);
+            },
+            note: tr('settings.spoken_stops_note_app',
+                "On a trip, each stop is said as it comes, and the Get Off Alert too, in the phone's voice. In earphones or hearing aids only: never out loud."),
+          ),
         // Shake to refresh needs a phone's accelerometer: a computer has none (extras.dart's
         // Shake.start does nothing there), so the switch isn't offered on the desktop.
         if (!Native.has('desktop'))
@@ -445,6 +459,14 @@ class _SettingsGroupState extends State<SettingsGroup> {
             options: _onOffOptions,
             onChanged: (v) => _set('sgbus_shake', v),
             note: tr('settings.give_the_phone_a_firm', 'Give the phone a firm shake to refresh the timings on screen.'),
+          ),
+        if (!Native.has('desktop'))
+          Choice(
+            label: tr('settings.shake_to_report_a_bug', 'Shake to report a bug'),
+            value: _onOff('sgbus_shake_bug'),
+            options: _onOffOptions,
+            onChanged: (v) => _set('sgbus_shake_bug', v),
+            note: tr('settings.shake_bug_note', 'Shake the phone hard for a moment, anywhere, to report a bug. It asks first.'),
           ),
         if (Native.has('pip'))
           Choice(
@@ -555,6 +577,15 @@ class _SettingsGroupState extends State<SettingsGroup> {
           onTap: () => Native.call('SgBus', 'openLink', {'url': EdgeTray.guideUrl}).catchError((_) => null),
         ),
         ?BugReportEntry.build?.call(context),
+        // The privacy policy, as Google Play links it (the site's #settingsPrivacy).
+        ListTile(
+          key: const ValueKey('settings.privacy'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.lock_outline),
+          title: Text(tr('settings.privacy', 'Privacy policy')),
+          subtitle: Text(tr('settings.privacy_note', 'What SG Bus Timings keeps about you, where, and how to have it deleted.')),
+          onTap: () => Native.call('SgBus', 'openLink', {'url': privacyUrl}).catchError((_) => null),
+        ),
       ];
 
   @override
@@ -584,6 +615,9 @@ class RemindersSettings {
 }
 
 /// Report a problem (features/misc/bug_report.dart).
+/// SG Bus Timings' privacy policy (main-site/privacy.html), as Google Play links it.
+const privacyUrl = 'https://sgbus.uwuapps.org/privacy';
+
 class BugReportEntry {
   BugReportEntry._();
   static Widget Function(BuildContext context)? build;

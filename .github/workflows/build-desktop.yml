@@ -25,8 +25,11 @@
 # None of them is signed with a paid certificate: the Mac app is signed ad hoc, so macOS says it
 # "can't be opened" the first time, and Windows SmartScreen warns before the first run.
 #
-# The command-line edition for Linux (cli/, from 2.2.2) is built and checked with dpkg-deb on
-# every run, and goes on the release with them: its single file `sgbus` and its .deb.
+# The command-line edition (cli/, from 2.2.2) is built and checked with dpkg-deb on every run,
+# and goes on the release with them: its single file `sgbus` and its .deb for Linux, and for
+# Windows sgbus.exe (Node inside it, which winget installs) and a zip for Node users, both run
+# once on Windows first. winget's manifests for the version are kept on the run
+# (cli/windows/WINGET.md).
 #
 # With the APT_SIGNING_KEY secret set (flutter/installers/linux/LINUX-BUILD.md, "An apt repository"), the newest
 # published release's .deb files also go into a signed apt repository on GitHub Pages, so
@@ -93,7 +96,7 @@ jobs:
               grep -qx "$f" <<< "$assets" || missing=true
             done
             echo "build=$missing" >> "$GITHUB_OUTPUT"
-            echo "cli=$(grep -qx sgbus <<< "$assets" && echo false || echo true)" >> "$GITHUB_OUTPUT"
+            echo "cli=$(grep -qx sgbus <<< "$assets" && grep -qx sgbus.exe <<< "$assets" && echo false || echo true)" >> "$GITHUB_OUTPUT"
           else
             echo "build=true" >> "$GITHUB_OUTPUT"
             echo "cli=true" >> "$GITHUB_OUTPUT"
@@ -433,6 +436,11 @@ jobs:
       - name: Build
         run: node cli/build.mjs
 
+      # sgbus.exe for Windows (cli/build-exe.mjs): this Node's node.exe, from nodejs.org, with the
+      # one file put inside it, and winget's manifests with its SHA-256.
+      - name: Build sgbus.exe
+        run: node cli/build-exe.mjs
+
       - name: Check it
         run: |
           deb="$(ls cli/dist/sg-bus-timings-cli-*-all.deb)"
@@ -443,22 +451,62 @@ jobs:
           sgbus 84009 > timings.txt
           head -5 timings.txt
 
+      # Kept on the run either way: the Windows check below reads them, and winget's manifests
+      # are taken from here to winget-pkgs (cli/windows/WINGET.md).
       - uses: actions/upload-artifact@v4
-        if: env.RELEASE_TAG == ''
         with:
           name: sg-bus-timings-cli
           path: |
             cli/dist/sgbus
             cli/dist/*.deb
+            cli/dist/sgbus.exe
+            cli/dist/*-windows.zip
+            cli/dist/winget/
           if-no-files-found: error
           retention-days: 30
 
+  # The Windows command line, run on Windows before it goes on the release: sgbus.exe on its own,
+  # and the zip's sgbus.cmd with the runner's Node.
+  cli-windows:
+    needs: [release, cli]
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to add the files to the release
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sg-bus-timings-cli
+          path: cli
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check sgbus.exe
+        shell: pwsh
+        run: |
+          .\cli\sgbus.exe --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          .\cli\sgbus.exe 84009 | Select-Object -First 5
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          .\cli\sgbus.exe help | Select-String 'sgbus update'
+
+      - name: Check the zip
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem cli\*-windows.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath zip
+          .\zip\sgbus\sgbus.cmd --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: Add them to the release
         if: env.RELEASE_TAG != ''
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$RELEASE_TAG" cli/dist/sgbus cli/dist/*.deb --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$RELEASE_TAG" cli/sgbus cli/*.deb cli/sgbus.exe cli/*-windows.zip --repo "$GITHUB_REPOSITORY" --clobber
 
   # The apt repository (flutter/installers/linux/LINUX-BUILD.md, "An apt repository"): the newest published
   # release's .deb files, the app's for amd64 and arm64 and the command line's for all, signed
@@ -468,10 +516,10 @@ jobs:
   # .deb files from the release itself; a draft, or a release that isn't the newest, is left out.
   # Not after failed tests, which build nothing: the release would have no app .deb to read.
   apt:
-    needs: [release, test, linux, cli]
+    needs: [release, test, linux, cli, cli-windows]
     if: >-
       !cancelled() && needs.release.outputs.apt == 'true'
-      && needs.test.result != 'failure' && needs.linux.result != 'failure' && needs.cli.result != 'failure'
+      && needs.test.result != 'failure' && needs.linux.result != 'failure' && needs.cli.result != 'failure' && needs.cli-windows.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

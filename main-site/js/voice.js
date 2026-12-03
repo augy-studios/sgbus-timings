@@ -2,6 +2,9 @@
 // and it's searched as if typed. In the Android app, Android's own speech screen (SgBusPlugin
 // .listen), which needs no microphone permission for the app; in a browser that has speech
 // recognition (Chrome's), the browser's, which asks for the mic. Elsewhere there's no mic.
+// "Show Bedok Int on SG Bus" to Google Assistant or Gemini opens #find/Bedok Int, searched the
+// same way (script.js; the Android app's res/xml/shortcuts.xml), in step with the app's
+// StopSearch.asTyped (lib/data/search.dart).
 // Plain script: exports go on window.
 (function () {
   const $ = (sel) => document.querySelector(sel);
@@ -57,4 +60,6 @@
   }
 
   init();
+  // Also for a #find/ link (script.js), which Google Assistant and Gemini open with what was said.
+  window.Voice = { search, asTyped };
 })();

@@ -12,10 +12,13 @@
 // them, over the window, when it's tapped). Greyed at the first part and the last: Next on the last
 // would end the trip.
 //
-// Shake to refresh (js/shake.js): a firm shake refreshes the stop's timings on screen, for a
-// hand that's holding on to a pole. Several sharp swings back and forth within a second: the
-// push of a bus pulling away or braking is one way at a time, and its bumps are far softer.
-// Off in Settings (sgbus_shake).
+// Shaking the phone (js/shake.js), two kinds, each off in Settings: Shake to refresh, a firm shake
+// refreshing the stop's timings on screen, for a hand that's holding on to a pole (four sharp
+// swings back and forth within a second: the push of a bus pulling away or braking is one way at a
+// time, and its bumps are far softer; sgbus_shake); and Shake to report a bug, a violent shake
+// anywhere (six much harder swings within a second and a half) asking "Report a bug?" first
+// (sgbus_shake_bug). A shake is judged once the phone's still, so a violent one on a stop's
+// timings asks rather than refreshing them first.
 //
 // Asking for a coffee (js/donate.js), once every six months: a small window with the Edge
 // Tray's Buy Augy a Coffee link and Not now. Never in the first weeks (open on minDays
@@ -32,6 +35,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import '../../api/net.dart';
 import '../../app/edge_tray.dart';
 import '../../app/nav.dart';
+import '../../app/pages.dart';
 import '../../data/gta6.dart';
 import '../../data/store.dart';
 import '../../data/when.dart';
@@ -40,11 +44,17 @@ import '../../native/native_bridge.dart';
 import '../../theme/theme.dart';
 import '../map/live_map.dart';
 import '../tour/tour.dart';
+import '../trips/stats_card.dart';
+import '../trips/recap.dart';
 import '../trips/trip.dart';
+import '../trips/trips_page.dart';
+import 'misc.dart' show BugReport;
 
 void registerExtras() {
   Pip.start();
   EventOffer.startAll();
+  ShareTip.start();
+  RecapNudge.start(() => EventOffer.quiet() && !EventOffer._offeredNow && !ShareTip._offeredNow);
   Shake.start();
   Donate.start();
 }
@@ -143,21 +153,31 @@ class _TripSmall extends StatelessWidget {
 class Shake {
   Shake._();
   static const key = 'sgbus_shake';
-  // m/s², gravity aside: a deliberate shake goes well past this, a bus ride doesn't.
+  static const bugKey = 'sgbus_shake_bug';
+  // m/s², gravity aside: a deliberate shake goes well past [hard], a bus ride doesn't; a violent
+  // one past [violent], which a firm shake to refresh doesn't reach.
   static const hard = 14.0;
   static const swings = 4;
   static const withinMs = 1000;
+  static const violent = 25.0;
+  static const violentSwings = 6;
+  static const violentWithinMs = 1500;
+  static const settleMs = 400;
   static const restMs = 4000;
 
   /// What a shake refreshes: the stop's timings on screen, set while one's shown.
   static VoidCallback? onShake;
 
   static final List<int> _swings = [];
+  static final List<int> _wild = [];
+  static bool _firm = false, _violent = false;
   static int _lastSign = 0;
   static int _restUntil = 0;
+  static Timer? _settle;
   static StreamSubscription<UserAccelerometerEvent>? _sub;
 
   static bool get enabled => Store.I.get(key) != 'off';
+  static bool get bugEnabled => Store.I.get(bugKey) != 'off';
 
   /// Starts listening to the accelerometer, on a phone. Not on the desktop: sensors_plus has no
   /// desktop build, and asking for its sampling rate there fails with an error that no try can
@@ -165,35 +185,179 @@ class Shake {
   static void start() {
     if (!Native.available || Native.has('desktop')) return;
     try {
-      _sub = userAccelerometerEventStream(samplingPeriod: SensorInterval.gameInterval).listen(_onMotion, onError: (_) => _sub?.cancel(), cancelOnError: true);
+      _sub = userAccelerometerEventStream(samplingPeriod: SensorInterval.gameInterval)
+          .listen((e) => feed(e.x, e.y, e.z), onError: (_) => _sub?.cancel(), cancelOnError: true);
     } catch (_) {
       // No accelerometer: no shake.
     }
   }
 
-  static void _onMotion(UserAccelerometerEvent e) {
+  /// One reading of how the phone's moving, gravity aside (m/s²), at [now] (ms). The shake is
+  /// judged once the phone's been still for [settleMs] (settle).
+  static void feed(double x, double y, double z, [int? now]) {
+    final at = now ?? DateTime.now().millisecondsSinceEpoch;
     // The axis it's swinging along most.
-    final axis = [e.x, e.y, e.z].reduce((m, v) => v.abs() > m.abs() ? v : m);
+    final axis = [x, y, z].reduce((m, v) => v.abs() > m.abs() ? v : m);
     if (axis.abs() < hard) return;
     final sign = axis.sign.toInt();
     if (sign == _lastSign) return;
     _lastSign = sign;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    _swings.removeWhere((t) => now - t >= withinMs);
-    _swings.add(now);
-    if (_swings.length >= swings && now > _restUntil) {
-      _swings.clear();
-      _restUntil = now + restMs;
-      _shaken();
+    if (at < _restUntil) return;
+    _swings.removeWhere((t) => at - t >= withinMs);
+    _swings.add(at);
+    if (_swings.length >= swings) _firm = true;
+    if (axis.abs() >= violent) {
+      _wild.removeWhere((t) => at - t >= violentWithinMs);
+      _wild.add(at);
+      if (_wild.length >= violentSwings) _violent = true;
+    }
+    if (_firm || _violent) {
+      _settle?.cancel();
+      _settle = Timer(const Duration(milliseconds: settleMs), () => _shaken(settle(at + settleMs)));
     }
   }
 
-  static void _shaken() {
+  /// The shake just over, at [now]: 'bug' (violent, with its switch on), 'refresh' (firm), or null.
+  static String? settle([int? now]) {
+    final kind = _violent && bugEnabled ? 'bug' : _firm || _violent ? 'refresh' : null;
+    _swings.clear();
+    _wild.clear();
+    _firm = _violent = false;
+    _settle?.cancel();
+    if (kind != null) _restUntil = (now ?? DateTime.now().millisecondsSinceEpoch) + restMs;
+    return kind;
+  }
+
+  /// For tests: as a fresh start, nothing felt yet.
+  @visibleForTesting
+  static void reset() {
+    settle();
+    _restUntil = 0;
+    _lastSign = 0;
+  }
+
+  static void _shaken(String? kind) {
     final shown = WidgetsBinding.instance.lifecycleState;
-    if (!enabled || onShake == null || (shown != null && shown != AppLifecycleState.resumed)) return;
+    if (kind == null || (shown != null && shown != AppLifecycleState.resumed)) return;
+    if (kind == 'bug') {
+      askBug();
+      return;
+    }
+    if (!enabled || onShake == null) return;
     HapticFeedback.lightImpact();
     onShake!();
   }
+
+  static bool _asking = false;
+
+  /// "Report a bug?" (the site's #shakeBugModal), and Continue opens Report a bug. Not over a
+  /// dialog or sheet already open, Report a bug itself, its screenshot, a tour or the first
+  /// open's choice.
+  static Future<void> askBug() async {
+    final context = AppNav.context;
+    if (context == null || _asking || Tours.running || Store.I.get('sgbus_first_run') == 'ask' || AppNav.shooting.value) return;
+    Route<dynamic>? top;
+    AppNav.nav?.popUntil((r) {
+      top = r;
+      return true;
+    });
+    if (top is PopupRoute || top?.settings.name == 'bug') return;
+    _asking = true;
+    HapticFeedback.mediumImpact();
+    final go = await showDialog<bool>(context: context, builder: (_) => const ShakeBugWindow());
+    _asking = false;
+    if (go == true) AppNav.push(const BugReport(), name: 'bug');
+  }
+}
+
+/// A violent shake's question: Report a bug?, with Close and Continue.
+class ShakeBugWindow extends StatelessWidget {
+  const ShakeBugWindow({super.key});
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(tr('shakeBug.title', 'Report a bug?')),
+        content: Text(tr('shakeBug.text', 'Are you sure you want to report a bug?')),
+        actions: [
+          TextButton(key: const ValueKey('shakeBug.close'), onPressed: () => Navigator.pop(context, false), child: Text(tr('donate.close', 'Close'))),
+          FilledButton(key: const ValueKey('shakeBug.go'), onPressed: () => Navigator.pop(context, true), child: Text(tr('shakeBug.continue', 'Continue'))),
+        ],
+      );
+}
+
+// ---------- a reminder to share your trip stats ----------
+
+/// A reminder, once, that Your trips can make a picture of your stats to share (Augy, 2 December
+/// 2026; the site's js/share-tip.js): a window with Close and Bring me there, the first time the
+/// app opens with a trip in Your trips and that page on. Bring me there is a guide (Tours.guide):
+/// the Your trips button in the Edge Tray, then Your trips at Share my stats, whose button makes
+/// the picture. Never over anything else, as EventOffer's windows aren't, and not in the same visit
+/// as one of them.
+class ShareTip {
+  ShareTip._();
+  static const key = 'sgbus_share_tip';
+  static const waitMs = 4000;
+  static bool _offeredNow = false;
+
+  static bool get due =>
+      Store.I.get(key) == null && StatsCard.canShare && Pages.shows('trips') && Store.I.list(Trip.tripsKey).whereType<Map>().isNotEmpty;
+
+  static void start() {
+    if (!due) return;
+    Timer(const Duration(milliseconds: waitMs), () {
+      if (!due || (EventOffer.quiet() && !EventOffer._offeredNow && !RecapNudge.offeredNow && show())) return;
+      Timer.periodic(const Duration(milliseconds: EventOffer.tryMs), (timer) {
+        if (!due || (EventOffer.quiet() && !EventOffer._offeredNow && !RecapNudge.offeredNow && show())) timer.cancel();
+      });
+    });
+  }
+
+  static bool show() {
+    final context = AppNav.context;
+    if (context == null) return false;
+    _offeredNow = true;
+    Store.I.put(key, '${When.nowMs()}');
+    showDialog<void>(context: context, builder: (_) => const ShareTipWindow());
+    return true;
+  }
+
+  /// The guide: the Your trips button, then the page at Share my stats, whose button makes it.
+  static Future<void> bringMeThere() => Tours.guide([
+        // The Edge Tray's button, or on a wide desktop window the rail's: whichever's there.
+        GuideStep('tray.page.trips', () => tr('shareTip.step1', 'Your trips are here, in the Edge Tray.')),
+        GuideStep('rail.page.trips', () => tr('shareTip.step1Rail', 'Your trips are here, on the left.')),
+        GuideStep(
+          'trips.share',
+          () => tr('shareTip.step2', 'At the bottom of Your trips, Share my stats makes a picture of your stats to share or save.'),
+          // Not AppNav.showPage, which pops what's over the page, the guide's own overlay too.
+          before: () => AppNav.page.value = 'trips',
+          label: () => Native.has('shareimage') ? tr('history.shareStats', 'Share my stats') : tr('history.saveStats', 'Save as image'),
+          act: () => TripsPage.shareStats?.call(),
+        ),
+      ]);
+}
+
+/// ShareTip's window: what Share my stats makes, with Close and Bring me there.
+class ShareTipWindow extends StatelessWidget {
+  const ShareTipWindow({super.key});
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(tr('shareTip.title', 'Share your trip stats')),
+        content: Text(tr('shareTip.text',
+            "Your trips can make a picture of your stats: how many trips you've taken, how long you've been on the move, and the buses and lines you ride most. Share it with friends, or save it.")),
+        actions: [
+          TextButton(key: const ValueKey('shareTip.close'), onPressed: () => Navigator.pop(context), child: Text(tr('donate.close', 'Close'))),
+          FilledButton(
+            key: const ValueKey('shareTip.go'),
+            onPressed: () {
+              Navigator.pop(context);
+              Timer(const Duration(milliseconds: 300), ShareTip.bringMeThere);
+            },
+            child: Text(tr('shareTip.go', 'Bring me there')),
+          ),
+        ],
+      );
 }
 
 // ---------- asking for a coffee ----------
@@ -215,7 +379,7 @@ class EventOffer {
   // One window a visit, if two events are both still to offer.
   static bool _offeredNow = false;
 
-  bool get due => event.open && !event.owned && Store.I.get(event.offerKey) == null;
+  bool get due => event.open && !event.owned && Store.I.get(event.offerKey) == null && !ShareTip._offeredNow && !RecapNudge.offeredNow;
 
   static bool quiet() {
     if (Store.I.get('sgbus_first_run') == 'ask' || Tours.running) return false;

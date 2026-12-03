@@ -13,6 +13,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
+import { MANIFEST, SHOTS, hashOf, readManifest } from "./jxl.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const CONTENT = path.join(ROOT, "content");
@@ -475,6 +476,23 @@ async function hashInputs() {
 
 // Relative .md links become clean URLs, external links open in a new tab, and
 // tables get a scroll wrapper so a wide one never scrolls the page sideways.
+// The screenshots with a JPEG XL as they are now (jxl.mjs): "/screenshots/web/trip.png". Each goes
+// in a <picture>, the .jxl first and the PNG for browsers without JPEG XL. One whose PNG has
+// changed since its .jxl was made is left as just the PNG, never shown out of date.
+let jxlReady = new Set();
+async function readJxl() {
+  const manifest = await readManifest();
+  const ready = new Set();
+  let stale = 0;
+  for (const [key, hash] of Object.entries(manifest)) {
+    const png = path.join(SHOTS, ...key.split("/"));
+    if (!existsSync(png) || !existsSync(png.replace(/\.png$/i, ".jxl"))) continue;
+    if (hashOf(await readFile(png)) === hash) ready.add(`/screenshots/${key}`);
+    else stale++;
+  }
+  return { ready, stale, kept: Object.keys(manifest).length, from: path.relative(ROOT, MANIFEST) };
+}
+
 function finishHtml(html, file, pagesByFile, problems) {
   // `code` inside link text would put a copy button inside a link.
   if (/<a [^>]*>(?:(?!<\/a>)[\s\S])*?copy-chip/.test(html)) {
@@ -498,7 +516,9 @@ function finishHtml(html, file, pagesByFile, problems) {
     })
     .replace(/<a href="(https?:\/\/[^"]+)"/g, '<a href="$1" target="_blank" rel="noopener noreferrer"')
     .replace(/<table>/g, '<div class="table-wrap"><table>')
-    .replace(/<\/table>/g, "</table></div>");
+    .replace(/<\/table>/g, "</table></div>")
+    .replace(/<img ([^>]*?)src="(\/screenshots\/[^"]+\.png)"([^>]*)>/g, (whole, before, src) =>
+      jxlReady.has(src) ? `<picture><source srcset="${src.replace(/\.png$/, ".jxl")}" type="image/jxl">${whole}</picture>` : whole);
 }
 
 // One search record per section of a page, so a hit can land on its heading.
@@ -550,6 +570,9 @@ async function build() {
 
   const pagesByFile = new Map(pages.map((p) => [p.file, p]));
   const problems = orphans.map((f) => `${f} is not listed in SUMMARY.md`);
+  const jxl = await readJxl();
+  jxlReady = jxl.ready;
+  if (jxl.stale) console.warn(`${jxl.stale} screenshots have changed since their JPEG XL was made, so they're served as PNG only: run node jxl.mjs`);
   for (const p of pages) p.html = finishHtml(p.html, p.file, pagesByFile, problems);
   if (pages.some((p) => p.secret) && !groups.some((g) => g.title === SECRETS_TOGGLE)) {
     problems.push(`there are secret pages but no "${SECRETS_TOGGLE}" group to show them from`);
@@ -613,7 +636,7 @@ async function build() {
   await writeFile(path.join(DIST, "sitemap.xml"),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
 
-  console.log(`Built ${pages.length} pages into dist/ in ${Date.now() - started} ms (build ${buildId})`);
+  console.log(`Built ${pages.length} pages into dist/ in ${Date.now() - started} ms (build ${buildId}), ${jxlReady.size} screenshots with JPEG XL`);
 }
 
 // ---------- service worker ----------
@@ -695,6 +718,7 @@ const TYPES = {
   ".xml": "application/xml; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".png": "image/png",
+  ".jxl": "image/jxl",
   ".ico": "image/x-icon",
   ".svg": "image/svg+xml",
 };

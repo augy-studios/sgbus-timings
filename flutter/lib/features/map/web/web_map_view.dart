@@ -226,7 +226,13 @@ class _WebMapViewState extends State<WebMapView> {
   void didUpdateWidget(WebMapView old) {
     super.didUpdateWidget(old);
     final map = _map;
-    if (map == null || widget.styleString == _style) return;
+    if (map == null) return;
+    // New edges (the bigger offline map saved or removed).
+    if (_initialisedPage != null &&
+        (widget.cameraTargetBounds.bounds != old.cameraTargetBounds.bounds || widget.minMaxZoomPreference.minZoom != old.minMaxZoomPreference.minZoom)) {
+      map.setLimits(minZoom: widget.minMaxZoomPreference.minZoom, bounds: widget.cameraTargetBounds.bounds).catchError((Object _) {});
+    }
+    if (widget.styleString == _style) return;
     _style = widget.styleString;
     final ground = _groundNow();
     _ground = ground;

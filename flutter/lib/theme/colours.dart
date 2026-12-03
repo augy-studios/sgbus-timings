@@ -88,6 +88,33 @@ class Colours {
     return toHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
   }
 
+  /// Four strengths of a colour, as saturation and lightness (from Android 17's custom hues). The
+  /// app's own green is about Soft. In step with the site's INTENSITIES (js/colours.js).
+  static const intensities = {'soft': (0.6, 0.88), 'natural': (0.7, 0.78), 'bright': (0.85, 0.62), 'bold': (0.95, 0.45)};
+
+  /// [base] turned to hue [h], as strong as it was; a grey given colour (Natural's), so the slider
+  /// always shows.
+  static String withHue(String base, double h) {
+    final c = hsl(base);
+    final (ns, nl) = intensities['natural']!;
+    return c.s < 0.05 ? fromHsl(h, ns, c.l > 0.95 || c.l < 0.05 ? nl : c.l) : fromHsl(h, c.s, c.l);
+  }
+
+  /// [base]'s hue at intensity [id].
+  static String withIntensity(String base, String id) {
+    final (s, l) = intensities[id]!;
+    return fromHsl(hsl(base).h, s, l);
+  }
+
+  /// Which intensity [base] is, or null for none.
+  static String? intensityOf(String base) {
+    final c = hsl(base);
+    for (final MapEntry(:key, :value) in intensities.entries) {
+      if ((value.$1 - c.s).abs() < 0.03 && (value.$2 - c.l).abs() < 0.03) return key;
+    }
+    return null;
+  }
+
   /// A button in [base] whose writing reads on it (and on it faded over a card): the colour
   /// made lighter or darker only as far as it must, with dark or white writing.
   static ({String fill, String text}) buttonFor(String base, String card) {

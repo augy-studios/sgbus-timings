@@ -1256,7 +1256,8 @@
   // The other direct buses' next arrivals at the stop, from the same check:
   // { leg, at, etas: { "51": ms } }.
   let alsoHeard = null;
-  // This leg's bus's, for the minutes left (minutesLeft): { tripId, leg, at, eta }.
+  // This leg's bus's, for the minutes left (minutesLeft) and the bar's next three times
+  // (mineText): { tripId, leg, at, eta, etas: [ms, ms, ms] }.
   let busHeard = null;
   async function watchBoard() {
     if (!trip || !waitingForBus() || boardAsking) return;
@@ -1275,11 +1276,13 @@
       const res = await fetch(`/api/bus-arrivals?stop=${encodeURIComponent(leg.board)}${only}`, { cache: "no-store" });
       if (!res.ok) return;
       const services = (await res.json()).services || [];
-      const etaOf = (no) => services.find((s) => String(s.serviceNo).toUpperCase() === String(no).toUpperCase())?.next?.eta_ms;
-      const eta = etaOf(leg.service);
+      const svcOf = (no) => services.find((s) => String(s.serviceNo).toUpperCase() === String(no).toUpperCase());
+      const etaOf = (no) => svcOf(no)?.next?.eta_ms;
+      const mine = svcOf(leg.service);
+      const eta = mine?.next?.eta_ms;
       boardEta = eta ?? null;
       if (trip === asked && trip.leg === legAt) {
-        if (eta != null) busHeard = { tripId: trip.tripId, leg: legAt, at: Date.now(), eta };
+        if (eta != null) busHeard = { tripId: trip.tripId, leg: legAt, at: Date.now(), eta, etas: [mine.next, mine.next2, mine.next3].map((n) => n?.eta_ms).filter((ms) => ms != null) };
         if (also.length) alsoHeard = { leg: legAt, at: Date.now(), etas: Object.fromEntries(also.map((no) => [no, etaOf(no)])) };
         render();
       }
@@ -2262,6 +2265,7 @@
       trip.alerted[trip.leg] = true;
       if (enabled()) alertNow(left);
     }
+    speakProgress();
     // At the end of a walk, or off a ride with a walk next: on to the next leg. And from one
     // train line to the next at an interchange, where underground nothing but the clock can say
     // you've changed: otherwise the first line's ride ran on through the change and the next.
@@ -2324,6 +2328,7 @@
         : (last ? I18n.t("trip.getOffMany", "Get off in {n} stops, at {stop}.", { n: left, stop: leg.to }) : I18n.t("trip.getOffManyChange", "Get off in {n} stops, at {stop}, to change.", { n: left, stop: leg.to }));
 
     soundAlert(text);
+    said();
     flash();
     // The bar keeps saying so until you pass another stop, rather than until the next
     // redraw, which comes straight after this.
@@ -2343,6 +2348,7 @@
     if (!quiet) beep();
     if (nativeSubs) AppBridge.call("Trip", "alert", { title: I18n.t("route.get_off_alert", "Get Off Alert"), body: text, quiet }).catch(() => {});
     else notify({ title: I18n.t("route.get_off_alert", "Get Off Alert"), body: text, tag: "get-off", vibrate: VIBRATION, channel: "get_off" });
+    window.Speak?.say(text);
   }
 
   // Each ride's last call (NOW_STOPS), kept with the trip; a trip saved before it had none.
@@ -2369,6 +2375,7 @@
     const { title, body } = lastCallText(trip.legs[trip.leg], left);
     const text = `${title}. ${body}`;
     soundLastCall(title, body);
+    said();
     flash();
     trip.alertText = text;
     trip.alertLeft = left;
@@ -2383,6 +2390,29 @@
     if (!quiet) beep();
     if (nativeSubs) AppBridge.call("Trip", "alert", { title, body, quiet, kind: "now" }).catch(() => {});
     else notify({ title, body, tag: "get-off", vibrate: NOW_VIBRATION, channel: "get_off_now" });
+    window.Speak?.say(`${title}. ${body}`);
+  }
+
+  // ---------- spoken stops (js/speak.js) ----------
+
+  // On a ride once you're on board, the next stop said each time you pass one ("Next stop: …";
+  // on a train, "Next station: …"), from Settings' Spoken stops. Not with an alert, which is said
+  // itself, nor for the last stop, which the alerts cover. In step with the app's speakProgress
+  // (trip.dart).
+  function speakProgress() {
+    const leg = trip.legs[trip.leg];
+    const spoke = trip.spoke?.leg === trip.leg ? trip.spoke.at : -1;
+    if (isWalk(leg) || !underWay(leg) || trip.at <= spoke) return;
+    trip.spoke = { leg: trip.leg, at: trip.at };
+    const next = trip.at + 1;
+    if (next >= leg.points.length - 1 || stopsLeft() <= ALERT_STOPS || !window.Speak?.on()) return;
+    const stop = stopName(leg, next);
+    window.Speak.say(leg.kind === "train" ? I18n.t("trip.nextStation", "Next station: {stop}.", { stop }) : I18n.t("trip.nextStop", "Next stop: {stop}.", { stop }), { now: true });
+  }
+
+  // An alert's just been said: the stop it's at isn't said again.
+  function said() {
+    trip.spoke = { leg: trip.leg, at: trip.at };
   }
 
   // The trip's sums, for its end: what its rides cost by card, roughly, as Navigate has it
@@ -2452,6 +2482,7 @@
     if (navigator.vibrate) navigator.vibrate(END_VIBRATION);
     if (nativeSubs) AppBridge.call("Trip", "alert", { title, body, quiet: false, kind: "end" }).catch(() => {});
     else notify({ title, body, tag: "trip-end", vibrate: END_VIBRATION, channel: "trip_end" });
+    window.Speak?.say(arrivedAt, { now: true });
   }
 
   // The server sent the last call or the end of the trip while the page was away (sw.js): taken
@@ -2833,6 +2864,20 @@
     return [leg.service, ...also].filter(Boolean).join(",");
   }
 
+  // Your bus's next three times at the stop, for the bar while you wait there (help desk
+  // 20261202-SYF3), while the last check is fresh: "255 at Sing Huat Hardware: 1 min, 13 min,
+  // 20 min". In step with the app's TripWatch.mineText (trip_watch.dart).
+  function mineText(leg) {
+    const heard = busHeard?.tripId === trip.tripId && busHeard.leg === trip.leg && Date.now() - busHeard.at < 2 * BOARD_CHECK_MS ? busHeard : null;
+    if (!heard) return "";
+    const times = (heard.etas || [heard.eta])
+      .map((eta) => eta - (Date.now() - heard.at))
+      .filter((ms) => ms > BOARD_GONE_MS)
+      .map((ms) => (ms <= 60 * 1000 ? I18n.t("trip.arriving", "arriving") : I18n.t("trip.inMin", "{min} min", { min: Math.round(ms / 60000) })));
+    if (!times.length) return "";
+    return I18n.t("trip.yourBusTimes", "{ride} at {stop}: {times}", { ride: leg.label, stop: stopName(leg, 0), times: times.join(", ") });
+  }
+
   // The direct buses for the bar while you wait at the stop, soonest first, each with its
   // time while the last check is fresh: "Also direct: 51 in 3 min, 63".
   function alsoText(leg) {
@@ -3025,6 +3070,14 @@
         `<button type="button" class="iconBtn" data-trip-switched="ok">${esc(I18n.t("trip.ok", "OK"))}</button></div>` + $("#tripWarn").innerHTML;
     }
     $("#tripWarn").hidden = !warns.length && !sw;
+    // Your bus's next times while you wait for it; tapped, the stop's timings for it.
+    const mine = leg.kind === "bus" && leg.board && !trip.boarded && target() < 0.5 ? mineText(leg) : "";
+    $("#tripMine").hidden = !mine;
+    if (mine) {
+      $("#tripMine").dataset.tlStop = leg.board;
+      $("#tripMine").dataset.tlBus = (stopCodes(leg)?.[0] === leg.board ? busesAt(leg, leg.board) : "") || leg.service;
+      $("#tripMine").innerHTML = `${window.icon("clock")}<span>${esc(mine)} <u>${esc(I18n.t("trip.timings", "Timings"))}</u></span>`;
+    }
     // Traffic on a bus still ahead, and why; tapped, its road on the live map.
     const jam = trafficNote();
     $("#tripTraffic").hidden = !jam;
@@ -3150,6 +3203,12 @@
         const alertAt = last - ALERT_STOPS;
         const codes = stopCodes(leg);
         const also = directBuses(leg);
+        // Timings for this bus at its stop, for each bus part, a later one after a change too.
+        const board = leg.kind === "bus" && leg.service ? leg.board || codes?.[0] : null;
+        const boardBuses = board ? (codes?.[0] === board ? busesAt(leg, board) : "") || leg.service : "";
+        const timings = board
+          ? `<button type="button" class="iconBtn tlTimes" data-tl-stop="${esc(board)}" data-tl-bus="${esc(boardBuses)}" title="${esc(I18n.t("trip.timingsAt", "Timings for {ride} at {stop}", { ride: leg.label, stop: stopName(leg, 0) }))}">${window.icon("clock")} ${esc(I18n.t("trip.timings", "Timings"))}</button>`
+          : "";
         const stops = leg.points
           .map((_, i) => {
             const tag = i === last
@@ -3174,7 +3233,7 @@
           .join("");
         return (
           `<section class="tlLeg${k === 0 ? " current" : ""}">` +
-          `<p class="tlHead">${window.icon(legIcon(leg))} ${esc(leg.label)}${loopChip(leg)} <span>${esc(I18n.t("trip.legTo", "to {to}", { to: leg.to }))}</span></p>` +
+          `<p class="tlHead">${window.icon(legIcon(leg))} ${esc(leg.label)}${loopChip(leg)} <span>${esc(I18n.t("trip.legTo", "to {to}", { to: leg.to }))}</span>${timings}</p>` +
           (also.length ? `<p class="tlAlso">${esc(I18n.t("nav.alternate_buses", "Also direct:"))} ${also.map(esc).join(", ")}</p>` : "") +
           `<ol class="tlStops"><span class="tlTrack"><span class="tlDone"></span></span>${stops}` +
           (k === 0 ? `<span class="tlDot" aria-hidden="true"></span>` : "") +
@@ -3380,11 +3439,20 @@
     // or train still ahead, or all the way there.
     $("#paceCycle").addEventListener("click", () => paceStep("cycle"));
     $("#paceDrive").addEventListener("click", () => paceStep("drive"));
+    // Driving asks whether to use Waze instead first (js/waze.js): Open Waze opens it to where the
+    // drive goes and still switches the trip to driving, for the ride after and the alerts.
+    const paceGo = (k = null) => {
+      const mode = $("#paceAllWay").dataset.mode;
+      if (mode !== "drive" || !window.Waze || !trip) return goBy(mode, k);
+      const to = k == null ? goal().to : { label: boardName(k), lat: trip.legs[k].points[0][0], lng: trip.legs[k].points[0][1] };
+      window.closeModal("paceModal");
+      Waze.ask(to).then((c) => { if (c) goBy(mode, k); });
+    };
     $("#paceRides").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-pace-ride]");
-      if (btn) goBy($("#paceAllWay").dataset.mode, Number(btn.dataset.paceRide));
+      if (btn) paceGo(Number(btn.dataset.paceRide));
     });
-    $("#paceAllWay").addEventListener("click", () => goBy($("#paceAllWay").dataset.mode));
+    $("#paceAllWay").addEventListener("click", () => paceGo());
     $("#tripWarn").addEventListener("click", (e) => {
       const what = e.target.closest("[data-trip-another]")?.dataset.tripAnother;
       if (what === "switch") switchToAnother();
@@ -3399,6 +3467,12 @@
         save();
         render();
       }
+    });
+    $("#tripMine").addEventListener("click", () => {
+      const go = $("#tripMine").dataset;
+      if (!go.tlStop || typeof window.loadStop !== "function") return;
+      setExpanded(false);
+      window.loadStop(go.tlStop, { service: go.tlBus || null, scroll: true });
     });
     $("#tripTraffic").addEventListener("click", () => {
       const leg = trip?.legs[Number($("#tripTraffic").dataset.leg)];

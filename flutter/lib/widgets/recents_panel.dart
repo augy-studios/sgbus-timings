@@ -1,9 +1,12 @@
 // What a search box shows until you type (the site's Recents.attach, js/recents.js): your recent
 // searches, the last 24 hours then earlier, each with a menu to save it as a place, share it or
-// remove it, and Clear all; and a tab for your saved places, or, on Bus timings, your favourite
-// stops and buses.
+// remove it, and Clear all; a Places tab (the Edge Tray's Places icon) for your saved places;
+// and a Favourites tab for your favourite stops, and on Bus timings your buses too. Bus timings
+// has Favourites first, a place search Places first. Each place and favourite wears its own icon
+// (place_icon.dart; Favs.iconFor for a stop in a list with one).
 import 'package:material_ui/material_ui.dart';
 
+import '../app/pages.dart';
 import '../data/favs.dart';
 import '../data/network.dart';
 import '../data/places.dart';
@@ -17,12 +20,13 @@ import '../features/share/share_card.dart';
 import '../i18n/i18n.dart';
 import '../theme/theme.dart';
 import 'common.dart';
+import 'place_icon.dart';
 
 class RecentsPanel extends StatefulWidget {
   const RecentsPanel({super.key, required this.accepts, required this.onPick, this.favs = false, this.onPlace, this.onFavStop, this.onFavBus, this.onEditPlaces, this.onEvent});
   final bool Function(Recent r) accepts;
   final void Function(Recent r) onPick;
-  final bool favs; // the Saved tab: favourite stops and buses, not places
+  final bool favs; // Bus timings': Favourites first, with buses; otherwise Places first, and stops with a place only
   final void Function(Place p)? onPlace;
   final void Function(String code)? onFavStop;
   final void Function(String no)? onFavBus;
@@ -35,6 +39,13 @@ class RecentsPanel extends StatefulWidget {
 
 class _RecentsPanelState extends State<RecentsPanel> {
   String _tab = 'recent';
+
+  @override
+  void initState() {
+    super.initState();
+    // The favourite stops' places, for a place search's Favourites tab.
+    if (!widget.favs) Stops.load().then((_) => mounted ? setState(() {}) : null).catchError((_) => null);
+  }
 
   /// The panel: its tabs (Recent, Saved, and Calendar where there is one) and the open tab's rows.
   @override
@@ -75,16 +86,20 @@ class _RecentsPanelState extends State<RecentsPanel> {
       }
     } else if (_tab == 'calendar') {
       rows.add(CalendarTab(onPick: widget.onEvent!));
-    } else if (widget.favs) {
-      final stops = Favs.I.stops();
-      final buses = Favs.I.buses();
-      if (stops.isEmpty && buses.isEmpty) rows.add(EmptyNote(tr('recents.noFavs', 'Star a stop or a bus to see it here.')));
+    } else if (_tab == 'favs') {
+      // A place search takes only stops it knows the place of.
+      final stops = Favs.I.stops().where((f) => widget.favs || Stops.of(f.code)?.lat != null).toList();
+      final buses = widget.favs ? Favs.I.buses() : const <String>[];
+      if (stops.isEmpty && buses.isEmpty) {
+        rows.add(EmptyNote(widget.favs ? tr('recents.noFavs', 'Star a stop or a bus to see it here.') : tr('recents.noFavStops', 'Star a bus stop to see it here.')));
+      }
       for (final f in stops) {
         rows.add(DeskContextMenu(
           target: DeskTarget.stop(f.code),
           child: ListTile(
+            key: ValueKey('fav:${f.code}'),
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.star_outline),
+            leading: PlaceIcon.of(Favs.I.iconFor('stop:${f.code}'), Icons.star_outline),
             title: Text(f.name.isNotEmpty ? f.name : (Stops.nameOf(f.code).isNotEmpty ? Stops.nameOf(f.code) : f.code)),
             subtitle: Text(tr('favs.stop', 'Bus stop {code}', {'code': f.code})),
             onTap: () => widget.onFavStop?.call(f.code),
@@ -96,7 +111,7 @@ class _RecentsPanelState extends State<RecentsPanel> {
           target: DeskTarget.bus(no),
           child: ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.directions_bus_outlined),
+            leading: PlaceIcon.of(Favs.I.iconFor('bus:$no'), Icons.directions_bus_outlined),
             title: Text(tr('favs.bus', 'Bus {no}', {'no': no})),
             subtitle: Text(BusNet.endsText(no)),
             onTap: () => widget.onFavBus?.call(no),
@@ -108,8 +123,9 @@ class _RecentsPanelState extends State<RecentsPanel> {
       if (places.isEmpty) rows.add(EmptyNote(tr('recents.noPlaces', 'Save places in Places, in the Edge Tray.')));
       for (final p in places) {
         rows.add(ListTile(
+          key: ValueKey('saved:${p.key}'),
           contentPadding: EdgeInsets.zero,
-          leading: Icon(p.icon),
+          leading: PlaceIcon.of(p.picked, p.icon),
           title: Text(p.name),
           subtitle: p.name != p.label ? Text(p.label) : null,
           onTap: () => widget.onPlace?.call(p),
@@ -129,6 +145,7 @@ class _RecentsPanelState extends State<RecentsPanel> {
             button: true,
             label: label,
             child: IconButton(
+              key: ValueKey('tab:$id'),
               isSelected: _tab == id,
               style: IconButton.styleFrom(backgroundColor: _tab == id ? sg.tray : null, foregroundColor: _tab == id ? sg.onTray : sg.muted),
               onPressed: () => setState(() => _tab = id),
@@ -141,8 +158,10 @@ class _RecentsPanelState extends State<RecentsPanel> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           tab('recent', Icons.history, tr('recents.recent', 'Recent')),
-          const SizedBox(width: 4),
-          tab('saved', Icons.star_outline, tr('stop.saved', 'Saved')),
+          for (final id in widget.favs ? const ['favs', 'places'] : const ['places', 'favs']) ...[
+            const SizedBox(width: 4),
+            if (id == 'favs') tab('favs', Icons.star_outline, tr('favs.title', 'Favourites')) else tab('places', placesIcon, tr('panel.places', 'Places')),
+          ],
           if (widget.onEvent != null) ...[
             const SizedBox(width: 4),
             tab('calendar', Icons.calendar_month_outlined, tr('settings.calendar', 'Calendar')),
@@ -152,6 +171,9 @@ class _RecentsPanelState extends State<RecentsPanel> {
       ]),
     );
   }
+
+  /// Places' own icon, as the Edge Tray has it (app/pages.dart).
+  static IconData get placesIcon => Pages.all.firstWhere((p) => p.id == 'places').icon;
 
   Widget _head(String text) => Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 2),

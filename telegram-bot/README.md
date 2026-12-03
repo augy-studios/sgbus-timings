@@ -69,7 +69,7 @@ stop locations, arrival ETAs, load, wheelchair accessibility, and deck type.
 | `/addplace` | Asks for a new place (searched like a `/nav` end, or your location), then a name for it, or `/done` to keep it as it's called |
 | `/calendar` | Lists your calendar's events with a location for the next two weeks, each a button that plans the way there to arrive by its start; asks for the calendar's private iCal link the first time |
 | `/settings` | Lists your settings (name, birthday, home, work, routine notifications, cycling, bus times, fare type, preferred buses) with buttons to change them |
-| `/sync <code>` | Syncs with the web app or the Android app, by the code its Settings shows under Sync with the Telegram bot (also `/start sync_<code>`, from its Open the bot link): sends what the chat has, and saves what the device sends, for up to 10 minutes, through the site's `/api/sync` relay. `/sync stop` ends it |
+| `/sync <code>` | Syncs with the web app or the Android app, by the code its Settings shows under Sync with the Telegram bot (also `/start sync_<code>`, from its Open the bot link): sends what the chat has, and saves what the device sends, for up to 10 minutes, through the site's `/api/sync` relay. `/sync stop` ends it. The apps' icons for your own places, and their order, are kept (`saved_places.icon` and `position`) and sent back, though the bot shows neither (`scripts/bot-place-order-test.py`) |
 | `/done` | Finishes whatever multi-step flow the chat is in the middle of |
 | `/cancel` | Stops whatever multi-step flow the chat is in the middle of |
 

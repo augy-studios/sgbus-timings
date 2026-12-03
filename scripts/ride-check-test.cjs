@@ -279,6 +279,27 @@ const trainLeg = (line, stops, minutesPerStop = 2.5) => ({
     const refused = await page.evaluate(() => Colours.problems({ ...Colours.derive('#ffcc00', 'light'), '--ink': '#dddddd' }).length > 0);
     const fine = await page.evaluate(() => ['#ffcc00', '#000000', '#ffffff', '#2f5fd0', '#808080'].every((c) => ['light', 'dark'].every((m) => Colours.problems(Colours.derive(c, m)).length === 0)));
     ok('low contrast found, every theme made readable', refused && fine);
+    // The hue slider turns the colour round the wheel, as strong as it was; the four intensities
+    // set how strong, and the one it is shows pressed. Every one of them reads (js/colours.js).
+    const hue = await page.evaluate(async () => {
+      document.querySelectorAll('.modal-backdrop:not(.hidden):not(.docked)').forEach((m) => window.closeModal(m.id));
+      Colours.open();
+      const slider = document.getElementById('colourHue');
+      slider.value = '210';
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 50));
+      const turned = document.querySelector('#customColours .colourButton').style.background;
+      document.querySelector('[data-intensity="bold"]').click();
+      await new Promise((r) => setTimeout(r, 50));
+      const pressed = [...document.querySelectorAll('[data-intensity]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.intensity);
+      const all = Object.keys(Colours.INTENSITIES).every((id) => [0, 60, 210, 330].every((h) => {
+        const c = Colours.withIntensity(Colours.withHue('#ccffcc', h), id);
+        return Colours.intensityOf(c) === id && ['light', 'dark'].every((m) => Colours.problems(Colours.derive(c, m)).length === 0);
+      }));
+      const preview = document.querySelector('#customColours .colourButton').style.background;
+      return { turned, preview, pressed, all, grey: Colours.withHue('#808080', 120), slider: slider.value };
+    });
+    ok('hue slider and intensities', hue.pressed.join() === 'bold' && hue.all && hue.turned !== hue.preview && Math.abs(Number(hue.slider) - 210) <= 2 && hue.grey !== '#808080', JSON.stringify(hue));
     await context.close();
   }
 

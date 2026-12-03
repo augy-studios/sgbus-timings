@@ -63,3 +63,5 @@ and pick **Bus timings**.
   the minutes count down by themselves, from when they were fetched.
 - "Nearest" is by the watch's last known location, so just after you've travelled it can take
   a moment to catch up.
+- **Privacy policy**, at the bottom of the list, opens the [privacy policy](https://sgbus.uwuapps.org/privacy)
+  on your phone. Its address is under it too, to open by hand.

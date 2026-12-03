@@ -58,6 +58,7 @@ async function site(browser) {
       const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
       set('sgbus_first_run', 'done');
       set('sgbus_tour', 'done');
+      set('sgbus_share_tip', '1');
       set('sgbus_tours', ['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']);
       set('sgbus_start', 'timings');
       set('sgbus_lang', 'en');

@@ -67,8 +67,8 @@ Shuttle buses are on Explorer too, NUS's and NTU's and the island's others
 ([the list](timings.md#shuttle-buses)): each route a thin line in its colour, along its roads, and each stop of
 their own a white dot edged in the operator's colour. Tap one for its card: every shuttle route there, with what
 its timetable says now, and the next bus live where the operator shows it. Paid ones show with **Shuttle buses**
-on **Free and paid** in [Settings](settings.md#navigate). The operators' credits show while their routes are in
-view.
+on **Free and paid** in [Settings](settings.md#navigate). The operators' credits show for a few seconds once their
+routes come into view, beside the map's own **i** in the bottom left corner, then fade away.
 
 A shuttle can end. IKEA's shuttles stop running after 31 Dec 2026. Once a shuttle has ended, its card still lists
 it but says **Discontinued** in place of its times, with no live times, and its routes and own stops move to
@@ -119,17 +119,29 @@ switch only shows once a shuttle has ended, and it's off until you turn it on.
 ## Save the map for offline
 
 <figure>
-<img src="/screenshots/android/map-save.png" alt="Explorer with a sheet slid up: Singapore's map, offline. Keep Singapore's map on this phone, so the live map shows the streets with no connection, on a trip or a walk. 616 tiles from OpenFreeMap, about 15 MB. Best on Wi-Fi. A Download the Singapore map button." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/map-save.png" alt="Explorer with a sheet slid up: The map, offline. Just Singapore: keep Singapore's map on this phone, so the live map shows the streets with no connection, on a trip or a walk; 616 tiles from OpenFreeMap, about 15 MB, best on Wi-Fi, and Download the Singapore map. Then Malaysia, Singapore and Brunei: the whole of the three in one file, from uwuMaps' map, rebuilt each month, about 230 MB, and Download Malaysia, Singapore and Brunei." width="412" height="892" loading="lazy">
 <figcaption>Save the map: how big it is, and the download button.</figcaption>
 </figure>
 
-Tap the download button under **Layers** for **Singapore's map, offline**. It says how many map tiles that is and
-roughly how big; tap **Download the Singapore map**, best on Wi-Fi. Once it's saved, Explorer and the
+Tap the download button under **Layers** for **The map, offline**. It offers two maps, so pick one:
+
+- **Just Singapore**: OpenFreeMap's map of Singapore. It says how many map tiles that is and roughly how big; tap
+  **Download the Singapore map**, best on Wi-Fi.
+- **Malaysia, Singapore and Brunei**: the whole of all three in one file, from
+  [uwuMaps](https://github.com/augy-studios/uwuMaps), rebuilt each month. It's much bigger (about 230 MB), so
+  download it on Wi-Fi with **Download Malaysia, Singapore and Brunei**. Tap **Stop** and what came is kept:
+  downloading again carries on from there. It keeps going with the sheet shut.
+
+Once one is saved, Explorer and the
 [live map](live-map.md) show Singapore's streets with no connection, on a trip or a walk, right down to street
 level with the buildings in 3D, and Explorer stays in the Edge Tray offline.
 
-The same sheet then says it's saved, with **Remove** to delete it. When OpenFreeMap has a newer map out, **Update
-map** fetches it, and the one saved keeps working offline meanwhile.
+The same sheet then says it's saved, with **Remove** to delete it. When OpenFreeMap has a newer map out, or uwuMaps
+has rebuilt theirs, **Update map** fetches it, and the one saved keeps working offline meanwhile.
+
+Online, the map is OpenFreeMap's weekly one either way. The bigger map is only used with no connection. While it's
+saved, the map goes further too: scroll and zoom out over all of Malaysia and Brunei, not just Singapore and Johor
+Bahru. The desktop app has the same sheet, and keeps the maps on the computer.
 
 ## Turn it off
 

@@ -47,7 +47,9 @@ import '../../native/native_bridge.dart';
 import '../alerts/alerts.dart';
 import '../map/live_map.dart';
 import '../nav/nav_page.dart';
+import '../timings/stop_screen.dart' show StopScreen;
 import 'trip.dart';
+import 'trip_timeline.dart' show busesAt;
 
 class TripNote {
   const TripNote(this.text, {this.tone = 'info', this.action, this.onAction, this.second, this.onSecond, this.onTap});
@@ -74,6 +76,9 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
   String? _tripId;
   int _boardAt = 0, _lastAt = 0, _trafficAt = 0, _fasterAt = 0, _syncedAt = 0;
   int? _boardEta;
+  // Your bus's next three times at the stop as last heard, for mineText: when, and for which part.
+  List<int> _boardEtas = const [];
+  int _boardHeardAt = 0, _boardHeardLeg = -1;
   final Map<int, ({String kind, String text})> _lastHeard = {};
   final Set<int> _lastWarned = {};
   final Map<int, Map> _traffic = {};
@@ -112,6 +117,7 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
       _lastLeg = t.leg;
       boardText = null;
       _boardEta = null;
+      _boardEtas = const [];
       _sync();
     }
     notifyListeners();
@@ -120,6 +126,8 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
   void _reset() {
     _boardAt = _lastAt = _trafficAt = _fasterAt = _syncedAt = 0;
     _boardEta = null;
+    _boardEtas = const [];
+    _boardHeardLeg = -1;
     _lastHeard.clear();
     _lastWarned.clear();
     _traffic.clear();
@@ -167,6 +175,11 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
       final svc = a.services.where((s) => s.serviceNo.toUpperCase() == leg.service!.toUpperCase()).firstOrNull;
       final eta = svc?.next?.etaMs;
       _boardEta = eta;
+      if (Trip.I.leg == at) {
+        _boardEtas = [for (final b in svc?.buses ?? const <Bus?>[]) ?b?.etaMs];
+        _boardHeardAt = When.nowMs();
+        _boardHeardLeg = at;
+      }
       if (Trip.I.leg != at || eta == null || !_waiting) return;
       if (eta <= _boardMs && eta > _boardGone) {
         final where = leg.names.isNotEmpty ? leg.names.first : Stops.nameOf(leg.board!);
@@ -178,6 +191,24 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
         _sync();
       }
     } catch (_) {}
+  }
+
+  /// Your bus's next three times at the stop, while you wait for it and the last check is fresh
+  /// (help desk 20261202-SYF3): "255 at Sing Huat Hardware: 1 min, 13 min, 20 min". In step with
+  /// the site's mineText (js/trip.js).
+  String? mineText() {
+    final t = Trip.I;
+    final leg = t.current;
+    if (leg == null || leg.kind != 'bus' || leg.board == null || t.boarded || _boardHeardLeg != t.leg) return null;
+    final age = When.nowMs() - _boardHeardAt;
+    if (age >= 2 * _boardEvery) return null;
+    final times = [
+      for (final eta in _boardEtas)
+        if (eta - age > _boardGone) eta - age <= 60000 ? tr('trip.arriving', 'arriving') : tr('trip.inMin', '{min} min', {'min': ((eta - age) / 60000).round()}),
+    ];
+    if (times.isEmpty) return null;
+    final where = leg.names.isNotEmpty ? leg.names.first : Stops.nameOf(leg.board!);
+    return tr('trip.yourBusTimes', '{ride} at {stop}: {times}', {'ride': leg.label, 'stop': where, 'times': times.join(', ')});
   }
 
   void _notify(String title, String body, String channel) {
@@ -839,13 +870,21 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     return (last.alight != null && BusNet.isCheckpoint(last.alight!)) || BusNet.nearCheckpoint(last.points.last);
   }
 
-  /// The notes the trip shows now: going by the clock, other direct buses, a switch to undo, where
+  /// The notes the trip shows now: your bus's next times, going by the clock, other direct buses, a switch to undo, where
   /// to board, alerts about its buses, a lost last bus, a faster way, and for a checkpoint, MyICA
   /// (its button only on a phone, as the site has it).
   List<TripNote> notes() {
     final t = Trip.I;
     if (!t.active) return const [];
     final out = <TripNote>[];
+    // Your bus's next times while you wait for it, first, so the bar's one note says it; its
+    // stop's timings on a tap or Timings.
+    final mine = mineText();
+    if (mine != null) {
+      final leg = t.current!;
+      void open() => StopScreen.open(leg.board!, service: busesAt(leg, leg.board!));
+      out.add(TripNote(mine, tone: 'info', action: tr('trip.timings', 'Timings'), onAction: open, onTap: open));
+    }
     // Without a good fix, going by the clock: said, so that a dot standing still makes sense.
     final current = t.current;
     if (current != null && current.ride) {
@@ -969,12 +1008,13 @@ class TripNoteRow extends StatelessWidget {
   final TripNote note;
   final bool compact;
 
-  static final _small = ButtonStyle(
-    visualDensity: VisualDensity.compact,
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    padding: WidgetStatePropertyAll(const EdgeInsets.symmetric(horizontal: 12)),
-    textStyle: WidgetStatePropertyAll(const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-  );
+  // From the theme's own button words, so the look's font stays (a bare TextStyle has none).
+  static ButtonStyle _smallOf(BuildContext context) => ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+        textStyle: WidgetStatePropertyAll((Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
+      );
 
   /// The words, with the buttons beside or under them.
   @override
@@ -985,8 +1025,9 @@ class TripNoteRow extends StatelessWidget {
         maxLines: compact ? 2 : null,
         overflow: compact ? TextOverflow.ellipsis : null,
         style: TextStyle(color: n.tone == 'error' ? scheme.onErrorContainer : n.tone == 'warn' ? const Color(0xFF4E2A00) : scheme.onSecondaryContainer, fontSize: 13));
-    final second = n.second == null ? null : TextButton(style: compact ? _small : null, onPressed: n.onSecond, child: Text(n.second!));
-    final action = n.action == null ? null : FilledButton.tonal(style: compact ? _small : null, onPressed: n.onAction, child: Text(n.action!));
+    final small = compact ? _smallOf(context) : null;
+    final second = n.second == null ? null : TextButton(style: small, onPressed: n.onSecond, child: Text(n.second!));
+    final action = n.action == null ? null : FilledButton.tonal(style: small, onPressed: n.onAction, child: Text(n.action!));
     if (second != null && action != null && !compact) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(padding: const EdgeInsets.only(right: 6, top: 2), child: words),

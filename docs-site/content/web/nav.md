@@ -115,8 +115,14 @@ so does a button for each other place you've saved. Set them in
 it opens Places to set it.
 
 Tapping into either box, before you type, also lists your
-[past searches](past-searches.md), your saved places, and your
-[calendar](calendar.md)'s events, each on its own tab.
+[past searches](past-searches.md), your saved places (the bookmark tab, as in the
+Edge Tray), your favourite stops (the star tab, each wearing its list's icon), and
+your [calendar](calendar.md)'s events, each on its own tab.
+
+<figure>
+<img src="/screenshots/web/nav-from-places.png" alt="Navigate's From box tapped into, with four tabs, a clock, a bookmark (picked), a star and a calendar, over Home, Bedok Mall; Work, One Raffles Place; Gym, Our Tampines Hub, with a dumbbell; Mum's, Blk 101 Simei Street 1, with a heart; Uni, NUS Raffles Hall, with a mortarboard; and Edit places." width="285" height="464" loading="lazy">
+<figcaption>From, tapped into: your places, each with its icon.</figcaption>
+</figure>
 
 <figure>
 <img src="/screenshots/web/nav-phone-header.png" alt="The top of Navigate on a phone: its title with the close button beside it at the right, and Refresh, Share and Save nav on the line below." width="364" height="105" loading="lazy">
@@ -270,7 +276,14 @@ it might compete, and **Cycle there** how long cycling takes, with **Cycling**
 set to **I have a bike** in [Settings](settings.md). Below them, **Drive there**
 says how long driving takes, by Singapore's roads. Each says when it's quicker
 than any bus or train. **Walk it**, **Cycle it** and **Drive it** show the way on
-the [live map](live-map.md). Walks go along footpaths too, through estates, void
+the [live map](live-map.md). **Drive it** first asks **Drive with Waze?**: **Open
+Waze** opens Waze's directions there, and **Stay here** shows the drive on the live
+map.
+
+<figure>
+<img src="/screenshots/web/waze.png" alt="Drive with Waze? Waze can take you to Changi Airport, with live traffic. Or carry on here in SG Bus Timings. Stay here and Open Waze." width="396" height="186" loading="lazy">
+<figcaption>Driving asks about Waze first.</figcaption>
+</figure> Walks go along footpaths too, through estates, void
 decks and linkways, not only along roads, and along a road where there's no
 footpath to the place at all.
 
@@ -327,7 +340,7 @@ timed at about 15 km/h.
 Tap a way to see it part by part:
 
 - **Walks**, with the distance and roughly how long. **Directions** opens the
-  walk on the [live map](live-map.md), or in Citymapper. A walk to or from a
+  walk on the [live map](live-map.md), or in Citymapper or Google Maps. A walk to or from a
   station goes by [its nearest exit](#the-nearest-exit).
 - **Trains**, with the line, the direction to take (**towards** its last
   station), how many stops, and where to get off. Under it, the next three

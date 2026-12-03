@@ -11,11 +11,15 @@ newsfeed.
 ## See what's happening now
 
 <figure>
-<img src="/screenshots/web/service-alerts-now.png" alt="The Service alerts window: notification choices at the top, then Trains, with all train services running normally and LTA's notices, and Roads, counting the incidents across Singapore and listing those that can block or reroute a bus." width="906" height="697" loading="lazy">
-<figcaption>Trains and roads, as LTA reports them right now.</figcaption>
+<img src="/screenshots/web/service-alerts-tabs.png" alt="Service alerts with its tabs along the top: All, Trains, Station lifts, Roads, Newsfeed and Notifications. Under All, Trains, with LTA's notices, then Station lifts out of service, then Roads." width="420" height="900" loading="lazy">
+<figcaption>Trains, lifts and roads, as LTA reports them right now, with a tab for each.</figcaption>
 </figure>
 
 Tap **Service alerts**, the bell in the Edge Tray. A window opens over the page, with four parts.
+
+The tabs along its top pick what it shows: **All**, or just **Trains**,
+**Station lifts**, **Roads** or the **Newsfeed**, and **Notifications** for what
+to be notified of. The tab you were on is the one it opens on next time.
 
 **Trains** says either that every train service is running normally, or, for
 each line with a problem:
@@ -84,6 +88,8 @@ which ones and for how long, read from the notice's own table of stops:
 "Today: 97, 106, 133 skip this stop, first bus to 8.30am."
 
 ## Get notified
+
+The choices are on the **Notifications** tab.
 
 <figure>
 <img src="/screenshots/web/service-alerts-notify.png" alt="Notify me, even with the app closed: Train service alerts and Traffic alerts, each with Off, All updates and Disruptions only, and a note that notifications are off." width="878" height="217" loading="lazy">

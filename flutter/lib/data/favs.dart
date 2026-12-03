@@ -1,13 +1,16 @@
 // Favourites, as the site keeps them (script.js's LS): stops (sgbus_favs_v2, [{ code, name }]),
 // buses everywhere (sgbus_fav_buses), a bus at one stop (sgbus_fav_stop_buses, [{ code,
 // service }]), saved routes and Navigate trips, and the lists made of them (sgbus_fav_lists,
-// [{ id, name, items }] with items "stop:84009", "bus:174", "stopbus:84009/174"). Where a
+// [{ id, name, items, icon? }] with items "stop:84009", "bus:174", "stopbus:84009/174", and
+// `icon` one of the icons a list can wear, worn by what's in it in place of the star). Where a
 // favourite pins in a list, per kind: sgbus_pin_prefs.
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
 import '../native/native_bridge.dart';
+import 'places.dart';
 import 'stops.dart';
 import 'store.dart';
 
@@ -19,11 +22,15 @@ class FavStop {
 }
 
 class FavList {
-  FavList(this.id, this.name, this.items);
+  FavList(this.id, this.name, this.items, {this.icon});
   final String id;
   final String name;
   final List<String> items;
-  Map<String, Object> toJson() => {'id': id, 'name': name, 'items': items};
+  /// The icon it wears, if one was picked (place_icons_data.dart's names).
+  final String? icon;
+  FavList copyWith({String? name, List<String>? items, String? icon, bool clearIcon = false}) =>
+      FavList(id, name ?? this.name, items ?? this.items, icon: clearIcon ? null : icon ?? this.icon);
+  Map<String, Object> toJson() => {'id': id, 'name': name, 'items': items, 'icon': ?icon};
 }
 
 class Favs extends ChangeNotifier {
@@ -112,7 +119,7 @@ class Favs extends ChangeNotifier {
   List<FavList> lists() => [
         for (final l in Store.I.list(listsKey))
           if (l is Map && l['id'] is String && l['name'] is String && l['items'] is List)
-            FavList(l['id'] as String, l['name'] as String, List<String>.from((l['items'] as List).whereType<String>()))
+            FavList(l['id'] as String, l['name'] as String, List<String>.from((l['items'] as List).whereType<String>()), icon: Places.cleanIcon(l['icon']))
       ];
 
   void setLists(List<FavList> l) => Store.I.putJson(listsKey, l.isEmpty ? null : [for (final x in l) x.toJson()]);
@@ -135,8 +142,86 @@ class Favs extends ChangeNotifier {
   void _prune() {
     final keys = keysNow();
     final now = lists();
-    final pruned = [for (final l in now) FavList(l.id, l.name, l.items.where(keys.contains).toList())];
+    final pruned = [for (final l in now) l.copyWith(items: l.items.where(keys.contains).toList())];
     if (pruned.indexed.any((e) => e.$2.items.length != now[e.$1].items.length)) setLists(pruned);
+  }
+
+  /// The icon a favourite wears, by its key: the icon of the first list it's in that has one, or
+  /// null for the star. In step with the site's favIconFor (script.js).
+  String? iconFor(String key) {
+    for (final l in lists()) {
+      if (l.icon != null && l.items.contains(key)) return l.icon;
+    }
+    return null;
+  }
+
+  /// A stop's own icon, if it has one: a list it's in (or a bus at it is in), or a place saved as
+  /// it. Null for none. In step with the site's customIconAt.
+  String? customIconAt(String code) {
+    for (final l in lists()) {
+      if (l.icon != null && l.items.any((k) => k == 'stop:$code' || k.startsWith('stopbus:$code/'))) return l.icon;
+    }
+    for (final p in Places.all()) {
+      if (p.stop == code && p.picked != null) return p.picked;
+    }
+    return null;
+  }
+
+  /// A list moved from [from] to [to].
+  void moveList(int from, int to) {
+    final l = lists();
+    if (from < 0 || from >= l.length || to < 0 || to >= l.length || from == to) return;
+    l.insert(to, l.removeAt(from));
+    setLists(l);
+  }
+
+  /// A list's icon: null or '' for none.
+  void setListIcon(String id, String? icon) {
+    final clean = Places.cleanIcon(icon);
+    setLists([for (final l in lists()) l.id == id ? l.copyWith(icon: clean, clearIcon: clean == null) : l]);
+  }
+
+  /// Lists' order and icons for sync's "arrange" item: JSON of [name, icon] in order, '' for none.
+  /// In step with the site's favListsArrangeValue.
+  String arrangeValue() {
+    final l = lists();
+    return l.isEmpty ? '' : jsonEncode([for (final x in l) [x.name, x.icon ?? '']]);
+  }
+
+  /// The other device's, checked, or null.
+  static List<(String, String)>? cleanArrange(Object? value) {
+    if (value is! String || value.length > 20000) return null;
+    Object? v;
+    try {
+      v = jsonDecode(value);
+    } catch (_) {
+      return null;
+    }
+    if (v is! List || v.isEmpty || v.length > listsMax) return null;
+    final out = [
+      for (final e in v)
+        if (e is List && e.isNotEmpty && e[0] is String && (e[0] as String).trim().isNotEmpty && (e[0] as String).length <= listNameMax)
+          ((e[0] as String).trim(), Places.cleanIcon(e.length > 1 ? e[1] : null) ?? ''),
+    ];
+    return out.isEmpty ? null : out;
+  }
+
+  /// Takes it: these lists in the other's order by name, those it hasn't got after them, each one
+  /// it has wearing its icon. Says whether anything changed.
+  bool applyArrange(Object? value) {
+    final want = cleanArrange(value);
+    if (want == null) return false;
+    final now = lists();
+    final rank = {for (final (i, e) in want.indexed) e.$1.toLowerCase(): i};
+    final icons = {for (final e in want) e.$1.toLowerCase(): e.$2};
+    final ordered = [for (final (i, l) in now.indexed) (l, rank[l.name.toLowerCase()] ?? want.length + i)]..sort((a, b) => a.$2.compareTo(b.$2));
+    final next = [
+      for (final (l, _) in ordered)
+        if (!icons.containsKey(l.name.toLowerCase())) l else l.copyWith(icon: icons[l.name.toLowerCase()]!.isEmpty ? null : icons[l.name.toLowerCase()], clearIcon: icons[l.name.toLowerCase()]!.isEmpty),
+    ];
+    if (jsonEncode([for (final l in next) l.toJson()]) == jsonEncode([for (final l in now) l.toJson()])) return false;
+    setLists(next);
+    return true;
   }
 
   String newListId() => 'l${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}${math.Random().nextInt(1 << 20).toRadixString(36)}';

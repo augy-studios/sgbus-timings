@@ -40,6 +40,32 @@ Each place can have the buses you'd rather take to it, such as the one that stop
 place and type them in **Buses you like to take here**, with commas between. Going to within 400 m of it,
 [Navigate](nav.md#sort-the-ways) tags a way on one as **Your bus** and puts it first in **Best**.
 
+## Put them in order
+
+Home and Work always come first. Your own places go in the order you put them in:
+hold the dots at the start of a place's row and drag it up or down. The same order is used
+under Navigate's ends, on Glance and in the search boxes.
+
+## Give a place an icon
+
+<figure>
+<img src="/screenshots/android/icon-pick.png" alt="Pick an icon for Gym, in a sheet over Places: All, General, Food and drink and Shopping, Default, then a grid of icons by kind." width="412" height="892" loading="lazy">
+<figcaption>Pick an icon, by kind, or Default for the pin.</figcaption>
+</figure>
+
+Each of your own places can wear an icon in place of the pin: tap its menu and
+**Change icon**, or tap **Icon** in its form. Pick from nearly 300, sorted into
+food and drink (rice, noodles, bubble tea, satay and more), shopping, health,
+school and work, sport and fun (swimming, yoga, karaoke), outdoors and pets
+(camping, picnics), places of worship, love and dates, travel, and home and
+errands; **Default** puts the pin back. Home and Work
+keep their own.
+
+The icon shows wherever the place does: in Places, on its button under
+Navigate's ends, on the Places tab of the search boxes, on
+[Glance](main-screen.md#pick-whose-buses), and on Explorer's card
+for the stop or station it's at.
+
 ## Home and Work
 
 **Home** and **Work** are always first. Until one is set it says **Not set yet**; tap it to set it.

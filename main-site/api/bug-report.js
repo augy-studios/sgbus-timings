@@ -160,7 +160,7 @@ function details(body) {
     ...(body.id ? [["Report", body.id]] : []),
     ["App", `${platform}${version ? ` ${version}` : ""}`],
     ["Device", clean(body.device, 200) || "not given"],
-    ["Page", clean(body.page, 100) || "not given"],
+    ["Page", clean(body.page, 200) || "not given"],
     ["Language", clean(body.lang, 10) || "not given"],
     ["Contact", clean(body.contact, MAX_CONTACT) || "none given"],
   ];

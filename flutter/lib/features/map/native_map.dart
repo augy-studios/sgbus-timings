@@ -106,4 +106,8 @@ class NativeSgMapController implements SgMapController {
 
   @override
   Future<void> updateMyLocationTrackingMode(MyLocationTrackingMode myLocationTrackingMode) => map.updateMyLocationTrackingMode(myLocationTrackingMode);
+
+  /// Nothing to do: a phone has no mouse pointer.
+  @override
+  Future<void> setPointerLayers(List<String> layerIds) async {}
 }

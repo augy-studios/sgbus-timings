@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SG Bus Timings in the terminal: the Linux command-line edition (README.md). Everything the
+// SG Bus Timings in the terminal: the command-line edition for Linux and Windows (README.md). Everything the
 // site and the Telegram bot do that needs no screen: a stop's timings, search, a bus's route,
 // the route planner, Navigate, favourites, places, routines, service alerts, the weather and
 // your calendar.
@@ -17,7 +17,9 @@
 //
 // What you save (favourites, places, routines, settings, your calendar's link) is kept in
 // $XDG_CONFIG_HOME/sgbus/config.json, and the stop and route lists in $XDG_CACHE_HOME/sgbus/
-// for a day. Node.js 18 or newer, and nothing else.
+// for a day; on Windows, %APPDATA%\sgbus\config.json and %LOCALAPPDATA%\sgbus\Cache\.
+// Node.js 18 or newer, and nothing else; or sgbus.exe on Windows, Node and this file in one
+// (build-exe.mjs, Node's single executable applications), which winget installs.
 'use strict';
 
 const fs = require('fs');
@@ -38,8 +40,17 @@ const SITE_FILES = ['when.js', 'network.js', 'journeys.js', 'contractions.js', '
 const CORE_FILE = 'sgbus-core.js';
 
 const HOME = os.homedir();
-const CONFIG_DIR = path.join(process.env.XDG_CONFIG_HOME || path.join(HOME, '.config'), 'sgbus');
-const CACHE_DIR = path.join(process.env.XDG_CACHE_HOME || path.join(HOME, '.cache'), 'sgbus');
+const WINDOWS = process.platform === 'win32';
+// sgbus.exe: Node with this file inside it (build-exe.mjs), rather than a script Node runs.
+const SEA = (() => { try { return require('node:sea').isSea(); } catch { return false; } })();
+// The winget package (cli/windows/WINGET.md), for update to point at.
+const WINGET_ID = 'UwuApps.SGBus';
+const CONFIG_DIR = WINDOWS
+  ? path.join(process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming'), 'sgbus')
+  : path.join(process.env.XDG_CONFIG_HOME || path.join(HOME, '.config'), 'sgbus');
+const CACHE_DIR = WINDOWS
+  ? path.join(process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local'), 'sgbus', 'Cache')
+  : path.join(process.env.XDG_CACHE_HOME || path.join(HOME, '.cache'), 'sgbus');
 const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
 // The stop list, every route and the stations: refreshed after this long, kept when offline.
 const LIST_TTL_MS = 12 * 3600 * 1000;
@@ -139,10 +150,51 @@ const store = {
 
 // ---------- routines, as notifications ----------
 
+// The scheduled task that runs routines on Windows, every minute, as the systemd timer does on
+// Linux. conhost --headless runs it without a window flashing up each time.
+const TASK_NAME = 'SG Bus Timings routines';
+function selfCommand() {
+  if (SEA) return `"${process.execPath}"`;
+  const script = fs.realpathSync(process.argv[1] || __filename);
+  const cmd = path.join(path.dirname(script), 'sgbus.cmd');
+  return fs.existsSync(cmd) ? `"${cmd}"` : `"${process.execPath}" "${script}"`;
+}
+
 function timerHint() {
+  if (WINDOWS) {
+    const on = spawnSync('schtasks', ['/query', '/tn', TASK_NAME], { encoding: 'utf8' });
+    if (on.status === 0) return;
+    const run = `conhost.exe --headless ${selfCommand()} routine run --notify`;
+    console.error(core.ansi(core.dim(`For routines to arrive as notifications, schedule them once:\n  schtasks /create /tn "${TASK_NAME}" /sc minute /tr "${run.replace(/"/g, '\\"')}"`)));
+    return;
+  }
   const on = spawnSync('systemctl', ['--user', 'is-enabled', 'sgbus-routines.timer'], { encoding: 'utf8' });
   if (on.stdout?.trim() === 'enabled') return;
   console.error(core.ansi(core.dim('For routines to arrive as notifications, turn on their timer once:\n  systemctl --user enable --now sgbus-routines.timer\nor run `sgbus routine run --notify` from cron every minute.')));
+}
+
+// A Windows toast, through PowerShell, which every Windows 10 and 11 has: shown as from
+// PowerShell, the one app any script may send them as. The words go in through the environment,
+// never into the script, so nothing in a stop's name can run as PowerShell.
+const TOAST = [
+  '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null',
+  '$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)',
+  '$text = $xml.GetElementsByTagName("text")',
+  '$text.Item(0).AppendChild($xml.CreateTextNode($env:SGBUS_TITLE)) | Out-Null',
+  '$text.Item(1).AppendChild($xml.CreateTextNode($env:SGBUS_BODY)) | Out-Null',
+  "$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe'",
+  '[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($xml))',
+].join('; ');
+
+// Sends one: Windows' toast, or notify-send on Linux. Says whether it went.
+function notify(title, body) {
+  if (WINDOWS) {
+    const sent = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', TOAST], {
+      env: { ...process.env, SGBUS_TITLE: title, SGBUS_BODY: body }, windowsHide: true,
+    });
+    return !sent.error && sent.status === 0;
+  }
+  return !spawnSync('notify-send', ['--app-name=SG Bus Timings', title, body]).error;
 }
 
 // The routines due now, each once a day: from its time to five minutes after, so a minute the
@@ -171,15 +223,113 @@ async function routinesRun(opts) {
     }
     const title = core.plain(`${r.name} (${r.code})`);
     console.log(core.ansi([core.bold(title), body].join('\n')));
-    if (opts.notify) {
-      const sent = spawnSync('notify-send', ['--app-name=SG Bus Timings', title, body]);
-      if (sent.error) console.error(core.ansi(core.dim('notify-send isn\'t installed (libnotify-bin), so it\'s only printed here.')));
+    if (opts.notify && !notify(title, body)) {
+      console.error(core.ansi(core.dim(WINDOWS ? "Windows wouldn't show the notification, so it's only printed here." : 'notify-send isn\'t installed (libnotify-bin), so it\'s only printed here.')));
     }
     fired[r.id] = today;
   }
   if (due.length) {
     fs.mkdirSync(CACHE_DIR, { recursive: true });
     fs.writeFileSync(firedFile, JSON.stringify(fired));
+  }
+}
+
+// ---------- picking from a list ----------
+
+// The last list shown, for a one-off `sgbus pick 2` after it (the core's host.picks).
+const PICKS_FILE = path.join(CACHE_DIR, 'picks.json');
+const picks = {
+  load: () => JSON.parse(fs.readFileSync(PICKS_FILE, 'utf8')),
+  save(items) {
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+    fs.writeFileSync(PICKS_FILE, JSON.stringify(items));
+  },
+};
+
+const interactive = () => !!(process.stdin.isTTY && process.stdout.isTTY);
+
+// Under a list, one line to pick from it: "› 3. Bedok Int (84009)". Up and Down (or Tab) go
+// through the options, round from the last to the first; a number goes to it (two digits typed
+// quickly make 12); Enter picks; Esc or Ctrl+C leaves it. It has the keyboard to itself while it's
+// up: the prompt's own key handling (readline's) is set aside and put back after. At the prompt,
+// a letter leaves it and starts the next command, so typing never goes astray; on its own, q
+// leaves it too. Answers the option picked, null for none, or 'quit' for Ctrl+C outside the prompt.
+function choose(items, rl = null) {
+  const readline = require('readline');
+  const input = process.stdin;
+  readline.emitKeypressEvents(input);
+  return new Promise((resolve) => {
+    const theirs = input.listeners('keypress');
+    input.removeAllListeners('keypress');
+    const wasRaw = !!input.isRaw;
+    rl?.pause();
+    input.setRawMode(true);
+    input.resume();
+    let at = 0;
+    let typed = '';
+    let typedAt = 0;
+    const hint = '  ↑↓ then Enter, or its number · Esc';
+    const draw = () => {
+      const room = Math.max(20, (process.stdout.columns || 80) - 1 - hint.length);
+      let text = `› ${at + 1}. ${core.plain(items[at].label)}`;
+      if (text.length > room) text = `${text.slice(0, room - 1)}…`;
+      process.stdout.write(`\r\x1b[2K${core.ansi(`${core.green(text)}${core.dim(hint)}`)}`);
+    };
+    const finish = (picked, typeOn = '') => {
+      input.off('keypress', onKey);
+      for (const l of theirs) input.on('keypress', l);
+      input.setRawMode(wasRaw);
+      process.stdout.write('\r\x1b[2K');
+      if (rl) rl.resume();
+      else input.pause();
+      // The letter that left it, for the prompt to start its next command with.
+      resolve(typeOn ? { typeOn } : picked);
+    };
+    function onKey(str, key = {}) {
+      if (key.ctrl && key.name === 'c') return finish(rl ? null : 'quit');
+      if (key.name === 'escape' || (!rl && str === 'q')) return finish(null);
+      if (key.name === 'return' || key.name === 'enter') return finish(items[at]);
+      if (rl && str && !key.ctrl && !key.meta && /^[^\d\s]$/.test(str)) return finish(null, str);
+      if (key.name === 'down' || key.name === 'tab') at = (at + 1) % items.length;
+      else if (key.name === 'up') at = (at + items.length - 1) % items.length;
+      else if (key.name === 'home') at = 0;
+      else if (key.name === 'end') at = items.length - 1;
+      else if (/^\d$/.test(str || '')) {
+        typed = Date.now() - typedAt < 1200 ? typed + str : str;
+        typedAt = Date.now();
+        let n = Number(typed);
+        if (!(n >= 1 && n <= items.length)) [typed, n] = [str, Number(str)];
+        if (n >= 1 && n <= items.length) at = n - 1;
+      } else return;
+      draw();
+    }
+    input.on('keypress', onKey);
+    draw();
+  });
+}
+
+// A command, then, in a terminal, the selector under any list it shows, and what's picked from
+// it, as long as each pick shows another list. Elsewhere (a pipe, cron, --json), a list says how
+// to pick from it instead. Answers a letter typed to leave the selector, for the prompt.
+async function runPicking(words, rl = null) {
+  await core.run(words);
+  let items = core.offered();
+  if (!items || words.includes('--json') || words.includes('-j')) return;
+  if (!interactive()) {
+    if (!rl) console.error(core.ansi(core.dim('sgbus pick N picks one.')));
+    return;
+  }
+  while (items) {
+    const picked = await choose(items, rl);
+    if (picked === 'quit') {
+      process.exitCode = 130;
+      return;
+    }
+    if (!picked) return;
+    if (picked.typeOn) return picked.typeOn;
+    console.log(core.ansi(core.dim(`› ${items.indexOf(picked) + 1}. ${core.plain(picked.label)}`)));
+    await core.run(picked.words);
+    items = core.offered();
   }
 }
 
@@ -192,13 +342,28 @@ const newer = (a, b) => {
   return false;
 };
 
-// The single file updates itself in place; the .deb's is apt's to replace.
+// The single file updates itself in place; the .deb's is apt's to replace, and winget's is
+// winget's. sgbus.exe on its own swaps itself: Windows lets a running .exe be renamed, not
+// overwritten, so the old one steps aside as sgbus.exe.old, cleared up the next time it runs.
 async function update() {
   const out = (...lines) => console.log(core.ansi(lines.join('\n')));
   const latest = (await core.get('/api/app-release'))?.version;
   if (!latest || !newer(latest, VERSION)) return out(`sgbus ${VERSION} is the newest.`);
   const deb = `https://github.com/${REPO}/releases/latest/download/sg-bus-timings-cli-${latest}-all.deb`;
-  const self = fs.realpathSync(process.argv[1] || __filename);
+  const self = fs.realpathSync(SEA ? process.execPath : process.argv[1] || __filename);
+  if (WINDOWS && /[\\/]Microsoft[\\/]WinGet[\\/]/i.test(self)) {
+    return out(`sgbus ${latest} is out (you have ${VERSION}). Installed with winget, so update it the same way:`, `  winget upgrade ${WINGET_ID}`);
+  }
+  if (SEA && WINDOWS) {
+    const res = await fetch(`https://github.com/${REPO}/releases/latest/download/sgbus.exe`, { headers: { 'user-agent': `sgbus-cli/${VERSION}` }, signal: AbortSignal.timeout(300000) });
+    const exe = res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+    if (!exe || exe.length < 1e6 || exe.subarray(0, 2).toString() !== 'MZ') throw new core.Fail("The download wasn't sgbus.exe. Try again later.");
+    fs.writeFileSync(`${self}.new`, exe);
+    try { fs.unlinkSync(`${self}.old`); } catch { /* none left */ }
+    fs.renameSync(self, `${self}.old`);
+    fs.renameSync(`${self}.new`, self);
+    return out(`Updated sgbus to ${latest}.`);
+  }
   if (self.startsWith('/usr/')) {
     return out(`sgbus ${latest} is out (you have ${VERSION}). Installed from the .deb, so update it the same way:`,
       `  curl -LO ${deb}`, `  sudo apt install ./sg-bus-timings-cli-${latest}-all.deb`);
@@ -209,6 +374,11 @@ async function update() {
   fs.writeFileSync(tmp, code, { mode: 0o755 });
   fs.renameSync(tmp, self);
   out(`Updated sgbus to ${latest}.`);
+}
+
+// The old sgbus.exe a Windows update left beside the new one.
+if (SEA && WINDOWS) {
+  try { fs.unlinkSync(`${process.execPath}.old`); } catch { /* none */ }
 }
 
 // ---------- the commands ----------
@@ -235,6 +405,7 @@ const core = globalThis.SgbusCore.create({
   update,
   routinesRun,
   afterRoutineAdd: timerHint,
+  picks,
 });
 
 // ---------- the prompt ----------
@@ -281,14 +452,18 @@ async function repl() {
     else if (first === 'help' && words.length === 1) console.log(`${core.promptHelp()}\n`);
     else if (words.length) {
       busy = true;
+      let typeOn = '';
       try {
-        await core.run(words);
+        typeOn = (await runPicking(words, rl)) || '';
       } catch (e) {
         core.report(e);
       } finally {
         busy = false;
       }
       console.log('');
+      rl.prompt();
+      if (typeOn) rl.write(typeOn);
+      continue;
     }
     rl.prompt();
   }
@@ -301,5 +476,5 @@ const argv = process.argv.slice(2);
 if ((!argv.length && process.stdin.isTTY && process.stdout.isTTY) || (argv.length === 1 && argv[0] === 'shell')) {
   repl().catch((e) => { core.report(e); process.exitCode = 1; });
 } else {
-  core.run(argv).catch((e) => { core.report(e); process.exitCode = 1; });
+  runPicking(argv).catch((e) => { core.report(e); process.exitCode = 1; });
 }

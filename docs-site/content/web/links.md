@@ -12,6 +12,7 @@ screen can be bookmarked, added to your home screen, or sent to a friend.
 | `sgbus.uwuapps.org/#84009,174` | Bus stop 84009, narrowed to bus 174 |
 | `sgbus.uwuapps.org/#84009,174,175` or `#84009,22*` | Bus stop 84009, narrowed to buses 174 and 175, or every bus starting 22 |
 | `sgbus.uwuapps.org/#bus/22` | Bus 22's route |
+| `sgbus.uwuapps.org/#find/Bedok%20Int` | Searches for a stop's name, code or a bus, as if typed, and opens the first match. What Google Assistant and Gemini open in the [Android app](../android/widgets-and-shortcuts.md#ask-by-voice) |
 | `sgbus.uwuapps.org/#route/84009/75009` | The route planner, from stop 84009 to stop 75009 |
 | `sgbus.uwuapps.org/#nav/here/1.31533,103.81554~Botanic%20Gardens` | [Navigate](nav.md), from where you are to the Botanic Gardens |
 | `sgbus.uwuapps.org/go/t2d6bdtkdj` | [Navigate](nav.md#share-it) to a shared place, from where you are: an end of a nav, one of your [places](places.md), a [past search](past-searches.md) or a [calendar event](calendar.md)'s location |

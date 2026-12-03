@@ -18,6 +18,18 @@ class StopSearch {
 
   static bool isPostal(String v) => RegExp(r'^\d{6}$').hasMatch(v.trim());
 
+  /// What was said, as it'd be typed: "8 4 0 0 9" and "84 009" as 84009, "bus 22" as 22. For the
+  /// mic and a #find/ link (Google Assistant or Gemini); in step with the site's js/voice.js.
+  static String asTyped(String text) {
+    var t = text.trim().replaceAll(RegExp(r'[.,!?]+$'), '');
+    t = t.replaceAll(RegExp(r'\b(?:bus|buses|service|stop|code|number|no\.?)\b', caseSensitive: false), ' ');
+    t = t.replaceAllMapped(RegExp(r'\b(\d[\d\s-]{3,}\d)\b'), (m) {
+      final joined = m[0]!.replaceAll(RegExp(r'[\s-]'), '');
+      return RegExp(r'^\d{5,6}$').hasMatch(joined) ? joined : m[0]!;
+    });
+    return t.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
   static ({List<StopHit> stops, String note}) match(String query, {int limit = 20}) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return (stops: const <StopHit>[], note: '');

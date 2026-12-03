@@ -5,7 +5,8 @@
 // The form adds what helps find the bug, and says so under the box before it's sent: which app
 // and its version (the site's from sw.js; the Android or desktop app's own too), the device as
 // the browser describes it, the page on show (a stop's or a bus's code if one's open, never a
-// place or where you are) and the language. Nothing else goes.
+// place or where you are) and the language. Nothing else goes. Once a page's been screenshotted,
+// the pages said are those the screenshots show, not the one the form was opened on.
 //
 // What's typed stays while the app's open, closed or not, until it's sent. Offline it waits for
 // the connection. If the site can't send it (not set up, or Telegram's down), it offers email
@@ -36,6 +37,10 @@
   // The pictures to send, as JPEG data URLs, and which of them are whole-page screenshots.
   let shots = [];
   let fullShots = new Set();
+  // Beside each picture, the page a screenshot was taken of (page()), or null for one picked from
+  // the phone; and the page the form was opened on, for a report with no screenshot.
+  let shotPages = [];
+  let openedOn = '';
   const MAX_SHOTS = 3;
   const SHOT_SIDE = 1600;
   const SHOT_BYTES = 900 * 1024;
@@ -128,6 +133,12 @@
     }
   }
 
+  // The pages to say: those screenshotted, each once, in order; else the one it was opened on.
+  function pagesSaid() {
+    const taken = [...new Set(shotPages.filter(Boolean))];
+    return taken.length ? taken.join('; ') : openedOn;
+  }
+
   const detailsText = () => [details.platformName, details.version, details.device, details.page].filter(Boolean).join(' · ');
 
   function renderDetails() {
@@ -136,6 +147,8 @@
 
   async function open() {
     details = collect();
+    openedOn = details.page;
+    details.page = pagesSaid();
     renderDetails();
     say('');
     window.openModal(ID);
@@ -211,16 +224,24 @@
     const box = $('#bugShots');
     box.innerHTML = shots.map((s, i) => `<span class="bugShot"><img src="${s}" alt="${I18n.t('bug.picture_n', 'Picture {n}', { n: i + 1 })}"><button type="button" class="bugShotX" data-bug-shot="${i}" aria-label="${I18n.t('bug.remove_picture', 'Remove picture {n}', { n: i + 1 })}">×</button></span>`).join('');
     box.hidden = !shots.length;
+    // The pages said follow the screenshots.
+    if (details) {
+      details.page = pagesSaid();
+      renderDetails();
+    }
     const full = shots.length >= MAX_SHOTS;
     $('#bugAddPic').disabled = full;
     $('#bugScreenshot').disabled = full;
   }
 
-  async function addShot(src) {
+  async function addShot(src, ofPage = null) {
     if (shots.length >= MAX_SHOTS) return;
     try {
       const jpeg = await shrink(src);
-      if (jpeg) shots.push(jpeg);
+      if (jpeg) {
+        shots.push(jpeg);
+        shotPages.push(ofPage);
+      }
     } catch {
       say(I18n.t('bug.picture_failed', "Couldn't add that picture."));
     }
@@ -248,6 +269,8 @@
     const btn = $('#bugScreenshot');
     btn.disabled = true;
     say(I18n.t('bug.taking_screenshot', 'Taking a screenshot…'));
+    // The page under the form, as it's taken.
+    const ofPage = page();
     try {
       const h2i = await captureLib();
       const bg = getComputedStyle(document.body).backgroundColor;
@@ -273,10 +296,11 @@
         const page = await shrinkPage(url);
         if (page && shots.length < MAX_SHOTS) {
           shots.push(page);
+          shotPages.push(ofPage);
           fullShots.add(shots.length - 1);
         }
       } else {
-        await addShot(url);
+        await addShot(url, ofPage);
       }
       say('');
     } catch (err) {
@@ -314,6 +338,7 @@
         $('#bugText').value = '';
         $('#bugContact').value = '';
         shots = [];
+        shotPages = [];
         fullShots = new Set();
         renderShots();
         // Its ID, to quote (a site from before IDs answers with none).
@@ -348,6 +373,7 @@
       if (!x) return;
       const n = Number(x.dataset.bugShot);
       shots.splice(n, 1);
+      shotPages.splice(n, 1);
       fullShots = new Set([...fullShots].filter((i) => i !== n).map((i) => (i > n ? i - 1 : i)));
       renderShots();
     });

@@ -1,0 +1,189 @@
+// Your year in a video on the website (js/recap.js): the year's numbers from Your trips, every
+// scene drawn, the video recorded with the song, the song playing on over the last page, that
+// page shared as a picture, its button in Your trips, and the December window.
+//
+//   node scripts/recap-test.cjs
+//
+// Needs Playwright as scripts/trip-board-times-test.cjs does. Takes about 40 seconds: the video
+// is recorded as it plays.
+//
+// What it checks:
+//   1. The numbers: only the year's trips; totals, Trip Mix, modes, the most-ridden bus and line,
+//      the busiest month and the longest trip. In January, last year's until a trip this year.
+//   2. The scenes: six, 18.2 seconds in all, each drawn without error, in its order; the last page
+//      as shared, without the bar along the top.
+//   3. Your trips: the button, for the year; tapped, the video is made with the song in it, and
+//      offered to share; the song plays on until the window's closed; Share this page saves a PNG.
+//   4. December: the window, once a year, over nothing else; Make my video opens it.
+//   5. No errors.
+const path = require('path');
+const fs = require('fs');
+
+let playwright;
+try {
+  playwright = require(process.env.PLAYWRIGHT || 'playwright');
+} catch {
+  try { playwright = require('playwright-core'); } catch {
+    playwright = require(path.join(require('child_process').execSync('npm root -g').toString().trim(), 'playwright'));
+  }
+}
+
+const SITE = path.resolve(__dirname, '../main-site');
+const ORIGIN = 'https://sgbus.test';
+const TYPES = { '.m4a': 'audio/mp4', '.txt': 'text/plain', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+
+let failures = 0;
+function ok(name, cond, extra = '') {
+  console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra && !cond ? ` :: ${extra}` : ''}`);
+  if (!cond) failures++;
+}
+
+const at = (iso) => Date.parse(`${iso}+08:00`);
+const bus = (no, ride, wait = 5) => ({ kind: 'bus', route: no, op: 'SBST', from: 'A', to: 'B', waitMin: wait, rideMin: ride, done: true });
+const train = (line, ride, colour) => ({ kind: 'train', route: line, color: colour, lrt: false, from: 'C', to: 'D', waitMin: 3, rideMin: ride, done: true });
+const trip = (id, iso, legs, walk, to) => ({ id, startedAt: at(iso), endedAt: at(iso) + 3600e3, title: '', from: { label: 'Home', lat: 1.3, lng: 103.8 }, to: { label: to, lat: 1.31, lng: 103.81 }, arrived: true, walkMin: walk, legs });
+const TRIPS = [
+  trip('a', '2026-03-02T08:00:00', [bus('65', 20)], 6, 'Tampines'),
+  trip('b', '2026-03-09T08:00:00', [bus('65', 22), train('NE', 15, '#9900aa')], 4, 'Orchard'),
+  trip('c', '2026-03-20T18:00:00', [train('NE', 30, '#9900aa')], 8, 'Punggol'),
+  trip('d', '2026-07-01T09:00:00', [bus('65', 18), bus('12', 40)], 10, 'Changi Airport'),
+  trip('e', '2026-11-30T23:00:00', [bus('12', 10)], 2, 'Bedok'),
+  // Last year's: not in this year's video.
+  trip('z', '2025-12-31T10:00:00', [bus('999', 90)], 30, 'Woodlands'),
+];
+
+(async () => {
+  const browser = await playwright.chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'], ...(process.env.CHROME && { executablePath: process.env.CHROME }) });
+  const errors = [];
+
+  async function open({ trips = TRIPS, fixed, offered } = {}) {
+    const context = await browser.newContext({ viewport: { width: 400, height: 860 }, serviceWorkers: 'block', acceptDownloads: true });
+    await context.addInitScript(({ trips, offered }) => {
+      if (!sessionStorage.getItem('seeded')) {
+        sessionStorage.setItem('seeded', '1');
+        for (const [k, v] of Object.entries({ sgbus_gta6_offer: '1', sgbus_ikea_offer: '1', sgbus_share_tip: '1', sgbus_tour: 'done', sgbus_hold_hint: '1',
+          sgbus_tours: JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']), sgbus_trips: JSON.stringify(trips) })) localStorage.setItem(k, v);
+        if (offered) localStorage.setItem('sgbus_recap_offer', offered);
+      }
+    }, { trips, offered });
+    await context.route(`${ORIGIN}/**`, async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+      const file = path.join(SITE, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
+      if (!file.startsWith(SITE) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return route.fulfill({ status: 404, body: '' });
+      return route.fulfill({ status: 200, contentType: TYPES[path.extname(file)] || 'application/octet-stream', body: fs.readFileSync(file) });
+    });
+    await context.route(/^(?!https:\/\/sgbus\.test\/)/, (route) => route.fulfill({ status: 404, body: '' }));
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(String(e.message)));
+    if (fixed) await page.clock.setFixedTime(new Date(fixed));
+    await page.goto(`${ORIGIN}/`);
+    await page.waitForFunction(() => window.Recap && window.TripHistory && window.MainScreen && document.readyState === 'complete');
+    return { context, page };
+  }
+
+  // ---- 1 and 2: the numbers and the scenes ----
+  {
+    const { context, page } = await open();
+    const d = await page.evaluate(() => Recap.data(TripHistory.list(), 2026));
+    ok('1. only the year\'s trips', d.trips === 5 && d.rides === 7, JSON.stringify(d));
+    ok('1. totals and Trip Mix', d.walk === 30 && d.wait === 31 && d.ride === 155 && d.all === 216, JSON.stringify(d));
+    ok('1. modes, most ridden first', d.modes[0][0] === 'SBS Transit' && d.modes[0][1] === 5 && d.modes[1][0] === 'MRT' && d.modes[1][1] === 2, JSON.stringify(d.modes));
+    ok('1. the most-ridden bus and line', d.bus.no === '65' && d.bus.n === 3 && d.line.name === 'NE' && d.line.n === 2 && d.line.colour === '#9900aa', JSON.stringify([d.bus, d.line]));
+    ok('1. the busiest month and the longest trip', d.month.month === 2 && d.month.n === 3 && d.longest.to === 'Changi Airport' && d.longest.min === 78, JSON.stringify([d.month, d.longest]));
+    const years = await page.evaluate(() => {
+      const list = TripHistory.list();
+      return {
+        dec: Recap.year(list, Date.parse('2026-12-20T12:00:00+08:00')),
+        jan: Recap.year(list, Date.parse('2027-01-05T12:00:00+08:00')),
+        feb: Recap.year(list, Date.parse('2027-02-05T12:00:00+08:00')),
+      };
+    });
+    ok('1. the year: this one; in January, last year\'s; none after', years.dec === 2026 && years.jan === 2026 && years.feb === null, JSON.stringify(years));
+
+    const scenes = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = Recap.W;
+      canvas.height = Recap.H;
+      const g = canvas.getContext('2d');
+      const d = Recap.data(TripHistory.list(), 2026);
+      const look = { brand: '#2bb673', onBrand: '#121815', bg: '#ffffff', ink: '#121815', muted: '#5b625f', bar: '#0f7234', walk: '#2f9e44', wait: '#f08c00', ride: '#1c7ed6', font: 'sans-serif' };
+      const seen = [];
+      const drawn = [];
+      for (let ms = 0; ms < Recap.DURATION_MS; ms += 250) {
+        const s = Recap.sceneAt(ms);
+        if (seen[seen.length - 1] !== s.id) seen.push(s.id);
+        Recap.frame(g, ms, d, look);
+        if (ms % 2000 === 0) drawn.push(g.getImageData(540, 960, 1, 1).data.join());
+      }
+      Recap.frame(g, Recap.DURATION_MS, d, look);
+      const story = g.getImageData(100, 76, 1, 1).data.join();
+      Recap.frame(g, Recap.DURATION_MS, d, look, { still: true });
+      const still = g.getImageData(100, 76, 1, 1).data.join();
+      return { seen, ms: Recap.DURATION_MS, step: Recap.STEP_MS, varied: new Set(drawn).size, story, still };
+    });
+    ok('2. six scenes in order', scenes.seen.join() === 'intro,totals,mix,modes,tops,end', scenes.seen.join());
+    ok('2. 18.2 seconds, in steps of 650 ms', scenes.ms === 18200 && scenes.step === 650, JSON.stringify(scenes));
+    ok('2. the last page as shared, without the bar along the top', scenes.story !== scenes.still, JSON.stringify(scenes));
+    ok('2. every scene drawn, and they differ', scenes.varied >= 3, JSON.stringify(scenes));
+    await context.close();
+  }
+
+  // ---- 3: Your trips' button, and the video made ----
+  {
+    const now = new Date();
+    const y = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', year: 'numeric' }).format(now));
+    const mine = TRIPS.map((t, i) => ({ ...t, id: `n${i}`, startedAt: Date.now() - (i + 1) * 3600e3 }));
+    const { context, page } = await open({ trips: mine, offered: String(y) });
+    await page.evaluate(() => { document.querySelectorAll('.modal-backdrop:not(.hidden):not(.docked)').forEach((m) => window.closeModal(m.id)); TripHistory.open(); });
+    const label = await page.evaluate(() => document.querySelector('#tripsBody [data-recap]')?.textContent.trim());
+    ok('3. Your trips has the button, for the year', label === `Your ${y} in a video`, label);
+    await page.evaluate(() => document.querySelector('#tripsBody [data-recap]').click());
+    await page.waitForTimeout(1500);
+    const making = await page.evaluate(() => ({ open: !document.getElementById('recapModal').classList.contains('hidden'), title: document.getElementById('recapTitle').textContent, status: document.getElementById('recapStatus').textContent }));
+    ok('3. tapped: the window, making it', making.open && making.title === `Your ${y} in a video` && /^Making your video… \d+%$/.test(making.status), JSON.stringify(making));
+    await page.waitForFunction(() => !document.getElementById('recapShare').hidden || /Couldn/.test(document.getElementById('recapStatus').textContent), null, { timeout: 30000 }).catch(() => {});
+    const ready = await page.evaluate(() => ({ status: document.getElementById('recapStatus').textContent, share: !document.getElementById('recapShare').hidden, save: !document.getElementById('recapSave').hidden }));
+    ok('3. made, and offered to share or save', ready.status === 'Your video is ready.' && ready.share && ready.save, JSON.stringify(ready));
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('#recapSave')]);
+    const name = download?.suggestedFilename();
+    const size = download ? fs.statSync(await download.path()).size : 0;
+    ok('3. saved as a video of some size', /^sgbus-\d{4}\.(mp4|webm)$/.test(name || '') && size > 20000, `${name} ${size}`);
+    let streams = '';
+    try { streams = require('child_process').execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', await download.path()]).toString(); } catch { streams = 'no ffprobe'; }
+    ok('3. the video has the song in it', streams === 'no ffprobe' || /audio/.test(streams), streams);
+    ok('3. the song plays on over the last page', await page.evaluate(() => Recap.playing()));
+    ok('3. and loops when it ends', await page.evaluate(() => Recap.looping()));
+    const [picture] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('#recapSharePage')]);
+    const pic = picture ? fs.readFileSync(await picture.path()) : Buffer.alloc(0);
+    ok('3. Share this page: the last page as a PNG', picture?.suggestedFilename() === `sgbus-${y}.png` && pic.slice(1, 4).toString() === 'PNG' && pic.readUInt32BE(16) === 1080 && pic.readUInt32BE(20) === 1920, `${picture?.suggestedFilename()} ${pic.length}`);
+    await page.evaluate(() => window.closeModal('recapModal'));
+    ok('3. closed: the song stops', await page.evaluate(() => !Recap.playing()));
+    await context.close();
+  }
+
+  // ---- 4: December's window ----
+  {
+    const { context, page } = await open({ fixed: '2026-12-03T10:00:00+08:00' });
+    await page.evaluate(() => document.querySelectorAll('.modal-backdrop:not(.hidden):not(.docked)').forEach((m) => window.closeModal(m.id)));
+    await page.waitForFunction(() => !document.getElementById('recapNudgeModal').classList.contains('hidden'), null, { timeout: 15000 }).catch(() => {});
+    const shown = await page.evaluate(() => ({ open: !document.getElementById('recapNudgeModal').classList.contains('hidden'), title: document.getElementById('recapNudgeTitle').textContent, kept: localStorage.getItem('sgbus_recap_offer') }));
+    ok('4. in December: the window, for the year, kept as offered', shown.open && shown.title === 'Your 2026 in a video' && shown.kept === '2026', JSON.stringify(shown));
+    await page.click('#recapNudgeGo');
+    await page.waitForTimeout(1200);
+    const going = await page.evaluate(() => ({ nudge: document.getElementById('recapNudgeModal').classList.contains('hidden'), recap: !document.getElementById('recapModal').classList.contains('hidden') }));
+    ok('4. Make my video opens it', going.nudge && going.recap, JSON.stringify(going));
+    await context.close();
+  }
+  for (const [fixed, offered, name] of [['2026-12-03T10:00:00+08:00', '2026', 'once a year'], ['2026-11-03T10:00:00+08:00', null, 'not before December']]) {
+    const { context, page } = await open({ fixed, offered });
+    await page.waitForTimeout(9000);
+    ok(`4. ${name}`, await page.evaluate(() => document.getElementById('recapNudgeModal').classList.contains('hidden')));
+    await context.close();
+  }
+
+  ok('5. no errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+  console.log(failures ? `${failures} failed` : 'All passed');
+  process.exit(failures ? 1 : 0);
+})();

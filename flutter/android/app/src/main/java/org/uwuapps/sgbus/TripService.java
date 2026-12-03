@@ -17,6 +17,11 @@
  * On Android 16 and later the notification is a Live Update: a bar of the whole trip, a coloured
  * segment for each part with what you're on moving along it and a marker for each alert still to
  * come (lib/features/trips/trip_progress.dart), and a chip in the status bar. Before that, a plain bar.
+ *
+ * From Android 14 a foreground service's notification can be swiped away, ongoing or not, and
+ * Android bundles it with the Get Off Alert's (Notifications.post), so clearing that bundle took the
+ * trip's with it until the app was opened again (bug report 20261202-ZJGV). Dismissed while the trip
+ * runs, it's put straight back (Dismissed): End trip is how it goes.
  */
 package org.uwuapps.sgbus;
 
@@ -24,6 +29,7 @@ import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
@@ -31,6 +37,7 @@ import android.graphics.drawable.Icon;
 import android.location.Location;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -84,6 +91,9 @@ public class TripService extends Service {
     private static final long MAX_MS = 4L * 60 * 60 * 1000;
 
     private static volatile boolean sRunning;
+    // The service while it runs, for Dismissed to put its notification back.
+    @Nullable
+    private static volatile TripService sService;
     private static volatile Location sLast;
     private static volatile Pace sPace = new Pace();
 
@@ -183,6 +193,7 @@ public class TripService extends Service {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(),
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION : 0);
             sRunning = true;
+            sService = this;
             sLast = null;
             sPace = new Pace();
             follow();
@@ -224,6 +235,34 @@ public class TripService extends Service {
         return R.drawable.ic_notification_icon;
     }
 
+    // Sent by Android when the trip's notification is swiped away or cleared (setDeleteIntent): it's
+    // put back while the trip runs. Not when the trip ends, as the app's own taking it down isn't a
+    // dismissal, and a trip that's over has no service to put it back.
+    public static final class Dismissed extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            // A moment later, once a bundle being cleared has gone.
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                TripService service = sService;
+                if (sRunning && service != null) service.repost();
+            }, 300);
+        }
+    }
+
+    private void repost() {
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(),
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION : 0);
+        } catch (RuntimeException e) {
+            // Location taken away mid-trip: the next update from the page tries again, or ends it.
+        }
+    }
+
+    private PendingIntent dismissed() {
+        return PendingIntent.getBroadcast(this, 2, new Intent(this, Dismissed.class),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     private Notification notification() {
         PendingIntent end = PendingIntent.getService(this, 1,
                 new Intent(this, TripService.class).setAction(ACTION_END),
@@ -243,6 +282,7 @@ public class TripService extends Service {
                 .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setContentIntent(Notifications.open(this, null, NOTIFICATION_ID))
+                .setDeleteIntent(dismissed())
                 .addAction(0, "End trip", end)
                 .build();
     }
@@ -260,6 +300,7 @@ public class TripService extends Service {
                 .setCategory(Notification.CATEGORY_NAVIGATION)
                 .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                 .setContentIntent(Notifications.open(this, null, NOTIFICATION_ID))
+                .setDeleteIntent(dismissed())
                 .addAction(new Notification.Action.Builder((Icon) null, "End trip", end).build());
         if (mColor != null) builder.setColor(mColor);
         if (mSub != null && !mSub.isEmpty()) builder.setSubText(mSub);
@@ -318,6 +359,7 @@ public class TripService extends Service {
     @Override
     public void onDestroy() {
         sRunning = false;
+        sService = null;
         if (mLocations != null) mLocations.removeLocationUpdates(mCallback);
         if (mWake != null && mWake.isHeld()) mWake.release();
         super.onDestroy();

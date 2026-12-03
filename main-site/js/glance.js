@@ -59,7 +59,7 @@
     if (LS.getFavs().length || LS.getFavStopBuses().length) out.push({ key: 'saved', name: I18n.t('glance.source.saved', 'Saved stops'), icon: 'star' });
     // Each list in Favourites with a stop in it (help desk #6, script.js), as a choice of its own.
     for (const l of LS.getFavLists()) {
-      if (l.items.some((k) => /^stop(bus)?:/.test(k))) out.push({ key: `list:${l.id}`, name: l.name, icon: 'bookmark', list: l });
+      if (l.items.some((k) => /^stop(bus)?:/.test(k))) out.push({ key: `list:${l.id}`, name: l.name, icon: window.favListIcon ? favListIcon(l) : 'bookmark', list: l });
     }
     if (navigator.geolocation) out.push({ key: 'near', name: I18n.t('glance.source.near', 'Nearby'), icon: 'locate' });
     for (const p of window.Places?.all() || []) out.push({ key: `place:${p.key}`, name: p.name, icon: p.icon, place: p });
@@ -243,6 +243,13 @@
     return favs.size ? favs : null;
   }
 
+  // A stop's own icon, if it has one (script.js, customIconAt): a list it's in, or a place saved
+  // as it. Nothing for the plain star or pin.
+  function customIcon(code) {
+    const name = window.customIconAt?.(code);
+    return name ? `<span class="glanceStopIcon">${ico(name)}</span>` : '';
+  }
+
   // With favourite buses, each card has only those, and a stop none of them is due at is left
   // out: the few buses you take rather than every one at the stop. Without any, every bus. A
   // stop with buses starred there has just those, whatever the favourite buses are.
@@ -266,7 +273,7 @@
         '</button>').join('');
       const more = rows.length > ROWS ? `<button class="glanceMore" type="button" data-stop="${esc(s.code)}">${esc(I18n.t('glance.more', '+{n} more', { n: rows.length - ROWS }))}</button>` : '';
       return `<div class="glanceStop card glass">` +
-        `<button class="glanceStopHead" type="button" data-stop="${esc(s.code)}"><span class="glanceStopName">${esc(nameOf(s.code) || s.code)}</span>${walk}</button>` +
+        `<button class="glanceStopHead" type="button" data-stop="${esc(s.code)}">${customIcon(s.code)}<span class="glanceStopName">${esc(nameOf(s.code) || s.code)}</span>${walk}</button>` +
         (lines || `<p class="glanceNone">${esc(I18n.t('glance.noneDueHere', 'No buses due right now.'))}</p>`) + more + '</div>';
     }).join('');
     wrap.innerHTML = cards || (only ? `<p class="glanceNone glanceOnly">${esc(I18n.t('glance.noneOfYours', 'None of your favourite buses are due at these stops right now.'))}</p>` : '');

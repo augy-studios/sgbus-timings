@@ -87,6 +87,8 @@ dependencies {
     coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:$desugarJdkLibsVersion"
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // Ask by voice: the shortcuts (PlaceShortcuts) given to Google Assistant and Gemini.
+    implementation "androidx.core:core-google-shortcuts:$coreGoogleShortcutsVersion"
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     implementation "com.google.android.gms:play-services-location:$playServicesLocationVersion"
     implementation "com.google.android.gms:play-services-nearby:$playServicesNearbyVersion"

@@ -38,7 +38,8 @@ nearest footpath, and says so.
 The first time, the browser asks for your location: allow it. Without it, the map
 still shows the stop, but can't follow you.
 
-**Citymapper**, beside **Live map**, opens the same walk in Citymapper instead.
+**Citymapper** and **Google Maps**, beside **Live map**, open the same walk in
+Citymapper or Google Maps instead.
 
 ## See the whole way
 
@@ -180,4 +181,5 @@ are fetched again once the signal's back.
 
 To have all of Singapore offline, not only what you've seen, save the map from
 [Explorer](explorer.md#save-the-map-for-offline): it goes right down to street
-level, buildings in 3D and all.
+level, buildings in 3D and all. Or save Malaysia, Singapore and Brunei together,
+in one bigger download.

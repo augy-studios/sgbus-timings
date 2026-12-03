@@ -1,0 +1,261 @@
+<!doctype html>
+<!--
+  SG Bus Timings' privacy policy, at sgbus.uwuapps.org/privacy (vercel.json's rewrite): the page
+  Google Play's listing links to. One page of its own, with nothing to load from anywhere else and
+  no analytics. In step with the guide's fuller help/privacy.md (docs-site/content): when what the
+  apps keep or send changes, change both, and the "Last updated" date here.
+-->
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy | SG Bus Timings</title>
+  <meta name="description" content="What SG Bus Timings keeps about you, where, who else is involved, and how to have it deleted.">
+  <meta name="theme-color" content="#ccffcc">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/sgbusicon1.png">
+  <link rel="canonical" href="https://sgbus.uwuapps.org/privacy">
+  <style>
+    :root {
+      --bg: #f4fbf4; --surface: #ffffff; --ink: #121815; --muted: #4a5a50; --line: #d5e3d7;
+      --brand: #ccffcc; --brand-ink: #1f6b2e; --link: #1f6b2e;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f1411; --surface: #172019; --ink: #eef2ef; --muted: #a9b8ad; --line: #2b3a2f; --brand-ink: #9fe3a9; --link: #9fe3a9; }
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    }
+    header { background: var(--brand); color: #121815; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+    header .wrap { display: flex; align-items: center; gap: 12px; padding-top: 20px; padding-bottom: 20px; }
+    header img { width: 44px; height: 44px; border-radius: 12px; }
+    header p { margin: 0; font-size: 0.9rem; }
+    header a { color: inherit; }
+    h1 { margin: 0; font-size: 1.5rem; line-height: 1.25; }
+    main { padding: 24px 0 48px; }
+    h2 { margin: 2em 0 0.4em; font-size: 1.25rem; line-height: 1.3; color: var(--brand-ink); }
+    h3 { margin: 1.4em 0 0.3em; font-size: 1.05rem; }
+    p, li { max-width: 70ch; }
+    a { color: var(--link); }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    .summary { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 4px 20px; margin: 16px 0; }
+    .summary h2 { margin-top: 0.8em; }
+    .table-wrap { overflow-x: auto; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+    th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+    tr:last-child td { border-bottom: 0; }
+    th { font-weight: 700; }
+    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; padding: 20px 0 32px; }
+    nav.toc ol { padding-left: 1.2em; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <img src="/sgbusicon1.png" alt="" width="44" height="44">
+      <div>
+        <h1>SG Bus Timings privacy policy</h1>
+        <p>By Augy Studios, Singapore · <a href="https://sgbus.uwuapps.org/">sgbus.uwuapps.org</a></p>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="meta">Last updated: 3 December 2026</p>
+
+    <p>This policy covers SG Bus Timings in all its forms: the website and web app at
+    <a href="https://sgbus.uwuapps.org/">sgbus.uwuapps.org</a>, the Android app (on Google Play and
+    from GitHub), the Wear OS app, the Windows, Mac and Linux app, the <code>sgbus</code> command line,
+    the Telegram bot <a href="https://t.me/sgbus_app">@sgbus_app</a> and its guide at
+    <a href="https://guide.sgbus.uwuapps.org/">guide.sgbus.uwuapps.org</a>. They're made by Augy
+    Studios ("we", "us") in Singapore. <a href="https://augystudios.com/privacy">Augy Studios' privacy
+    policy</a> covers all its products; where the two differ, this one applies to SG Bus Timings.</p>
+
+    <div class="summary">
+      <h2 id="summary">In short</h2>
+      <ul>
+        <li>There's no account. Your favourites, places, trips and settings are kept on your device.</li>
+        <li>Your location is used on your device. It leaves it only for something you choose: sharing it, planning
+          a journey from where you are, or a team run. Never to advertisers.</li>
+        <li>We don't sell your data or share it for advertising. The apps show no ads.</li>
+        <li>What does reach our server is only what a feature needs, kept only as long as that feature needs it.</li>
+        <li>To have anything deleted, email <a href="mailto:augy@augystudios.com">augy@augystudios.com</a>.</li>
+      </ul>
+    </div>
+
+    <nav class="toc" aria-label="On this page">
+      <ol>
+        <li><a href="#device">What stays on your device</a></li>
+        <li><a href="#location">Your location</a></li>
+        <li><a href="#permissions">The Android app's permissions</a></li>
+        <li><a href="#server">What reaches our server</a></li>
+        <li><a href="#others">Other services involved</a></li>
+        <li><a href="#bot">The Telegram bot</a></li>
+        <li><a href="#keeping">How long it's kept, and deleting it</a></li>
+        <li><a href="#security">Security</a></li>
+        <li><a href="#children">Children</a></li>
+        <li><a href="#changes">Changes to this policy</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="device">1. What stays on your device</h2>
+    <p>These are saved only in the app's own storage on your device (or your browser's, for the website), and
+    aren't sent to us: your favourite stops, buses, routes and journeys; your name and birthday, if you set them;
+    Home, Work and your other places, with their icons; Your trips and their stats; your past searches; your
+    routines and reminders; your calendar link or file; and your settings. Clearing the app's data, uninstalling
+    it, or clearing the site's data in your browser deletes them.</p>
+    <p>Sync copies what you pick between two of your devices directly, encrypted. A free public service run by
+    PeerJS introduces the two devices and sees both devices' IP addresses, but not what's copied. Syncing with
+    the Telegram bot passes what you pick through our server, held for at most 10 minutes.</p>
+
+    <h2 id="location">2. Your location</h2>
+    <p>Your location is used on your device to find the stops near you, plan from where you are, follow you on
+    the live map and count the stops left on a trip. For a trip's Get Off Alert, the Android app keeps
+    following your location with the screen off or the app in the background, for that trip only, and stops
+    when the trip ends. That's why it asks for location "all the time".</p>
+    <p>Your location leaves your device only:</p>
+    <ul>
+      <li>while you <strong>Share my ETA</strong>: your latest position goes with your link, every 10 seconds,
+        until you stop sharing, so whoever has the link can follow you. It's deleted 3 hours after its last update;</li>
+      <li>in a <strong>team run</strong> you've joined: each ride you take (its line, bus and stops) and each
+        trip you finish (where it started and ended, and when) go to your team, so its feats can be worked
+        out. Leaving the team stops adding more; what's added is kept until 14 days after the team's last ride;</li>
+      <li>when you share a link to where you are, or plan a journey or a walk from where you are: the point is
+        sent to plan it (a walk's ends rounded to about 10 m), and isn't kept with anything about you;</li>
+      <li>in the Linux app, which can't tell where it is by itself: it asks BeaconDB where the Wi-Fi networks
+        around it are, sending their hardware addresses and signal strengths, never their names or yours.</li>
+    </ul>
+
+    <h2 id="permissions">3. The Android app's permissions</h2>
+    <p>Each permission is used only for the feature beside it. The ones that need asking are asked for when
+    you first use that feature, and can be turned off in Android's settings at any time.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Permission</th><th>What it's for</th></tr></thead>
+        <tbody>
+          <tr><td>Location, including in the background</td><td>Stops near you, Navigate and the live map; following a trip with the screen off for its Get Off Alert. See <a href="#location">Your location</a>.</td></tr>
+          <tr><td>Physical activity</td><td>Telling walking from riding on a trip, and "On a bus?" reminders. Read on the phone, never sent.</td></tr>
+          <tr><td>Notifications</td><td>The Get Off Alert, Service Alerts, reminders and routines.</td></tr>
+          <tr><td>Camera</td><td>Scanning a bus stop's code. Pictures are read on the phone and not kept or sent.</td></tr>
+          <tr><td>Calendar</td><td>Navigate's Calendar tab, only if you choose "Use this phone's calendar": the next two weeks' events with a location are read on the phone and not kept or sent. Only each event's location is searched for, as a place typed into Navigate is.</td></tr>
+          <tr><td>NFC</td><td>Reading a travel card's value, expiry and number to show you (nothing is written, kept or sent), and Offline Sharing by tapping phones or an NFC sticker.</td></tr>
+          <tr><td>Nearby devices (Bluetooth and Wi-Fi)</td><td>Receive nearby and Offline Sharing between two phones, directly, with no internet; and the Get Off Alert's beeps in a Bluetooth earpiece.</td></tr>
+          <tr><td>Alarms and reminders, run at start-up</td><td>Routines, last bus and time-to-leave reminders at the time you set, set again after the phone restarts.</td></tr>
+          <tr><td>Voice search</td><td>Opens Android's own speech screen when you tap the microphone. What you say is handled by your phone's speech service (often Google's), which gives the app only the words.</td></tr>
+          <tr><td>Ask by voice</td><td>The app's shortcuts (Near me, Navigate, Alerts, Card value, Bus home, Bus to work and your favourite stops, by name) are given to Google Play services on the phone, kept in the phone's own index, so Google Assistant and Gemini can open them. What you ask is handled by Google, which gives the app only the words it needs, such as a stop's name.</td></tr>
+          <tr><td>Internet and network state</td><td>Bus timings and everything else live, and knowing when you're offline.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The copy from GitHub can also install its own updates (each one still asks you on Android's install
+    screen). The Google Play copy is updated by Google Play.</p>
+
+    <h2 id="server">4. What reaches our server</h2>
+    <p>Our server is how the apps ask for live data. Like any website it sees your IP address and device's
+    browser or app details with each request. Request logs are kept by our host, Vercel, for a short time.
+    Beyond that:</p>
+    <ul>
+      <li><strong>Timings, routes, journeys and searches:</strong> the stop, bus, place or postal code you
+        asked about, and the ends of a journey or walk. Nothing about you goes with them, and they aren't kept
+        against you.</li>
+      <li><strong>Notifications:</strong> to send Service Alerts and the Get Off Alert while the app's in the
+        background, the server keeps a push address for your device (from Google's Firebase Cloud Messaging in the
+        Android app, or your browser's push service), a random ID, which alerts you picked, and for a trip in
+        progress its stops and buses and how far along you are. Not your location. A trip is deleted when it
+        ends; Service Alerts' details are deleted when you turn them off.</li>
+      <li><strong>Share links:</strong> a link you make holds what it shows (the places, the time, the way), and
+        for Share my ETA your name if you set one and your position as you go. Anyone with the link can open it.</li>
+      <li><strong>Calendar links:</strong> a private calendar link is fetched for you and passed straight back,
+        not kept or logged.</li>
+      <li><strong>Bug reports:</strong> only what you type, any pictures you add, and the line shown before you
+        send it (the app and its version, your device, the page and your language), sent on to Augy on Telegram.
+        The server keeps no copy.</li>
+      <li><strong>Team runs:</strong> a team's name and code, its members' chosen names, and the rides and
+        trips each adds (see <a href="#location">Your location</a>), which everyone with the code can see.
+        uwuCoins and feats stay on your device.</li>
+    </ul>
+
+    <h2 id="others">5. Other services involved</h2>
+    <p>These see what's needed for the feature, and their own privacy policies apply:</p>
+    <ul>
+      <li><strong>LTA DataMall</strong> (Land Transport Authority) for bus, train and traffic data, and
+        <strong>OneMap</strong> (Singapore Land Authority) for places, postal codes, journeys, walks and maps.
+        Our server asks them; nothing about you is sent.</li>
+      <li><strong>Vercel</strong> hosts our server; <strong>Supabase</strong> and <strong>Upstash</strong>
+        hold share links, trips in progress and notification details for it.</li>
+      <li><strong>Google:</strong> Firebase Cloud Messaging delivers the Android app's notifications, and
+        Google Play services keeps the Android app's shortcuts for Google Assistant and Gemini (Ask by voice). The
+        website and guide use Google Analytics to count visits and pages, which may set cookies; the apps don't.
+        The website's page-not-found page loads Google AdSense's script.</li>
+      <li><strong>OpenStreetMap</strong> and <strong>OneMap</strong> map tiles, <strong>Open-Meteo</strong>
+        and <strong>NEA</strong> for weather, and <strong>OpenStreetMap Germany</strong>'s router when OneMap's
+        is down: they see your IP address and the part of the map or forecast asked for.</li>
+      <li><strong>PeerJS</strong> for Sync, as above; <strong>Telegram</strong> for the bot and for bug reports;
+        <strong>GitHub</strong> for app downloads, update checks and the bigger offline map (Malaysia, Singapore
+        and Brunei: the website fetches it through SG Bus Timings' server, the apps from GitHub itself);
+        <strong>Stripe</strong> if you choose to buy Augy a coffee; your browser's voice, if you turn on Spoken
+        stops on the website (some browsers' voices are online, and are sent the stop names they say; the
+        Android app's voice is the phone's own); and <strong>Citymapper</strong>,
+        <strong>Google Maps</strong>, <strong>Waze</strong>, <strong>SimplyGo</strong> or MyICA, if you open them.</li>
+    </ul>
+
+    <h2 id="bot">6. The Telegram bot</h2>
+    <p>The bot, @sgbus_app, keeps what you save in it against your Telegram chat: your favourites, routines,
+    saved journeys, places, the name you set and your birthday, your calendar link if you add one, and your
+    Service Alerts choice. Telegram tells it your first name. A location or postal code you send is used to
+    answer and not saved. Each can be removed with the bot's own commands; or email us to have everything
+    about you deleted, with your Telegram username.</p>
+
+    <h2 id="keeping">7. How long it's kept, and deleting it</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What</th><th>Kept for</th><th>To delete it sooner</th></tr></thead>
+        <tbody>
+          <tr><td>Everything on your device</td><td>Until you delete it</td><td>Delete it in the app, clear the app's or site's data, or uninstall</td></tr>
+          <tr><td>A trip in progress</td><td>Until it ends, or a while after it should have</td><td>End the trip</td></tr>
+          <tr><td>A Share my ETA link</td><td>3 hours after its last update</td><td>Stop sharing</td></tr>
+          <tr><td>Other share links</td><td>As long as they're used</td><td>Email us with the link</td></tr>
+          <tr><td>Service Alerts' details</td><td>While they're on</td><td>Turn Service Alerts off</td></tr>
+          <tr><td>A team run</td><td>14 days after its last ride or trip</td><td>Email us with the team's code</td></tr>
+          <tr><td>A sync with the bot</td><td>10 minutes at most</td><td>End the sync</td></tr>
+          <tr><td>What the bot keeps</td><td>Until you remove it</td><td>The bot's commands, or email us</td></tr>
+          <tr><td>Bug reports</td><td>In Augy's Telegram, as messages</td><td>Email us with the report's ID</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>You can ask for a copy of what we hold about you, or for it to be corrected or deleted, at
+    <a href="mailto:augy@augystudios.com">augy@augystudios.com</a>. We'll answer within 30 days.</p>
+
+    <h2 id="security">8. Security</h2>
+    <p>Everything is sent over HTTPS, and what's synced between devices is encrypted end to end. Server data is
+    held by the providers above, with access limited to what each feature needs. No way of sending or storing
+    data is perfectly secure, but we keep what we hold to the least we can.</p>
+
+    <h2 id="children">9. Children</h2>
+    <p>SG Bus Timings is for everyone, including students. It asks no one for an account or contact details, and
+    we don't knowingly collect personal data from children under 13. A parent who thinks we hold a child's data
+    can email us to have it deleted.</p>
+
+    <h2 id="changes">10. Changes to this policy</h2>
+    <p>When this policy changes, we'll update it here and change the date at the top. A big change is also said
+    in the app's release notes.</p>
+
+    <h2 id="contact">11. Contact</h2>
+    <p>Augy Studios, Singapore<br>
+    Email: <a href="mailto:augy@augystudios.com">augy@augystudios.com</a><br>
+    Or Settings, Help and extras, <strong>Report a bug</strong>, in any of the apps.</p>
+    <p>The guide's <a href="https://guide.sgbus.uwuapps.org/help/privacy">Privacy and your data</a> goes into
+    more detail, feature by feature.</p>
+  </main>
+
+  <footer>
+    <div class="wrap">SG Bus Timings · <a href="https://sgbus.uwuapps.org/">sgbus.uwuapps.org</a> · <a href="https://augystudios.com/privacy">Augy Studios privacy policy</a></div>
+  </footer>
+</body>
+</html>

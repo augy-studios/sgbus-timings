@@ -3,7 +3,7 @@ title: The sgbus terminal
 description: The Linux app's sgbus> prompt inside the web app, full screen: type a stop, a nav or any other command instead of tapping.
 ---
 
-The **sgbus terminal** is the [Linux command line](linux-cli.md)'s `sgbus>`
+The **sgbus terminal** is the [command line](linux-cli.md)'s `sgbus>`
 prompt, inside the web app. Type what you want instead of tapping for it: `84009`
 for a stop's timings, `nav home work` for the way to work, `favs -w` to keep your
 favourite stops' timings on screen. It fills the whole screen, as the
@@ -85,6 +85,20 @@ On a phone, a `-w` has a **Stop** button at the top instead.
 <figcaption>A -w on a phone, with Stop at the top.</figcaption>
 </figure>
 
+## Pick from a list
+
+Every list is numbered: stops found by name, stops near a place, a bus's route, journeys and
+ways, your favourites, places, routines and calendar events. Click or tap a numbered line to pick it,
+or type its number on its own right after the list (`3`). A stop shows its timings; a stop on a
+bus's route, that bus's timings there; a journey or a way, it step by step; a place, the stops
+near it; an event, the way there. Right after a list, type `bus 3` for bus 3, and `pick 3` picks
+from the last list shown.
+
+<figure>
+<img src="/screenshots/web/terminal-picks.png" alt="The sgbus terminal: search bedok stn, then Bus stops, numbered 1 to 6: 84031 Bedok Stn Exit B and 84039 Bedok Stn Exit A on New Upp Changi Rd, 84201 and 84209 Bedok Resvr Stn Exits A and B, the third lit up under the pointer, and 84451 and 84539 Bedok Nth Stn Exits A and B. Then: Tap or click one, or type its number." width="760" height="300" loading="lazy">
+<figcaption>Each numbered line is one to click or tap.</figcaption>
+</figure>
+
 ## What it saves
 
 It saves to the app's own lists, so the app and the terminal always agree:
@@ -126,4 +140,4 @@ routines and calendar link. Typing `sgbus` is safe: it only opens the terminal.
 ## Also on Linux
 
 The same commands run in a Linux terminal, with routines as desktop
-notifications: see [The command line on Linux](linux-cli.md).
+notifications: see [The command line on Linux and Windows](linux-cli.md).

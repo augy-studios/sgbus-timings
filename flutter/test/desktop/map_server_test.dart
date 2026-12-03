@@ -121,6 +121,29 @@ void main() {
     expect(got.body, 'old');
   });
 
+  test('offline, what nothing kept has comes from the bigger offline map, if saved (fromPack)', () async {
+    openFreeMap['/planet/w2/14/9/9.pbf'] = null;
+    openFreeMap['/fonts/Noto%20Sans%20Regular/0-255.pbf'] = null;
+    expect((await get(ofm('planet/w2/14/9/9.pbf'))).status, 504, reason: 'none saved: no answer');
+    final asked = <String>[];
+    MapServer.fromPack = (segments) async {
+      asked.add(segments.join('/'));
+      return segments.last == '9.pbf' ? utf8.encode('from the pack') : null;
+    };
+    addTearDown(() => MapServer.fromPack = null);
+    final tile = await get(ofm('planet/w2/14/9/9.pbf'));
+    expect(tile.status, 200);
+    expect(tile.body, 'from the pack');
+    expect(tile.type, 'application/x-protobuf');
+    expect((await get(ofm('fonts/Noto%20Sans%20Regular/0-255.pbf'))).status, 504, reason: 'the pack has none: as before');
+    expect(asked, contains('fonts/Noto Sans Regular/0-255.pbf'));
+    // Online, OpenFreeMap's first: the pack isn't asked.
+    openFreeMap['/planet/w2/14/9/9.pbf'] = 'fresh';
+    asked.clear();
+    expect((await get(ofm('planet/w2/14/9/9.pbf'))).body, 'fresh');
+    expect(asked, isEmpty);
+  });
+
   /// The status line's code for a request sent with [path] exactly as written (Dart's Uri would
   /// tidy a %2E%2E away before it was sent).
   Future<int> rawGet(String path) async {

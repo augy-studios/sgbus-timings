@@ -106,6 +106,11 @@ abstract class SgMapController {
   /// How MapLibre's own location dot moves the camera: following you, turning with you, or not.
   /// The desktop has no such dot (the live map draws yours), so there it does nothing.
   Future<void> updateMyLocationTrackingMode(MyLocationTrackingMode myLocationTrackingMode);
+
+  /// The layers whose dots open something when clicked: on the desktop, the mouse pointer is a
+  /// hand over them, as the website's map has it (main-site/js/map-engine.js). A phone has no
+  /// pointer, so there it does nothing.
+  Future<void> setPointerLayers(List<String> layerIds);
 }
 
 /// The live map's map widget: MapLibre's own on Android, MapLibre GL JS in a WebView on the
@@ -128,6 +133,7 @@ class SgMap extends StatelessWidget {
     this.myLocationEnabled = false,
     this.myLocationRenderMode = MyLocationRenderMode.normal,
     this.attributionButtonPosition = AttributionButtonPosition.bottomRight,
+    this.attributionButtonMargins,
     this.onMapCreated,
     this.onStyleLoadedCallback,
     this.onMapClick,
@@ -168,6 +174,10 @@ class SgMap extends StatelessWidget {
   final bool myLocationEnabled;
   final MyLocationRenderMode myLocationRenderMode;
   final AttributionButtonPosition attributionButtonPosition;
+
+  /// The (i) button's distance from its corner, in logical pixels. Android's only: the desktop's
+  /// is MapLibre GL JS's own, in its corner.
+  final math.Point<num>? attributionButtonMargins;
 
   /// Called once the map is made, with its controller.
   final void Function(SgMapController controller)? onMapCreated;
@@ -223,6 +233,7 @@ class SgMap extends StatelessWidget {
       myLocationRenderMode: myLocationRenderMode,
       onCameraTrackingDismissed: dismissed == null ? null : () => dismissed(),
       attributionButtonPosition: attributionButtonPosition,
+      attributionButtonMargins: attributionButtonMargins,
       onMapCreated: created == null ? null : (c) => created(NativeSgMapController(c)),
       onStyleLoadedCallback: styled == null ? null : () => styled(),
       onMapClick: onMapClick,

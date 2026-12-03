@@ -9,7 +9,8 @@
 //   - the styles and the TileJSON: from OpenFreeMap first (they change), else the copy kept;
 //   - tiles, fonts and sprites: the copy kept first (they never change at their address), else
 //     OpenFreeMap's, kept for next time; offline, a vector tile missing this week is taken from
-//     any week kept.
+//     any week kept;
+//   - and offline, what's still missing from the bigger offline map, if it's saved (fromPack).
 //
 // Only this app's WebView should use it: every address starts with a random key made at start-up,
 // a request must name 127.0.0.1 and the port as its host (so another site can't reach it by a
@@ -52,6 +53,11 @@ class MapServer {
 
   /// The cache every file goes through; the offline download (map_prefetch.dart) writes to it too.
   final TileCache cache;
+
+  /// The bigger offline map's fallback, once it's saved (map_pack.dart): a file at [segments]
+  /// that can't be fetched or found kept (a vector tile, unzipped, from the pack; a style, the
+  /// TileJSON, a sprite or a font from the copies kept with it), or null.
+  static Future<Uint8List?> Function(List<String> segments)? fromPack;
 
   final String _key = _randomKey();
   HttpServer? _server;
@@ -150,15 +156,26 @@ class MapServer {
     if (TileCache.isMutable(segments)) {
       final fresh = await _fetchOnce(key, segments, mutableTimeout);
       if (fresh.status == HttpStatus.ok) return fresh;
-      final kept = await cache.read(segments);
+      final kept = await cache.read(segments) ?? await _packed(segments);
       return kept != null ? _Got(HttpStatus.ok, type: type, body: kept) : fresh;
     }
     final kept = await cache.read(segments);
     if (kept != null) return _Got(HttpStatus.ok, type: type, body: kept);
     final fresh = await _fetchOnce(key, segments, fetchTimeout);
     if (fresh.status != HttpStatus.gatewayTimeout) return fresh;
-    final older = await cache.readAnyWeek(segments);
+    final older = await cache.readAnyWeek(segments) ?? await _packed(segments);
     return older != null ? _Got(HttpStatus.ok, type: type, body: older) : fresh;
+  }
+
+  /// The file from the bigger offline map, if it's saved and has it.
+  Future<Uint8List?> _packed(List<String> segments) async {
+    final f = fromPack;
+    if (f == null) return null;
+    try {
+      return await f(segments);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Fetches the file at [segments] from OpenFreeMap, once however many ask at the same time.

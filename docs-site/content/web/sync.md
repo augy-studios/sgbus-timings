@@ -58,6 +58,9 @@ Once connected, both devices show two tabs:
 
 - **Import** lists the other device's favourites that this one does not have.
 - **Export** lists this device's favourites that the other one does not have.
+- **Order and icons**, where they differ, is your places' order and icons, and
+  your lists'. Taking it puts this device's in the other's order, with the
+  other's icons. A place or list that's new here brings its icon with it.
 
 Above the list, a button for each kind of thing, such as **Bus stops**,
 **Places** or **Routines**, with how many of it are on offer, shows just that
@@ -94,7 +97,7 @@ Besides favourite stops, buses, routes and navs, the lists hold:
   calendar in the Android app, stays on its device.
 - **Settings**: the ones you've changed from how they start, such as dark mode,
   the colour, where favourites pin, the Edge Tray's side and buttons, the Get Off
-  Alert, Shake to refresh and birthday confetti. Copying one changes that setting
+  Alert, Shake to refresh, Shake to report a bug and birthday confetti. Copying one changes that setting
   on the other device.
 
 Only what the other device can keep is listed: a browser without the Android app

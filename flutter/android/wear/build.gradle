@@ -55,6 +55,7 @@ android {
 dependencies {
     implementation "androidx.core:core:$androidxCoreVersion"
     implementation "androidx.wear.tiles:tiles:$wearTilesVersion"
+    implementation "androidx.wear:wear-remote-interactions:$wearRemoteInteractionsVersion"
     implementation "androidx.wear.protolayout:protolayout:$protolayoutVersion"
     implementation "androidx.wear.protolayout:protolayout-expression:$protolayoutVersion"
     implementation "androidx.concurrent:concurrent-futures:$concurrentFuturesVersion"

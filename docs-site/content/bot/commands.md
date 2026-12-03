@@ -35,6 +35,7 @@ description: Every command the bot understands, and what you can send it without
 | `/calendar` | Your calendar's events with a location, each a button to plan the way there | [Calendar](calendar.md) |
 | `/settings` | Your name, birthday, home, work, notifications, fare type, preferred buses and favourites | [Settings](settings.md) |
 | `/sync` | Sync with the web app or the Android app, by the code its Settings shows; `/sync stop` ends it | [Sync with the web app](sync.md) |
+| `/privacy` | The privacy policy's link; `/settings` has a **Privacy policy** button too | [Privacy and your data](../help/privacy.md) |
 | `/done` | Finish what you are in the middle of | [Flows](flows.md#done) |
 | `/cancel` | Stop what you are in the middle of | [Flows](flows.md#cancel) |
 

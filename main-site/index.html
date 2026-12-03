@@ -71,7 +71,7 @@
             // The Material You look (js/material.js), on, in the Android app: never on the website.
             if (localStorage.getItem("sgbus_look") === "material" && window.Capacitor) document.documentElement.setAttribute("data-look", "material");
             // Singapore's map saved for offline (js/map-save.js, META_KEY): Explorer stays offline.
-            if (localStorage.getItem("sgbus_map_saved")) document.documentElement.setAttribute("data-map-saved", "");
+            if (localStorage.getItem("sgbus_map_saved") || localStorage.getItem("sgbus_map_pack")) document.documentElement.setAttribute("data-map-saved", "");
         } catch (e) { /* the tray opens on the right */ }
         // Offline as the page opens, so the tabs that need the network don't show for a moment
         // first (js/offline.js, which keeps it after this, and style.css).
@@ -181,26 +181,26 @@
                      them (js/reminders.js). Either can be turned off in Settings, Edge Tray buttons -->
                 <!-- uwuCoins (js/coins.js): the balance, and a tap for the wheel in Settings' Help and extras -->
                 <button id="coinsBtn" data-tray-extra="coins" class="glass-btn coinsBtn" type="button" data-i18n-aria-label="tray.coins" aria-label="uwuCoins" data-i18n-title="tray.coins.title" title="uwuCoins: earned on trips, for a spin of the wheel"><span data-icon="coin"></span><span class="coinsBadge" data-coins-balance>0</span></button>
-                <button id="nearStopsTrayBtn" data-tray-extra="nearstops" class="glass-btn" type="button" aria-haspopup="dialog" data-i18n-aria-label="tray.nearStops" aria-label="Timings near a stop" data-i18n-title="tray.nearStops.title" title="Timings near a stop: a stop's next buses as you walk up to it" hidden><span data-icon="clock"></span></button>
-                <button id="routinesTrayBtn" data-tray-extra="routines" class="glass-btn" type="button" aria-haspopup="dialog" data-i18n-aria-label="tray.routines" aria-label="Routines" data-i18n-title="tray.routines.title" title="Routines: a stop's next buses at a time you set" hidden><span data-icon="alarm"></span></button>
+                <button id="nearStopsTrayBtn" data-tray-extra="nearstops" class="glass-btn" type="button" aria-haspopup="dialog" data-i18n-aria-label="tray.nearStops" aria-label="Timings near a stop" data-i18n-title="tray.nearStops.title" title="Timings near a stop: a stop's next buses as you walk up to it" hidden><span data-icon="alarm"></span></button>
+                <button id="routinesTrayBtn" data-tray-extra="routines" class="glass-btn" type="button" aria-haspopup="dialog" data-i18n-aria-label="tray.routines" aria-label="Routines" data-i18n-title="tray.routines.title" title="Routines: a stop's next buses at a time you set" hidden><span data-icon="clock"></span></button>
                 <!-- A card's value over NFC: the Android app on a phone with NFC only (js/card.js).
                      Can be turned off in Settings, Edge Tray buttons, as can Receive nearby -->
                 <button id="cardBtn" data-tray-extra="card" class="glass-btn" type="button" data-i18n-aria-label="tray.card" aria-label="Card value" data-i18n-title="tray.card.title" title="Card value: hold your EZ-Link or NETS FlashPay card to the phone" hidden><span data-icon="card"></span></button>
                 <!-- Receive nearby, from another phone's Offline Sharing: the Android app from 2.1.0
                      with Google Play services only (js/offline-share.js) -->
-                <button id="receiveBtn" data-tray-extra="receive" class="glass-btn" type="button" data-i18n-aria-label="tray.receive" aria-label="Receive nearby" data-i18n-title="tray.receive.title" title="Receive nearby: from a phone sharing with Offline Sharing" hidden><span data-icon="nearby"></span></button>
+                <button id="receiveBtn" data-tray-extra="receive" class="glass-btn" type="button" data-i18n-aria-label="tray.receive" aria-label="Receive nearby" data-i18n-title="tray.receive.title" title="Receive nearby: from a phone sharing with Offline Sharing" hidden><span data-icon="share"></span></button>
                 <!-- Check for updates: the Android app from 2.0.8 only (js/app-update.js) -->
-                <a id="appUpdateBtn" href="#" class="glass-btn" data-i18n-aria-label="tray.appUpdate" aria-label="Check for app updates" data-i18n-title="tray.appUpdate.title" title="Check for app updates" hidden><span data-icon="download"></span></a>
+                <a id="appUpdateBtn" href="#" class="glass-btn" data-i18n-aria-label="tray.appUpdate" aria-label="Check for app updates" data-i18n-title="tray.appUpdate.title" title="Check for app updates" hidden><span data-icon="nearby"></span></a>
                 <!-- SimplyGo, for card balances and top-ups: phones only (script.js, "SimplyGo") -->
                 <!-- These four can each be turned off in Settings, Edge Tray buttons (data-tray-extra) -->
                 <a id="simplyGoBtn" data-tray-extra="simplygo" href="https://apps.apple.com/sg/app/simplygo/id667933103" target="_blank" rel="noopener noreferrer" class="glass-btn appIconBtn" data-i18n-aria-label="html.open_simplygo" aria-label="Open SimplyGo" data-i18n-title="html.open_simplygo_card_balance_top" title="Open SimplyGo: card balance, top-ups and travel history" hidden>
                     <img src="/images/icons/simplygo.png" alt="" width="512" height="512" decoding="async">
                 </a>
                 <a href="https://t.me/sgbus_app" data-tray-extra="telegram" target="_blank" rel="noopener noreferrer" class="glass-btn telegramBtn" data-i18n-aria-label="html.singapore_bus_timings_on_telegram" aria-label="Singapore Bus Timings on Telegram" data-i18n-title="html.singapore_bus_timings_on_telegram" title="Singapore Bus Timings on Telegram">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512" class="icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M248 8C111 8 0 119 0 256S111 504 248 504 496 393 496 256 385 8 248 8zM365.3 169.6l-40.1 189.7c-3 13.4-11 16.7-22.3 10.4l-61.6-45.5-29.7 28.6c-3.3 3.3-6.1 6.1-12.4 6.1l4.4-63.1 114.9-103.8c5-4.5-1.1-6.9-7.7-2.5l-141.9 89.4-61.1-19.1c-13.3-4.2-13.5-13.3 2.8-19.6l238.9-92.1c11-4.2 20.7 2.6 17.1 19.6z"/></svg>
+                    <span data-icon="telegram"></span>
                 </a>
                 <a href="https://donate.stripe.com/28o2akeAr3hv0DK6oo" data-tray-extra="coffee" target="_blank" rel="noopener noreferrer" class="glass-btn" data-i18n-aria-label="settings.buy_augy_a_coffee" aria-label="Buy Augy a Coffee" data-i18n-title="settings.buy_augy_a_coffee" title="Buy Augy a Coffee">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512" class="icon" aria-hidden="true" focusable="false"><path fill="currentColor" d="M192 384h192c53 0 96-43 96-96h32c70.6 0 128-57.4 128-128S582.6 32 512 32H120c-13.3 0-24 10.7-24 24v232c0 53 43 96 96 96zM512 96c35.3 0 64 28.7 64 64s-28.7 64-64 64h-32V96h32zm47.7 384H48.3c-47.6 0-61-64-36-64h583.4c25 0 11.8 64-36 64z"/></svg>
+                    <span data-icon="coffee"></span>
                 </a>
                 <a href="https://guide.sgbus.uwuapps.org/" data-tray-extra="guide" target="_blank" rel="noopener noreferrer" class="glass-btn" data-i18n-aria-label="html.how_to_use_sg_bus" aria-label="How to use SG Bus Timings" data-i18n-title="html.how_to_use_sg_bus" title="How to use SG Bus Timings">
                     <span data-icon="help"></span>
@@ -345,6 +345,16 @@
                     </div>
                 </div>
                 <div class="cardBody">
+                    <!-- Its tabs (js/alerts.js, showTab): every alert, one kind of them, or the notifications -->
+                    <div id="alertsTabs" class="syncCats alertsTabs" role="tablist" data-i18n-aria-label="alerts.show" aria-label="Show">
+                        <button class="tab" type="button" role="tab" data-alerts-tab="all" aria-selected="false" data-i18n="alerts.tab.all">All</button>
+                        <button class="tab" type="button" role="tab" data-alerts-tab="trains" aria-selected="false"><span data-icon="train"></span> <span data-i18n="alerts.trains">Trains</span></button>
+                        <button class="tab" type="button" role="tab" data-alerts-tab="lifts" aria-selected="false"><span data-icon="lift"></span> <span data-i18n="alerts.station_lifts">Station lifts</span></button>
+                        <button class="tab" type="button" role="tab" data-alerts-tab="roads" aria-selected="false"><span data-icon="cone"></span> <span data-i18n="alerts.roads">Roads</span></button>
+                        <button class="tab" type="button" role="tab" data-alerts-tab="newsfeed" aria-selected="false"><span data-icon="chart"></span> <span data-i18n="alerts.newsfeed">Newsfeed</span></button>
+                        <button class="tab" type="button" role="tab" data-alerts-tab="notifications" aria-selected="false"><span data-icon="bell"></span> <span data-i18n="alerts.tab.notifications">Notifications</span></button>
+                    </div>
+                    <div id="alertsNotify" class="alertsNotify">
                     <p class="alertsIntro" data-i18n="alerts.notify_me_even_with_the">Notify me, even with the app closed:</p>
                     <div id="alertModes">
                         <p class="modal-section-label" id="alertTrainLabel"><span data-icon="train"></span> <span data-i18n="html.train_service_alerts_mrt_and">Train service alerts (MRT and LRT)</span></p>
@@ -385,6 +395,7 @@
                             <button class="mode-btn" type="button" data-release-mode="on" aria-pressed="false" data-i18n="alerts.on">On</button>
                         </div>
                         <p id="releaseNote" class="mode-note" role="status"></p>
+                    </div>
                     </div>
                     <div id="alertsBody" class="alertsBody"></div>
                 </div>
@@ -626,6 +637,11 @@
                     <label class="modal-section-label" for="placeName" data-i18n="places.name_optional">Name (optional)</label>
                     <input id="placeName" class="input" maxlength="40" autocomplete="off" enterkeyhint="done" />
                 </div>
+                <!-- Its icon (js/icon-pick.js): your own places only, Home and Work keep theirs -->
+                <div id="placeIconRow">
+                    <p class="modal-section-label" data-i18n="places.icon">Icon</p>
+                    <button id="placeIcon" class="iconBtn iconField" type="button"></button>
+                </div>
                 <!-- Buses you'd rather take to this place (js/ways.js, setPlaceBuses) -->
                 <label class="modal-section-label" for="placeBuses" data-i18n="places.buses">Buses you like to take here (optional)</label>
                 <input id="placeBuses" class="input" maxlength="120" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="228" />
@@ -635,6 +651,22 @@
                     <button id="placeCancel" class="iconBtn" type="button" data-i18n="places.cancel">Cancel</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- The icon picker, for a saved place or a favourites list: js/icon-pick.js. After the
+         place form, so it opens over it. -->
+    <div id="iconPickModal" class="modal-backdrop hidden">
+        <div class="modal glass iconPickModal" role="dialog" aria-modal="true" aria-labelledby="iconPickTitle">
+            <div class="modal-head">
+                <h2 id="iconPickTitle" data-i18n="icons.pick">Pick an icon</h2>
+                <button class="icon-btn small" type="button" data-close-modal="iconPickModal" data-i18n-aria-label="bug.close" aria-label="Close">
+                    <span data-icon="close"></span>
+                </button>
+            </div>
+            <div id="iconPickCats" class="syncCats iconPickCats" role="group" data-i18n-aria-label="icons.categories" aria-label="Categories"></div>
+            <button id="iconPickDefault" class="iconBtn iconPickDefault" type="button" aria-pressed="false"></button>
+            <div id="iconPickGrid" class="iconPickGrid"></div>
         </div>
     </div>
 
@@ -669,6 +701,8 @@
                 <button id="favListNew" class="iconBtn favListNew" type="button" data-fav-list-new title="Make a list of some of your favourites" data-i18n-title="favs.lists.new.title"><span data-icon="plus"></span> <span data-i18n="favs.lists.new">New list</span></button>
             </div>
             <div id="favListTools" class="favListTools" hidden></div>
+            <!-- Reorder lists (script.js, renderFavLists): each list with a handle to drag -->
+            <div id="favListOrder" class="placesList favListOrder" hidden></div>
             <form id="favListForm" class="favListForm" hidden>
                 <label data-i18n="favs.lists.name.new" id="favListFormLabel" for="favListName">Name the new list</label>
                 <div class="favListFormRow">
@@ -841,6 +875,15 @@
                     </div>
                     <p class="mode-note" data-i18n="settings.earphones_only_with_earphones_in">Earphones only: with earphones in, the beeps play just in them; without, the phone only buzzes. Never out loud on a quiet bus.</p>
                 </div>
+                <!-- Spoken stops: js/speak.js (where the browser can speak) -->
+                <div id="speakSetting" hidden>
+                    <p class="modal-section-label" data-short="Spoken stops" data-i18n-data-short="settings.short.spoken_stops" data-find="speak voice read aloud hearing aid earphones announce" data-i18n="settings.spoken_stops">Spoken stops</p>
+                    <div class="mode-toggle">
+                        <button class="mode-btn" type="button" data-speak="on" aria-pressed="false" data-i18n="settings.on">On</button>
+                        <button class="mode-btn" type="button" data-speak="off" aria-pressed="false" data-i18n="settings.off">Off</button>
+                    </div>
+                    <p class="mode-note" data-i18n="settings.spoken_stops_note">On a trip, each stop is said as it comes, and the Get Off Alert too, in the phone's voice. Put earphones or hearing aids in: the site can't tell where its sound goes.</p>
+                </div>
                 <!-- js/shake.js -->
                 <div id="shakeSetting" hidden>
                     <p class="modal-section-label" data-short="Shake" data-i18n-data-short="settings.short.shake" data-i18n="settings.shake_to_refresh">Shake to refresh</p>
@@ -849,6 +892,15 @@
                         <button class="mode-btn" type="button" data-shake="off" aria-pressed="false" data-i18n="settings.off">Off</button>
                     </div>
                     <p class="mode-note" data-i18n="settings.give_the_phone_a_firm">Give the phone a firm shake to refresh the timings on screen.</p>
+                </div>
+                <!-- js/shake.js: a violent shake asks "Report a bug?" -->
+                <div id="shakeBugSetting" hidden>
+                    <p class="modal-section-label" data-find="shake bug report" data-i18n="settings.shake_to_report_a_bug">Shake to report a bug</p>
+                    <div class="mode-toggle">
+                        <button class="mode-btn" type="button" data-shake-bug="on" aria-pressed="false" data-i18n="settings.on">On</button>
+                        <button class="mode-btn" type="button" data-shake-bug="off" aria-pressed="false" data-i18n="settings.off">Off</button>
+                    </div>
+                    <p class="mode-note" data-i18n="settings.shake_bug_note">Shake the phone hard for a moment, anywhere, to report a bug. It asks first.</p>
                 </div>
                 <!-- Picture-in-picture: the Android app from 2.0.1 only (js/pip.js) -->
                 <div id="pipSetting" hidden>
@@ -986,6 +1038,10 @@
                 <p class="modal-section-label" data-find="bug problem broken feedback wrong error" data-i18n="settings.report_a_bug">Report a bug</p>
                 <button id="settingsBug" class="iconBtn settingsWide" type="button"><span data-icon="alert"></span> <span data-i18n="settings.report_a_bug2">Report a bug</span></button>
                 <p class="mode-note" data-i18n="settings.something_not_working_tell_augy">Something not working? Tell Augy what happened, and it reaches him on Telegram.</p>
+                <!-- The privacy policy (privacy.html), as Google Play links it -->
+                <p class="modal-section-label" data-find="privacy policy data personal delete" data-i18n="settings.privacy">Privacy policy</p>
+                <a id="settingsPrivacy" class="iconBtn settingsWide" href="https://sgbus.uwuapps.org/privacy" target="_blank" rel="noopener"><span data-icon="lock"></span> <span data-i18n="settings.privacy_open">Read the privacy policy</span></a>
+                <p class="mode-note" data-i18n="settings.privacy_note">What SG Bus Timings keeps about you, where, and how to have it deleted.</p>
             </section>
 
             <!-- Achievements (js/eggs.js, renderAchievements): each feat's progress and its egg -->
@@ -1237,16 +1293,16 @@
             <!-- Explorer only (style.css): Singapore's map saved for offline, js/map-save.js -->
             <!-- Explorer only (style.css): its Layers, what its map shows (js/map.js, #layersModal) -->
             <button id="mapLayers" class="glass-btn mapFab" type="button" aria-haspopup="dialog" data-i18n-aria-label="tray.layers" aria-label="Layers" data-i18n-title="tray.layers.title" title="Layers: what Explorer shows on its map"><span data-icon="layers"></span></button>
-            <button id="mapSave" class="glass-btn mapFab" type="button" aria-expanded="false" aria-controls="mapSaveSheet" data-i18n-aria-label="html.save_the_map_for_offline" aria-label="Save the map for offline" data-i18n-title="html.save_singapore_s_map_for" title="Save Singapore's map for offline"><span data-icon="download"></span></button>
+            <button id="mapSave" class="glass-btn mapFab" type="button" aria-expanded="false" aria-controls="mapSaveSheet" data-i18n-aria-label="html.save_the_map_for_offline" aria-label="Save the map for offline" data-i18n-title="html.save_the_map_for_offline" title="Save the map for offline"><span data-icon="download"></span></button>
         </div>
         <div class="mapSheet glass">
             <p id="mapStep" class="mapStep" role="status" aria-live="polite"></p>
             <p id="mapNote" class="mapNote" hidden></p>
             <div id="mapActions" class="mapActions"></div>
         </div>
-        <div id="mapSaveSheet" class="mapSaveSheet glass" role="dialog" data-i18n-aria-label="html.singapore_s_map_for_offline" aria-label="Singapore's map for offline" hidden>
+        <div id="mapSaveSheet" class="mapSaveSheet glass" role="dialog" data-i18n-aria-label="html.the_map_for_offline" aria-label="The map for offline" hidden>
             <div class="mapSaveHead">
-                <strong data-i18n="html.singapore_s_map_offline">Singapore&rsquo;s map, offline</strong>
+                <strong data-i18n="html.the_map_offline">The map, offline</strong>
                 <button id="mapSaveClose" class="icon-btn small" type="button" data-i18n-aria-label="bug.close" aria-label="Close"><span data-icon="close"></span></button>
             </div>
             <div id="mapSaveBody" class="mapSaveBody" role="status" aria-live="polite"></div>
@@ -1365,6 +1421,8 @@
         <div class="tripDrawer"><div><div id="tripTimeline" class="tripTimeline"></div></div></div>
         <!-- Last bus soon, for a ride still to board, and another way for one lost (js/trip.js) -->
         <div id="tripWarn" class="tripWarn" role="alert" hidden></div>
+        <!-- Your bus's next times while you wait for it: tapped, the stop's timings (js/trip.js) -->
+        <button id="tripMine" class="tripMine" type="button" hidden></button>
         <!-- Traffic on a bus still ahead, and why: tapped, its road on the live map (js/trip.js) -->
         <button id="tripTraffic" class="tripTraffic" type="button" hidden></button>
         <!-- A faster way, and why (js/trip.js) -->
@@ -1408,6 +1466,40 @@
             <div class="tripActions">
                 <a id="donateGo" class="btn" href="#" target="_blank" rel="noopener noreferrer" data-i18n="donate.donate">Donate</a>
                 <button id="donateLater" class="iconBtn" type="button" data-i18n="donate.not_now">Not now</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Driving: Waze first? js/waze.js -->
+    <div id="wazeModal" class="modal-backdrop hidden">
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="wazeTitle" aria-describedby="wazeText">
+            <div class="modal-head">
+                <h2 id="wazeTitle" data-i18n="waze.title">Drive with Waze?</h2>
+                <button class="icon-btn small" type="button" data-close-modal="wazeModal" data-i18n-aria-label="donate.close" aria-label="Close">
+                    <span data-icon="close"></span>
+                </button>
+            </div>
+            <p id="wazeText" class="mode-note donateText">Waze can take you there, with live traffic. Or carry on here in SG Bus Timings.</p>
+            <div class="tripActions">
+                <button id="wazeStay" class="iconBtn" type="button" data-i18n="waze.stay">Stay here</button>
+                <a id="wazeGo" class="btn" href="https://waze.com/" target="_blank" rel="noopener noreferrer" data-i18n="waze.open">Open Waze</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- A violent shake's question, before Report a bug: js/shake.js -->
+    <div id="shakeBugModal" class="modal-backdrop hidden">
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="shakeBugTitle" aria-describedby="shakeBugText">
+            <div class="modal-head">
+                <h2 id="shakeBugTitle" data-i18n="shakeBug.title">Report a bug?</h2>
+                <button class="icon-btn small" type="button" data-close-modal="shakeBugModal" data-i18n-aria-label="donate.close" aria-label="Close">
+                    <span data-icon="close"></span>
+                </button>
+            </div>
+            <p id="shakeBugText" class="mode-note donateText" data-i18n="shakeBug.text">Are you sure you want to report a bug?</p>
+            <div class="tripActions">
+                <button id="shakeBugClose" class="iconBtn" type="button" data-i18n="donate.close">Close</button>
+                <button id="shakeBugGo" class="btn" type="button" data-i18n="shakeBug.continue">Continue</button>
             </div>
         </div>
     </div>
@@ -1481,6 +1573,60 @@
             <div class="tripActions">
                 <button id="ikeaSet" class="btn" type="button" data-i18n="gta6.set">Set it</button>
                 <button id="ikeaLater" class="iconBtn" type="button" data-i18n="gta6.later">Not now</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- A reminder, once, that Your trips can share a picture of your stats: js/share-tip.js -->
+    <div id="shareTipModal" class="modal-backdrop hidden">
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="shareTipTitle" aria-describedby="shareTipText">
+            <div class="modal-head">
+                <h2 id="shareTipTitle" data-i18n="shareTip.title">Share your trip stats</h2>
+                <button class="icon-btn small" type="button" data-close-modal="shareTipModal" data-i18n-aria-label="donate.close" aria-label="Close">
+                    <span data-icon="close"></span>
+                </button>
+            </div>
+            <p id="shareTipText" class="mode-note donateText" data-i18n="shareTip.text">Your trips can make a picture of your stats: how many trips you've taken, how long you've been on the move, and the buses and lines you ride most. Share it with friends, or save it.</p>
+            <div class="tripActions">
+                <button id="shareTipClose" class="iconBtn" type="button" data-i18n="donate.close">Close</button>
+                <button id="shareTipGo" class="btn" type="button" data-i18n="shareTip.go">Bring me there</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Your year in a video, and once each December, the window offering it: js/recap.js -->
+    <div id="recapModal" class="modal-backdrop hidden">
+        <div class="modal glass recapModal" role="dialog" aria-modal="true" aria-labelledby="recapTitle" aria-describedby="recapStatus">
+            <div class="modal-head">
+                <h2 id="recapTitle"></h2>
+                <button class="icon-btn small" type="button" data-close-modal="recapModal" data-i18n-aria-label="donate.close" aria-label="Close">
+                    <span data-icon="close"></span>
+                </button>
+            </div>
+            <canvas id="recapCanvas" class="recapCanvas" width="1080" height="1920" aria-hidden="true"></canvas>
+            <p id="recapStatus" class="mode-note recapStatus" role="status" aria-live="polite"></p>
+            <p class="estimateNote" data-i18n="recap.note">Made on this device from Your trips. Nothing leaves it unless you share it.</p>
+            <div class="tripActions">
+                <button id="recapAgain" class="iconBtn" type="button" data-i18n="recap.again" hidden>Make it again</button>
+                <button id="recapSharePage" class="iconBtn" type="button" data-i18n="recap.sharePage" hidden>Share this page</button>
+                <button id="recapSave" class="iconBtn" type="button" data-i18n="recap.save" hidden>Save video</button>
+                <button id="recapShare" class="btn" type="button" data-i18n="recap.share" hidden>Share video</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="recapNudgeModal" class="modal-backdrop hidden">
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="recapNudgeTitle" aria-describedby="recapNudgeText">
+            <div class="modal-head">
+                <h2 id="recapNudgeTitle"></h2>
+                <button class="icon-btn small" type="button" data-close-modal="recapNudgeModal" data-i18n-aria-label="donate.close" aria-label="Close">
+                    <span data-icon="close"></span>
+                </button>
+            </div>
+            <p id="recapNudgeText" class="mode-note donateText" data-i18n="recap.nudge">Your year on the buses and trains, as an 18-second video made from Your trips: your totals, Trip Mix, your most-ridden bus and line, and more. Ready for your stories.</p>
+            <div class="tripActions">
+                <button id="recapNudgeClose" class="iconBtn" type="button" data-i18n="donate.close">Close</button>
+                <button id="recapNudgeGo" class="btn" type="button" data-i18n="recap.go">Make my video</button>
             </div>
         </div>
     </div>
@@ -1562,6 +1708,19 @@
                             <span class="colourButton" data-i18n="colours.sampleButton">A button</span>
                         </div>
                     </div>
+                </div>
+                <!-- Hue and intensity (from Android 17's custom hues): the colour's hue turned, keeping
+                     how strong it is; or one of four strengths at its hue -->
+                <div class="colourHueRow">
+                    <label class="colourBrightLabel" for="colourHue" data-i18n="colours.hue">Hue</label>
+                    <input id="colourHue" class="brightness colourHue" type="range" min="0" max="359" step="1" value="120" />
+                </div>
+                <p class="modal-section-label colourPresetsLabel" data-i18n="colours.intensity">Intensity</p>
+                <div id="colourIntensity" class="mode-toggle" role="group" data-i18n-aria-label="colours.intensity" aria-label="Intensity">
+                    <button class="mode-btn" type="button" data-intensity="soft" aria-pressed="false" data-i18n="colours.intensity.soft">Soft</button>
+                    <button class="mode-btn" type="button" data-intensity="natural" aria-pressed="false" data-i18n="colours.intensity.natural">Natural</button>
+                    <button class="mode-btn" type="button" data-intensity="bright" aria-pressed="false" data-i18n="colours.intensity.bright">Bright</button>
+                    <button class="mode-btn" type="button" data-intensity="bold" aria-pressed="false" data-i18n="colours.intensity.bold">Bold</button>
                 </div>
                 <p class="modal-section-label colourPresetsLabel" data-i18n="colours.presets">Presets</p>
                 <div id="colourPresets" class="colourPresets" role="group" data-i18n-aria-label="colours.presets" aria-label="Presets"></div>
@@ -1727,7 +1886,9 @@
     <script src="/js/desktop-location.js"></script>
     <script src="/js/geo-retry.js"></script>
     <script src="/js/icons.js"></script>
+    <script src="/js/place-icons.js"></script>
     <script src="/js/ui.js"></script>
+    <script src="/js/icon-pick.js"></script>
     <script src="/js/confetti.js"></script>
     <script src="/js/magic-cup.js"></script>
     <script src="/js/gta6.js"></script>
@@ -1766,6 +1927,7 @@
     <script src="/js/card.js"></script>
     <script src="/js/offline-share.js"></script>
     <script src="/js/reminders.js"></script>
+    <script src="/js/speak.js"></script>
     <script src="/js/shake.js"></script>
     <script src="/js/voice.js"></script>
     <script src="/js/scan.js"></script>
@@ -1778,6 +1940,9 @@
     <script src="/js/main-screen.js"></script>
     <script src="/js/glance.js"></script>
     <script src="/js/tour.js"></script>
+    <script src="/js/share-tip.js"></script>
+    <script src="/js/recap.js"></script>
+    <script src="/js/waze.js"></script>
     <script src="/js/recents.js"></script>
     <script src="/js/calendar.js"></script>
     <script src="/js/mrt-doors.js"></script>

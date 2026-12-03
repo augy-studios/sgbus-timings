@@ -37,7 +37,7 @@ his: ask, don't assume.
 | `main-site/` | The website (a PWA, sgbus.uwuapps.org) and its API in `api/` | HTML, CSS and JavaScript, no framework or bundler; Vercel Functions | `main-site/README.md` |
 | `flutter/` | The Android app and the desktop app (Windows, macOS, Linux) | Flutter 3.50.0, Java for Android's native parts | `flutter/README.md` |
 | `flutter/android/wear/` | The Wear OS watch app | Native Java, not Flutter | `flutter/android/wear/README.md` |
-| `cli/` | `sgbus`, the command line for Linux | Node.js 18+, running the website's own scripts | `cli/README.md` |
+| `cli/` | `sgbus`, the command line for Linux and Windows | Node.js 18+, running the website's own scripts; `sgbus.exe` has Node inside | `cli/README.md`, `cli/windows/WINGET.md` |
 | `telegram-bot/` | The bot, @sgbus_app, and its Mini App | Python 3.10+, Telethon, SQLite | `telegram-bot/README.md`, `SETUP.md` |
 | `docs-site/` | The guide, guide.sgbus.uwuapps.org | Markdown and `build.mjs` | `docs-site/README.md` |
 | `migrations/` | The website's Supabase SQL | | the file headers |
@@ -108,6 +108,12 @@ Every app shares one version number. Raise it in all three places together, or t
   `flutter/lib/features/map/map_hop.dart`, in step (stations from `rail.json`'s links, stops from the
   bus routes, shuttles from `Campus.neighbours`). Checks: `scripts/explorer-hop-test.cjs`, the app's
   `test/map_hop_test.dart`.
+- **Offline map:** Explorer's sheet saves Singapore's map from OpenFreeMap, or uwuMaps' Malaysia,
+  Singapore and Brunei pack (one PMTiles file on its `offline-packs` release). The site fetches the
+  pack through `api/mappack.js` (GitHub sends no CORS headers), and `sw.js` reads it offline
+  (`js/pmtiles-lite.js`). The apps fetch it from GitHub (`flutter/lib/features/map/map_pack.dart`):
+  Android draws it with `pmtiles://file://`, and the desktop's map server reads it (`pmtiles.dart`).
+  Checks: `scripts/map-pack-test.cjs`, the app's `test/map_pack_test.dart` and `pmtiles_test.dart`.
 - **Fares:** PTC's distance fare tables are in `js/ways.js`, `flutter/lib/features/nav/ways.dart`
   and `telegram-bot/src/ways.py`. Update all three at each fare review.
 - **Vendored data** is made by scripts, never edited by hand. Run them from the repo root:
@@ -115,11 +121,18 @@ Every app shares one version number. Raise it in all three places together, or t
   - `data/rail-tracks.json` (`scripts/vendor-rail-tracks.mjs`);
   - `data/campus/roads.json` (`scripts/shuttle-roads.mjs`; run it again when a route's stops
     change);
-  - the bot's `planning_areas.json` (`scripts/vendor-planning-areas.mjs`).
+  - the bot's `planning_areas.json` (`scripts/vendor-planning-areas.mjs`);
+  - the icons a place or list can wear, `js/place-icons.js` and the app's
+    `lib/data/place_icons_data.dart`, from Lucide and Tabler (`tb-` names) (`scripts/vendor-place-icons.mjs`). The app draws
+    their path data itself (`lib/widgets/place_icon.dart`), so both look the same.
 - **Database:** Supabase, reached only from the API. `migrations/` holds numbered SQL files that
   the owner runs by hand in Supabase's SQL editor. Never edit one once written: add the next number.
 - **Settings:** the API's environment variables are set in Vercel by the owner. Keys that are only
   for the server never go into the page.
+- **Privacy policy:** `privacy.html`, at `/privacy` (Google Play links to it). When what an app
+  keeps or sends changes, or the Android app asks for a new permission, change it, its date and the
+  guide's `help/privacy.md` together (`scripts/privacy-tray-test.mjs` fails on an unexplained
+  permission).
 
 ## Apps (`flutter/`)
 
@@ -164,16 +177,27 @@ Every app shares one version number. Raise it in all three places together, or t
 
 ## Command line (`cli/`)
 
-- `node cli/build.mjs` builds `sgbus` and the `.deb` in `cli/dist/`, and copies both into
-  `release/<version>/`, where they're committed. It works on Windows too.
+- `node cli/build.mjs` builds `sgbus`, the `.deb` and the Windows zip in `cli/dist/`, and copies
+  them into `release/<version>/`, where they're committed. It works on Windows too.
+- `node cli/build-exe.mjs` then builds `sgbus.exe` (Node's single executable, downloading
+  `node.exe`) and winget's manifests (`UwuApps.SGBus`). `sgbus.exe` is release-only, never
+  committed. Each release's manifests go to microsoft/winget-pkgs (`cli/windows/WINGET.md`).
+- Don't run either for a version that's already released: they rewrite its committed files.
 - Its commands are the website's (`main-site/js/sgbus-core.js` and the scripts it loads), so a
-  change there changes the command line too.
+  change there changes the command line and the web terminal too. The app's terminal is a Dart
+  port of it (`flutter/lib/features/terminal/core.dart`): keep the two in step, command for
+  command.
+- Every list a command prints is numbered and handed to `offer()` with what each number runs,
+  in both cores: that's what the command line's selector, a bare number, `pick N` and the web and
+  app terminals' tappable lines use. A new list needs both.
 
 ## Guide (`docs-site/`)
 
 - From `docs-site/`: `npm run dev` (port 4321) or `npm run build`. Every page must be listed in
   `content/SUMMARY.md`, and a broken link or heading anchor fails the build.
-- Screenshots: `docs-site/README.md`, "Screenshots".
+- Screenshots: `docs-site/README.md`, "Screenshots". Each has a lossless JPEG XL beside it, served
+  first in a `<picture>`: after new or changed screenshots, `node jxl.mjs` from `docs-site/` (needs
+  libjxl's `cjxl`), and commit the `.jxl` files with `screenshots/jxl.json`.
 
 ## Tests and CI
 
@@ -182,7 +206,7 @@ Every app shares one version number. Raise it in all three places together, or t
     `node scripts/<name>`. The `.cjs` ones need Playwright with Chrome, installed outside the repo.
   - Apps: as above.
   - Bot: `python3 scripts/bot-<name>-test.py` from the repo root. They fake Telegram and the site,
-    and some need Node. Eight make their own throwaway database. `bot-saved-navs-test.py` doesn't:
+    and some need Node. Nine make their own throwaway database. `bot-saved-navs-test.py` doesn't:
     set `DB_PATH` (and the dummy values in its header) yourself, or it writes into the real
     `data/bot.db`.
 - **CI doesn't check `main` or pull requests.** `build-desktop.yml` runs `flutter test`, then builds

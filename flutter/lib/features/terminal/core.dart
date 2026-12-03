@@ -25,7 +25,15 @@ import '../../data/stops.dart';
 import '../../data/store.dart';
 import '../../data/when.dart';
 import '../../native/native_bridge.dart';
+import '../nav/ways.dart';
 import '../reminders/reminders.dart';
+
+/// One of a list's numbered lines: what it says, and the command picking it runs.
+class Pick {
+  const Pick(this.label, this.words);
+  final String label;
+  final List<String> words;
+}
 
 class Fail implements Exception {
   Fail(this.message);
@@ -38,7 +46,11 @@ class Fail implements Exception {
 typedef Opts = Map<String, Object>;
 
 class SgbusCore {
-  SgbusCore({required this.out, required this.clear, required this.version});
+  SgbusCore({required this.out, required this.clear, required this.version}) {
+    // A terminal opened afresh has no list to pick from yet.
+    _fresh = null;
+    _last = null;
+  }
 
   final void Function(String text) out;
   final void Function() clear;
@@ -261,7 +273,7 @@ class SgbusCore {
       [int limit = 20]) async {
     await _stops();
     try {
-      await Stations.load();
+      if (Stations.all == null) await Stations.load();
     } catch (_) {
       // Stations' stops are left out.
     }
@@ -276,16 +288,50 @@ class SgbusCore {
         for (final n in Stops.near(lat, lng, limit: limit)) (code: n.stop.code, name: clean(n.stop.name), road: clean(n.stop.road), distance: n.metres)
       ];
 
+  /// A list of stops, numbered, each picked for its timings.
   static List<String> stopListLines(String title, List<({String code, String name, String road, double? distance})> list, [String extra = '']) {
     final favs = {for (final f in Favs.I.stops()) f.code};
     final ordered = list.any((s) => s.distance != null) ? list : Favs.pinned(list, favs, Favs.I.pin('stop'), (s) => s.code);
+    offer([for (final s in ordered) Pick('${s.name} (${s.code})', [s.code])]);
     return [
       bold(title),
       if (extra.isNotEmpty) dim(extra),
-      for (final s in ordered)
-        '${favs.contains(s.code) ? yellow('*') : ' '}${cyan(s.code)}  ${pad(s.name, 28)} ${dim(s.road)}${s.distance != null ? dim('  ${s.distance!.round()} m') : ''}',
+      for (final (i, s) in ordered.indexed)
+        '${numbered(i, ordered.length)} ${favs.contains(s.code) ? yellow('*') : ' '}${cyan(s.code)}  ${pad(s.name, 28)} ${dim(s.road)}${s.distance != null ? dim('  ${s.distance!.round()} m') : ''}',
     ];
   }
+
+  // ---------- picking from a list ----------
+
+  // What the list the last command showed offers, and the last list shown (the site's
+  // sgbus-core.js, offer: keep in step). A bare number right after a list picks from it (run).
+  static List<Pick>? _fresh;
+  static List<Pick>? _last;
+  static void offer(List<Pick> items) {
+    _fresh = items.isEmpty ? null : items;
+    if (_fresh != null) _last = _fresh;
+  }
+
+  /// Lines, offering their picks first.
+  static List<String> _offering(List<Pick> items, List<String> lines) {
+    offer(items);
+    return lines;
+  }
+
+  /// The list the last command showed, for the screen to make its numbered lines tappable.
+  List<Pick>? offered() => _fresh;
+
+  /// "1." to "12.", lined up.
+  static String numbered(int i, int n) => dim('${'${i + 1}'.padLeft('$n'.length)}.');
+
+  /// The time options a command was given, to run it again for one of its picks.
+  static List<String> whenArgs(Opts opts) => [
+        for (final k in const ['leave', 'arrive', 'day'])
+          if (opts[k] is String) ...['--$k', opts[k] as String],
+      ];
+
+  /// Words as they'd be typed, quoted where they have spaces: what a pick runs, echoed.
+  static String commandText(List<String> words) => words.map((w) => RegExp('[\\s\'"]').hasMatch(w) ? '"${w.replaceAll('"', "'")}"' : w).join(' ');
 
   static Future<({String address, double lat, double lng})> postalPlace(String code) async {
     final p = await get('postal-code', query: {'code': code});
@@ -368,9 +414,11 @@ class SgbusCore {
       final c = codes[i];
       final r = BusNet.restricted(c);
       final b = BusNet.crossBorder(c);
-      lines.add('${dim('${i + 1}'.padLeft(3))}  ${cyan(c)}  ${pad(nameOf(c) ?? '?', 28)} ${dim(clean(Stops.of(c)?.road ?? ''))}'
+      lines.add('${dim('${'${i + 1}'.padLeft(3)}.')} ${cyan(c)}  ${pad(nameOf(c) ?? '?', 28)} ${dim(clean(Stops.of(c)?.road ?? ''))}'
           '${r != null ? yellow('  authorised only') : b != null ? yellow('  ${b.label().toLowerCase()}') : ''}');
     }
+    // A stop picked: this bus's timings there.
+    offer([for (final c in codes) Pick('${nameOf(c) ?? c} ($c), bus $no', [c, no])]);
     _out(lines);
   }
 
@@ -466,11 +514,14 @@ class SgbusCore {
         } catch (_) {}
       }
       final favs = Favs.I.buses().toSet();
-      for (final r in Favs.pinned(running, favs, Favs.I.pin('bus'), (x) => x.bus)) {
+      final ordered = Favs.pinned(running, favs, Favs.I.pin('bus'), (x) => x.bus);
+      for (final (i, r) in ordered.indexed) {
         final svc = live?.services.where((s) => s.serviceNo == r.bus).firstOrNull;
         final etas = svc != null ? [for (var i = 0; i < 3; i++) etaCell(i < svc.buses.length ? svc.buses[i] : null)].join(' ') : '';
-        lines.add('  ${bold(pad(r.bus, 5))} ~${r.minutes.round()} min ride  $etas');
+        lines.add('${numbered(i, ordered.length)} ${bold(pad(r.bus, 5))} ~${r.minutes.round()} min ride  $etas');
       }
+      // A bus picked: its timings at the start.
+      offer([for (final r in ordered) Pick('Bus ${r.bus} at ${stopText(start)}', [start, r.bus])]);
       if (when != null) {
         final ms = When.atToMs(when.at)!;
         final totals = [for (final r in running) ((r.minutes + When.busWaitMin) * 60000).round()];
@@ -520,6 +571,11 @@ class SgbusCore {
     } else {
       lines.add(dim('--show N for a journey step by step.'));
     }
+    // A journey picked: it step by step.
+    offer([
+      for (final (i, legs) in journeys.indexed)
+        Pick('${legs.map((l) => l.bus).join(' → ')}, step by step', ['route', start, end, '--show', '${i + 1}', ...whenArgs(opts)]),
+    ]);
     _out(lines);
   }
 
@@ -627,6 +683,158 @@ class SgbusCore {
   static String coord(({String label, double lat, double lng, String? stop}) p) => '${p.lat.toStringAsFixed(6)},${p.lng.toStringAsFixed(6)}';
   static String _coordOf(Map p) => '${(p['lat'] as num).toStringAsFixed(6)},${(p['lng'] as num).toStringAsFixed(6)}';
 
+  // ---------- train times ----------
+
+  /// A station's next trains (the site's /api/trains): LTA's timetable, with a disruption's
+  /// changes over it, how crowded each line is and its lifts out of service, as the site's
+  /// sgbus-core.js `trains` (keep in step). By name ("Tampines", "Senja LRT") or code ("EW2").
+  Future<void> trains(List<String> words, Opts opts) async {
+    final q = words.join(' ').trim();
+    if (q.isEmpty) throw Fail('sgbus trains <station>: sgbus trains tampines, sgbus trains EW2');
+    try {
+      if (Stations.all == null) await Stations.load();
+    } catch (_) {
+      throw Fail("Couldn't reach $site. Check your connection, then try again.");
+    }
+    final code = RegExp(r'^[a-z]{1,3}\d{1,2}[a-z]?$', caseSensitive: false).hasMatch(q) ? q.toUpperCase() : null;
+    ({String name, List<String> codes})? station;
+    if (code != null) {
+      final s = (Stations.all ?? const <Station>[]).where((st) => st.codes.contains(code)).firstOrNull;
+      station = s != null ? (name: s.name, codes: s.codes) : (name: Mrt.stationName(code) ?? code, codes: [code]);
+    } else {
+      final s = Stations.find(q) ?? Stations.find('$q MRT');
+      if (s != null) station = (name: s.name, codes: s.codes);
+    }
+    if (station == null) throw Fail('No MRT or LRT station matched "${clean(q)}". Try its name, such as Tampines, or its code, such as EW2.');
+    final codes = station.codes.join(',');
+    Future<Object?> maybe(String path, [Map<String, Object?>? query]) => get(path, query: query).then<Object?>((v) => v).catchError((_) => null);
+    final got = await Future.wait([
+      get('trains', query: {'codes': codes}),
+      maybe('crowd'),
+      maybe('crowd-forecast', {'codes': codes}),
+      maybe('lifts'),
+    ]);
+    final data = got[0] is Map ? Map<String, dynamic>.from(got[0] as Map) : <String, dynamic>{};
+    final crowd = got[1] is Map ? got[1] as Map : null;
+    final forecast = got[2] is Map ? got[2] as Map : null;
+    final lifts = got[3] is Map ? got[3] as Map : null;
+    if (opts['json'] != null) return out(const JsonEncoder.withIndent('  ').convert({...data, 'crowd': crowd, 'forecast': forecast, 'lifts': lifts}));
+    final now = When.nowMs();
+    final start = ((data['start'] as num?) ?? 0).toInt();
+    int at(num t) => start + (t * 1000).round();
+    final lines = [bold('Trains at ${clean(station.name)}')];
+    lines.addAll([...crowdLines(station.codes, crowd, forecast), ...liftLines(station.codes, lifts?['lifts'])]);
+    if (lines.length > 1) lines.add('');
+    lines.add(dim(data['live'] == true
+        ? 'Live: LTA reports a disruption here. Changed and cancelled trains are marked.'
+        : 'Timetable times from LTA. LTA gives live train times only during a disruption.'));
+    for (final p in (data['platforms'] as List? ?? const []).whereType<Map>()) {
+      final heads = [for (final h in (p['heads'] as List? ?? const [])) clean(h)];
+      String head(Object? i) => i is num && i >= 0 && i < heads.length ? heads[i.toInt()] : '';
+      final all = [for (final x in (p['trains'] as List? ?? const [])) if (x is List && x.isNotEmpty && x[0] is num) x];
+      final next = all.where((x) => at(x[0] as num) >= now - 30000).take(4).toList();
+      final nextHeads = {for (final x in next) head(x.length > 1 ? x[1] : null)}.toList();
+      lines.addAll(['', '${bold(clean(p['line'] ?? p['code'] ?? ''))} towards ${(nextHeads.isNotEmpty ? nextHeads : heads).join(' · ')}${p['platform'] != null ? dim('  platform ${clean(p['platform'])}') : ''}']);
+      // Its last train today, red once only its last three are left; those three marked.
+      final runs = all.where((x) => !(x.length > 3 && x[3] == 2)).toList();
+      final ranks = {for (final (i, x) in runs.reversed.take(3).indexed) x[0] as num: i + 1};
+      final left = runs.where((x) => at(x[0] as num) >= now - 30000).length;
+      if (runs.isNotEmpty) lines.add('  ${(left > 0 && left <= 3 ? red : dim)('Last train today at ${_sgClock(at(runs.last[0] as num))}')}');
+      if (next.isEmpty) {
+        final first = p['first'];
+        lines.add(dim(first is List && first.isNotEmpty && first[0] is num ? '  No more trains today. First train tomorrow at ${_sgClock(at((first[0] as num) + 86400))}.' : '  No more trains today.'));
+        continue;
+      }
+      for (final x in next) {
+        final t = x[0] as num;
+        final state = x.length > 3 ? x[3] : null;
+        final s2 = (at(t) - now) / 1000;
+        final when = state == 2 ? red('Cancelled') : s2 <= 30 ? green('Now') : s2 >= 3600 ? _sgClock(at(t)) : '${(s2 / 60).round()} min';
+        final rank = ranks[t];
+        lines.add('  ${pad(when, 10)} ${dim(_sgClock(at(t)))}${state == 1 ? yellow('  changed') : ''}${nextHeads.length > 1 ? '  ${head(x.length > 1 ? x[1] : null)}' : ''}'
+            '${rank != null ? red('  ${const ['', 'last train', '2nd last', '3rd last'][rank]}') : ''}');
+      }
+    }
+    _out(lines);
+  }
+
+  /// "08:31", by Singapore's clock.
+  static String _sgClock(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).add(const Duration(hours: 8));
+    return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  }
+
+  static const _crowdWord = {'l': 'Low', 'm': 'Moderate', 'h': 'High'};
+
+  /// A station's crowd, a line each of its lines (the site's crowdLines): a reading over 20
+  /// minutes old isn't now; an interchange's lines that match share one line.
+  static List<String> crowdLines(List<String> codes, Map? crowd, Map? forecast) {
+    final at = (crowd?['at'] as num?)?.toInt();
+    final fresh = crowd?['stations'] is Map && at != null && When.nowMs() - at < 20 * 60000 ? crowd!['stations'] as Map : const {};
+    final groups = <({List<String> codes, String? level, String? slots})>[];
+    for (final code in codes) {
+      final level = fresh[code] is String ? fresh[code] as String : null;
+      final slots = forecast?['stations'] is Map && (forecast!['stations'] as Map)[code] is String ? (forecast['stations'] as Map)[code] as String : null;
+      if (level == null && slots == null) continue;
+      final i = groups.indexWhere((g) => g.level == level && g.slots == slots);
+      if (i >= 0) {
+        groups[i].codes.add(code);
+      } else {
+        groups.add((codes: [code], level: level, slots: slots));
+      }
+    }
+    final out2 = <String>[];
+    for (final g in groups) {
+      final busy = <String>[];
+      final slots = g.slots;
+      if (slots != null) {
+        for (var i = 0; i < slots.length; i++) {
+          if (slots[i] == 'h' && (i == 0 || slots[i - 1] != 'h')) busy.add('${(i ~/ 2).toString().padLeft(2, '0')}:${i.isOdd ? '30' : '00'}');
+        }
+      }
+      final level = g.level;
+      final now2 = level != null ? ({'l': green, 'm': yellow, 'h': red}[level] ?? dim)('${_crowdWord[level] ?? level} now') : dim('no reading now');
+      final later = slots != null ? (busy.isNotEmpty ? ' · busiest today around ${busy.take(3).join(' and ')}' : ' · not crowded at any time today') : '';
+      out2.add('  ${pad(g.codes.join(', '), 6)} $now2$later');
+    }
+    if (out2.isEmpty) return const [];
+    final note = at != null && fresh.isNotEmpty ? "LTA's crowd levels at ${_sgClock(at)}, read every 10 minutes." : "No crowd levels now; that's LTA's forecast for today.";
+    return [bold('How crowded'), ...out2, dim('  $note')];
+  }
+
+  /// A station's lifts out of service, each by the part it serves. None with none.
+  static String _liftText(Map l) {
+    final what = '${l['desc'] ?? ''}'.isNotEmpty ? clean(l['desc']) : 'A lift';
+    return '${l['id'] ?? ''}'.isNotEmpty ? '$what (lift ${clean(l['id'])})' : what;
+  }
+
+  static List<String> liftLines(List<String> codes, Object? lifts) {
+    final here = [
+      for (final l in (lifts is List ? lifts : const []).whereType<Map>())
+        if ((l['codes'] as List? ?? const []).any(codes.contains)) l,
+    ];
+    if (here.isEmpty) return const [];
+    return [yellow(here.length == 1 ? '1 lift out of service' : '${here.length} lifts out of service'), for (final l in here) '  ${_liftText(l)}'];
+  }
+
+  // ---------- Navigate ----------
+
+  // Navigate's sorts, tags and fare types, as the site words them (sgbus-core.js).
+  static const _sortNames = {'best': 'Best', 'fastest': 'Fastest', 'walk': 'Least walking', 'changes': 'Fewest changes'};
+  static const _tagNames = {'fastest': 'Fastest', 'walk': 'Least walking', 'changes': 'Fewest changes', 'mine': '★ Your bus'};
+  static const _fareNames = {'adult': 'Adult', 'student': 'Student', 'senior': 'Senior citizen or PwD', 'workfare': 'Workfare'};
+
+  /// A train ride whose train is one of the day's last three there, as the site words it.
+  static String lastTrainLine(Map l) {
+    final words = 'train to ${placeLabel(l['to'])} from ${placeLabel(l['from'])}';
+    final last = clean(l['lastTrain']);
+    return l['lastTrainRank'] == 3
+        ? '3rd last $words. The last is at $last'
+        : l['lastTrainRank'] == 2
+            ? '2nd last $words. The last is at $last'
+            : 'Last $words at $last';
+  }
+
   Future<void> navPlan(String fromText, String toText, Opts opts) async {
     final from = await resolvePlace(fromText, 'From');
     final to = await resolvePlace(toText, 'To');
@@ -659,12 +867,20 @@ class SgbusCore {
       Map<String, Object?> p(({String label, double lat, double lng, String? stop}) x) => {'label': x.label, 'lat': x.lat, 'lng': x.lng, if (x.stop != null) 'stop': x.stop};
       return out(const JsonEncoder.withIndent('  ').convert({'from': p(from), 'to': p(to), if (via != null) 'via': p(via), ...data}));
     }
-    final options = [for (final o in (data['options'] as List? ?? const [])) if (o is Map) Map<String, dynamic>.from(o)];
+    // Sorted as Navigate sorts them, by --sort or the kept setting, each with its tags and fare
+    // (ways.dart, the site's js/ways.js).
+    final sort = '${opts['sort'] ?? NavWays.sort}';
+    if (!NavWays.sorts.contains(sort)) throw Fail('--sort wants ${NavWays.sorts.join(', ')}.');
+    final buses = NavWays.preferredFor(to.lat, to.lng);
+    final options = NavWays.order([for (final o in (data['options'] as List? ?? const [])) if (o is Map) Map<String, dynamic>.from(o)], by: sort, buses: buses);
+    final tags = NavWays.tags(options, buses: buses);
+    final fareType = NavWays.fareType;
+    String? category(String no) => BusNet.serviceInfo(no)?.cat;
     final lines = ['${bold(from.label)} → ${via != null ? '${bold(via.label)} → ' : ''}${bold(to.label)}  ${dim(When.describe(when))}'];
     if (options.isEmpty) return _out([...lines, 'No way by bus or train found between those two. Try a time when buses are running, or somewhere nearer a stop.']);
     final alertLines = (data['alerts'] is Map ? (data['alerts']['lines'] as List?) : null) ?? const [];
     if (alertLines.isNotEmpty) lines.add(red('Train trouble now on ${alertLines.map(clean).join(', ')}: see sgbus alerts.'));
-    lines.add('${plural(options.length, 'way')} to get there, quickest first:');
+    lines.add('${plural(options.length, 'way')} to get there, by ${_sortNames[sort]!.toLowerCase()}:');
     final whenMs = (data['when'] is Map ? (data['when']['ms'] as num?)?.toInt() : null) ?? When.nowMs();
     for (var i = 0; i < options.length; i++) {
       final o = options[i];
@@ -682,11 +898,31 @@ class SgbusCore {
         time = '~${minutes.round()} min';
       }
       final changes = math.max(0, rides.length - 1);
+      final fare = NavWays.fare(o, type: fareType, category: category);
+      final tagged = (tags[o] ?? const <String>[]).map((t) => t == 'mine' ? yellow(_tagNames[t]!) : green(_tagNames[t] ?? t)).join(dim(', '));
       lines.add('${dim('${i + 1}.')} $chips  $time · ${walkOnly ? '${walked.round()} m' : '${changes != 0 ? plural(changes, 'change') : 'No change'} · ${walked.round()} m walk'}'
-          '${o['disrupted'] == true ? red('  disrupted') : ''}${o['onemapMinutes'] != null ? dim('  OneMap ~${o['onemapMinutes']} min') : ''}');
-      // A shuttle on it that's ending, as the web app's way cards say it.
+          '${fare != null ? ' · ~${NavWays.fareText(fare.cents)}' : ''}'
+          '${o['disrupted'] == true ? red('  disrupted') : ''}${o['onemapMinutes'] != null ? dim('  OneMap ~${o['onemapMinutes']} min') : ''}${tagged.isNotEmpty ? '  $tagged' : ''}');
+      // A shuttle on it that's ending, then its last buses and last trains, as the web app's
+      // way cards say them.
       lines.addAll(endingLines(o).map((t) => '   ${yellow(t)}'));
+      for (final l in legs) {
+        if (l['lastBus'] != null) lines.add('   ${red('Last ${clean(l['route'])} from ${placeLabel(l['from'])} at ${clean(l['lastBus'])}')}');
+        if (l['lastTrain'] != null) lines.add('   ${red(lastTrainLine(l))}');
+      }
     }
+    if (options.any((o) => NavWays.fare(o, type: fareType) != null)) {
+      lines.add(dim('Fares: ${_fareNames[fareType]!.toLowerCase()} card fares by distance, roughly (sgbus settings fare). --sort best|fastest|walk|changes to sort another way.'));
+    }
+    // A way picked: it step by step, the same ends, time, sort and stop on the way.
+    offer([
+      for (final (i, o) in options.indexed)
+        Pick('Way ${i + 1}: ${o['walkOnly'] == true ? 'Walk' : [for (final l in (o['legs'] as List? ?? const [])) if (l is Map && l['mode'] != 'walk') clean(l['route'])].join(' → ')}', [
+          'nav', fromText, toText, '--way', '${i + 1}', ...whenArgs(opts),
+          if (opts['via'] is String) ...['--via', opts['via'] as String],
+          if (opts['sort'] is String) ...['--sort', opts['sort'] as String],
+        ]),
+    ]);
     final pick = math.min(options.length, math.max(1, int.tryParse('${opts['way'] ?? 1}') ?? 1));
     lines.addAll(['', bold('Way $pick:'), ...await waySteps(options[pick - 1], when, to.label, via?.label)]);
     if (options.length > 1) lines.add(dim('--way N for another one step by step.'));
@@ -827,15 +1063,24 @@ class SgbusCore {
     final buses = Favs.I.buses();
     final routes = Favs.I.routes();
     final navs = Favs.I.navs();
+    // Numbered right through: a stop picked for its timings, a route or a nav planned.
+    final n = favs.length + routes.length + navs.length;
+    offer([
+      for (final f in favs) Pick('${clean(f.name.isNotEmpty ? f.name : (nameOf(f.code) ?? f.code))} (${f.code})', [f.code]),
+      for (final (i, r) in routes.indexed) Pick(_routeText(r), ['routes', '${i + 1}']),
+      for (final (i, x) in navs.indexed) Pick(_navText(x), ['navs', '${i + 1}']),
+    ]);
+    var k = 0;
+    String num() => numbered(k++, n);
     _out([
       bold('Favourite stops'),
-      if (favs.isEmpty) dim('  none: sgbus fav add <stop>') else for (final f in favs) '  ${cyan(f.code)}  ${clean(f.name.isNotEmpty ? f.name : (nameOf(f.code) ?? ''))}',
+      if (favs.isEmpty) dim('  none: sgbus fav add <stop>') else for (final f in favs) '${num()} ${cyan(f.code)}  ${clean(f.name.isNotEmpty ? f.name : (nameOf(f.code) ?? ''))}',
       bold('Favourite buses'),
       '  ${buses.isNotEmpty ? buses.map(clean).join(', ') : dim('none: sgbus fav bus add <bus>')}',
       bold('Routes'),
-      if (routes.isEmpty) dim('  none: sgbus route <start> <end> --save') else for (var i = 0; i < routes.length; i++) '  ${i + 1}. ${_routeText(routes[i])}',
+      if (routes.isEmpty) dim('  none: sgbus route <start> <end> --save') else for (final r in routes) '${num()} ${_routeText(r)}',
       bold('Navs'),
-      if (navs.isEmpty) dim('  none: sgbus nav <from> <to> --save') else for (var i = 0; i < navs.length; i++) '  ${i + 1}. ${_navText(navs[i])}',
+      if (navs.isEmpty) dim('  none: sgbus nav <from> <to> --save') else for (final x in navs) '${num()} ${_navText(x)}',
     ]);
   }
 
@@ -866,7 +1111,9 @@ class SgbusCore {
     final one = kind.substring(0, kind.length - 1);
     if (first == null) {
       if (list.isEmpty) return out(dim(kind == 'routes' ? 'No saved routes: sgbus route <start> <end> --save' : 'No saved navs: sgbus nav <from> <to> --save'));
-      return _out([for (var i = 0; i < list.length; i++) '${i + 1}. ${kind == 'routes' ? _routeText(list[i]) : _navText(list[i])}']);
+      String text(Map x) => kind == 'routes' ? _routeText(x) : _navText(x);
+      offer([for (final (i, x) in list.indexed) Pick(text(x), [kind, '${i + 1}'])]);
+      return _out([for (final (i, x) in list.indexed) '${numbered(i, list.length)} ${text(x)}']);
     }
     if (first == 'rm') {
       final i = (int.tryParse(second ?? '') ?? 0) - 1;
@@ -890,14 +1137,23 @@ class SgbusCore {
     final name = args.length > 1 ? args[1] : null;
     final rest = args.length > 2 ? args.sublist(2) : const <String>[];
     if (op == null || op == 'list') {
-      String row(String label, Map? p) =>
-          '  ${pad(bold(clean(label)), 12)} ${p != null ? '${clean(p['label'])}${p['stop'] != null ? dim(' (${clean(p['stop'])})') : ''}' : dim('not set')}';
+      // Each place that's set, numbered, picked for the stops near it.
+      final all = <(String, Map?)>[('Home', Places.fixed('home')), ('Work', Places.fixed('work')), for (final p in Places.custom()) ('${p['name'] ?? p['label']}', p)];
+      final set = [for (final e in all) if (e.$2 != null) e];
+      offer([
+        for (final (label, p) in set)
+          Pick('Stops near ${clean(label)}', p!['stop'] != null ? ['${p['stop']}'] : ['near', '${p['lat']},${p['lng']}']),
+      ]);
+      String row(String label, Map? p) {
+        final buses = p == null ? const <String>[] : NavWays.placeBuses((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble());
+        final mark = p != null ? numbered(set.indexWhere((e) => identical(e.$2, p)), set.length) : ' ' * ('${set.length}'.length + 1);
+        return '$mark ${pad(bold(clean(label)), 12)} ${p != null ? '${clean(p['label'])}${p['stop'] != null ? dim(' (${clean(p['stop'])})') : ''}${buses.isNotEmpty ? yellow('  ★ ${buses.join(', ')}') : ''}' : dim('not set')}';
+      }
       return _out([
         bold('Places'),
-        row('Home', Places.fixed('home')),
-        row('Work', Places.fixed('work')),
-        for (final p in Places.custom()) row('${p['name'] ?? p['label']}', p),
+        for (final (label, p) in all) row(label, p),
         dim('Use one by its name in nav and route: sgbus nav home work'),
+        dim('★ the buses you like to take there: sgbus place buses home 228'),
       ]);
     }
     if (op == 'set') {
@@ -908,16 +1164,25 @@ class SgbusCore {
       if (key == 'home' || key == 'work') {
         Places.setFixed(key, p);
       } else {
-        // Moved, it keeps its id.
+        // Moved, it keeps its id, its icon and its place in your order; a new one goes last.
         final others = Places.custom();
         final was = others.where((o) => '${o['name'] ?? ''}'.toLowerCase() == key).firstOrNull;
-        Places.setCustom([
-          for (final o in others) if (o != was) o,
-          {'id': was?['id'] ?? Places.newId(), 'name': clean(name), ...p},
-        ]);
+        final place = {'id': was?['id'] ?? Places.newId(), 'name': clean(name), ...p, 'icon': ?Places.cleanIcon(was?['icon'])};
+        Places.setCustom(was == null ? [...others, place] : [for (final o in others) o == was ? place : o]);
         Places.sendPlaces();
       }
       return out('${clean(name)}: ${where.label}');
+    }
+    // The buses you'd rather take to a place: nav tags a way on one Your bus, first in Best. Kept
+    // by the place's point, as the app's Places form keeps them (ways.dart).
+    if (op == 'buses') {
+      final key = (name ?? '').toLowerCase();
+      final Map? p = key == 'home' || key == 'work' ? Places.fixed(key) : Places.custom().where((o) => '${o['name'] ?? ''}'.toLowerCase() == key).firstOrNull;
+      if (p == null) throw Fail(name != null ? "There's no place ${clean(name)}: sgbus places lists them." : 'sgbus place buses <home|work|name> [bus ...]');
+      final buses = NavWays.parseBuses(rest.join(' '));
+      NavWays.setPlaceBuses((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble(), buses);
+      final called = '${p['name'] ?? ''}'.isNotEmpty ? clean(p['name']) : clean(name);
+      return out(buses.isNotEmpty ? 'Buses to $called: ${buses.join(', ')}' : 'No buses kept for $called.');
     }
     if (op == 'rm') {
       final key = (name ?? '').toLowerCase();
@@ -977,7 +1242,12 @@ class SgbusCore {
     final list = [for (final r in Reminders.routines()) Map<String, dynamic>.from(r)];
     final op = args.isEmpty ? null : args.first;
     final rest = args.skip(1).toList();
-    void show() => _out(list.isEmpty
+    // A routine picked: its stop's timings, for its buses.
+    void show() => _out(_offering([
+          for (final r in list)
+            Pick('${clean(r['name'])} (${clean(r['code'])})${(r['buses'] as List? ?? const []).isNotEmpty ? ', ${(r['buses'] as List).join(', ')}' : ''}',
+                ['${r['code']}', if ((r['buses'] as List? ?? const []).isNotEmpty) (r['buses'] as List).join(',')]),
+        ], list.isEmpty
         ? [dim('No routines yet: sgbus routine add <stop> <HH:MM> [--days weekdays] [--buses 14,60]')]
         : [
             for (var i = 0; i < list.length; i++)
@@ -986,10 +1256,10 @@ class SgbusCore {
                 final time = '${r['time'] ?? '0000'}';
                 final buses = [for (final b in (r['buses'] as List? ?? const [])) clean(b)];
                 final days = [for (final d in (r['days'] as List? ?? const [])) if (d is num) d.toInt()];
-                return '${dim('${i + 1}.')} ${bold('${time.substring(0, 2)}:${time.substring(2)}')} ${daysText(days)} · ${clean(r['name'])} ${dim(clean(r['code']))}'
+                return '${numbered(i, list.length)} ${bold('${time.substring(0, 2)}:${time.substring(2)}')} ${daysText(days)} · ${clean(r['name'])} ${dim(clean(r['code']))}'
                     '${buses.isNotEmpty ? ' · ${buses.join(', ')}' : ''}';
               }()
-          ]);
+          ]));
     Future<void> save() async {
       final failed = await Reminders.saveRoutines(list);
       if (failed != null) note(yellow(clean(failed)));
@@ -1189,9 +1459,14 @@ class SgbusCore {
       ]));
     }
     if (events.isEmpty) return out(dim('No events with a location in the next two weeks.'));
+    // An event picked: the way there.
+    offer([
+      for (final (i, e) in events.indexed)
+        Pick('The way to ${clean(e.title)}', ['calendar', 'nav', '${i + 1}', if (opts['from'] is String) ...['--from', opts['from'] as String]]),
+    ]);
     _out([
       for (var i = 0; i < events.length; i++)
-        '${dim('${'${i + 1}'.padLeft(2)}.')} ${pad(events[i].allDay ? 'all day' : When.clockDay(events[i].start), 18)} ${bold(clean(events[i].title))} ${dim('@ ${clean(events[i].location)}')}',
+        '${numbered(i, events.length)} ${pad(events[i].allDay ? 'all day' : When.clockDay(events[i].start), 18)} ${bold(clean(events[i].title))} ${dim('@ ${clean(events[i].location)}')}',
       dim('sgbus calendar nav N for the way there.'),
     ]);
   }
@@ -1208,7 +1483,10 @@ class SgbusCore {
         '  pin.bus     ${pad(Favs.I.pin('bus'), 9)}${dim("favourite buses, top or bottom of a stop's timings")}',
         '  restricted  ${pad(_restricted ? 'on' : 'off', 9)}${dim("on if you have a pass: Changi Airport's cargo area and MINDEF's stops")}',
         '  customs     ${pad(customs == 'auto' ? 'auto' : '$customs min', 9)}${dim('immigration across the Causeway: auto by the time of day, or 15, 30, 45, 60')}',
-        dim('Kept in $savedIn'),
+        '  sort        ${pad(NavWays.sort, 9)}${dim('how nav sorts its ways: best (walking counts 1.5), fastest, walk, changes')}',
+        '  fare        ${pad(NavWays.fareType, 9)}${dim("nav's fares: adult, student, senior (or PwD), workfare")}',
+        '  buses       ${pad(NavWays.preferred.isEmpty ? 'none' : NavWays.preferred.join(','), 9)}${dim('buses you would rather take: nav tags them Your bus, first in Best')}',
+        dim('Kept in $savedIn. Privacy policy: sgbus privacy'),
       ]);
     }
 
@@ -1218,7 +1496,15 @@ class SgbusCore {
       Store.I.put('sgbus_customs', value == 'auto' ? null : value);
       return show();
     }
-    if (field == 'pin.stop' || field == 'pin.bus') {
+    if (field == 'sort') {
+      if (!NavWays.sorts.contains(value)) throw Fail('sgbus settings sort ${NavWays.sorts.join('|')}');
+      NavWays.sort = value!;
+    } else if (field == 'fare') {
+      if (!NavWays.fareTypes.contains(value)) throw Fail('sgbus settings fare ${NavWays.fareTypes.join('|')}');
+      NavWays.fareType = value!;
+    } else if (field == 'buses') {
+      NavWays.preferred = value == 'none' ? const [] : NavWays.parseBuses(args.sublist(1).join(' '));
+    } else if (field == 'pin.stop' || field == 'pin.bus') {
       if (!(value == 'top' || value == 'bottom')) throw Fail('sgbus settings $field top|bottom');
       Favs.I.setPin(field == 'pin.stop' ? 'stop' : 'bus', value!);
     } else if (field == 'restricted') {
@@ -1233,7 +1519,7 @@ class SgbusCore {
 
   // ---------- reading the command line ----------
 
-  static const _valueFlags = {'leave', 'arrive', 'day', 'days', 'buses', 'stop', 'time', 'dir', 'from', 'way', 'show', 'via'};
+  static const _valueFlags = {'leave', 'arrive', 'day', 'days', 'buses', 'stop', 'time', 'dir', 'from', 'way', 'show', 'via', 'sort'};
   static const _switches = {'watch', 'details', 'json', 'help', 'version', 'save', 'all', 'notify'};
   static const _short = {'w': 'watch', 'd': 'details', 'j': 'json', 'h': 'help', 'v': 'version'};
 
@@ -1284,6 +1570,7 @@ class SgbusCore {
         "  sgbus <name, road or station>   find stops: sgbus bedok int, sgbus 'Bedok MRT'",
         '  sgbus <postal code>             the stops nearest an address: sgbus 519599',
         '  sgbus near <postal | lat,lng>   the same, or from a point',
+        '  sgbus trains <station>          the next trains, how crowded, lifts out: sgbus trains tampines',
         "  sgbus bus <bus> [--dir 2] [--from <stop>]   a bus's route; just sgbus 22 works too",
         '',
         'Getting somewhere',
@@ -1303,6 +1590,7 @@ class SgbusCore {
         '  sgbus routes [N | rm N]         saved routes: list, plan one, or remove it; sgbus navs the same',
         '  sgbus places                    Home, Work and your own',
         '  sgbus place set <name> <where>  sgbus place set home 519599; sgbus place rm <name>',
+        '  sgbus place buses <name> <bus>  the buses you like to take there: sgbus place buses home 228',
         if (routinesNote == null) ...[
           '  sgbus routine add <stop> <HH:MM> [--days weekdays|weekends|daily|mon,wed] [--buses 14,60,22*]',
           '  sgbus routines                  list them; sgbus routine edit N [--time --days --buses --stop],',
@@ -1310,13 +1598,16 @@ class SgbusCore {
         ],
         '',
         'Around Singapore',
-        '  sgbus alerts [--all]            train disruptions and traffic incidents',
+        '  sgbus alerts [--all]            train disruptions, station lifts out and traffic incidents',
         "  sgbus weather                   today's weather, PSI and PM2.5",
         '  sgbus calendar                  your events with a location, the next two weeks',
         '  sgbus calendar set <iCal link>  link your calendar; calendar rm unlinks it',
         '  sgbus calendar nav N [--from <place>]   the way to event N, arriving by its start',
         '',
         '  sgbus settings [pin.stop|pin.bus top|bottom | restricted on|off | customs auto|15|30|45|60]',
+        '  sgbus settings [sort best|fastest|walk|changes | fare adult|student|senior|workfare | buses <bus ...>|none]',
+        "  sgbus privacy                   the privacy policy, what's kept about you and how to delete it",
+        '  sgbus pick N                    one from the last list; right after a list, just its number',
         '  --json                          the data rather than the text, for scripts',
         '',
         'Saved in $savedIn. Also on Telegram: $bot. Guide: guide.sgbus.uwuapps.org',
@@ -1344,11 +1635,19 @@ class SgbusCore {
   // ---------- one command ----------
 
   Future<void> run(List<String> argv) async {
+    // The list the command before showed, for a bare number to pick from; this one's own, if it
+    // shows one, is offered afresh.
+    final shown = _fresh;
+    _fresh = null;
     final parsed = parseArgs(argv);
     final args = parsed.args;
     final opts = parsed.opts;
     final cmd = args.isEmpty ? null : args.first;
     final rest = args.skip(1).toList();
+    if (shown != null && args.length == 1 && RegExp(r'^\d{1,3}$').hasMatch(cmd!) && opts.isEmpty) {
+      final n = int.parse(cmd);
+      if (n >= 1 && n <= shown.length) return run(shown[n - 1].words);
+    }
     if (opts['version'] != null || cmd == 'version') return out('sgbus $version');
     if (cmd == null || opts['help'] != null || cmd == 'help') return out(help);
     switch (cmd) {
@@ -1376,6 +1675,9 @@ class SgbusCore {
         return _out(stopListLines('Bus stops near ${p.address}', near));
       case 'bus':
         return showBus(rest.isEmpty ? '' : rest.first, opts);
+      case 'trains':
+      case 'train':
+        return trains(rest, opts);
       case 'route':
       case 'routeplan':
         if (rest.length < 2) throw Fail('sgbus route <start> <end>');
@@ -1406,8 +1708,17 @@ class SgbusCore {
         return weather(opts);
       case 'calendar':
         return calendarCommand(rest, opts);
+      case 'pick':
+        final list = shown ?? _last;
+        if (list == null || list.isEmpty) throw Fail('Nothing to pick from yet: show a list first, such as sgbus bedok int.');
+        final n = int.tryParse(rest.isEmpty ? '' : rest.first) ?? 0;
+        if (n < 1 || n > list.length) throw Fail('sgbus pick <1 to ${list.length}>: one from the last list.');
+        return run(list[n - 1].words);
       case 'settings':
         return settingsCommand(rest);
+      // The privacy policy (main-site/privacy.html), as the site's core says it.
+      case 'privacy':
+        return _out(["${bold("SG Bus Timings' privacy policy")}: https://sgbus.uwuapps.org/privacy", dim('What it keeps about you, where, and how to have it deleted.')]);
       case 'update':
         throw Fail("The app updates from Settings, About: when there's a new version, a bar at the top offers it too.");
     }
@@ -1457,7 +1768,7 @@ class SgbusCore {
 
   List<String> get _commands => [
         'stop', 'search', 'near', 'bus', 'route', 'nav', 'favs', 'fav', 'routes', 'navs', 'places', 'place',
-        'routines', 'routine', 'alerts', 'weather', 'calendar', 'settings', 'help', 'clear', 'exit',
+        'routines', 'routine', 'alerts', 'weather', 'calendar', 'settings', 'privacy', 'trains', 'pick', 'help', 'clear', 'exit',
       ];
 
   /// What Tab finishes: a command, home, work or one of your places. (hits, the word finished)

@@ -30,6 +30,8 @@ import '../../api/net.dart';
 import '../../data/campus.dart';
 import '../../data/arrivals.dart';
 import '../../data/doors.dart';
+import '../../data/favs.dart';
+import '../../data/places.dart';
 import '../../data/network.dart';
 import '../../data/mrt.dart';
 import '../../data/stops.dart';
@@ -37,6 +39,7 @@ import '../../data/trains.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
 import '../../widgets/crowd.dart';
+import '../../widgets/place_icon.dart';
 import '../nav/doors.dart';
 import '../timings/campus_ui.dart';
 import '../timings/trains_screen.dart';
@@ -386,6 +389,27 @@ class _MapCardBubbleState extends State<MapCardBubble> {
       );
   }
 
+  // Yours, under a card's name (the site's mineHtml, js/map-card.js): the place you saved here,
+  // with its icon, or else a list this stop is in that wears an icon.
+  Widget _mine({String? code, double? lat, double? lng}) {
+    final sg = context.sg;
+    Widget line(Widget icon, String name) => Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            icon,
+            const SizedBox(width: 6),
+            Flexible(child: Text(name, style: TextStyle(color: sg.brandInk, fontWeight: FontWeight.w600, fontSize: 13))),
+          ]),
+        );
+    final place = Places.at(lat: lat, lng: lng, stop: code, within: code != null ? 40 : 150);
+    if (place != null) return line(PlaceIcon.of(place.picked, place.icon, size: 16, color: sg.brandInk), place.name);
+    if (code == null) return const SizedBox.shrink();
+    for (final l in Favs.I.lists()) {
+      if (l.icon != null && l.items.any((k) => k == 'stop:$code' || k.startsWith('stopbus:$code/'))) return line(LucideIcon(l.icon!, size: 16, color: sg.brandInk), l.name);
+    }
+    return const SizedBox.shrink();
+  }
+
   Widget _head(List<Widget> children) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ...children,
         IconButton(visualDensity: VisualDensity.compact, tooltip: tr('common.close', 'Close'), onPressed: widget.onClose, icon: const Icon(Icons.close, size: 20)),
@@ -423,6 +447,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(s?.name.isNotEmpty == true ? s!.name : tr('favs.stopNoName', 'Bus stop'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               if (s?.road.isNotEmpty == true) Text(s!.road, style: TextStyle(color: sg.muted, fontSize: 13)),
+              _mine(code: code, lat: s?.lat, lng: s?.lng),
             ]),
           ),
         ),
@@ -627,6 +652,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
               Text(p.name!, semanticsLabel: name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               const SizedBox(height: 4),
               Wrap(spacing: 4, runSpacing: 4, children: [for (final c in p.codes) _code(c)]),
+              _mine(lat: p.lat, lng: p.lng),
             ]),
           ),
         ),

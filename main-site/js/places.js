@@ -7,10 +7,14 @@
 // is also a button under each end of Navigate, on both its tabs (js/nav.js, showSavedPlaces),
 // after Home and Work, and is on the Saved tab of the search boxes (js/recents.js).
 //
-// Home and Work keep their own keys (LS.getPlace in script.js); the rest are one list,
-// [{ id, name, label, lat, lng, stop? }], `name` empty for none, `stop` the stop code when the
-// place is a bus stop. Kept in this browser; favourites sync (js/sync.js) offers them as the
-// "Places" kind, and never replaces a Home or Work already set on the other device.
+// Home and Work keep their own keys (LS.getPlace in script.js); the rest are one list, in the
+// order you put them in (drag a row's handle), [{ id, name, label, lat, lng, stop?, icon? }],
+// `name` empty for none, `stop` the stop code when the place is a bus stop, `icon` one of
+// js/place-icons.js's names, picked in the form (js/icon-pick.js), none for the pin. Home and
+// Work keep theirs and stay at the top. Kept in this browser; favourites sync (js/sync.js)
+// offers them as the "Places" kind, and never replaces a Home or Work already set on the other
+// device. Their order and icons go as one more item ("arrange", arrangeValue): taking it puts
+// this device's in the other's order, with its icons.
 //
 // Loaded before script.js and uses its helpers ($, LS, escapeHtml, ...), so nothing here runs
 // until script.js calls Places.init(). Plain script: exports go on window.
@@ -42,8 +46,14 @@
     changed();
   }
 
+  // The icon a place or list wears: the one picked, as "li:<name>" for ico(), or `fallback`.
+  // In step with the app's PlaceIcon.of (lib/widgets/place_icon.dart).
+  const iconOf = (picked, fallback = 'pin') => (window.PlaceIcons?.has(picked) ? `li:${picked}` : fallback);
+  const cleanIcon = (v) => (window.PlaceIcons?.has(v) ? v : '');
+
   // Every place, Home and Work first while they're set: { key, name, label, lat, lng, stop?,
-  // icon }, with `key` "home", "work" or "p:<id>" and `name` what it's called.
+  // icon, picked? }, with `key` "home", "work" or "p:<id>", `name` what it's called, `icon` for
+  // ico() and `picked` the icon picked for one of your own, if any.
   function all({ unset = false } = {}) {
     const out = [];
     for (const [key, f] of Object.entries(FIXED)) {
@@ -51,7 +61,7 @@
       if (p) out.push({ key, name: f.name, icon: f.icon, ...p });
       else if (unset) out.push({ key, name: f.name, icon: f.icon, unset: true });
     }
-    for (const p of custom()) out.push({ key: `p:${p.id}`, name: p.name || p.label, icon: 'pin', label: p.label, lat: p.lat, lng: p.lng, ...(p.stop && { stop: p.stop }), id: p.id });
+    for (const p of custom()) out.push({ key: `p:${p.id}`, name: p.name || p.label, icon: iconOf(p.icon), picked: cleanIcon(p.icon), label: p.label, lat: p.lat, lng: p.lng, ...(p.stop && { stop: p.stop }), id: p.id });
     return out;
   }
 
@@ -67,7 +77,8 @@
     const list = custom();
     const id = key?.startsWith('p:') ? key.slice(2) : null;
     const i = list.findIndex((p) => p.id === id);
-    const item = { id: id || crypto.randomUUID().slice(0, 8), name: (place.name || '').trim().slice(0, 40), ...clean };
+    const icon = cleanIcon(place.icon);
+    const item = { id: id || crypto.randomUUID().slice(0, 8), name: (place.name || '').trim().slice(0, 40), ...clean, ...(icon && { icon }) };
     if (i >= 0) list[i] = item;
     else list.push(item);
     storeCustom(list);
@@ -82,6 +93,16 @@
     } else {
       storeCustom(custom().filter((p) => `p:${p.id}` !== key));
     }
+  }
+
+  // One of your own places moved from `from` to `to`, counting only your own (Home and Work
+  // don't move).
+  function move(from, to) {
+    const list = custom();
+    if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) return;
+    const [item] = list.splice(from, 1);
+    list.splice(to, 0, item);
+    storeCustom(list);
   }
 
   function metres(a, b) {
@@ -102,10 +123,30 @@
     return best;
   }
 
-  // Whatever shows the places redraws: the buttons under Navigate's and the planner's ends.
+  // The saved place at a bus stop or a station, for Explorer's card (js/map-card.js): one saved
+  // as that stop, or within `within` metres of the point. Nearest first; null for none.
+  function at({ lat, lng, stop } = {}, within = 60) {
+    const places = all();
+    if (stop) {
+      const same = places.find((p) => p.stop === stop);
+      if (same) return same;
+    }
+    if (!isPoint({ lat, lng })) return null;
+    let best = null;
+    let bestM = within;
+    for (const p of places) {
+      const m = metres({ lat, lng }, p);
+      if (m <= bestM) [best, bestM] = [p, m];
+    }
+    return best;
+  }
+
+  // Whatever shows the places redraws: the buttons under Navigate's and the planner's ends, and
+  // Glance's places.
   function changed() {
     if (typeof showSavedPlaces === 'function') showSavedPlaces();
     if (!$('#placesSection').hidden) render();
+    window.Glance?.favsChanged?.();
   }
 
   // ---------- sync (js/sync.js) ----------
@@ -116,12 +157,53 @@
 
   // For sync: Home and Work as themselves, the rest by where they are.
   const syncKey = (p) => (FIXED[p.key] ? p.key : `place:${pointKey(p)}`);
-  const syncList = () => all().map((p) => ({ key: p.key, name: FIXED[p.key] ? '' : (p.name === p.label ? '' : p.name), label: p.label, lat: p.lat, lng: p.lng, ...(p.stop && { stop: p.stop }) }));
+  const syncList = () => all().map((p) => ({ key: p.key, name: FIXED[p.key] ? '' : (p.name === p.label ? '' : p.name), label: p.label, lat: p.lat, lng: p.lng, ...(p.stop && { stop: p.stop }), ...(p.picked && { icon: p.picked }) }));
+
+  // Your own places' order and icons, as one value for sync's "arrange" item: a JSON list of
+  // [where, icon], `where` as syncKey has it, `icon` '' for the pin. '' while there are none.
+  // In step with the app's Places.arrangeValue and the bot's saved_places.arrange_value.
+  function arrangeValue() {
+    const list = custom();
+    return list.length ? JSON.stringify(list.map((p) => [pointKey(p), cleanIcon(p.icon)])) : '';
+  }
+
+  // The other device's arrangement, checked: [[where, icon]], or null.
+  function cleanArrange(value) {
+    let v;
+    try { v = JSON.parse(value); } catch { return null; }
+    if (!Array.isArray(v) || !v.length || v.length > MAX_PLACES) return null;
+    const out = v.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && /^-?\d{1,3}\.\d{5},-?\d{1,3}\.\d{5}$/.test(e[0]))
+      .map((e) => [e[0], cleanIcon(e[1])]);
+    return out.length ? out : null;
+  }
+
+  // Takes it: this device's own places in the other's order, those it hasn't got after them as
+  // they were, and each one the other has wearing the other's icon. Says whether it changed.
+  function applyArrange(value) {
+    const want = cleanArrange(value);
+    if (!want) return false;
+    const list = custom();
+    const rank = new Map(want.map(([where], i) => [where, i]));
+    const icons = new Map(want);
+    const next = list
+      .map((p, i) => ({ p, i, r: rank.has(pointKey(p)) ? rank.get(pointKey(p)) : want.length + i }))
+      .sort((a, b) => a.r - b.r)
+      .map(({ p }) => {
+        if (!icons.has(pointKey(p))) return p;
+        const { icon: _old, ...rest } = p;
+        const icon = icons.get(pointKey(p));
+        return icon ? { ...rest, icon } : rest;
+      });
+    if (JSON.stringify(next) === JSON.stringify(list)) return false;
+    storeCustom(next);
+    return true;
+  }
 
   function clean(raw) {
     if (!raw || typeof raw !== 'object' || !inSingapore(raw) || !text(raw.label, 120)) return null;
     const key = raw.key === 'home' || raw.key === 'work' ? raw.key : 'place';
-    return { key, name: key === 'place' ? text(raw.name, 40) : '', label: text(raw.label, 120), lat: raw.lat, lng: raw.lng, ...(/^\d{5}$/.test(raw.stop || '') && { stop: raw.stop }) };
+    const icon = key === 'place' ? cleanIcon(raw.icon) : '';
+    return { key, name: key === 'place' ? text(raw.name, 40) : '', label: text(raw.label, 120), lat: raw.lat, lng: raw.lng, ...(/^\d{5}$/.test(raw.stop || '') && { stop: raw.stop }), ...(icon && { icon }) };
   }
 
   // Adds the places this device doesn't have. Home or Work only where it isn't set here; a
@@ -137,7 +219,7 @@
         added++;
       } else if (!have.has(`place:${pointKey(p)}`)) {
         have.add(`place:${pointKey(p)}`);
-        list.push({ id: crypto.randomUUID().slice(0, 8), name: p.name, label: p.label, lat: p.lat, lng: p.lng, ...(p.stop && { stop: p.stop }) });
+        list.push({ id: crypto.randomUUID().slice(0, 8), name: p.name, label: p.label, lat: p.lat, lng: p.lng, ...(p.stop && { stop: p.stop }), ...(cleanIcon(p.icon) && { icon: p.icon }) });
         added++;
       }
     }
@@ -153,7 +235,7 @@
     storeCustom(list.filter(isPoint).map((p) => ({
       id: p.id || crypto.randomUUID().slice(0, 8),
       name: (p.name || '').trim().slice(0, 40),
-      label: p.label, lat: p.lat, lng: p.lng, ...(p.stop && { stop: p.stop }),
+      label: p.label, lat: p.lat, lng: p.lng, ...(p.stop && { stop: p.stop }), ...(cleanIcon(p.icon) && { icon: p.icon }),
     })));
   }
 
@@ -171,22 +253,40 @@
     const open = menuFor === p.key;
     const fixed = !!FIXED[p.key];
     const key = escapeHtml(p.key);
+    // Your own places move by their handle (wireReorder in js/ui.js), once there are two.
+    const moves = !fixed && canMove;
+    const handle = moves
+      ? `<span class="reorderHandle" role="button" tabindex="0" data-reorder-handle aria-label="${escapeHtml(I18n.t('places.moveName', 'Move {place}. Drag, or use the up and down arrow keys.', { place: p.name }))}">${ico('grip')}</span>`
+      : '';
     // The menu is always there, folded shut until the dots open it (toggleRowMenu in js/ui.js).
-    return `<div class="placeRow${open ? ' open' : ''}" data-menu-row="${key}">` +
+    return `<div class="placeRow${open ? ' open' : ''}${moves ? ' canMove' : ''}" data-menu-row="${key}"${moves ? ` data-reorder="${key}"` : ''}>` +
+      handle +
       `<button type="button" class="placeMain" data-place-go="${key}" title="${escapeHtml(I18n.t('places.directionsTitle', 'Directions there from where you are'))}">${ico(p.icon)}` +
       `<span><strong>${escapeHtml(p.name)}</strong>${p.name !== p.label ? `<span class="sub">${escapeHtml(p.label)}</span>` : ''}</span></button>` +
       `<button type="button" class="iconBtn placeMore" data-place-menu="${key}" data-menu-toggle aria-expanded="${open}" aria-label="${escapeHtml(I18n.t('cal.moreFor', 'More for {title}', { title: p.name }))}">${ico('more')}</button>` +
       `<div class="rowMenu"><div><div class="placeMenu">` +
       `<button type="button" class="iconBtn" data-place-edit="${key}">${ico('edit')} ${escapeHtml(fixed ? I18n.t('places.editName', 'Edit {place}', { place: p.name }) : I18n.t('places.edit', 'Edit'))}</button>` +
+      (fixed ? '' : `<button type="button" class="iconBtn" data-place-icon="${key}">${ico(p.icon)} ${escapeHtml(I18n.t('places.changeIcon', 'Change icon'))}</button>`) +
       `<button type="button" class="iconBtn" data-place-share="${key}">${ico('share')} ${escapeHtml(fixed ? I18n.t('places.shareName', 'Share {place}', { place: p.name }) : I18n.t('history.share', 'Share'))}</button>` +
       `<button type="button" class="iconBtn" data-place-delete="${key}">${ico('trash')} ${escapeHtml(fixed ? I18n.t('places.clear', 'Clear') : I18n.t('history.delete', 'Delete'))}</button>` +
       `</div></div></div>` +
       `</div>`;
   }
 
+  let canMove = false;
   function render() {
+    canMove = custom().length > 1;
     $('#placesList').innerHTML = all({ unset: true }).map(rowHtml).join('');
     renderForm();
+  }
+
+  // The icon picker, for a place of your own: from its menu, or the form's Icon button.
+  async function pickIcon(current, title) {
+    return window.IconPick ? IconPick.open({ title, current, fallback: 'pin' }) : null;
+  }
+
+  function showFormIcon() {
+    $('#placeIcon').innerHTML = `${ico(iconOf(editing?.icon))} <span>${escapeHtml(editing?.icon ? I18n.t('places.changeIcon', 'Change icon') : I18n.t('places.pickIcon', 'Pick an icon'))}</span>`;
   }
 
   // The form is a window of its own (#placeFormModal), open while a place is being edited.
@@ -199,6 +299,8 @@
     const fixed = FIXED[editing.key];
     $('#placeFormTitle').textContent = editing.key ? I18n.t('places.editName', 'Edit {place}', { place: fixed ? fixed.name : get(editing.key)?.name || I18n.t('places.place', 'place') }) : I18n.t('places.saveNew', 'Save a new place');
     $('#placeNameRow').hidden = !!fixed;
+    $('#placeIconRow').hidden = !!fixed;
+    showFormIcon();
     $('#placeChosen').textContent = editing.place ? I18n.t('places.saving', 'Saving: {place}', { place: editing.place.label }) : I18n.t('places.searchOrHere', 'Search for the place, or use where you are.');
     $('#placeSave').disabled = !editing.place;
     if (modal.classList.contains('hidden')) openModal('placeFormModal');
@@ -207,7 +309,7 @@
   // The form, for a new place (`key` null) or one saved, `place` filled in if given.
   function edit(key = null, place = null) {
     const saved = key ? get(key) : null;
-    editing = { key, place: place || (saved ? { label: saved.label, lat: saved.lat, lng: saved.lng, ...(saved.stop && { stop: saved.stop }) } : null) };
+    editing = { key, icon: cleanIcon(place?.icon) || saved?.picked || '', place: place || (saved ? { label: saved.label, lat: saved.lat, lng: saved.lng, ...(saved.stop && { stop: saved.stop }) } : null) };
     menuFor = null;
     $('#placeSearch').value = editing.place?.label || '';
     $('#placeName').value = place?.name || (saved && !FIXED[key] && saved.name !== saved.label ? saved.name : '');
@@ -237,7 +339,7 @@
     const was = editing.key ? get(editing.key) : null;
     if (was) Ways.setPlaceBuses(was, []);
     Ways.setPlaceBuses(editing.place, Ways.parseBuses($('#placeBuses').value));
-    set(editing.key || null, { ...editing.place, name: $('#placeName').value });
+    set(editing.key || null, { ...editing.place, name: $('#placeName').value, icon: editing.icon });
     editing = null;
     render();
   }
@@ -290,6 +392,17 @@
     $('#placeFormModal').addEventListener('modalclose', () => { editing = null; });
     $('#placeForm').addEventListener('submit', save);
     $('#placeHere').addEventListener('click', useHere);
+    $('#placeIcon').addEventListener('click', async () => {
+      if (!editing) return;
+      const picked = await pickIcon(editing.icon, I18n.t('places.pickIcon', 'Pick an icon'));
+      if (picked === null || !editing) return;
+      editing.icon = picked;
+      showFormIcon();
+    });
+    wireReorder($('#placesList'), (from, to) => {
+      menuFor = null;
+      move(from, to);
+    });
     attachPlaceSearch($('#placeSearch'), $('#placeSearchAc'), choose, { recents: true });
 
     $('#placesList').addEventListener('click', (e) => {
@@ -309,6 +422,19 @@
       }
       const ed = e.target.closest('[data-place-edit]');
       if (ed) return edit(ed.dataset.placeEdit);
+      const ic = e.target.closest('[data-place-icon]');
+      if (ic) {
+        const p = get(ic.dataset.placeIcon);
+        if (!p || FIXED[p.key]) return;
+        pickIcon(p.picked, I18n.t('places.iconFor', 'Icon for {place}', { place: p.name })).then((picked) => {
+          if (picked === null) return;
+          const now = get(p.key);
+          if (!now) return;
+          menuFor = null;
+          set(now.key, { label: now.label, lat: now.lat, lng: now.lng, ...(now.stop && { stop: now.stop }), name: now.name === now.label ? '' : now.name, icon: picked });
+        });
+        return;
+      }
       const sh = e.target.closest('[data-place-share]');
       if (sh) return share(sh.dataset.placeShare);
       const del = e.target.closest('[data-place-delete]');
@@ -322,5 +448,5 @@
     });
   }
 
-  window.Places = { init, open, all, get, set, remove, edit, nameNear, share, syncKey, syncList, clean, merge, setCustom, FIXED };
+  window.Places = { init, open, all, get, at, set, remove, move, edit, nameNear, share, syncKey, syncList, clean, merge, setCustom, iconOf, cleanIcon, arrangeValue, cleanArrange, applyArrange, FIXED };
 })();

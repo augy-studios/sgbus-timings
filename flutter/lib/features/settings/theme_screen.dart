@@ -278,6 +278,40 @@ class _ThemeScreenState extends State<ThemeScreen> {
             style: TextStyle(color: sg.muted, fontSize: 13),
           ),
         ),
+      // Hue and intensity (from Android 17's custom hues), as the site's: the colour's hue turned,
+      // keeping how strong it is; or one of four strengths at its hue.
+      Row(children: [
+        Text(tr('colours.hue', 'Hue')),
+        Expanded(
+          child: Slider(
+            key: const Key('colours.hue'),
+            value: Colours.hsl(base).h.clamp(0, 359).toDouble(),
+            max: 359,
+            onChanged: (h) => setState(() {
+              _draft = Colours.withHue(base, h);
+              _draftPreset = null;
+            }),
+          ),
+        ),
+      ]),
+      SectionLabel(tr('colours.intensity', 'Intensity')),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final (id, label) in [
+          ('soft', tr('colours.intensity.soft', 'Soft')),
+          ('natural', tr('colours.intensity.natural', 'Natural')),
+          ('bright', tr('colours.intensity.bright', 'Bright')),
+          ('bold', tr('colours.intensity.bold', 'Bold')),
+        ])
+          Pill(
+            key: Key('colours.intensity.$id'),
+            label: label,
+            on: Colours.intensityOf(base) == id,
+            onTap: () => setState(() {
+              _draft = Colours.withIntensity(base, id);
+              _draftPreset = null;
+            }),
+          ),
+      ]),
       SectionLabel(tr('colours.presets', 'Presets')),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final p in presets)

@@ -132,6 +132,9 @@ class WebSgMapController implements SgMapController {
   /// Swaps the style for the light or dark one, with [ground] behind it.
   Future<void> setStyle(String style, Color ground) => send(MapCommands.setStyle(style, ground));
 
+  /// New edges for the camera (web_map_view.dart, when the live map's change).
+  Future<void> setLimits({double? minZoom, LatLngBounds? bounds}) => send(MapCommands.limits(minZoom: minZoom, bounds: bounds));
+
   @override
   Future<void> addGeoJsonSource(String sourceId, Map<String, dynamic> geojson, {String? promoteId}) async {
     final data = jsonEncode(geojson);
@@ -254,4 +257,10 @@ class WebSgMapController implements SgMapController {
   /// draws yours and keeps it in view itself).
   @override
   Future<void> updateMyLocationTrackingMode(MyLocationTrackingMode myLocationTrackingMode) async {}
+
+  /// The page makes the pointer a hand over these layers' dots (assets/desktop/map/map.js).
+  @override
+  Future<void> setPointerLayers(List<String> layerIds) async {
+    await send(MapCommands.pointerLayers(layerIds));
+  }
 }

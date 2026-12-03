@@ -9,9 +9,11 @@
         "api/places.js": { "maxDuration": 30 },
         "api/calendar.js": { "maxDuration": 60 },
         "api/traffic.js": { "maxDuration": 120 },
-        "api/notices.js": { "maxDuration": 300 }
+        "api/notices.js": { "maxDuration": 300 },
+        "api/mappack.js": { "maxDuration": 40 }
     },
     "rewrites": [
+        { "source": "/privacy", "destination": "/privacy.html" },
         { "source": "/go/:id", "destination": "/api/share-page?id=:id" },
         { "source": "/trip/:id", "destination": "/api/share-page?id=:id" },
         { "source": "/eta/:id", "destination": "/api/share-page?id=:id" },

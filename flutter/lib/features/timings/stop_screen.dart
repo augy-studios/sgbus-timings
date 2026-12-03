@@ -300,6 +300,12 @@ class _StopScreenState extends State<StopScreen> {
                   label: 'Citymapper',
                   onTap: () => Native.call('SgBus', 'openLink', {'url': Links.citymapper(stop!.lat!, stop.lng!, stop.name, road: stop.road)}).catchError((_) => null),
                 ),
+                Pill(
+                  key: const ValueKey('stop.google'),
+                  icon: Icons.map,
+                  label: 'Google Maps',
+                  onTap: () => Native.call('SgBus', 'openLink', {'url': Links.googleMaps(stop!.lat!, stop.lng!)}).catchError((_) => null),
+                ),
               ],
               Pill(icon: Icons.schedule, label: tr('stop.tool.board', 'Board'), onTap: () => AppNav.open('board', {'code': code})),
               // The desktop's: this stop's next buses in the tray, or in a widget on the desktop.

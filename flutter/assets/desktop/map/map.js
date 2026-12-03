@@ -65,6 +65,20 @@
   // the timer of the next try.
   let currentStyle = null;
   let styleRetry = null;
+  // The layers whose dots a click opens (pointerLayers), for the hand over them, and where the
+  // mouse was last over the map (null once it's left), to look again once a move stops.
+  let pointerLayers = [];
+  let pointerLast = null;
+
+  // The pointer at `point`: a hand over a dot of pointerLayers, else MapLibre's own. Not while
+  // the map moves (a drag is grabbing): it's looked at again once it stops (listen).
+  function pointerAt(point) {
+    pointerLast = point;
+    if (!styleReady || !pointerLayers.length || map.isMoving()) return;
+    const layers = pointerLayers.filter((id) => map.getLayer(id));
+    const over = layers.length > 0 && map.queryRenderedFeatures(point, { layers }).length > 0;
+    map.getCanvas().style.cursor = over ? 'pointer' : '';
+  }
 
   // ---------- talking to Dart ----------
 
@@ -296,6 +310,15 @@
 
     // Swaps the style (light or dark, with the theme); 'style' is posted when it has loaded.
     // Not diffed: a full load always ends in style.load, which tells Dart to add its layers.
+    // New edges: the camera's box and how far out it zooms (wider with the bigger offline map
+    // saved, map_pack.dart).
+    limits(c) {
+      bounds = c.bounds || null;
+      map.setMinZoom(c.minZoom ?? 0);
+      backInBounds();
+      return null;
+    },
+
     setStyle(c) {
       styleReady = false;
       currentStyle = c.style;
@@ -362,6 +385,12 @@
     },
 
     // The features drawn in a box on screen by some layers (every one if none are named).
+    // The layers whose dots a click opens: the pointer is a hand over them (pointerAt).
+    pointerLayers(c) {
+      pointerLayers = Array.isArray(c.layers) ? c.layers.map(String) : [];
+      return null;
+    },
+
     query(c) {
       if (!styleReady) return [];
       const [left, top, right, bottom] = c.rect;
@@ -463,6 +492,12 @@
       if (e.originalEvent) backInBounds();
     });
     map.on('click', (e) => post({ event: 'click', ...pointAndPlace(e) }));
+    // A hand over a dot a click opens, as the website's map has it (main-site/js/map-engine.js);
+    // MapLibre's own grab and grabbing otherwise.
+    map.on('mousemove', (e) => pointerAt(e.point));
+    map.on('moveend', () => { if (pointerLast) pointerAt(pointerLast); });
+    map.on('mouseout', () => { pointerLast = null; map.getCanvas().style.cursor = ''; });
+    map.on('dragstart', () => { map.getCanvas().style.cursor = ''; });
     map.on('contextmenu', (e) => post({ event: 'longpress', ...pointAndPlace(e) }));
     listenForLongPress();
     map.on('error', (e) => {

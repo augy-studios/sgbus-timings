@@ -18,6 +18,12 @@
 // is kept with the download, and once a newer one's out, Update map fetches that week's, keeping
 // the old until each is replaced.
 //
+// Or the bigger map (3 December 2026): uwuMaps' "Malaysia, Singapore and Brunei" pack, one PMTiles
+// file of the same OpenMapTiles tiles, about 230 MB, rebuilt monthly, through api/mappack.js in 4 MiB
+// pieces kept in PACK_CACHE. sw.js reads a tile from it (js/pmtiles-lite.js) when the network
+// can't give one and the Singapore map hasn't it, so it covers Malaysia and Brunei too. A download
+// stopped keeps its pieces, to carry on from; a newer build is offered as Update.
+//
 // Window.MapSave = { open(), close() }. Plain script: exports go on window.
 (function () {
   const $ = (sel) => document.querySelector(sel);
@@ -56,7 +62,15 @@
   ];
   const RENDER_MS = 150;
 
+  // The bigger map: the same name as PACK_CACHE in sw.js, and its meta { id, build, size, at, built }.
+  const PACK_CACHE = 'sgbus-map-pack';
+  const PACK_KEY = 'sgbus_map_pack';
+  const PACK_PARALLEL = 3;
+
   let state = null; // the download under way: { total, done, bytes, sent, failed, cancelled, tooBig, update }
+  let pack = null; // the bigger map's download under way: { starting, total, done, bytes, size, cancelled, update }
+  let packInfo = null; // the newest build, from api/mappack.js: { id, name, build, built, size, part }
+  let packMessage = '';
   let newer = null; // this week's tiles, when they're newer than the ones saved
   let message = '';
   let estimate = null;
@@ -76,7 +90,25 @@
       if (m) localStorage.setItem(META_KEY, JSON.stringify(m));
       else localStorage.removeItem(META_KEY);
     } catch { /* shown as not saved next time; the tiles still serve */ }
-    document.documentElement.toggleAttribute('data-map-saved', !!m);
+    document.documentElement.toggleAttribute('data-map-saved', !!(m || packMeta()));
+  }
+
+  function packMeta() {
+    try {
+      return JSON.parse(localStorage.getItem(PACK_KEY) || 'null');
+    } catch {
+      return null;
+    }
+  }
+  function setPackMeta(m) {
+    try {
+      if (m) localStorage.setItem(PACK_KEY, JSON.stringify(m));
+      else localStorage.removeItem(PACK_KEY);
+    } catch { /* shown as not saved next time; the pack still serves */ }
+    document.documentElement.toggleAttribute('data-map-saved', !!(m || meta()));
+    // sw.js opens the pack afresh, and the map's edges follow (js/map-engine.js).
+    navigator.serviceWorker?.controller?.postMessage({ type: 'map-pack-changed' });
+    window.dispatchEvent(new Event('sgbus:map-pack'));
   }
 
   // ---------- counting ----------
@@ -271,36 +303,182 @@
     } catch { /* asked again next time it's opened */ }
   }
 
+  // ---------- the bigger map ----------
+
+  const pieceUrl = (id, build, n) => `/__pack/${id}/${build}/${n}`;
+
+  async function packCatalogue() {
+    const r = await fetch('/api/mappack', { cache: 'no-cache' });
+    if (!r.ok) throw new Error(I18n.t('mapSave.packDown', "uwuMaps' map isn't answering right now"));
+    return r.json();
+  }
+
+  async function downloadPack() {
+    if (pack || state) return;
+    packMessage = '';
+    if (!navigator.serviceWorker?.controller) {
+      packMessage = I18n.t("mapSave.noSw", "Saving the map needs the app's offline support, which isn't on here yet. Reload the app and try again.");
+      return render(true);
+    }
+    if (window.Offline?.on()) {
+      packMessage = I18n.t('mapSave.offline', 'Saving the map needs a connection.');
+      return render(true);
+    }
+    pack = { starting: true, total: 0, done: 0, bytes: 0, size: 0, cancelled: false, update: !!packMeta() };
+    render(true);
+    try {
+      const info = await packCatalogue();
+      packInfo = info;
+      // Room for it, and asked to be kept: a phone short of space can clear a site's storage.
+      const room = await navigator.storage?.estimate?.().catch(() => null);
+      if (room?.quota && room.quota - room.usage < info.size * 1.05) {
+        throw new Error(I18n.t('mapSave.noRoom', 'there isn\'t room for it on this device: it needs about {mb}', { mb: mb(info.size) }));
+      }
+      navigator.storage?.persist?.().catch(() => {});
+      // What the map draws with besides its tiles, as the Singapore download keeps them (sw.js
+      // keeps each as it's fetched). Best done, not needed: one already seen is kept already.
+      try {
+        const styles = await Promise.all((window.MapEngine?.styles || []).map(async (url) => {
+          const r = await fetch(url);
+          if (!r.ok) throw new Error(`OpenFreeMap replied ${r.status}`);
+          return { url, json: await r.json() };
+        }));
+        const extras = (await extrasFor(styles)).map(([url]) => url);
+        for (let i = 0; i < extras.length && !pack.cancelled; i += 4) await Promise.all(extras.slice(i, i + 4).map((url) => fetch(url).catch(() => null)));
+      } catch { /* the map's own, kept as it's used */ }
+
+      const total = Math.ceil(info.size / info.part);
+      Object.assign(pack, { starting: false, total, size: info.size });
+      render(true);
+      const cache = await caches.open(PACK_CACHE);
+      const have = new Set((await cache.keys()).map((k) => new URL(k.url).pathname));
+      let next = 0;
+      let failure = null;
+      const piece = async (n) => {
+        let r = await fetch(`/api/mappack?part=${n}&v=${info.build}`).catch(() => null);
+        if (!r?.ok && r?.status !== 409) r = await fetch(`/api/mappack?part=${n}&v=${info.build}`).catch(() => null);
+        if (r?.status === 409) throw new Error(I18n.t('mapSave.rebuilt', 'the map was rebuilt as it came. Download it again.'));
+        if (!r?.ok) throw new Error(I18n.t('mapSave.pieceFailed', 'part {n} of {total} didn\'t come', { n: n + 1, total }));
+        return r.arrayBuffer();
+      };
+      const worker = async () => {
+        while (!pack.cancelled && !failure && next < total) {
+          const n = next++;
+          const key = pieceUrl(info.id, info.build, n);
+          const size = n === total - 1 ? info.size - n * info.part : info.part;
+          if (!have.has(key)) {
+            try {
+              const buf = await piece(n);
+              await cache.put(key, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }));
+            } catch (err) {
+              failure = err;
+              return;
+            }
+          }
+          pack.done++;
+          pack.bytes += size;
+          render();
+        }
+      };
+      await Promise.all(Array.from({ length: PACK_PARALLEL }, worker));
+      const run = pack;
+      pack = null;
+      if (failure) throw failure;
+      if (run.cancelled) {
+        packMessage = I18n.t('mapSave.packStopped', 'Stopped. What came is kept: download it again to carry on from there.');
+        return render(true);
+      }
+      await cache.put(pieceUrl(info.id, info.build, 'complete'), new Response(JSON.stringify({ size: info.size, part: info.part }), { headers: { 'content-type': 'application/json' } }));
+      // An older build's pieces go, once this one's whole.
+      for (const k of await cache.keys()) {
+        if (!new URL(k.url).pathname.startsWith(`/__pack/${info.id}/${info.build}/`)) await cache.delete(k);
+      }
+      setPackMeta({ id: info.id, build: info.build, size: info.size, built: info.built, at: Date.now() });
+      packMessage = '';
+    } catch (err) {
+      pack = null;
+      packMessage = I18n.t('mapSave.failed', "Couldn't save the map: {why}", { why: err.message });
+    }
+    render(true);
+  }
+
+  async function removePack() {
+    if (pack) return;
+    await caches.delete(PACK_CACHE).catch(() => {});
+    setPackMeta(null);
+    packMessage = I18n.t('mapSave.removed', 'Removed. The map keeps what you look at, as before.');
+    render(true);
+  }
+
+  // The newest build's size, and whether it's newer than the one saved. Nothing, offline.
+  async function checkPack() {
+    if (window.Offline?.on() || navigator.onLine === false) return;
+    try {
+      packInfo = await packCatalogue();
+      render(true);
+    } catch { /* asked again next time it's opened */ }
+  }
+
+  function packHtml() {
+    const m = packMeta();
+    const say = packMessage ? `<p class="mapSaveMsg">${escapeHtml(packMessage)}</p>` : '';
+    const head = `<p class="mapSaveHeadline"><b>${escapeHtml(I18n.t('mapSave.packTitle', 'Malaysia, Singapore and Brunei'))}</b></p>`;
+    if (pack) {
+      return head + (pack.starting
+        ? `<p>${escapeHtml(I18n.t('mapSave.packStarting', 'Getting ready…'))}</p>`
+        : `<p>${escapeHtml(I18n.t('mapSave.packSaving', 'Saving the map… {got} of {mb}', { got: mb(pack.bytes), mb: mb(pack.size) }))}</p>` +
+          `<progress max="${pack.total}" value="${pack.done}"></progress>`) +
+        `<div class="mapActions"><button type="button" class="iconBtn" data-map-pack="cancel">${ico('close')} ${escapeHtml(I18n.t('mapSave.packStop', 'Stop'))}</button></div>`;
+    }
+    if (m) {
+      const newer = packInfo && packInfo.build !== m.build ? packInfo : null;
+      return head + say +
+        `<p>${ico('download')} <b>${escapeHtml(I18n.t('mapSave.saved', 'Map saved for offline'))}</b> (${escapeHtml(day(m.at))}, ${escapeHtml(mb(m.size))})</p>` +
+        (newer ? `<p class="mapSaveMsg">${escapeHtml(I18n.t('mapSave.packNewer', "uwuMaps has rebuilt it since. Update to get the newer one; the one saved still works offline meanwhile."))}</p>` : '') +
+        `<div class="mapActions">` +
+        (newer ? `<button type="button" class="btn" data-map-pack="download">${ico('sync')} ${escapeHtml(I18n.t('mapSave.update', 'Update map'))}</button>` : '') +
+        `<button type="button" class="iconBtn" data-map-pack="remove">${ico('close')} ${escapeHtml(I18n.t('mapSave.remove', 'Remove'))}</button></div>`;
+    }
+    return head + say +
+      `<p>${escapeHtml(I18n.t('mapSave.packIntro', "Or the whole of Malaysia, Singapore and Brunei in one file, from uwuMaps' map, rebuilt each month: for a trip across the Causeway or further."))}</p>` +
+      `<p class="mapSaveMsg">${escapeHtml(I18n.t('mapSave.packSize', 'About {mb}. Best on Wi-Fi.', { mb: packInfo ? mb(packInfo.size) : '230 MB' }))}</p>` +
+      `<div class="mapActions"><button type="button" class="btn" data-map-pack="download">${ico('download')} ${escapeHtml(I18n.t('mapSave.packDownload', 'Download Malaysia, Singapore and Brunei'))}</button></div>`;
+  }
+
   // ---------- the sheet ----------
 
   function render(now = false) {
     const body = $('#mapSaveBody');
     if (!body || $('#mapSaveSheet').hidden) return;
     // At most every RENDER_MS while it's going.
-    if (!now && state && Date.now() - lastRender < RENDER_MS) return;
+    if (!now && (state || pack) && Date.now() - lastRender < RENDER_MS) return;
     lastRender = Date.now();
+    body.innerHTML = `<div class="mapSavePart">${singaporeHtml()}</div><div class="mapSavePart">${packHtml()}</div>`;
+  }
+
+  // Singapore's own, tile by tile from OpenFreeMap.
+  function singaporeHtml() {
     const m = meta();
+    const head = `<p class="mapSaveHeadline"><b>${escapeHtml(I18n.t('mapSave.sgTitle', 'Just Singapore'))}</b></p>`;
     const say = message ? `<p class="mapSaveMsg">${escapeHtml(message)}</p>` : '';
     if (state) {
-      body.innerHTML = state.starting
+      return head + (state.starting
         ? `<p>${escapeHtml(I18n.t('mapSave.counting', 'Counting the tiles…'))}</p>`
         : `<p>${escapeHtml(state.update ? I18n.t('mapSave.updating', 'Updating the map… {done} of {total}', { done: state.done, total: state.total }) : I18n.t('mapSave.saving', 'Saving the map… {done} of {total}', { done: state.done, total: state.total }))} · ${mb(state.bytes)}</p>` +
           `<progress max="${state.total}" value="${state.done}"></progress>` +
-          `<div class="mapActions"><button type="button" class="iconBtn" data-map-save="cancel">${ico('close')} ${escapeHtml(I18n.t('common.cancel', 'Cancel'))}</button></div>`;
-      return;
+          `<div class="mapActions"><button type="button" class="iconBtn" data-map-save="cancel">${ico('close')} ${escapeHtml(I18n.t('common.cancel', 'Cancel'))}</button></div>`);
     }
     if (m) {
-      body.innerHTML = say +
+      return head + say +
         `<p>${ico('download')} <b>${escapeHtml(I18n.t('mapSave.saved', 'Map saved for offline'))}</b> (${escapeHtml(day(m.at))}, ${escapeHtml(mb(m.bytes))})</p>` +
         (m.capped && !message ? `<p class="mapSaveMsg">${escapeHtml(I18n.t("mapSave.cappedNote", "It stopped at OpenFreeMap's {mb} limit, so the closest-in view of some places isn't saved.", { mb: mb(MAX_BYTES) }))}</p>` : '') +
         (newer ? `<p class="mapSaveMsg">${escapeHtml(I18n.t('mapSave.newer', 'OpenFreeMap has a newer map out. Update to get it; the one saved still works offline meanwhile.'))}</p>` : '') +
         `<div class="mapActions">` +
         (newer || m.missing ? `<button type="button" class="btn" data-map-save="download">${ico('sync')} ${escapeHtml(newer ? I18n.t('mapSave.update', 'Update map') : I18n.t('common.tryAgain', 'Try again'))}</button>` : '') +
         `<button type="button" class="iconBtn" data-map-save="remove">${ico('close')} ${escapeHtml(I18n.t('mapSave.remove', 'Remove'))}</button></div>`;
-      return;
     }
     const count = vectorCount();
-    body.innerHTML = say +
+    return head + say +
       `<p>${escapeHtml(I18n.t("mapSave.intro", "Keep Singapore's map on this phone, so the live map shows the streets with no connection, on a trip or a walk."))}</p>` +
       `<p class="mapSaveMsg">${escapeHtml(I18n.t('mapSave.size', '{n} tiles from OpenFreeMap, about {mb}. Best on Wi-Fi.', { n: count, mb: estimate == null ? '…' : mb(estimate) }))}</p>` +
       `<div class="mapActions"><button type="button" class="btn" data-map-save="download">${ico('download')} ${escapeHtml(I18n.t('mapSave.download', 'Download the Singapore map'))}</button></div>`;
@@ -314,6 +492,7 @@
     render(true);
     if (estimate == null) estimateBytes(vectorCount()).then((b) => { estimate = b; render(true); });
     checkWeek();
+    checkPack();
   }
 
   function close() {
@@ -323,7 +502,7 @@
   }
 
   function init() {
-    document.documentElement.toggleAttribute('data-map-saved', !!meta());
+    document.documentElement.toggleAttribute('data-map-saved', !!(meta() || packMeta()));
     $('#mapSave').addEventListener('click', () => ($('#mapSaveSheet').hidden ? open() : close()));
     $('#mapSaveClose').addEventListener('click', close);
     $('#mapSaveBody').addEventListener('click', (e) => {
@@ -334,11 +513,18 @@
         state.cancelled = true;
         render(true);
       }
+      const packAction = e.target.closest('[data-map-pack]')?.dataset.mapPack;
+      if (packAction === 'download') downloadPack();
+      else if (packAction === 'remove') removePack();
+      else if (packAction === 'cancel' && pack) {
+        pack.cancelled = true;
+        render(true);
+      }
     });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 
-  window.MapSave = { open, close, saved: () => !!meta(), busy: () => !!state };
+  window.MapSave = { open, close, saved: () => !!(meta() || packMeta()), busy: () => !!(state || pack) };
 })();

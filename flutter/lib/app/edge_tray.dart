@@ -17,6 +17,7 @@ import '../i18n/i18n.dart';
 import '../native/native_bridge.dart';
 import '../theme/theme.dart';
 import '../widgets/coin_icon.dart';
+import '../widgets/place_icon.dart';
 import 'nav.dart';
 import 'pages.dart';
 import '../features/map/map_save.dart';
@@ -25,7 +26,7 @@ import '../features/tour/tour.dart';
 /// One of the Edge Tray's extras (and the desktop rail's): a button under the pages' tabs that
 /// opens a feature or a link, and that Settings can hide.
 class TrayExtra {
-  const TrayExtra(this.id, this.icon, this.label, this.open, {this.when, this.badge, this.short, this.face});
+  const TrayExtra(this.id, this.icon, this.label, this.open, {this.when, this.badge, this.short, this.face, this.glyph});
 
   /// Its name in sgbus_tray_hide and in Settings' Edge Tray buttons.
   final String id;
@@ -50,6 +51,10 @@ class TrayExtra {
 
   /// A picture of its own in place of `icon`, at a button's size.
   final Widget Function(double size)? face;
+
+  /// A vendored icon in place of [icon], by its name in lib/data/place_icons_data.dart (Lucide's,
+  /// or Tabler's tb-), drawn in the button's colour as the website's js/icons.js draws it.
+  final String? glyph;
 }
 
 /// The Edge Tray around the page ([child]), which keeps clear of it.
@@ -99,26 +104,29 @@ class EdgeTray extends StatefulWidget {
   /// Every extra, in the tray's order.
   static final extras = <TrayExtra>[
     // Offline, only with Singapore's map saved.
-    TrayExtra('explorer', Icons.explore_outlined, () => tr('tray.explorer', 'Explorer'), () => AppNav.open('explorer'), when: () => !Net.off.value || MapSave.saved),
+    TrayExtra('explorer', Icons.explore_outlined, () => tr('tray.explorer', 'Explorer'), () => AppNav.open('explorer'), when: () => !Net.off.value || MapSave.anySaved),
     // Its balance on it; hidden with Show uwuCoins off.
     TrayExtra('coins', Icons.toll_outlined, () => tr('coins.title', 'uwuCoins'), () => AppNav.open('coins'),
         when: () => Coins.shown, badge: () => '${Coins.balance}', face: (size) => CoinIcon(size: size * 0.62)),
-    TrayExtra('nearstops', Icons.notifications_active_outlined, () => tr('tray.nearStops', 'Timings near a stop'),
+    // In step with index.html's Edge Tray: an alarm clock for Timings near a stop, a clock for
+    // Routines, Android's share symbol for Receive nearby, its old icon for app updates, Tabler's
+    // Telegram plane and Lucide's coffee cup.
+    TrayExtra('nearstops', Icons.alarm, () => tr('tray.nearStops', 'Timings near a stop'),
         () => AppNav.open('nearStopsReminder'), when: () => Native.has('nearstops') && !Net.off.value),
-    TrayExtra('routines', Icons.repeat, () => tr('tray.routines', 'Routines'), () => AppNav.open('routines'), when: () => Native.has('routines') && !Net.off.value),
+    TrayExtra('routines', Icons.schedule, () => tr('tray.routines', 'Routines'), () => AppNav.open('routines'), when: () => Native.has('routines') && !Net.off.value),
     TrayExtra('card', Icons.credit_card, () => tr('tray.card', 'Card value'), () => AppNav.open('card'), when: () => Native.has('card')),
-    TrayExtra('receive', Icons.download_for_offline_outlined, () => tr('tray.receive', 'Receive nearby'),
+    TrayExtra('receive', Icons.share_outlined, () => tr('tray.receive', 'Receive nearby'),
         () => AppNav.open('receive'), when: () => Native.has('sharenearby')),
-    TrayExtra('update', Icons.system_update_alt, () => tr('tray.appUpdate', 'Check for app updates'),
+    TrayExtra('update', Icons.download_for_offline_outlined, () => tr('tray.appUpdate', 'Check for app updates'),
         () => AppNav.open('appUpdate'), when: () => Native.has('checkupdate') && !Net.off.value),
     // SimplyGo's app is a phone's: not on the desktop.
     TrayExtra('simplygo', Icons.contactless_outlined, () => tr('html.open_simplygo', 'Open SimplyGo'), () => AppNav.open('simplygo'),
         when: () => !Native.has('desktop'), short: () => tr('settings.simplygo', 'SimplyGo'),
         face: (size) => ClipOval(child: Image.asset('assets/images/simplygo.png', width: size, height: size, fit: BoxFit.cover, excludeFromSemantics: true))),
     TrayExtra('telegram', Icons.send_outlined, () => tr('html.singapore_bus_timings_on_telegram', 'Singapore Bus Timings on Telegram'),
-        () => _link('https://t.me/sgbus_app'), short: () => tr('settings.telegram_bot', 'Telegram bot')),
+        () => _link('https://t.me/sgbus_app'), short: () => tr('settings.telegram_bot', 'Telegram bot'), glyph: 'tb-brand-telegram'),
     TrayExtra('coffee', Icons.coffee_outlined, () => tr('settings.buy_augy_a_coffee', 'Buy Augy a Coffee'),
-        () => _link('https://donate.stripe.com/28o2akeAr3hv0DK6oo')),
+        () => _link('https://donate.stripe.com/28o2akeAr3hv0DK6oo'), glyph: 'coffee'),
     TrayExtra('guide', Icons.help_outline, () => tr('html.how_to_use_sg_bus', 'How to use SG Bus Timings'),
         () => _link(guideUrl), short: () => tr('settings.guide', 'Guide')),
   ];
@@ -205,10 +213,11 @@ class _EdgeTrayState extends State<EdgeTray> {
       );
     }
 
-    Widget round(IconData icon, String label, VoidCallback onTap, {bool on = false, String? badge, String? short, Widget Function(double size)? face}) {
+    Widget round(IconData icon, String label, VoidCallback onTap, {bool on = false, String? badge, String? short, Widget Function(double size)? face, String? glyph}) {
       final fill = on ? sg.tray : (you ? Theme.of(context).colorScheme.surfaceContainerHigh : sg.surfaceStrong);
       final ink = on ? sg.onTray : sg.ink;
-      final picture = SizedBox(width: button, height: button, child: Center(child: face?.call(button) ?? Icon(icon, size: 22, color: ink)));
+      final picture = SizedBox(
+          width: button, height: button, child: Center(child: face?.call(button) ?? (glyph != null ? LucideIcon(glyph, size: 22, color: ink) : Icon(icon, size: 22, color: ink))));
       final ShapeBorder shape = you
           ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(on ? 16 : 24))
           : wide
@@ -280,13 +289,17 @@ class _EdgeTrayState extends State<EdgeTray> {
         TourTarget(
           id: 'tray.pages',
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            // Each page's own too, for a guide to light (ShareTip's: tray.page.trips).
             for (final p in tabs)
-              round(p.icon, p.label(), () => AppNav.showPage(p.id),
-                  on: AppNav.page.value == p.id, badge: p.id == 'favs' && favCount > 0 ? '$favCount' : null),
+              TourTarget(
+                id: 'tray.page.${p.id}',
+                child: round(p.icon, p.label(), () => AppNav.showPage(p.id),
+                    on: AppNav.page.value == p.id, badge: p.id == 'favs' && favCount > 0 ? '$favCount' : null),
+              ),
           ]),
         ),
         if (extras.isNotEmpty) rule(),
-        for (final e in extras) round(e.icon, e.label(), e.open, badge: e.badge?.call(), short: e.short?.call(), face: e.face),
+        for (final e in extras) round(e.icon, e.label(), e.open, badge: e.badge?.call(), short: e.short?.call(), face: e.face, glyph: e.glyph),
         rule(),
         TourTarget(id: 'tray.settings', child: round(Icons.settings_outlined, tr('settings.settings', 'Settings'), () => AppNav.open('settings'))),
         round(Icons.palette_outlined, tr('theme.title', 'Theme'), () => AppNav.open('theme')),

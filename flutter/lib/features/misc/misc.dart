@@ -179,19 +179,52 @@ class AppUpdateBar extends StatelessWidget {
 
 // ---------- Report a bug ----------
 
+/// The page on show, as a report says it (the site's page() in js/bug-report.js): the page, and a
+/// screen open over it by its name and address, "glance, stop 84009". What a screenshot's of.
+String pageNow() {
+  String? over(NavigatorState? nav) {
+    Route<dynamic>? top;
+    nav?.popUntil((r) {
+      top = r;
+      return true;
+    });
+    final r = top;
+    if (r == null || r.isFirst || r is PopupRoute || r.settings.name == null || r.settings.name == 'bug') return null;
+    final name = r.settings.name!;
+    final args = r.settings.arguments;
+    // Its address without the #, and without its own name again: "#84009" on a stop, "#bus/22".
+    var address = args is Map ? '${args['address'] ?? ''}'.replaceFirst('#', '') : '';
+    if (address.startsWith('$name/')) address = address.substring(name.length + 1);
+    return address.isEmpty ? name : '$name $address';
+  }
+
+  final screen = over(AppNav.nav) ?? over(AppNav.pane);
+  return screen == null ? AppNav.page.value : '${AppNav.page.value}, $screen';
+}
+
 /// A report's pictures, which outlive its screen while you go and find a page to take.
 class _Pictures {
   _Pictures._();
   static final List<String> shots = []; // JPEG data URLs
   static final Set<int> full = {}; // whole pages among them: each also goes as a file, at its full size
+  // Beside each, the page a screenshot was taken of (pageNow), or null for one picked from the phone.
+  static final List<String?> pages = [];
+
+  static void add(String jpeg, {String? page, bool whole = false}) {
+    shots.add(jpeg);
+    pages.add(page);
+    if (whole) full.add(shots.length - 1);
+  }
 
   static void clear() {
     shots.clear();
     full.clear();
+    pages.clear();
   }
 
   static void removeAt(int i) {
     shots.removeAt(i);
+    pages.removeAt(i);
     final moved = {for (final n in full) if (n != i) n > i ? n - 1 : n};
     full
       ..clear()
@@ -201,6 +234,13 @@ class _Pictures {
 
 class BugReport extends StatefulWidget {
   const BugReport({super.key});
+
+  /// For tests: a picture added as a screenshot of [page] would be (null: one from the phone), or
+  /// all of them taken away.
+  @visibleForTesting
+  static void addPicture(String jpeg, {String? page}) => _Pictures.add(jpeg, page: page, whole: page != null);
+  @visibleForTesting
+  static void clearPictures() => _Pictures.clear();
 
   /// The whole page, as a JPEG data URL that Telegram takes as a photo: no wider than pageWidth,
   /// no taller than pageRatio times its width, with its sides adding up to at most pageSum, and
@@ -348,8 +388,7 @@ class _ShotBarState extends State<_ShotBar> {
       shot?.dispose();
       final jpeg = png == null ? null : await compute(BugReport.pageJpeg, png.buffer.asUint8List());
       if (jpeg == null) throw StateError('no picture');
-      _Pictures.shots.add(jpeg);
-      _Pictures.full.add(_Pictures.shots.length - 1);
+      _Pictures.add(jpeg, page: pageNow(), whole: true);
     } catch (_) {
       AppNav.say(tr('bug.screenshot_failed', "Couldn't take a screenshot here. Take one with your phone and add it instead."));
     }
@@ -396,6 +435,8 @@ class _BugReportState extends State<BugReport> {
   late final _text = TextEditingController(text: Store.I.map(_draftKey)['text'] as String? ?? '');
   late final _contact = TextEditingController(text: Store.I.map(_draftKey)['contact'] as String? ?? '');
   List<String> get _shots => _Pictures.shots;
+  // The page it was opened on, said when no page has been screenshotted (_pagesSaid).
+  final String _openedOn = AppNav.page.value;
   bool _sending = false;
   String _status = '';
   bool _offerEmail = false;
@@ -419,7 +460,7 @@ class _BugReportState extends State<BugReport> {
         'version': appVersion,
         'platform': 'desktop',
         'device': [if (info?['device'] != null) '${info!['device']}', 'Flutter'].join(' · '),
-        'page': AppNav.page.value,
+        'page': _pagesSaid,
         'lang': I18n.I.lang,
       };
     }
@@ -427,9 +468,16 @@ class _BugReportState extends State<BugReport> {
       'version': '${info?['version'] ?? ''}',
       'platform': 'android',
       'device': ['Android ${info?['android'] ?? ''}'.trim(), if (info?['model'] != null) '${info!['model']}', 'Flutter'].join(' · '),
-      'page': AppNav.page.value,
+      'page': _pagesSaid,
       'lang': I18n.I.lang,
     };
+  }
+
+  /// The pages to say: those the screenshots show, each once, in order; else the one it was opened
+  /// on, not the last page before Report a bug once a page has been screenshotted.
+  String get _pagesSaid {
+    final taken = {for (final p in _Pictures.pages) ?p};
+    return taken.isNotEmpty ? taken.join('; ') : _openedOn;
   }
 
   /// The same, in a line shown under the report: "Android app · 2.5.0 · …" or "Desktop app · …".
@@ -457,7 +505,7 @@ class _BugReportState extends State<BugReport> {
     for (final f in files.take(_maxShots - _shots.length)) {
       final s = await _jpeg(await f.readAsBytes());
       if (s != null) {
-        _shots.add(s);
+        _Pictures.add(s);
       } else if (mounted) {
         AppNav.say(tr('bug.picture_failed', "Couldn't add that picture."));
       }

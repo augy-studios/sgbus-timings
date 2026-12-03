@@ -139,6 +139,8 @@ final class WidgetStore {
         prefs(c).edit().putString(FAVOURITES, stops.toString()).apply();
         // And to the watch, for its tile (2.1.0).
         WearSync.send(c, stops);
+        // And as shortcuts, for Ask by voice.
+        PlaceShortcuts.refresh(c);
     }
 
     static JSONArray favourites(Context c) {

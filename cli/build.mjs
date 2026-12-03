@@ -1,10 +1,15 @@
-// Builds the command-line edition for Linux (README.md), from cli/: `node build.mjs`.
+// Builds the command-line edition for Linux and Windows (README.md), from cli/: `node build.mjs`.
 //
 //   dist/sgbus                                the one file: sgbus.js with the site's scripts
 //                                             it runs (main-site/js) put inside it
 //   dist/sg-bus-timings-cli-<version>-all.deb  that file as /usr/bin/sgbus, with the routines'
 //                                             systemd timer and bash completion, for any
 //                                             architecture: it needs only Node.js 18 or newer
+//   dist/sgbus-<version>-windows.zip          that file as sgbus.js, with sgbus.cmd to run it
+//                                             (windows/sgbus.cmd), for Windows with Node.js 18
+//
+// sgbus.exe, Node and the one file together for Windows and winget, is build-exe.mjs's: it
+// needs Node's own node.exe, downloaded, so it isn't built here.
 //
 // Both are copied to release/<version>/ beside the apps of the same version. The .deb is
 // written here, an ar archive of two gzipped tarballs as dpkg-deb makes them, so it builds on
@@ -157,11 +162,85 @@ const deb = ar([
 const debName = `sg-bus-timings-cli-${version}-all.deb`;
 fs.writeFileSync(path.join(dist, debName), deb);
 
+// ---------- the Windows zip ----------
+
+// CRC-32, as zip wants it for each file.
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+// A zip of [name, body], each deflated, dated as the build (in DOS time, as zip keeps it).
+function zip(members) {
+  const d = new Date(now * 1000);
+  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2);
+  const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  const locals = [];
+  const centrals = [];
+  let at = 0;
+  for (const [name, body] of members) {
+    const packed = zlib.deflateRawSync(body, { level: 9 });
+    const crc = crc32(body);
+    const fileName = Buffer.from(name, 'utf8');
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4); // version needed: 2.0
+    local.writeUInt16LE(0x0800, 6); // names in UTF-8
+    local.writeUInt16LE(8, 8); // deflate
+    local.writeUInt16LE(time, 10);
+    local.writeUInt16LE(date, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(packed.length, 18);
+    local.writeUInt32LE(body.length, 22);
+    local.writeUInt16LE(fileName.length, 26);
+    locals.push(local, fileName, packed);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0x0800, 8);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt16LE(time, 12);
+    central.writeUInt16LE(date, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(packed.length, 20);
+    central.writeUInt32LE(body.length, 24);
+    central.writeUInt16LE(fileName.length, 28);
+    central.writeUInt32LE(at, 42);
+    centrals.push(central, fileName);
+    at += local.length + fileName.length + packed.length;
+  }
+  const dir = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(members.length, 8);
+  end.writeUInt16LE(members.length, 10);
+  end.writeUInt32LE(dir.length, 12);
+  end.writeUInt32LE(at, 16);
+  return Buffer.concat([...locals, dir, end]);
+}
+
+// Windows' own line ends for what people open in Notepad and cmd runs.
+const crlf = (p) => Buffer.from(fs.readFileSync(path.join(here, p), 'utf8').replace(/\r?\n/g, '\r\n'));
+const zipName = `sgbus-${version}-windows.zip`;
+fs.writeFileSync(path.join(dist, zipName), zip([
+  ['sgbus/sgbus.js', Buffer.from(bundled)],
+  ['sgbus/sgbus.cmd', crlf('windows/sgbus.cmd')],
+  ['sgbus/README.txt', crlf('windows/README.txt')],
+  ['sgbus/LICENSE.txt', Buffer.from(fs.readFileSync(path.join(root, 'LICENSE'), 'utf8').replace(/\r?\n/g, '\r\n'))],
+]));
+
 // ---------- beside the apps ----------
 
 const release = path.join(root, 'release', version);
 fs.mkdirSync(release, { recursive: true });
-fs.copyFileSync(path.join(dist, 'sgbus'), path.join(release, 'sgbus'));
-fs.copyFileSync(path.join(dist, debName), path.join(release, debName));
+const built = ['sgbus', debName, zipName];
+for (const f of built) fs.copyFileSync(path.join(dist, f), path.join(release, f));
 console.log(`Built sgbus ${version}:`);
-for (const f of ['sgbus', debName]) console.log(`  release/${version}/${f}  ${Math.round(fs.statSync(path.join(release, f)).size / 1024)} KB`);
+for (const f of built) console.log(`  release/${version}/${f}  ${Math.round(fs.statSync(path.join(release, f)).size / 1024)} KB`);

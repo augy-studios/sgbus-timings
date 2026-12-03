@@ -21,15 +21,19 @@ import '../../desktop/adaptive.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/place_icon.dart';
 import '../timings/greeting.dart';
 import '../timings/stop_screen.dart';
 import '../tour/tour.dart';
 
 class GlanceSource {
-  GlanceSource(this.key, this.name, this.icon, {this.list, this.place});
+  GlanceSource(this.key, this.name, this.icon, {this.list, this.place, this.lucide});
   final String key;
   final String name;
   final IconData icon;
+  /// The list's or place's own icon, if one was picked (place_icon.dart), in [icon]'s stead.
+  final String? lucide;
+  Widget iconWidget({double? size}) => PlaceIcon.of(lucide, icon, size: size);
   final FavList? list;
   final Place? place;
 }
@@ -120,11 +124,11 @@ class _GlancePageState extends State<GlancePage> {
       out.add(GlanceSource('saved', tr('glance.source.saved', 'Saved stops'), Icons.star_outline_rounded));
     }
     for (final l in Favs.I.lists()) {
-      if (l.items.any((k) => RegExp(r'^stop(bus)?:').hasMatch(k))) out.add(GlanceSource('list:${l.id}', l.name, Icons.bookmark_outline, list: l));
+      if (l.items.any((k) => RegExp(r'^stop(bus)?:').hasMatch(k))) out.add(GlanceSource('list:${l.id}', l.name, Icons.bookmark_outline, list: l, lucide: l.icon));
     }
     out.add(GlanceSource('near', tr('glance.source.near', 'Nearby'), Icons.my_location));
     for (final p in Places.all()) {
-      out.add(GlanceSource('place:${p.key}', p.name, p.icon, place: p));
+      out.add(GlanceSource('place:${p.key}', p.name, p.icon, place: p, lucide: p.picked));
     }
     return out;
   }
@@ -255,7 +259,7 @@ class _GlancePageState extends State<GlancePage> {
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final s in _sources())
             ListTile(
-              leading: Icon(s.icon),
+              leading: s.iconWidget(),
               title: Text(s.name),
               selected: s.key == now,
               trailing: s.key == now ? const Icon(Icons.check) : null,
@@ -356,6 +360,8 @@ class _GlancePageState extends State<GlancePage> {
                 child: InkWell(
                   onTap: () => _open(s.code),
                   child: Row(children: [
+                    // Its own icon, if it has one: a list it's in, or a place saved as it.
+                    if (Favs.I.customIconAt(s.code) case final mine?) ...[LucideIcon(mine, size: 20, color: sg.brandInk), const SizedBox(width: 8)],
                     Expanded(child: Text(Stops.nameOf(s.code).isEmpty ? s.code : Stops.nameOf(s.code), style: Theme.of(context).textTheme.titleMedium)),
                     if (s.metres != null) Text(tr('glance.minWalk', '{m} min walk', {'m': GlancePage.walkMins(s.metres!)}), style: TextStyle(color: sg.muted, fontSize: 13)),
                   ]),
@@ -425,7 +431,7 @@ class _GlancePageState extends State<GlancePage> {
                 ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: box.maxWidth - 54),
                   child: TourTarget(id: 'glance.source', child: ActionChip(
-                    avatar: Icon(src?.icon ?? Icons.my_location, size: 18),
+                    avatar: src?.iconWidget(size: 18) ?? const Icon(Icons.my_location, size: 18),
                     label: Row(mainAxisSize: MainAxisSize.min, children: [
                       Flexible(child: Text(src?.name ?? tr('glance.source.near', 'Nearby'), maxLines: 1, overflow: TextOverflow.ellipsis)),
                       const Icon(Icons.arrow_drop_down, size: 18),

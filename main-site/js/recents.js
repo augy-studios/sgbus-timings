@@ -12,11 +12,14 @@
 // it; Clear all empties the list. Kept in this browser, newest first, up to MAX. Sync
 // (js/sync.js) can copy them to another device: Recents.syncList, clean and merge.
 //
-// Recents.attach(input, box, { accepts, onPick, saved, calendar }) puts the panel in `box`, a
-// box's .acList, which the box's own suggestions use once you type. `accepts(item)` says which
-// recents it shows, `onPick(item)` takes the one picked: a recent, { kind: 'saved', place } or
-// { kind: 'event', ... } (calendar.js). `saved` is 'places' for saved places on the Saved tab,
-// 'favs' for favourite stops and buses. Recents.add(item) keeps a search.
+// Recents.attach(input, box, { accepts, onPick, saved, favBuses, calendar }) puts the panel in
+// `box`, a box's .acList, which the box's own suggestions use once you type. `accepts(item)`
+// says which recents it shows, `onPick(item)` takes the one picked: a recent, { kind: 'saved',
+// place }, a favourite ({ kind: 'stop' | 'bus', fav: true, icon, label, code, lat?, lng? }) or
+// { kind: 'event', ... } (calendar.js). `saved` is the tabs after Recent, in order: 'places'
+// for your saved places (the Edge Tray's Places bookmark), 'favs' for your favourite stops, and
+// buses too with `favBuses`. Each place and favourite wears its own icon (js/places.js,
+// favIconFor in script.js). Recents.add(item) keeps a search.
 // Plain script: exports go on window.
 (function () {
   const KEY = 'sgbus_recents';
@@ -145,14 +148,21 @@
 
   function savedRow(p, i) {
     return `<div class="recentRow">` +
-      `<button type="button" class="recentMain${p.unset ? ' unset' : ''}" data-saved-pick="${i}">${ico(p.icon)}<span class="recentText"><span class="name">${escapeHtml(p.name)}</span>` +
+      `<button type="button" class="recentMain${p.unset ? ' unset' : ''}" data-saved-pick="${i}"${p.fav ? ' data-saved-fav' : ''}>${ico(p.icon)}<span class="recentText"><span class="name">${escapeHtml(p.name)}</span>` +
       `<span class="sub">${escapeHtml(p.unset ? I18n.t('places.notSet', 'Not set yet. Tap to set your {place}.', { place: p.name.toLowerCase() }) : p.sub ?? (p.name !== p.label ? p.label : ''))}</span></span></button>` +
       `</div>`;
   }
 
   // ---------- the panel ----------
 
-  function attach(input, box, { accepts = () => true, onPick, saved = 'places', calendar = false }) {
+  // The tabs a box can have after Recent: id, icon, words.
+  const SAVED_TABS = {
+    places: ['places', 'bookmark', () => I18n.t('panel.places', 'Places')],
+    favs: ['favs', 'star', () => I18n.t('favs.title', 'Favourites')],
+  };
+
+  function attach(input, box, { accepts = () => true, onPick, saved = 'places', favBuses = false, calendar = false }) {
+    const savedTabs = (Array.isArray(saved) ? saved : [saved]).filter((t) => SAVED_TABS[t]);
     const state = { tab: 'recent', menu: null, rows: [], saved: [], typed: false };
 
     const showing = () => !box.hidden && box.classList.contains('recents');
@@ -162,18 +172,32 @@
       box.hidden = true;
     }
 
-    function savedItems() {
-      if (saved === 'favs') {
+    // A favourite stop wears its list's icon, or the star (favIconFor, script.js); with where it
+    // is, for a box that takes a place.
+    function favStop(f) {
+      const name = f.name || nameOf(f.code) || f.code;
+      const at = stopsIndex?.[f.code];
+      return {
+        kind: 'stop', fav: true, icon: window.favIconFor ? favIconFor(`stop:${f.code}`) : 'star', name, label: name,
+        sub: I18n.t('favs.stop', 'Bus stop {code}', { code: f.code }), code: f.code,
+        ...(at?.lat != null && { lat: at.lat, lng: at.lng }),
+      };
+    }
+
+    function savedItems(tab) {
+      if (tab === 'favs') {
+        const stops = LS.getFavs().map(favStop);
+        if (!favBuses) return stops.filter((f) => f.lat != null);
         return [
-          ...LS.getFavs().map((f) => ({ kind: 'stop', icon: 'star', name: f.name || nameOf(f.code) || f.code, sub: I18n.t('favs.stop', 'Bus stop {code}', { code: f.code }), code: f.code })),
-          ...LS.getFavBuses().map((no) => ({ kind: 'bus', icon: 'bus', name: I18n.t('favs.bus', 'Bus {no}', { no }), sub: serviceEndsText(no), code: no })),
+          ...stops,
+          ...LS.getFavBuses().map((no) => ({ kind: 'bus', fav: true, icon: window.favIconFor ? favIconFor(`bus:${no}`, 'bus') : 'bus', name: I18n.t('favs.bus', 'Bus {no}', { no }), label: I18n.t('favs.bus', 'Bus {no}', { no }), sub: serviceEndsText(no), code: no })),
         ];
       }
       return Places.all({ unset: true });
     }
 
     function render() {
-      const tabs = [['recent', 'clock', I18n.t('recents.recent', 'Recent')], ['saved', 'star', I18n.t('stop.saved', 'Saved')], ...(calendar ? [['calendar', 'calendar', I18n.t('settings.calendar', 'Calendar')]] : [])];
+      const tabs = [['recent', 'clock', I18n.t('recents.recent', 'Recent')], ...savedTabs.map((t) => [SAVED_TABS[t][0], SAVED_TABS[t][1], SAVED_TABS[t][2]()]), ...(calendar ? [['calendar', 'calendar', I18n.t('settings.calendar', 'Calendar')]] : [])];
       let body = '';
       if (state.tab === 'recent') {
         state.rows = load().filter(accepts);
@@ -188,12 +212,17 @@
             group(escapeHtml(I18n.t('recents.earlier', 'Earlier')), state.rows.filter((r) => r.at < cut)) +
             `<button type="button" class="recentClear" data-recent-clear>${escapeHtml(I18n.t('recents.clearAll', 'Clear all'))}</button>`;
         }
-      } else if (state.tab === 'saved') {
-        state.saved = savedItems();
-        body = state.saved.length
-          ? state.saved.map(savedRow).join('')
-          : `<p class="recentEmpty">${escapeHtml(saved === 'favs' ? I18n.t('recents.noFavs', 'Star a stop or a bus to see it here.') : I18n.t('recents.noPlaces', 'Save places in Places, in the Edge Tray.'))}</p>`;
-        if (saved === 'places') body += `<button type="button" class="recentClear" data-recent-places>${escapeHtml(I18n.t('recents.editPlaces', 'Edit places'))}</button>`;
+      } else if (state.tab === 'places' || state.tab === 'favs') {
+        // Favourite stops need where they are for a box that takes a place: the stop list, once in.
+        if (state.tab === 'favs' && !favBuses && !stopsIndex && typeof ensureStopsIndex === 'function') {
+          ensureStopsIndex().then(() => { if (showing() && state.tab === 'favs') render(); }).catch(() => {});
+        }
+        state.saved = savedItems(state.tab);
+        const empty = state.tab === 'places' ? I18n.t('recents.noPlaces', 'Save places in Places, in the Edge Tray.')
+          : favBuses ? I18n.t('recents.noFavs', 'Star a stop or a bus to see it here.')
+            : I18n.t('recents.noFavStops', 'Star a bus stop to see it here.');
+        body = state.saved.length ? state.saved.map(savedRow).join('') : `<p class="recentEmpty">${escapeHtml(empty)}</p>`;
+        if (state.tab === 'places') body += `<button type="button" class="recentClear" data-recent-places>${escapeHtml(I18n.t('recents.editPlaces', 'Edit places'))}</button>`;
       } else {
         body = `<div class="recentCalendar"></div>`;
       }
@@ -302,7 +331,7 @@
         hide();
         input.blur();
         if (p.unset) return Places.edit(p.key);
-        onPick(saved === 'favs' ? p : { kind: 'saved', place: p });
+        onPick(p.fav ? p : { kind: 'saved', place: p });
       }
     }, true);
   }

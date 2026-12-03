@@ -83,6 +83,10 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- Spoken stops: the phone's text-to-speech engine (StopSpeaker.java). -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <!-- The app updating itself from GitHub (UpdateActivity.java). Each update still asks you on
@@ -314,10 +318,22 @@
             </intent-filter>
         </service>
 
+        <!-- Pictures lent to the app picked in the share sheet (SgBusPlugin.shareImage): only
+             the cache's shared/ folder (res/xml/share_paths.xml), never exported. -->
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+
         <!-- The trip being followed (TripService.java). Ends with the app swiped away. -->
         <service android:name=".TripService"
             android:exported="false"
             android:foregroundServiceType="location"
             android:stopWithTask="true" />
+        <!-- The trip's notification swiped away while it runs: put back (TripService.Dismissed). -->
+        <receiver android:name=".TripService$Dismissed" android:exported="false" />
     </application>
 </manifest>

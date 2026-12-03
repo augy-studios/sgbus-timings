@@ -63,6 +63,16 @@
   // Over Singapore and a little round it, [[south, west], [north, east]].
   const BOUNDS = [[0.9, 103.2], [1.8, 104.5]];
   const MIN_ZOOM = 10;
+  // With the bigger offline map saved (js/map-save.js, sgbus_map_pack), all of Malaysia, Singapore
+  // and Brunei, the pack's bounds, and zoomed out to see them. In step with the app's LiveMap.edges
+  // (live_map.dart), whose zooms are one less. The 'sgbus:map-pack' event: saved or removed.
+  const WIDE_BOUNDS = [[0.7, 99], [7.6, 119.5]];
+  const WIDE_MIN_ZOOM = 5;
+  function edges() {
+    let saved = false;
+    try { saved = !!JSON.parse(localStorage.getItem('sgbus_map_pack') || 'null')?.build; } catch { /* not saved */ }
+    return saved ? { bounds: WIDE_BOUNDS, minZoom: WIDE_MIN_ZOOM } : { bounds: BOUNDS, minZoom: MIN_ZOOM };
+  }
   // OpenFreeMap's style not in by then, or this many of its tiles failing in a row online:
   // OpenStreetMap instead.
   const STYLE_WAIT_MS = 10 * 1000;
@@ -218,9 +228,9 @@
       style: dark() ? STYLE_DARK : STYLE_LIGHT,
       center: [103.8198, 1.3521],
       zoom: toGl(12),
-      minZoom: toGl(MIN_ZOOM),
+      minZoom: toGl(edges().minZoom),
       maxZoom: toGl(20),
-      maxBounds: [ll(BOUNDS[0]), ll(BOUNDS[1])],
+      maxBounds: [ll(edges().bounds[0]), ll(edges().bounds[1])],
       maxPitch: 60,
       attributionControl: false,
       dragRotate: true,
@@ -228,6 +238,11 @@
       fadeDuration: 0,
     });
     map.addControl(new ml.AttributionControl({ compact: true }), 'bottom-right');
+    window.addEventListener('sgbus:map-pack', () => {
+      const e = edges();
+      map.setMinZoom(toGl(e.minZoom));
+      map.setMaxBounds([ll(e.bounds[0]), ll(e.bounds[1])]);
+    });
     // An interchange's pill, drawn the first time it's wanted, and again after the style
     // changes. An icon OpenFreeMap's style names that its sprite hasn't got: nothing, rather
     // than a warning for each.
@@ -632,9 +647,14 @@
       markerZoomAnimation: false,
       // Pinch zooms about the fingers, and a double tap doesn't fight a tap on a stop.
       tap: false,
-      maxBounds: BOUNDS,
-      minZoom: MIN_ZOOM,
+      maxBounds: edges().bounds,
+      minZoom: edges().minZoom,
     }).setView([1.3521, 103.8198], 12);
+    window.addEventListener('sgbus:map-pack', () => {
+      const e = edges();
+      map.setMinZoom(e.minZoom);
+      map.setMaxBounds(e.bounds);
+    });
     map.attributionControl.setPrefix(false);
     // OpenStreetMap's tiles. One that fails stays blank until asked for again: once tiles stop
     // failing for TILE_RETRY_MS, or the phone's back online, or the map's opened again.

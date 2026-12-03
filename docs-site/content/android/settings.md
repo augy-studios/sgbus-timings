@@ -71,7 +71,9 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 | **Live Updates** | Android 16 and later: whether the trip's notification can stay at the top and on the lock screen, with **Open settings** to turn it on. See [Live Updates](get-off-alert.md#live-updates). |
 | **Get Off Alert on a trip** | **On** (the default) or **Off**: see [Get Off Alert](get-off-alert.md). |
 | **Get Off Alert's sound** | **Out loud**, or **Earphones only**: with earphones in, the beeps play just in them; with none, the phone only buzzes. |
+| **Spoken stops** | **Off** (the default) or **On**: on a trip, each stop is said as it comes, and the Get Off Alert too, in earphones or hearing aids only. See [Spoken stops](get-off-alert.md#spoken-stops). |
 | **Shake to refresh** | A firm shake refreshes the timings on screen. |
+| **Shake to report a bug** | A hard shake, anywhere, asks **Report a bug?** first. See [Report a bug](#report-a-bug). |
 | **Picture-in-picture** | Whether leaving the app on a trip or the live map shrinks it into a small window. See [Picture-in-picture](picture-in-picture.md). |
 | **Time to leave**, **"On a bus?"**, **Last bus reminders** | See [Reminders](reminders.md). |
 
@@ -105,6 +107,7 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 | **uwuCoins** | Your coins and the wheel. See [uwuCoins](uwucoins.md). |
 | **Guide** | Opens this guide. |
 | **Report a bug** | See [Report a bug](#report-a-bug). |
+| **Privacy policy** | Opens the [privacy policy](https://sgbus.uwuapps.org/privacy) in your browser. See also [Privacy and your data](../help/privacy.md). |
 
 ## Achievements
 
@@ -147,7 +150,14 @@ The app's text also follows your phone's font size (your phone's **Settings**, *
 <figcaption>Report a bug, with Screenshot a page.</figcaption>
 </figure>
 
-In **Help and extras**, **Report a bug** sends a note to Augy.
+<figure>
+<img src="/screenshots/android/bug-shake.png" alt="Report a bug? Are you sure you want to report a bug? Close and Continue, in a window over the home page." width="412" height="892" loading="lazy">
+<figcaption>After a hard shake.</figcaption>
+</figure>
+
+In **Help and extras**, **Report a bug** sends a note to Augy. Or shake the phone hard for a moment, on any
+screen: **Report a bug?** asks first, and **Continue** opens it. A firm shake on a stop's timings still just
+refreshes them. **Shake to report a bug** in [Trips and alerts](#trips-and-alerts) turns it off.
 
 1. Under **What went wrong?**, say what you did, what happened, and what you expected.
 2. Under **How to reach you**, add your Telegram @name or your email if you'd like an

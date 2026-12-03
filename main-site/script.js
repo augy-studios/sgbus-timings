@@ -614,7 +614,9 @@ function attachAutocomplete(input, box, { withServices = false, withCampus = fal
         const v = input.value;
         const { stops, direct, note, station } = suggest(v);
         // The campus shuttles, fetched the first time they're wanted (js/campus.js).
-        if (withCampus && window.Campus && !Campus.isReady()) Campus.load().then(() => { if (document.activeElement === input) render(); }).catch(() => {});
+        // Only while something's typed: on an empty box it would wipe the past searches and
+        // favourites dropped down there (js/recents.js) the first time the box is tapped.
+        if (withCampus && window.Campus && !Campus.isReady()) Campus.load().then(() => { if (document.activeElement === input && input.value.trim()) render(); }).catch(() => {});
         renderAcList(box, stops, withServices && BusNet.isReady() ? BusNet.matchServices(v, 4) : [],
             isPostalCode(v) ? v.trim() : null, direct, note, withCampus && window.Campus?.isReady() ? Campus.search(v) : null,
             withTrains && window.Trains ? station || StationSearch.find(v) : null);
@@ -678,6 +680,12 @@ function chip(openAttr, removeAttr, code, name, title, removeLabel = tr('favs.re
 // Favourites is every favourite and can't be deleted; the lists you make (LS.getFavLists) each
 // group some of them, by key: a stop, a bus, or a bus at a stop. Navs and bus-only routes stay
 // in Favourites only. The list on show is kept for next time (FAV_LIST_ON_KEY).
+//
+// A list can wear an icon (`icon`, one of js/place-icons.js's names, picked in its tools with
+// js/icon-pick.js): it's on the list's tab, and a stop or bus in it wears it in place of the
+// favourite's star wherever favourites are offered (favIconFor): the search boxes' Saved tabs,
+// Glance and Explorer's card. Lists can be put in order by dragging their tabs' handles in
+// Reorder (wireReorder, js/ui.js).
 const FAV_LIST_ON_KEY = 'sgbus_fav_list_on';
 const FAV_LISTS_MAX = 20;
 const FAV_LIST_NAME_MAX = 40;
@@ -699,6 +707,61 @@ function setFavListOn(id) {
         if (id && id !== 'favourites') localStorage.setItem(FAV_LIST_ON_KEY, id);
         else localStorage.removeItem(FAV_LIST_ON_KEY);
     } catch { /* this visit only */ }
+}
+
+// The icon a favourite wears, by its key (favKey): the icon of the first list it's in that has
+// one, as ico() takes it, or the star. In step with the app's Favs.iconFor.
+function favIconFor(key, fallback = 'star') {
+    const list = LS.getFavLists().find(l => l.items.includes(key) && window.PlaceIcons?.has(l.icon));
+    return list ? `li:${list.icon}` : fallback;
+}
+// A stop's own icon, if it has one, for Glance's and Explorer's cards and the search boxes: the
+// icon of a list it's in (or a bus at it is in), or of a place saved as it, as ico() takes it.
+// null for none: the plain star or pin isn't shown there. In step with the app's customIconAt.
+function customIconAt(code) {
+    const list = LS.getFavLists().find(l => window.PlaceIcons?.has(l.icon) && l.items.some(k => k === `stop:${code}` || k.startsWith(`stopbus:${code}/`)));
+    if (list) return `li:${list.icon}`;
+    const place = window.Places?.all().find(p => p.stop === code && p.picked);
+    return place ? place.icon : null;
+}
+// A list's own icon, as ico() takes it, or the bookmark lists wear without one.
+const favListIcon = (l, fallback = 'bookmark') => (window.PlaceIcons?.has(l?.icon) ? `li:${l.icon}` : fallback);
+
+// Lists' order and icons as one value for sync's "arrange" item (js/sync.js): a JSON list of
+// [name, icon] in their order, '' while there are none. In step with the app's Favs.arrangeValue.
+function favListsArrangeValue() {
+    const lists = LS.getFavLists();
+    return lists.length ? JSON.stringify(lists.map(l => [l.name, window.PlaceIcons?.has(l.icon) ? l.icon : ''])) : '';
+}
+// The other device's, checked: [[name, icon]], or null.
+function cleanFavListsArrange(value) {
+    let v;
+    try { v = JSON.parse(value); } catch { return null; }
+    if (!Array.isArray(v) || !v.length || v.length > FAV_LISTS_MAX) return null;
+    const out = v.filter(e => Array.isArray(e) && typeof e[0] === 'string' && e[0].trim() && e[0].length <= FAV_LIST_NAME_MAX)
+        .map(e => [e[0].trim(), window.PlaceIcons?.has(e[1]) ? e[1] : '']);
+    return out.length ? out : null;
+}
+// Takes it: this device's lists in the other's order by name, those it hasn't got after them,
+// each one the other has wearing the other's icon. Says whether anything changed.
+function applyFavListsArrange(value) {
+    const want = cleanFavListsArrange(value);
+    if (!want) return false;
+    const lists = LS.getFavLists();
+    const rank = new Map(want.map(([name], i) => [name.toLowerCase(), i]));
+    const icons = new Map(want.map(([name, icon]) => [name.toLowerCase(), icon]));
+    const next = lists
+        .map((l, i) => ({ l, r: rank.has(l.name.toLowerCase()) ? rank.get(l.name.toLowerCase()) : want.length + i }))
+        .sort((a, b) => a.r - b.r)
+        .map(({ l }) => {
+            const lower = l.name.toLowerCase();
+            if (!icons.has(lower)) return l;
+            const { icon: _old, ...rest } = l;
+            return icons.get(lower) ? { ...rest, icon: icons.get(lower) } : rest;
+        });
+    if (JSON.stringify(next) === JSON.stringify(lists)) return false;
+    LS.setFavLists(next);
+    return true;
 }
 
 // Every key a favourite has now, for the lists to keep to.
@@ -762,11 +825,24 @@ function favStopBusGroups(inList = () => true) {
 
 function renderFavLists(list) {
     const lists = LS.getFavLists();
-    const tab = (id, name, on) =>
-        `<button type="button" class="tab${on ? ' active' : ''}" role="tab" aria-selected="${on}" data-fav-list="${escapeHtml(id)}">${escapeHtml(name)}</button>`;
-    $('#favListTabs').innerHTML = tab('favourites', tr('favs.title', 'Favourites'), !list) +
-        lists.map(l => tab(l.id, l.name, list?.id === l.id)).join('');
+    const tab = (id, name, on, icon) =>
+        `<button type="button" class="tab${on ? ' active' : ''}" role="tab" aria-selected="${on}" data-fav-list="${escapeHtml(id)}">${ico(icon)} ${escapeHtml(name)}</button>`;
+    $('#favListTabs').innerHTML = tab('favourites', tr('favs.title', 'Favourites'), !list, 'star') +
+        lists.map(l => tab(l.id, l.name, list?.id === l.id, favListIcon(l))).join('');
     $('#favListNew').hidden = lists.length >= FAV_LISTS_MAX || !!favListForm;
+
+    // Reorder: the lists in a column, each with a handle to drag (wireReorder, js/ui.js).
+    const order = $('#favListOrder');
+    order.hidden = favListForm?.kind !== 'order';
+    $('#favListTabs').hidden = !order.hidden;
+    if (!order.hidden) {
+        order.innerHTML = lists.map(l =>
+            `<div class="placeRow canMove favListOrderRow" data-reorder="${escapeHtml(l.id)}">` +
+            `<span class="reorderHandle" role="button" tabindex="0" data-reorder-handle aria-label="${escapeHtml(tr('places.moveName', 'Move {place}. Drag, or use the up and down arrow keys.', { place: l.name }))}">${ico('grip')}</span>` +
+            `<span class="placeMain">${ico(favListIcon(l))}<span><strong>${escapeHtml(l.name)}</strong></span></span><span></span>` +
+            `</div>`).join('') +
+            `<button type="button" class="btn favListDone" data-fav-list-done>${escapeHtml(tr('common.done', 'Done'))}</button>`;
+    }
 
     // A list's own tools: what's in it, its name, and deleting it. Favourites has none.
     const tools = $('#favListTools');
@@ -775,12 +851,14 @@ function renderFavLists(list) {
         tools.innerHTML =
             `<button type="button" class="iconBtn" data-fav-list-pick aria-pressed="${favListForm?.kind === 'pick'}">${ico('check')} ${escapeHtml(tr('favs.lists.pick', 'Choose what’s in it'))}</button>` +
             `<button type="button" class="iconBtn" data-fav-list-rename>${ico('edit')} ${escapeHtml(tr('favs.lists.rename', 'Rename'))}</button>` +
+            `<button type="button" class="iconBtn" data-fav-list-icon>${ico(favListIcon(list, 'star'))} ${escapeHtml(tr('places.changeIcon', 'Change icon'))}</button>` +
+            (lists.length > 1 ? `<button type="button" class="iconBtn" data-fav-list-order aria-pressed="false">${ico('grip')} ${escapeHtml(tr('favs.lists.reorder', 'Reorder lists'))}</button>` : '') +
             `<button type="button" class="iconBtn" data-fav-list-delete>${ico('trash')} ${escapeHtml(tr('favs.lists.delete', 'Delete list'))}</button>`;
     }
 
     // The form for a new list's name, or a list's new one.
     const form = $('#favListForm');
-    const naming = favListForm && favListForm.kind !== 'pick';
+    const naming = favListForm && favListForm.kind !== 'pick' && favListForm.kind !== 'order';
     form.hidden = !naming;
     if (naming) {
         $('#favListFormLabel').textContent = favListForm.kind === 'new' ? tr('favs.lists.name.new', 'Name the new list') : tr('favs.lists.name.rename', 'Rename {name}', { name: list?.name || '' });
@@ -863,7 +941,7 @@ function renderFavs() {
     $('#favsBtn').setAttribute('aria-label', label);
     $('#favsBtn').title = label;
 
-    const picking = favListForm?.kind === 'pick';
+    const picking = favListForm?.kind === 'pick' || favListForm?.kind === 'order';
     $('#favStopsGroup').hidden    = picking || !favs.length;
     $('#favBusesGroup').hidden    = picking || !buses.length;
     $('#favStopBusesGroup').hidden = picking || !atStops.length;
@@ -1070,15 +1148,23 @@ let navOpen = false;
 let loadSeq = 0;
 
 // Directions to a stop: the live map (js/map.js), walking there turn by turn from where you
-// are, and these map apps besides.
+// are, and these map apps besides: Citymapper and Google Maps.
+// In step with the app's Links (lib/app/links.dart) and the bot's MAP_APPS (telegram-bot/src/maps.py).
 const MAP_APPS = [
     { id: 'citymapper', label: 'Citymapper' },
+    { id: 'google', label: 'Google Maps' },
 ];
 
 // Directions to a stop (or any { lat, lng, n }) in a map app: the app itself where it's
 // installed, its website otherwise. `from` starts them somewhere other than where you are.
-// Citymapper's links have no mode, and it offers walking among its own.
+// Citymapper's links have no mode, and it offers walking among its own; Google Maps' walk there,
+// to the point itself (a name alone could find somewhere else of that name).
 function directionsUrl(stop, app, { from = null } = {}) {
+    if (app === 'google') {
+        const g = new URLSearchParams({ api: '1', destination: `${stop.lat},${stop.lng}`, travelmode: 'walking' });
+        if (from) g.set('origin', `${from.lat},${from.lng}`);
+        return `https://www.google.com/maps/dir/?${g}`;
+    }
     let q = `endcoord=${stop.lat}%2C${stop.lng}&endname=${encodeURIComponent(stop.n || '')}`;
     if (stop.road) q += `&endaddress=${encodeURIComponent(stop.road)}`;
     if (from) q += `&startcoord=${from.lat}%2C${from.lng}`;
@@ -2334,11 +2420,22 @@ attachAutocomplete($('#q'), $('#acList'), {
 });
 Recents.attach($('#q'), $('#acList'), {
     accepts: r => r.kind === 'bus' || r.kind === 'postal' || (r.kind === 'stop' && !!r.code),
-    saved: 'favs',
-    // A favourite from the Saved tab (it has an icon) opens without being kept as a search.
-    onPick: r => (r.icon ? (r.kind === 'bus' ? openService(r.code) : loadStop(r.code))
+    saved: ['favs', 'places'],
+    favBuses: true,
+    // A favourite from the Favourites tab opens without being kept as a search; a saved place
+    // opens its stop, or the stops near it.
+    onPick: r => (r.kind === 'saved' ? openSavedPlaceStops(r.place)
+        : r.fav ? (r.kind === 'bus' ? openService(r.code) : loadStop(r.code))
         : r.kind === 'bus' ? searchBus(r.code) : r.kind === 'postal' ? searchPostal(r.code) : searchStop(r.code)),
 });
+
+// A saved place picked in Bus timings' search (its Places tab): the stop it is, or the stops
+// near it, as a postal code's are. In step with the app's timings_page.dart.
+async function openSavedPlaceStops(place) {
+    if (place.stop) return loadStop(place.stop, { scroll: true });
+    try { await ensureStopsIndex(); } catch { /* the list says there are none */ }
+    openNearbyList(stopsNear(place.lat, place.lng), tr('search.stopsNearPlace', 'Stops near {place}', { place: place.name }));
+}
 
 // Stops near me, in Bus timings: a stop picked opens in the list's place, with Back to it.
 $('#nearStopsBody').addEventListener('click', e => {
@@ -2546,6 +2643,20 @@ function favListAction(t) {
         favListForm = { kind: 'rename' };
     } else if ('favListPick' in d && mine) {
         favListForm = favListForm?.kind === 'pick' ? null : { kind: 'pick' };
+    } else if ('favListOrder' in d) {
+        favListForm = { kind: 'order' };
+    } else if ('favListIcon' in d && mine) {
+        window.IconPick?.open({ title: tr('places.iconFor', 'Icon for {place}', { place: mine.name }), current: mine.icon, fallback: 'star' }).then(picked => {
+            if (picked === null) return;
+            const now = LS.getFavLists();
+            const it = now.find(l => l.id === mine.id);
+            if (!it) return;
+            if (picked) it.icon = picked;
+            else delete it.icon;
+            LS.setFavLists(now);
+            renderFavs();
+        });
+        return true;
     } else if ('favListDone' in d || 'favListCancel' in d) {
         favListForm = null;
     } else if ('favListDelete' in d && mine) {
@@ -2599,6 +2710,15 @@ $('#favListForm').addEventListener('submit', e => {
 
 $('#favsModal').addEventListener('modalclose', () => { favListForm = null; });
 
+// Reorder lists: a list dragged by its handle to another place.
+wireReorder($('#favListOrder'), (from, to) => {
+    const lists = LS.getFavLists();
+    const [moved] = lists.splice(from, 1);
+    lists.splice(to, 0, moved);
+    LS.setFavLists(lists);
+    renderFavs();
+});
+
 // Settings' Language opens Choose a language (js/lang-pick.js).
 
 // A tick in Choose what's in it.
@@ -2624,7 +2744,7 @@ $('#favListTabs').addEventListener('keydown', e => {
 });
 
 $('#favsModal').addEventListener('click', e => {
-    const list = e.target.closest('[data-fav-list],[data-fav-list-new],[data-fav-list-rename],[data-fav-list-pick],[data-fav-list-done],[data-fav-list-cancel],[data-fav-list-delete],[data-list-out]');
+    const list = e.target.closest('[data-fav-list],[data-fav-list-new],[data-fav-list-rename],[data-fav-list-pick],[data-fav-list-icon],[data-fav-list-order],[data-fav-list-done],[data-fav-list-cancel],[data-fav-list-delete],[data-list-out]');
     if (list && favListAction(list)) return;
     const t = e.target.closest('[data-remove],[data-fav],[data-remove-bus],[data-fav-bus],[data-remove-stopbus],[data-fav-stopbus],[data-remove-route],[data-fav-route],[data-remove-nav],[data-fav-nav]');
     if (!t) return;
@@ -2724,6 +2844,10 @@ function routeFromHash() {
     if ((m = hash.match(/^team\/([a-z0-9]{10})$/))) { history.replaceState(null, '', location.pathname); window.Team?.fromLink(m[1]); return true; }
     // The installed app's shortcuts (manifest.json): the stops around you, and Navigate empty.
     if (hash === 'near') { MainScreen.open('timings'); closeStop(); showNearStops({ ask: true }); return true; }
+    // What was said to Google Assistant or Gemini ("Show Bedok Int on SG Bus"): searched as if
+    // said to the mic (js/voice.js), so the stop, or the bus, opens. In step with the app's
+    // Links.openHash.
+    if ((m = hash.match(/^find\/(.+)$/))) { MainScreen.open('timings'); closeStop(); window.Voice?.search(m[1]); return true; }
     if (hash === 'nav') { openNav(); return true; }
     if (hash === 'route') { openPlanner(); return true; }
     if ((m = hash.match(ROUTE_HASH_RE))) { openPlanner(end(m[1]), end(m[2]), { when: When.fromHash(m[3], m[4]) }); return true; }

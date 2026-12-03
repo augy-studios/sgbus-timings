@@ -30,6 +30,9 @@
 //      a whole-page screenshot (`full`) goes as a file too, replying to the report, and the
 //      report counts as sent even if the file doesn't. The form says the ID once it's sent, and
 //      its Screenshot this page takes the whole page, top to bottom, marked `full`.
+//  12. The page it says follows the screenshots: once a page's been screenshotted, the pages
+//      taken (each once, in order), not the one the form was opened on; a picture from the phone
+//      adds none; taking a screenshot off takes its page off; none left, the page it's open on.
 //  10. Pictures: up to three images, uploaded with the rich message and shown in it, each a
 //      tg://photo?id= block; where the rich message won't go, sent after the plain one and
 //      replying to it, one as a photo and more as an album; four, a non-image or one too big
@@ -339,6 +342,11 @@ async function form(handler) {
     const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
     set('sgbus_first_run', 'done');
     set('sgbus_tour', 'done');
+    // The one-off windows (js/gta6.js, js/share-tip.js), already offered: they'd come up once the
+    // page is quiet, over the form.
+    set('sgbus_gta6_offer', '1');
+    set('sgbus_ikea_offer', '1');
+    set('sgbus_share_tip', '1');
     set('sgbus_tours', ['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']);
     set('sgbus_start', 'timings');
   });
@@ -438,6 +446,39 @@ async function form(handler) {
   ok('8. and on to Telegram as a photo and as a file', sent.length === 2 && sent[1].url.endsWith('/sendDocument'), sent.map((x) => x.url.split('/').pop()).join());
   if (process.env.SHOTS && tallSent.images?.[0]) fs.writeFileSync(path.join(process.env.SHOTS, 'bug-whole-page.jpg'), Buffer.from(tallSent.images[0].split(',')[1], 'base64'));
   await page.evaluate(() => { const t = document.getElementById('testTall'); if (t) t.parentNode.removeChild(t); });
+
+  // The page said follows the screenshots: one here (Bus timings, stop 84009), one on Favourites.
+  const said = () => page.textContent('#bugDetails');
+  const shotCount = () => page.$$eval('#bugShots .bugShot', (s) => s.length);
+  await page.fill('#bugText', 'Two pages.');
+  await page.click('#bugScreenshot');
+  await page.waitForFunction(() => document.querySelectorAll('#bugShots .bugShot').length === 1, null, { timeout: 20000 });
+  ok('12. one screenshot: its page', /Bus timings, stop 84009\.$/.test(await said()), await said());
+  await page.evaluate(() => { document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => window.closeModal(m.id)); });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { location.hash = ''; MainScreen.open('favs'); });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => BugReport.open());
+  await page.waitForTimeout(300);
+  ok('12. opened again on Favourites: still the page screenshotted, not the one it\'s opened on', /Bus timings, stop 84009\.$/.test(await said()) && !/Favourites/.test(await said()), await said());
+  await page.click('#bugScreenshot');
+  await page.waitForFunction(() => document.querySelectorAll('#bugShots .bugShot').length === 2, null, { timeout: 20000 });
+  ok('12. a second, on Favourites: both pages, in order', /Bus timings, stop 84009; Favourites\.$/.test(await said()), await said());
+  await page.setInputFiles('#bugPicFile', { name: 'shot.png', mimeType: 'image/png', buffer: png });
+  await page.waitForFunction(() => document.querySelectorAll('#bugShots .bugShot').length === 3);
+  ok('12. a picture from the phone adds no page', /Bus timings, stop 84009; Favourites\.$/.test(await said()), await said());
+  await page.click('#bugShots [data-bug-shot="0"]');
+  ok('12. the first screenshot taken off: its page goes with it', /· Favourites\.$/.test(await said()) && (await shotCount()) === 2, await said());
+  await page.click('#bugSend');
+  await page.waitForFunction(() => /Sent/.test(document.getElementById('bugStatus').textContent));
+  ok('12. sent with the page screenshotted', (posted.at(-1) || {}).page === 'Favourites', (posted.at(-1) || {}).page);
+  await page.evaluate(() => { document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => window.closeModal(m.id)); });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { MainScreen.open('timings'); location.hash = '84009'; });
+  await page.waitForTimeout(600);
+  await page.evaluate(() => BugReport.open());
+  await page.waitForTimeout(300);
+  ok('12. none left: the page it\'s open on', /Bus timings, stop 84009\.$/.test(await said()), await said());
 
   // Not set up: email instead, with the words in it.
   delete process.env.BUG_REPORT_CHAT_ID;

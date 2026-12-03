@@ -30,6 +30,10 @@
         {
             "source": "/(css|js)/(.*)",
             "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, must-revalidate" }]
+        },
+        {
+            "source": "/screenshots/(.*).jxl",
+            "headers": [{ "key": "Content-Type", "value": "image/jxl" }]
         }
     ]
 }

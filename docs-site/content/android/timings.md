@@ -19,7 +19,7 @@ badges, read [Reading bus timings](../getting-started/reading-timings.md) first.
 | **Share**, at the top | Shares a link to the stop. |
 | **Save** | Adds the stop to your [favourites](favourites.md). It turns into **Saved**; tap again to remove it. |
 | [**Pick a bus**](#pick-a-bus) | Narrows the stop to one bus. |
-| **Directions** | Opens into **Live map**, which walks you to the stop [turn by turn](live-map.md#walk-to-a-stop-or-place), and **Citymapper**, for the way there in Citymapper's app or website. |
+| **Directions** | Opens into **Live map**, which walks you to the stop [turn by turn](live-map.md#walk-to-a-stop-or-place), and **Citymapper** and **Google Maps**, for the way there in their app or website. |
 | [**Board**](#the-departures-board) | The stop's departures board, full screen. |
 | **NFC sticker** | Writes the stop onto a [sticker](sharing.md#nfc-stickers), on a phone with NFC. |
 

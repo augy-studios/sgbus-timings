@@ -12,8 +12,8 @@ is told /sync stop, or the time's up. The messages are the web app's (main-site/
     {type: "bye"}                 the device ended it
 
 Copying only adds, as on the web, except where there's one of a thing (your name, your
-birthday, the calendar's link, a pin setting), where the device's replaces the bot's. Home and
-Work are only filled where they aren't set."""
+birthday, the calendar's link, a pin setting, your places' order and icons), where the device's
+replaces the bot's. Home and Work are only filled where they aren't set."""
 
 import asyncio
 import re
@@ -38,7 +38,7 @@ from .favourites import add_favourite, is_favourite, list_favourites
 from .http_client import shared_client
 from .navs import is_favourite_nav, list_favourite_navs, row_via, toggle_favourite_nav
 from .routines import add_routine, join_services, list_routines, split_services
-from .saved_places import add_place, custom_count, get_place, list_places, set_place, MAX_CUSTOM
+from .saved_places import add_place, apply_arrange, arrange_value, custom_count, get_place, list_places, set_app_icon, set_place, MAX_CUSTOM
 from .user_settings import (
     get_birthday,
     get_clock_times,
@@ -52,8 +52,9 @@ from .user_settings import (
 
 # What the bot keeps, as js/sync.js names them. No trips, past searches or last bus
 # reminders, and of the settings only where favourites pin, whether you have a bike and how
-# bus times show.
-KINDS = ["profile", "stop", "bus", "route", "nav", "place", "routine", "calendar", "coins", "setting:pin.stop", "setting:pin.bus", "setting:bike", "setting:bus.times"]
+# bus times show. Your places' order and icons ("arrange:places") it keeps for the apps, without
+# showing them; it has no lists, so not theirs.
+KINDS = ["profile", "stop", "bus", "route", "nav", "place", "routine", "calendar", "coins", "setting:pin.stop", "setting:pin.bus", "setting:bike", "setting:bus.times", "arrange:places"]
 
 # The sync code, as js/p2p.js makes them.
 CODE_RE = re.compile(r"^[BCDFGHJKLMNPQRSTVWXYZ23456789]{6}$")
@@ -116,9 +117,12 @@ def own_favs(chat_id: int) -> dict:
                 "name": "" if p["kind"] in ("home", "work") or p["name"] == p["label"] else p["name"],
                 "label": p["label"], "lat": p["lat"], "lng": p["lng"],
                 **({"stop": p["stop"]} if p.get("stop") else {}),
+                **({"icon": p["app_icon"]} if p.get("app_icon") else {}),
             }
             for p in list_places(chat_id)
         ],
+        # Your own places' order and icons, from the apps (js/sync.js, kind arrange).
+        "arrange": [{"field": "places", "value": v}] if (v := arrange_value(chat_id)) else [],
         "routines": [
             {
                 "code": r["stop_code"], "name": r["stop_name"], "buses": split_services(r["services"]),
@@ -220,8 +224,15 @@ def merge(chat_id: int, favs: dict) -> dict:
                 count("place")
         elif (round(p["lat"], 5), round(p["lng"], 5)) not in have and custom_count(chat_id) < MAX_CUSTOM:
             have.add((round(p["lat"], 5), round(p["lng"], 5)))
-            add_place(chat_id, _text(p["label"], 120), p["lat"], p["lng"], stop, _text(p.get("name"), 40))
+            kind = add_place(chat_id, _text(p["label"], 120), p["lat"], p["lng"], stop, _text(p.get("name"), 40))
+            if kind and p.get("icon"):
+                set_app_icon(chat_id, kind, p["icon"])
             count("place")
+
+    # The device's order and icons for the places, once they're all in.
+    for a in _list(favs, "arrange"):
+        if isinstance(a, dict) and a.get("field") == "places" and apply_arrange(chat_id, a.get("value")):
+            count("your places’ order and icons")
 
     def routine_key(code, hour, minute, days, buses):
         return (code, hour, minute, tuple(sorted(days)), tuple(sorted(buses)))

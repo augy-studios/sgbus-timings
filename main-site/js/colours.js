@@ -26,7 +26,11 @@
 // Back to the usual colours takes them away.
 //
 // Window.Colours = { paint(saved), contrast(a, b), derive(base, mode), fromPhone(palettes, mode),
-// problems(tokens), open(), usePhone(), phoneOn(), stopPhone(), clear() }. Plain script: exports go on window.
+// problems(tokens), open(), usePhone(), phoneOn(), stopPhone(), clear(), withHue(base, h),
+// withIntensity(base, id), intensityOf(base), INTENSITIES }. Plain script: exports go on window.
+//
+// Below the wheel, a hue slider turns the colour round the wheel, as strong as it was, and four
+// intensities (Soft, Natural, Bright, Bold) set how strong (after Android 17's custom hues).
 (function () {
   const CONTRAST_KEY = 'sgbus_contrast';
   const COLOURS_KEY = 'sgbus_colours';
@@ -87,6 +91,26 @@
     const m = l - c / 2;
     const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
     return toHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
+  }
+
+  // ---------- hue and intensity ----------
+
+  // Four strengths of a colour, as saturation and lightness (from Android 17's custom hues). The
+  // app's own green is about Soft. In step with Colours.intensities (flutter/lib/theme/colours.dart).
+  const INTENSITIES = { soft: [0.6, 0.88], natural: [0.7, 0.78], bright: [0.85, 0.62], bold: [0.95, 0.45] };
+
+  // `base` turned to hue `h`, as strong as it was; a grey given colour (Natural's), so the slider
+  // always shows.
+  function withHue(base, h) {
+    const { s, l } = hsl(base);
+    return s < 0.05 ? fromHsl(h, INTENSITIES.natural[0], l > 0.95 || l < 0.05 ? INTENSITIES.natural[1] : l) : fromHsl(h, s, l);
+  }
+  // `base`'s hue at intensity `id`.
+  const withIntensity = (base, id) => fromHsl(hsl(base).h, ...INTENSITIES[id]);
+  // Which intensity `base` is, or null for none.
+  function intensityOf(base) {
+    const { s, l } = hsl(base);
+    return Object.keys(INTENSITIES).find((id) => Math.abs(INTENSITIES[id][0] - s) < 0.03 && Math.abs(INTENSITIES[id][1] - l) < 0.03) || null;
   }
 
   // ---------- the theme from one colour ----------
@@ -317,6 +341,11 @@
     }
     if (wheel && wheel.hex !== draft.base) wheel.set(draft.base);
     else wheel?.draw();
+    // The hue slider follows the colour, unless it's being dragged; the intensity it is, if any.
+    if (document.activeElement !== $('colourHue')) $('colourHue').value = String(Math.round(hsl(draft.base).h));
+    const strength = intensityOf(draft.base);
+    document.querySelectorAll('[data-intensity]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.intensity === strength)));
+    document.querySelectorAll('[data-intensity]').forEach((b) => b.classList.toggle('active', b.dataset.intensity === strength));
     $('colourPresets').innerHTML = presets().map((p) => `<button type="button" class="colourPreset" data-colour-preset="${p.id}" aria-pressed="${draft.preset === p.id}"><span class="colourPresetDot" style="background:${p.base}"></span>${escape(p.name())}</button>`).join('');
     const t = derive(draft.base, mode());
     renderPreview(t);
@@ -428,6 +457,17 @@
       draft = { base: p.base, preset: p.id };
       renderColours();
     });
+    $('colourHue')?.addEventListener('input', (e) => {
+      if (!draft) return;
+      draft = { base: withHue(draft.base, Number(e.target.value)), preset: null };
+      renderColours();
+    });
+    $('colourIntensity')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-intensity]');
+      if (!btn || !draft) return;
+      draft = { base: withIntensity(draft.base, btn.dataset.intensity), preset: null };
+      renderColours();
+    });
     $('colourKeep')?.addEventListener('click', () => {
       if (!draft) return;
       keep(withModes({ kind: 'base', base: draft.base, preset: draft.preset || null }));
@@ -463,5 +503,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 
-  window.Colours = { paint, contrast, derive, fromPhone, problems, open, usePhone, phoneOn, stopPhone, clear: () => keep(null) };
+  window.Colours = { paint, contrast, derive, fromPhone, problems, open, usePhone, phoneOn, stopPhone, clear: () => keep(null), withHue, withIntensity, intensityOf, INTENSITIES };
 })();

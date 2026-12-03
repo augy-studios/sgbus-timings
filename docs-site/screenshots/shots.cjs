@@ -64,6 +64,8 @@ const STATE = {
   sgbus_tour: 'done',
   // Nor the window for trips from before uwuCoins (main-site/js/retrofit.js), but in past-trips.
   sgbus_retrofit: JSON.stringify({ at: 0, trips: 0, coins: 0, feats: [] }),
+  // Nor the reminder to share your trip stats (main-site/js/share-tip.js).
+  sgbus_share_tip: '1',
   // Nor each page's own the first time it opens.
   sgbus_tours: JSON.stringify(['timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer', 'terminal']),
   sgbus_favs_v2: JSON.stringify([{ code: '84009', name: 'Bedok Int' }, { code: '75009', name: 'Tampines Int' }]),
@@ -1169,6 +1171,48 @@ async function drawConsole(browser, shots) {
     await page.waitForFunction(() => /Ring the bell NOW/.test(document.querySelector('#tripBar')?.textContent || ''), null, { timeout: 30000 }).catch(() => console.log('no last call'));
     await page.waitForTimeout(800);
     await bar(page, 'trip-last-call.png');
+    await ctx.close();
+  }
+  // 3 December 2026 (`trip-wait`): at the stop, waiting for the trip's bus. The bar gives its next
+  // two times and a Timings button, and the stops ahead give each bus part one too. The page's
+  // location and clock stood in for, as in `last-call`, and the bus's times made up.
+  if (want('trip-wait')) {
+    const quietOffer = { sgbus_gta6_offer: '1', sgbus_ikea_offer: '1' };
+    const { ctx, page } = await open(browser, { width: 390, height: 844, touch: true, geo: bedokGeo, extra: quietOffer });
+    await ctx.addInitScript(() => {
+      const real = Date.now.bind(Date);
+      let ahead = 0;
+      Date.now = () => real() + ahead;
+      window.__later = (ms) => { ahead += ms; };
+      let onFix = null;
+      Object.defineProperty(navigator, 'geolocation', { value: {
+        watchPosition: (ok) => { onFix = ok; return 1; },
+        clearWatch: () => { onFix = null; },
+        getCurrentPosition: (ok) => ok({ coords: { latitude: 1.324736, longitude: 103.929256, accuracy: 10 } }),
+      } });
+      window.__fix = (lat, lng) => onFix?.({ coords: { latitude: lat, longitude: lng, accuracy: 10 } });
+    });
+    await page.reload();
+    await page.waitForTimeout(1500);
+    const ride = await liveRide(page);
+    const nav = liveNav(ride);
+    nav.options[1].legs[1].traffic = undefined;
+    await liveMocks(ctx, ride, { nav, etas: { [ride.route]: [4, 15] } });
+    await startLiveTrip(page, nav);
+    await page.waitForTimeout(1500);
+    // At the stop, and still there a minute on.
+    const [lat, lng] = ride.path[0];
+    await page.evaluate(([a, b]) => { window.__fix(a, b); window.__later(60000); window.__fix(a, b); }, [lat, lng]);
+    await page.waitForSelector('#tripMine:not([hidden])', { timeout: 40000 }).catch(() => console.log('no tripMine'));
+    await page.waitForTimeout(800);
+    await bar(page, 'trip-waiting.png');
+    // The stops ahead, from the bus part's name to its Timings.
+    await page.click('#tripToggle');
+    await page.waitForTimeout(1200);
+    const part = page.locator('#tripTimeline .tlTimes').first();
+    await part.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await bar(page, 'trip-timeline-timings.png');
     await ctx.close();
   }
   // Settings' Cycling.
@@ -2402,6 +2446,196 @@ async function drawConsole(browser, shots) {
       console.log('wrote alerts-lifts-modes.png', Math.round(m.width), Math.round(t.y + t.height + 14 - l.y));
       await ctx.close();
     }
+  }
+  // December 2026's new parts, each its own group. Always still, but the year in a video, which
+  // keeps time by the page's own clock: Places' icon picker (places-icons), Service Alerts' tabs
+  // (alerts-tabs), a stop's Directions with Citymapper and Google Maps (stop-directions), Drive
+  // with Waze? (waze), Spoken stops in Settings (spoken), Report a bug? on a hard shake (shake),
+  // the share reminder (share-tip), and Your trips' stats with the year in a video: its window
+  // on the last page with the song's pill, and that page as shared (recap).
+  const quietDec = { sgbus_gta6_offer: '1', sgbus_ikea_offer: '1', sgbus_recap_offer: '2026' };
+  const shut = (page) => page.evaluate(() => document.querySelectorAll('.modal-backdrop:not(.hidden):not(.docked)').forEach((m) => window.closeModal(m.id)));
+  if (want('places-icons')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 1000, extra: quietDec, still: true });
+    await page.click('#placesBtn');
+    await page.waitForTimeout(500);
+    await page.evaluate(() => { window.IconPick.open({ title: 'Gym', current: 'dumbbell', fallback: 'pin' }); });
+    await page.waitForTimeout(800);
+    await el(page, '#iconPickModal .modal', 'places-icon-picker.png');
+    await ctx.close();
+  }
+  // Bus timings' search and Navigate's From, each dropped down to its Places tab (the places'
+  // own icons), and Navigate's Favourites tab of favourite stops (a list's icon on its stops).
+  if (want('search-tabs')) {
+    const iconned = {
+      ...quietDec,
+      sgbus_places: JSON.stringify([
+        { id: 'gym', name: 'Gym', label: 'Our Tampines Hub', lat: 1.353134, lng: 103.940408, icon: 'dumbbell' },
+        { id: 'mum', name: "Mum's", label: 'Blk 101 Simei Street 1', lat: 1.340850, lng: 103.951434, icon: 'heart' },
+        { id: 'uni', name: 'Uni', label: 'NUS Raffles Hall', lat: 1.30080, lng: 103.77280, icon: 'graduation-cap', stop: '16009' },
+      ]),
+      sgbus_fav_lists: JSON.stringify([{ id: 'wkd', name: 'Weekends', icon: 'tent', items: ['stop:75009'] }]),
+    };
+    const { ctx, page } = await open(browser, { width: 420, height: 1000, extra: iconned, still: true });
+    await page.click('#timingsBtn').catch(() => {});
+    await page.waitForTimeout(600);
+    await page.click('#q');
+    await page.waitForSelector('#acList.recents [data-recent-tab]', { timeout: 15000 });
+    await page.addStyleTag({ content: '#q, #navFrom { caret-color: transparent; }' });
+    // The box keeps the focus, or its list goes: from the box down to the list's end.
+    const boxDown = async (box, list, name, above = box) => {
+      const top = await page.locator(above).boundingBox();
+      const ac = await page.locator(list).boundingBox();
+      const b = await page.locator(box).boundingBox();
+      const clip = { x: b.x - 8, y: top.y - 8, width: b.width + 16, height: ac.y + ac.height + 8 - (top.y - 8) };
+      await page.screenshot({ path: OUT + name, clip });
+      console.log('wrote', name, Math.round(clip.width), Math.round(clip.height));
+    };
+    await page.click('#acList [data-recent-tab="places"]');
+    await page.waitForTimeout(500);
+    await boxDown('#q', '#acList', 'search-places.png');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => { location.hash = '#nav'; });
+    await page.waitForSelector('#navFrom', { timeout: 15000 });
+    await page.waitForTimeout(600);
+    await page.click('#navFrom');
+    await page.waitForSelector('#navFromAc.recents [data-recent-tab]', { timeout: 15000 });
+    await page.click('#navFromAc [data-recent-tab="places"]');
+    await page.waitForTimeout(500);
+    await boxDown('#navFrom', '#navFromAc', 'nav-from-places.png', 'label[for="navFrom"]');
+    await page.click('#navFromAc [data-recent-tab="favs"]');
+    await page.waitForTimeout(1500);
+    await boxDown('#navFrom', '#navFromAc', 'nav-from-favs.png', 'label[for="navFrom"]');
+    await ctx.close();
+  }
+  // The web terminal's numbered list: each line a button, one hovered, that runs what its
+  // number picks (main-site/js/terminal.js, clickable).
+  if (want('terminal-picks')) {
+    const { ctx, page } = await open(browser, { width: 1000, height: 640, extra: quietDec });
+    await page.evaluate(() => window.sgbus);
+    await page.waitForSelector('#terminalModal:not(.hidden) .termIn', { timeout: 15000 });
+    await page.fill('.termIn', 'clear');
+    await page.press('.termIn', 'Enter');
+    await page.waitForTimeout(300);
+    await page.fill('.termIn', 'search bedok stn');
+    await page.press('.termIn', 'Enter');
+    await page.waitForSelector('.termPick', { timeout: 60000 });
+    await page.waitForTimeout(400);
+    await page.locator('.termPick').nth(2).hover();
+    await page.waitForTimeout(300);
+    // From its title down to the prompt, short of the Edge Tray over its right.
+    const clip = await page.evaluate(() => {
+      const term = document.querySelector('.terminal').getBoundingClientRect();
+      const tray = [...document.querySelectorAll('.glass-btn')].map((b) => b.getBoundingClientRect()).filter((r) => r.width && r.left > term.left + 300);
+      const right = tray.length ? Math.min(...tray.map((r) => r.left)) - 60 : term.right;
+      const prompt = document.querySelector('.termIn').getBoundingClientRect();
+      return { x: term.left, y: term.top, width: Math.min(right, 760) - term.left, height: prompt.bottom + 20 - term.top };
+    });
+    await page.screenshot({ path: OUT + 'terminal-picks.png', clip });
+    console.log('wrote terminal-picks.png', Math.round(clip.width), Math.round(clip.height));
+    await ctx.close();
+  }
+  if (want('alerts-tabs')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 900, extra: quietDec, still: true });
+    await page.click('#alertsBtn');
+    await page.waitForTimeout(2500);
+    await blur(page);
+    await page.screenshot({ path: OUT + 'service-alerts-tabs.png' });
+    console.log('wrote service-alerts-tabs.png 420 900');
+    await ctx.close();
+  }
+  if (want('stop-directions')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 1000, hash: '#84009', extra: quietDec, still: true });
+    await page.waitForSelector('#stopTools [data-tool="navigate"]', { timeout: 20000 }).catch(() => console.log('no Directions'));
+    await page.click('#stopTools [data-tool="navigate"]');
+    await page.waitForTimeout(600);
+    await shut(page);
+    await blur(page);
+    await el(page, '#stopTools', 'stop-directions.png');
+    await ctx.close();
+  }
+  if (want('waze')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 900, extra: quietDec, still: true });
+    await page.evaluate((p) => { window.Waze.ask(p); }, P.changi);
+    await page.waitForTimeout(600);
+    await blur(page);
+    await el(page, '#wazeModal .modal', 'waze.png');
+    await ctx.close();
+  }
+  if (want('spoken')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 2400, extra: { ...quietDec, sgbus_speak_stops: 'true' }, still: true });
+    await settingsGroup(page, 'trips');
+    await page.waitForTimeout(400);
+    await el(page, '#speakSetting', 'settings-spoken.png');
+    await ctx.close();
+  }
+  if (want('shake')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 900, extra: quietDec, still: true });
+    await page.evaluate(() => window.openModal('shakeBugModal'));
+    await page.waitForTimeout(600);
+    await blur(page);
+    await el(page, '#shakeBugModal .modal', 'bug-shake.png');
+    await ctx.close();
+  }
+  if (want('share-tip')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 900, extra: quietDec, still: true });
+    await page.evaluate(() => window.openModal('shareTipModal'));
+    await page.waitForTimeout(600);
+    await blur(page);
+    await el(page, '#shareTipModal .modal', 'trips-share-tip.png');
+    await ctx.close();
+  }
+  // A month of trips, October 2026: work by train, the gym by bus, and the airport.
+  const octTrips = () => {
+    const oct = (d, h) => Date.parse(`2026-10-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}:05:00+08:00`);
+    const ride = (kind, route, from, to, rideMin, op = 'SBST') => ({ kind, route, ...(kind === 'train' ? { color: '', lrt: false } : { op }), from, to, waitMin: 4, rideMin, waitMeasured: true, rideMeasured: kind === 'bus', done: true });
+    const trip = (id, startedAt, to, legs, walkMin = 6) => ({ id: `y-${id}`, startedAt, endedAt: startedAt + 3600e3, title: '', from: P.bedokMall, to, arrived: true, walkMin, legs });
+    const tampinesHub = { label: 'Our Tampines Hub', lat: 1.353134, lng: 103.940408 };
+    return [
+      ...[12, 13, 14, 15, 16, 19, 20, 21, 22, 23].map((d) => trip(`work-${d}`, oct(d, 8), P.raffles, [ride('train', 'EW', 'Bedok', 'Raffles Place', 24)])),
+      ...[5, 18, 26].map((d) => trip(`gym-${d}`, oct(d, 10), tampinesHub, [ride('bus', '69', 'Bedok Int', 'Our Tampines Hub', 25)])),
+      trip('long', oct(25, 9), P.changi, [ride('bus', '9', 'Bedok Int', 'Changi Airport', 48), ride('train', 'CG', 'Expo', 'Changi Airport', 8)], 12),
+    ];
+  };
+  // The picture Share my stats makes, as Save as image downloads it: the theme's colours and font.
+  if (want('stats-image')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 1200, extra: { ...quietDec, sgbus_trips: JSON.stringify(octTrips()), sgbus_eggs_told: JSON.stringify(['colours', 'phone']) } });
+    await shut(page);
+    await page.evaluate(() => window.TripHistory.open());
+    await page.waitForSelector('#tripsBody [data-stats-save]', { timeout: 20000 });
+    await page.waitForTimeout(800);
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#tripsBody [data-stats-save]')]);
+    await file.saveAs(OUT + 'trips-stats-image.png');
+    console.log('wrote trips-stats-image.png', file.suggestedFilename());
+    await ctx.close();
+  }
+  if (want('recap')) {
+    const trips = octTrips();
+    const { ctx, page } = await open(browser, { width: 420, height: 1600, extra: { ...quietDec, sgbus_trips: JSON.stringify(trips), sgbus_eggs_told: JSON.stringify(['colours', 'phone']) } });
+    await shut(page);
+    await page.evaluate(() => window.TripHistory.open());
+    await page.waitForSelector('#tripsBody [data-recap]', { timeout: 20000 }).catch(() => console.log('no recap button'));
+    await page.waitForTimeout(800);
+    await blur(page);
+    {
+      const card = await page.locator('#tripsSection .card').first().boundingBox();
+      const top = await page.locator('#tripsBody .statsTitle').boundingBox();
+      const end = await page.locator('#tripsBody [data-recap]').boundingBox();
+      await page.screenshot({ path: OUT + 'trips-stats.png', clip: { x: card.x, y: top.y - 16, width: card.width, height: end.y + end.height + 16 - (top.y - 16) } });
+      console.log('wrote trips-stats.png', Math.round(card.width), Math.round(end.y + end.height + 32 - top.y));
+    }
+    await page.click('#tripsBody [data-recap]');
+    await page.waitForFunction(() => !document.getElementById('recapShare').hidden, null, { timeout: 60000 }).catch(() => console.log('no video'));
+    // On the last page, the song playing on: the pill's bars at a lively moment.
+    await page.waitForTimeout(3000);
+    await blur(page);
+    await el(page, '#recapModal .modal', 'recap-window.png');
+    const [pic] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }).catch(() => null), page.click('#recapSharePage')]);
+    if (pic) {
+      require('fs').copyFileSync(await pic.path(), OUT + 'recap-page.png');
+      console.log('wrote recap-page.png 360 640');
+    }
+    await ctx.close();
   }
   await browser.close();
 })();

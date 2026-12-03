@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What FileProvider may lend to another app (AndroidManifest.xml, SgBusPlugin.shareImage):
+     only pictures the app writes to its cache's shared/ folder to share. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

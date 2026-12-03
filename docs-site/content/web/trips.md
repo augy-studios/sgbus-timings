@@ -64,7 +64,7 @@ plan too.
 ## Stats
 
 <figure>
-<img src="/screenshots/web/trips-stats.png" alt="Stats: 11 trips and 16 rides since 24 Sept 2026, about 7 hours on the move. Trip Mix: walking 1 hour 15%, waiting 1 hour 18%, riding 5 hours 66%. Trip Modes: MRT 9 rides 56%, SBS Transit 4 rides 25%, Go-Ahead Singapore 2 rides 13%, Tower Transit 1 ride 6%." width="418" height="601" loading="lazy">
+<img src="/screenshots/web/trips-stats.png" alt="Stats: 14 trips and 15 rides since 5 Oct 2026, about 9 hours on the move. Trip Mix: walking 2 hours 17%, waiting 1 hour 12%, riding 6 hours 71%. Trip Modes: MRT 11 rides 73%, SBS Transit 4 rides 27%. Then Share my stats, Save as image and Your 2026 in a video." width="342" height="683" loading="lazy">
 <figcaption>Your stats, over every trip kept.</figcaption>
 </figure>
 
@@ -72,6 +72,67 @@ plan too.
 - **Trip Modes** is the share of your rides taken with each bus operator (SBS
   Transit, SMRT, Tower Transit, Go-Ahead Singapore), the MRT and the LRT. Each bus
   or train you got on counts once, however long the ride.
+
+## Share your stats
+
+**Share my stats**, under your stats, makes one picture of them: Total Stats
+(your trips, rides and time on the move), Trip Mix and Trip Modes, in the
+colours on show. It opens your phone's share sheet, to send it or save it.
+**Save as image** saves it straight away. The picture is made on your device:
+nothing about your trips is sent anywhere unless you share it.
+
+<figure>
+<img src="/screenshots/web/trips-stats-image.png" alt="The picture: SG Bus Timings, My trip stats, since 5 Oct 2026, on the theme's green. Total Stats: 14 trips, 15 rides, 9 hours on the move. Trip Mix: a bar of walking 2 hours 17%, waiting 1 hour 12% and riding 6 hours 71%. Trip Modes: MRT 11 rides 73%, SBS Transit 4 rides 27%. At the bottom, sgbus.uwuapps.org." width="360" height="450" loading="lazy">
+<figcaption>The picture, in the theme's colours and font.</figcaption>
+</figure>
+
+Once you have a trip here, a window says so once: **Share your trip stats**.
+**Bring me there** lights up the Your trips button in the Edge Tray, then opens
+Your trips at **Share my stats**, whose button on the tour makes the picture.
+**Close** puts it away, and it doesn't come back.
+
+<figure>
+<img src="/screenshots/web/trips-share-tip.png" alt="Share your trip stats: your trips can make a picture of your stats, how many trips you've taken, how long you've been on the move, and the buses and lines you ride most. Close and Bring me there." width="396" height="220" loading="lazy">
+<figcaption>Once, after your first trip.</figcaption>
+</figure>
+
+## Your year in a video
+
+**Your 2026 in a video**, under Share my stats, makes an 18-second video of your
+year, upright for stories, to a song. A pill at the top names it, Dazzling by
+Kei Morimoto, with bars that move to the music:
+
+1. **Your 2026**.
+2. **You took**: your trips, rides and time on the move, counting up.
+3. **Trip Mix**: walking, waiting and riding, as bars that grow.
+4. **Trip Modes**: the operators and MRT and LRT you rode most.
+5. **Your tops**: your most-ridden bus and line, your busiest month and your
+   longest trip.
+6. **That's your 2026**: the year on one page, with uwu.
+
+<figure>
+<img src="/screenshots/web/recap-window.png" alt="Your 2026 in a video, on its last page: a pill at the top with bars and Dazzling by Kei Morimoto, then That's your 2026 with Trips 14, On the move 9 hours, Most-ridden bus 69, Most-ridden line EW, Busiest month October and Longest trip 1 hour, and uwu. Under it, Your video is ready, then Make it again, Share this page, Save video and Share video." width="396" height="825" loading="lazy">
+<figcaption>The last page stays while the song plays on.</figcaption>
+</figure>
+
+It plays as it's made, which takes 18 seconds. Then the last page stays while
+the song plays on, starting again each time it ends, until you close the window. **Share this page**
+shares that page as a picture, as you'd share the last card of a year in
+review. **Share video** opens your phone's share sheet, and **Save video**
+saves it.
+
+<figure>
+<img src="/screenshots/web/recap-page.png" alt="The last page as shared: SG Bus Timings, That's your 2026, six tiles of the year's numbers, uwu, See you on the next bus, and sgbus.uwuapps.org." width="360" height="640" loading="lazy">
+<figcaption>Share this page: the year on one page, for your stories.</figcaption>
+</figure>
+
+It's made on your device from
+Your trips: nothing is sent anywhere unless you share it. It needs a browser
+that can make videos, such as Chrome, Edge or Safari.
+
+It's for this year's trips. In January, until your first trip of the new year,
+it's last year's. Each December, once you've taken three trips that year, a
+window offers it once: **Make my video** opens Your trips and makes it.
 
 ## Where they're kept
 

@@ -270,6 +270,29 @@ class Trip extends ChangeNotifier {
 
   static bool get enabled => Store.I.get(settingKey) != 'off';
 
+  /// Spoken stops (Settings): each stop said as it comes, and the alerts, in earphones only
+  /// (StopSpeaker.java). Off until turned on. The site's js/speak.js keeps it under the same key.
+  static const speakKey = 'sgbus_speak_stops';
+  static bool get speaking => Store.I.get(speakKey) == 'true';
+
+  /// Says [text] in the phone's voice, in earphones only. Answers whether it will be.
+  static Future<bool> speak(String text) async {
+    if (!Native.has('trip') || text.isEmpty) return false;
+    try {
+      final r = await Native.call('Trip', 'speak', {'text': text, 'lang': I18n.I.lang});
+      return r?['said'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Heard once as it's turned on, so you know it works; with no earphones in, a note says so.
+  static Future<void> sampleSpeech(BuildContext context) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final said = await speak(tr('speak.sample', 'Stops will be said like this. Next stop: Orchard Station.'));
+    if (!said) messenger?.showSnackBar(SnackBar(content: Text(tr('speak.needEarphones', "Put earphones or hearing aids in to hear the stops. With none in, nothing's said."))));
+  }
+
   String? id;
   String title = '';
   List<TripLeg> legs = [];
@@ -357,6 +380,7 @@ class Trip extends ChangeNotifier {
     this.to = to ?? {'label': legs.last.to, 'lat': legs.last.points.last[0], 'lng': legs.last.points.last[1]};
     leg = 0;
     pos = 0;
+    _spoke = null;
     boarded = false;
     _resetLeg();
     onLegAt = 0;
@@ -1134,7 +1158,11 @@ class Trip extends ChangeNotifier {
   /// you've changed. Otherwise a ride waits for a fix near the next one's first stop. At the last stop
   /// of the last part, the trip's done.
   void _check() {
-    _checkAlert();
+    if (_checkAlert()) {
+      _spoke = (leg: leg, at: pos.floor());
+    } else {
+      _speakProgress();
+    }
     if (!active) return;
     final l = current;
     if (l == null) return;
@@ -1165,9 +1193,31 @@ class Trip extends ChangeNotifier {
     return math.max(0, (l.points.length - 1) - pos.floor());
   }
 
-  void _checkAlert() {
+  /// Where the next stop was last said: (leg, stop).
+  ({int leg, int at})? _spoke;
+
+  /// On a ride once you're on board, the next stop said each time you pass one ("Next stop: …";
+  /// on a train, "Next station: …"), from Settings' Spoken stops. Not with an alert, which is
+  /// said itself, nor for the last stop, which the alerts cover. As the site's speakProgress
+  /// (js/trip.js).
+  void _speakProgress() {
     final l = current;
-    if (l == null || !l.ride || !boarded || !enabled) return;
+    // Under way as the site's underWay has it: a bus once boarded, a train from the start.
+    if (l == null || !l.ride || (!boarded && l.kind == 'bus')) return;
+    final at = pos.floor();
+    final spoke = _spoke?.leg == leg ? _spoke!.at : -1;
+    if (at <= spoke) return;
+    _spoke = (leg: leg, at: at);
+    final next = at + 1;
+    if (next >= l.points.length - 1 || stopsLeft() <= alertStops || !speaking) return;
+    final stop = next < l.names.length && l.names[next].isNotEmpty ? l.names[next] : tr('trip.stopN', 'Stop {n}', {'n': next + 1});
+    speak(l.kind == 'train' ? tr('trip.nextStation', 'Next station: {stop}.', {'stop': stop}) : tr('trip.nextStop', 'Next stop: {stop}.', {'stop': stop}));
+  }
+
+  /// Sounds the last call or the Get Off Alert when it's due; true if it did.
+  bool _checkAlert() {
+    final l = current;
+    if (l == null || !l.ride || !boarded || !enabled) return false;
     final left = (l.points.length - 1) - pos;
     // The last call, a stop before the end: it stands for the Get Off Alert too, if that's not
     // gone yet, so a short ride doesn't buzz twice at once.
@@ -1178,9 +1228,9 @@ class Trip extends ChangeNotifier {
       soundAlert(body, title: title, kind: 'now');
       _alertText = '$title. $body';
       _alertLeft = left.round();
-      return;
+      return true;
     }
-    if (alerted.contains(leg) || left > alertStops + 0.1) return;
+    if (alerted.contains(leg) || left > alertStops + 0.1) return false;
     alerted.add(leg);
     final change = leg < legs.length - 1;
     // To the nearest stop: it's said as you come up to the stop two before the end.
@@ -1195,6 +1245,7 @@ class Trip extends ChangeNotifier {
     // The bar keeps saying so until you pass another stop.
     _alertText = body;
     _alertLeft = n;
+    return true;
   }
 
   /// The last call's title and text: on a bus, ring the bell for the next stop; on a train, get off
@@ -1226,6 +1277,7 @@ class Trip extends ChangeNotifier {
         'quiet': kind != 'end' && const ['true', 'on'].contains(Store.I.get('sgbus_getoff_earphones')),
         'kind': ?kind,
       }).catchError((_) => null);
+      if (speaking) speak(title != null && kind != 'end' ? '$title. $body' : body.split('\n').first);
     } else {
       HapticFeedback.heavyImpact();
       AppNav.say(title != null ? '$title. $body' : body);

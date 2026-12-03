@@ -299,6 +299,17 @@ if "name" not in {row["name"] for row in db.execute("PRAGMA table_info(saved_pla
 if "buses" not in {row["name"] for row in db.execute("PRAGMA table_info(saved_places)").fetchall()}:
     with db:
         db.execute("ALTER TABLE saved_places ADD COLUMN buses TEXT")
+# The icon one of the chat's own places wears on the web app and the Android app (one of
+# main-site/js/place-icons.js's names), and where it goes in their order, both from sync only
+# (sync_bot.py): the bot keeps them so they come back, and lists the places in that order.
+# NULL icon for the pin; NULL position for after those with one, as saved.
+_place_cols = {row["name"] for row in db.execute("PRAGMA table_info(saved_places)").fetchall()}
+if "icon" not in _place_cols:
+    with db:
+        db.execute("ALTER TABLE saved_places ADD COLUMN icon TEXT")
+if "position" not in _place_cols:
+    with db:
+        db.execute("ALTER TABLE saved_places ADD COLUMN position INTEGER")
 
 # /calendar: the chat's calendar, by its private iCal link (calendar_events.py). The link is as
 # good as a password to the calendar, so it's kept here and nowhere else, and only read to

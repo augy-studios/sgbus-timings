@@ -1,24 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-press the app's icon. Each opens one of the site's pages (MainActivity.pageFor). -->
-<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- Long-press the app's icon. Each opens one of the site's pages (MainActivity.pageFor).
+
+     And Ask by voice: Google Assistant's and Gemini's App Actions, each opening one of the site's
+     links in the app.
+     - "Open Navigate in SG Bus": OPEN_APP_FEATURE, the shortcuts below (their ids are the site's
+       # addresses), said by any of their names (values/voice.xml).
+     - "Show Bedok Int on SG Bus": GET_THING, what was said searched as the mic's is (#find/,
+       lib/app/links.dart).
+     - "Get me to Orchard on SG Bus": a custom intent, Navigate from where you are to there (?text=,
+       as something shared into the app is). Custom intents are English (US) only.
+     Your favourite stops are shortcuts too, given to Google on the phone (FavouriteShortcuts). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <capability android:name="actions.intent.OPEN_APP_FEATURE">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="org.uwuapps.sgbus"
+            android:targetClass="org.uwuapps.sgbus.MainActivity">
+            <url-template android:value="https://sgbus.uwuapps.org/{#feature}" />
+            <parameter android:name="feature" android:key="feature" />
+        </intent>
+    </capability>
+    <capability android:name="actions.intent.GET_THING">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="org.uwuapps.sgbus"
+            android:targetClass="org.uwuapps.sgbus.MainActivity">
+            <url-template android:value="https://sgbus.uwuapps.org/#find/{name}" />
+            <parameter android:name="thing.name" android:key="name" android:required="true" />
+        </intent>
+        <!-- Nothing said to look for: the stops around you. -->
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="org.uwuapps.sgbus"
+            android:targetClass="org.uwuapps.sgbus.MainActivity" android:data="https://sgbus.uwuapps.org/#near" />
+    </capability>
+    <capability android:name="custom.actions.intent.GET_ME_TO" app:queryPatterns="@array/voice_get_me_to">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="org.uwuapps.sgbus"
+            android:targetClass="org.uwuapps.sgbus.MainActivity">
+            <url-template android:value="https://sgbus.uwuapps.org/{?text}" />
+            <parameter android:name="place" android:key="text" android:mimeType="https://schema.org/Text" android:required="true" />
+        </intent>
+        <!-- Nowhere said: Navigate, empty. -->
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="org.uwuapps.sgbus"
+            android:targetClass="org.uwuapps.sgbus.MainActivity" android:data="https://sgbus.uwuapps.org/#nav" />
+    </capability>
+
     <shortcut android:shortcutId="near" android:enabled="true" android:icon="@drawable/shortcut_0"
         android:shortcutShortLabel="@string/shortcut_near_short" android:shortcutLongLabel="@string/shortcut_near">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="org.uwuapps.sgbus"
             android:targetClass="org.uwuapps.sgbus.MainActivity" android:data="https://sgbus.uwuapps.org/#near" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding android:key="feature" android:value="@array/voice_near" />
+        </capability-binding>
     </shortcut>
     <shortcut android:shortcutId="nav" android:enabled="true" android:icon="@drawable/shortcut_1"
         android:shortcutShortLabel="@string/shortcut_nav_short" android:shortcutLongLabel="@string/shortcut_nav">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="org.uwuapps.sgbus"
             android:targetClass="org.uwuapps.sgbus.MainActivity" android:data="https://sgbus.uwuapps.org/#nav" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding android:key="feature" android:value="@array/voice_nav" />
+        </capability-binding>
     </shortcut>
     <shortcut android:shortcutId="alerts" android:enabled="true" android:icon="@drawable/shortcut_2"
         android:shortcutShortLabel="@string/shortcut_alerts_short" android:shortcutLongLabel="@string/shortcut_alerts">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="org.uwuapps.sgbus"
             android:targetClass="org.uwuapps.sgbus.MainActivity" android:data="https://sgbus.uwuapps.org/#alerts" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding android:key="feature" android:value="@array/voice_alerts" />
+        </capability-binding>
     </shortcut>
     <shortcut android:shortcutId="card" android:enabled="true" android:icon="@drawable/shortcut_0"
         android:shortcutShortLabel="@string/shortcut_card_short" android:shortcutLongLabel="@string/shortcut_card">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="org.uwuapps.sgbus"
             android:targetClass="org.uwuapps.sgbus.MainActivity" android:data="https://sgbus.uwuapps.org/#card" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding android:key="feature" android:value="@array/voice_card" />
+        </capability-binding>
     </shortcut>
 </shortcuts>

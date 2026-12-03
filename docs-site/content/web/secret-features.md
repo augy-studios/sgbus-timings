@@ -35,8 +35,13 @@ light and dark mode.
 1. Drag or tap the colour wheel, and set **Brightness** with the slider. On a
    keyboard, focus the wheel: left and right turn the colour, up and down
    change how strong it is.
-2. Or tap a preset.
-3. Watch the preview, then tap **Use this colour**.
+2. Or slide **Hue** to turn the colour round the wheel, keeping how strong it
+   is, and tap an intensity: **Soft**, **Natural**, **Bright** or **Bold**.
+   The one your colour is shows pressed.
+3. Or tap a preset.
+4. Watch the preview, then tap **Use this colour**.
+
+The hue slider and intensities work the same in the Android and desktop apps.
 
 Every pair of colours is kept easy to read, so no colour you pick can make
 text hard to see. If a button needs to be lighter or darker than the colour you
@@ -50,7 +55,7 @@ each:
 
 | Easter egg | Preset | Colour |
 | --- | --- | --- |
-| 12, 34, 56, 78, 90 | Rising | Orange |
+| 12, 34, 56, 78, 90 | Rising | Coral pink |
 | 9, 87, 65, 43, 21 | Sunset | Purple |
 | There and back again | Loop | Amber, the Circle Line's |
 | The long way round | Long haul | Blue |

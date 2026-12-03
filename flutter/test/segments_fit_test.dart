@@ -103,7 +103,8 @@ void main() {
   for (final lang in ['en', 'ms', 'ta', 'zh-SG']) {
     for (final (width, scale) in [(360.0, 1.0), (320.0, 1.0), (360.0, 1.3)]) {
       testWidgets('Service alerts in $lang at $width, text x$scale', (t) async {
-        await t.runAsync(() => stillData(state: _state, lang: lang));
+        // Its notification choices, on their own tab (alerts.dart).
+        await t.runAsync(() => stillData(state: {..._state, 'sgbus.alertsTab': 'notifications'}, lang: lang));
         await pump(t, const AlertsPage(), width: width, scale: scale);
         _noWordBroken(t, atLeast: 6);
       });

@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
+import 'place_icon.dart';
 
 class SgCard extends StatelessWidget {
   const SgCard({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.onTap, this.color, this.border});
@@ -54,9 +55,12 @@ class SectionLabel extends StatelessWidget {
 }
 
 class Pill extends StatelessWidget {
-  const Pill({super.key, required this.label, this.icon, this.onTap, this.on = false, this.tooltip, this.wrap = false, this.unset = false});
+  const Pill({super.key, required this.label, this.icon, this.lucide, this.onTap, this.on = false, this.tooltip, this.wrap = false, this.unset = false});
   final String label;
   final IconData? icon;
+
+  /// One of the icons a place or list can wear (place_icon.dart), in [icon]'s stead when it's one.
+  final String? lucide;
   final VoidCallback? onTap;
   final bool on;
   final String? tooltip;
@@ -82,7 +86,8 @@ class Pill extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[Icon(icon, size: 18, color: ink), const SizedBox(width: 6)],
+            if (PlaceIcon.has(lucide)) ...[LucideIcon(lucide!, size: 18, color: ink), const SizedBox(width: 6)]
+            else if (icon != null) ...[Icon(icon, size: 18, color: ink), const SizedBox(width: 6)],
             if (wrap) Flexible(child: words) else words,
           ]),
         ),

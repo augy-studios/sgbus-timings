@@ -56,11 +56,36 @@
 
   // ---------- the card ----------
 
+  // Its tabs: All (every alert), Trains, Station lifts, Roads, Newsfeed, and Notifications (what
+  // to be notified of). The one on show is kept for next time. In step with the app's alerts.dart.
+  const TAB_KEY = "sgbus.alertsTab";
+  const TABS = ["all", "trains", "lifts", "roads", "newsfeed", "notifications"];
+  const savedTab = () => { try { const t = localStorage.getItem(TAB_KEY); return TABS.includes(t) ? t : "all"; } catch { return "all"; } };
+  let tab = savedTab();
+
+  // Shows the tab's part of the card: its alerts (each a [data-alerts-part] in #alertsBody), or
+  // the notifications' choices. The time it's from shows under every tab of alerts.
+  function showTab(next = tab) {
+    tab = TABS.includes(next) ? next : "all";
+    try { localStorage.setItem(TAB_KEY, tab); } catch { /* this visit only */ }
+    document.querySelectorAll("#alertsTabs [data-alerts-tab]").forEach((b) => {
+      const on = b.dataset.alertsTab === tab;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+    $("#alertsNotify").hidden = tab !== "notifications";
+    $("#alertsBody").hidden = tab === "notifications";
+    document.querySelectorAll("#alertsBody [data-alerts-part]").forEach((part) => {
+      part.hidden = tab !== "all" && part.dataset.alertsPart !== tab;
+    });
+  }
+
   // Over the page, as a .panelModal (js/ui.js). Offline, Service alerts is gone till it's back
   // (js/offline.js): a link or notification to it brings the offline bar back to say so.
   function open() {
     if (window.Offline?.blocked()) return;
     window.showPanel("alertsSection", true);
+    showTab();
     load();
   }
 
@@ -80,7 +105,10 @@
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
       if (data.train) showBar(disruptionText(data.train));
-      if (token === loadToken) body.innerHTML = render(data) + renderNewsfeed(news);
+      if (token === loadToken) {
+        body.innerHTML = render(data) + part("newsfeed", renderNewsfeed(news));
+        showTab();
+      }
     } catch {
       if (token === loadToken) {
         body.innerHTML = `<p class="plannerStatus">${esc(I18n.t("alerts.loadFailed", "Couldn’t reach LTA for service alerts. Check your connection, then tap Refresh."))}</p>`;
@@ -94,8 +122,12 @@
     const time = new Date(fetchedAt || Date.now()).toLocaleTimeString(LOCALE, { timeZone: "Asia/Singapore" });
     // Lifts out of service at stations (js/lifts.js), under the trains: none from a server
     // from before them (`lifts` undefined), rather than saying LTA couldn't be reached.
-    return renderTrain(train) + (lifts !== undefined && window.Lifts ? Lifts.alertsHtml(lifts) : "") + renderTraffic(traffic) + `<p class="estimateNote">${esc(I18n.t("alerts.updated", "From LTA, updated {time}", { time }))}</p>`;
+    return part("trains", renderTrain(train)) + part("lifts", lifts !== undefined && window.Lifts ? Lifts.alertsHtml(lifts) : "") + part("roads", renderTraffic(traffic)) +
+      `<p class="estimateNote">${esc(I18n.t("alerts.updated", "From LTA, updated {time}", { time }))}</p>`;
   }
+
+  // One kind of alert, for its tab (showTab).
+  const part = (id, html) => `<div class="alertsPart" data-alerts-part="${id}">${html}</div>`;
 
   function renderTrain(value) {
     let html = `<h3 class="alertsHead">${ico("train")} ${esc(I18n.t("alerts.trains", "Trains"))}</h3>`;
@@ -720,6 +752,21 @@
     $("#alertModes").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-alert-mode]");
       if (btn) setMode(btn.closest("[data-alert-kind]").dataset.alertKind, btn.dataset.alertMode);
+    });
+    $("#alertsTabs").addEventListener("click", (e) => {
+      const t = e.target.closest("[data-alerts-tab]");
+      if (t) showTab(t.dataset.alertsTab);
+    });
+    // Arrow keys move along the tabs, as Favourites' do.
+    $("#alertsTabs").addEventListener("keydown", (e) => {
+      const tabs = [...document.querySelectorAll("#alertsTabs [role=tab]")];
+      const i = tabs.indexOf(document.activeElement);
+      const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (i === -1 || next == null) return;
+      e.preventDefault();
+      const to = tabs[(next + tabs.length) % tabs.length];
+      to.focus();
+      to.click();
     });
     $("#alertsBody").addEventListener("click", (e) => {
       const more = e.target.closest(".alertsMore");

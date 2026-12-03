@@ -24,6 +24,7 @@ import '../../data/when.dart';
 import '../../desktop/adaptive.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
+import '../../widgets/waze.dart';
 import '../nav/nav_page.dart';
 import 'trip.dart';
 
@@ -214,7 +215,7 @@ class TripChange {
                       subtitle: Text(tr('pace.rideTo', '{ride} to {to}', {'ride': t.legs[i].label, 'to': t.legs[i].to})),
                       onTap: () {
                         Navigator.of(context).pop();
-                        goBy(mode!, i);
+                        _go(mode!, i);
                       },
                     ),
                 ],
@@ -225,7 +226,7 @@ class TripChange {
               FilledButton(
                 onPressed: () {
                   Navigator.of(context).pop();
-                  goBy(mode!);
+                  _go(mode!);
                 },
                 child: Text(drive ? tr('pace.driveAllWay', 'Drive all the way there') : tr('pace.cycleAllWay', 'Cycle all the way there')),
               ),
@@ -234,6 +235,18 @@ class TripChange {
         });
       },
     );
+  }
+
+  // On by bike or car: driving asks whether to use Waze instead first (widgets/waze.dart). Open Waze
+  // opens it to where the drive goes and still switches the trip to driving, for the ride after
+  // and the alerts; closed unanswered, nothing changes.
+  static Future<void> _go(String mode, [int? k]) async {
+    final t = Trip.I;
+    final context = AppNav.context;
+    if (mode != 'drive' || context == null || !t.active) return goBy(mode, k);
+    final to = k != null ? NavEnd(_boardName(k), t.legs[k].points.first[0], t.legs[k].points.first[1]) : _end;
+    if (to == null) return goBy(mode, k);
+    if (await askWaze(context, lat: to.lat, lng: to.lng, place: to.label) != null) await goBy(mode, k);
   }
 
   // Where leg k is boarded, by name.

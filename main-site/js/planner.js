@@ -61,7 +61,7 @@ function initPlanner() {
     });
     Recents.attach($(input), $(box), {
       accepts: (r) => r.kind === 'postal' || (r.kind === 'stop' && !!r.code),
-      saved: 'places',
+      saved: ['places', 'favs'],
       onPick: (r) => (r.kind === 'saved' ? planFromSaved(field, r.place) : r.kind === 'postal' ? onPostal(r.code) : onStop(r.code)),
     });
   }

@@ -191,10 +191,16 @@ function initNav() {
       } catch { /* a button of this page's own making: always JSON */ }
       return;
     }
-    // Walk it, Cycle it and Drive it: the way on the live map, from the start.
+    // Walk it, Cycle it and Drive it: the way on the live map, from the start. Driving asks
+    // whether to use Waze instead first (js/waze.js).
     const other = e.target.closest('[data-nav-other]');
     if (other && nav.to) {
-      LiveMap.walkTo(nav.to, { from: nav.from, cycle: other.dataset.navOther === 'cycle', drive: other.dataset.navOther === 'drive' });
+      const kind = other.dataset.navOther;
+      const to = nav.to;
+      const from = nav.from;
+      const go = () => LiveMap.walkTo(to, { from, cycle: kind === 'cycle', drive: kind === 'drive' });
+      if (kind !== 'drive' || !window.Waze) go();
+      else Waze.ask(to).then((c) => { if (c === 'stay') go(); });
       return;
     }
     // A bus leg's way, from its traffic warning or its own Route on the map button: its stops
@@ -342,7 +348,7 @@ function attachPlaceSearch(input, box, pick, { recents = false, calendar = false
   if (!recents) return;
   Recents.attach(input, box, {
     accepts: Recents.hasPoint,
-    saved: 'places',
+    saved: ['places', 'favs'],
     calendar,
     onPick: (item) => {
       if (item.kind === 'saved' || item.kind === 'event') return onSaved ? onSaved(item) : pick(item.kind === 'saved' ? item.place : item.place || item);
@@ -1405,8 +1411,8 @@ function navCrossingSteps(leg) {
 
 // Directions for a walk, from where it starts to where it ends: the start of the nav or the stop
 // or station the last ride got off at, to the next one or the end. Like a stop's Directions
-// (renderStopTools in script.js), the button opens into the live map (js/map.js) and a link to
-// Citymapper.
+// (renderStopTools in script.js), the button opens into the live map (js/map.js) and links to
+// Citymapper and Google Maps (MAP_APPS).
 // A walk to or from a station goes to or from the exit nearest its other end (toExit, fromExit).
 function walkDirections(o, k) {
   const leg = o.legs[k];

@@ -84,6 +84,14 @@ def _parse_birthday(text: str) -> "str | None":
     return None
 
 
+# SG Bus Timings' privacy policy, for /privacy and the button under /settings.
+PRIVACY_URL = "https://sgbus.uwuapps.org/privacy"
+PRIVACY_TEXT = (
+    "SG Bus Timings' privacy policy says what the bot, the web app and the apps keep about you, where, and "
+    "how to have it deleted: " + PRIVACY_URL
+)
+
+
 def build_settings_view(chat_id: int, sender):
     fallback = sender.first_name if sender and sender.first_name else "there"
     name = get_display_name(chat_id, fallback)
@@ -173,6 +181,8 @@ def build_settings_view(chat_id: int, sender):
             Button.inline("🚌 Set preferred buses", make_button("settings_edit_buses", {})),
             *([Button.inline("🗑 Clear preferred buses", make_button("settings_clear_buses", {}))] if pref_buses else []),
         ],
+        # The privacy policy (main-site/privacy.html), as the apps' Settings link it.
+        [Button.url("🔒 Privacy policy", PRIVACY_URL)],
     ]
     return rich, buttons
 
@@ -233,6 +243,10 @@ def register_settings(client):
         sender = await event.get_sender()
         rich, buttons = build_settings_view(event.chat_id, sender)
         await send_rich_message(client, event.chat_id, rich, buttons)
+
+    @client.on(events.NewMessage(pattern=r"^/privacy(@\w+)?(\s|$)"))
+    async def privacy(event):
+        await event.respond(PRIVACY_TEXT, buttons=[[Button.url("🔒 Privacy policy", PRIVACY_URL)]], link_preview=False)
 
     @client.on(events.NewMessage(pattern=r"^/set(home|work)(@\w+)?(\s|$)"))
     async def set_saved_place(event):

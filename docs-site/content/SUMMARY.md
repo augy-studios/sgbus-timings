@@ -16,7 +16,7 @@ than about three taps to reach goes under Advanced.
 ## Web app: basics
 
 * [Open and install the app](web/install.md)
-* [The command line on Linux](web/linux-cli.md)
+* [The command line on Linux and Windows](web/linux-cli.md)
 * [Your main screen](web/main-screen.md)
 * [Find a bus stop](web/search.md)
 * [Live timings](web/timings.md)

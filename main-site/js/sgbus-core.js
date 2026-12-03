@@ -1,4 +1,4 @@
-// sgbus's commands, one copy for both the Linux command line (cli/sgbus.js) and the web app's
+// sgbus's commands, one copy for both the command line on Linux and Windows (cli/sgbus.js) and the web app's
 // terminal (js/terminal.js): a stop's timings, search, a bus's route, the route planner,
 // Navigate, favourites, places, routines, service alerts, the weather, your calendar and
 // settings, read from the words typed and printed as lines of text, so both say the same thing.
@@ -15,12 +15,20 @@
 //   out(text), err(text), clear()
 //   savedIn                 where that is, for help and settings
 //   stopKey                 how to stop -w ("Ctrl+C")
-//   linux                   true for the command line: help lists shell, update, routine run
+//   linux                   true for the command line (Linux or Windows): help lists shell,
+//                           update, routine run
 //   reload                  true to read the store afresh for each command (the browser's can
 //                           change under it, from the app's own buttons)
 //   calendar?               { linked(), events(), set(url), rm() }, instead of a link in the store
 //   routinesNote?           why routines can't be set here, in a browser without the Android app
 //   update?(), routinesRun?(opts), afterRoutineAdd?()   what only the command line does
+//   picks?                  { load(), save(items) }: the last list shown, kept for a one-off
+//                           `sgbus pick N` (the command line's, on disk)
+//
+// Every list is numbered, and what each number runs is kept (offer): right after a list, its
+// number on its own picks from it, and `pick N` from the last list shown. core.offered() is the
+// list the last command showed, for the host's own way to pick: the command line's selector, the
+// web and app terminals' clickable lines.
 //
 // out() and err() get ANSI colour escapes and nothing else (see paint): the terminal shows them
 // as they are, and js/terminal.js draws them as styled text. Plain script: exports go on
@@ -347,14 +355,41 @@
         .slice(0, limit);
     }
 
+    // A list of stops, numbered, each picked for its timings.
     function stopListLines(title, list, extra = '') {
       const favs = new Set(config().favs.map((f) => f.code));
       const ordered = list.some((s) => s.distance != null) ? list : pinned(list, favs, config().settings.pinStop, (s) => s.code);
+      offer(ordered.map((s) => ({ label: `${s.name} (${s.code})`, words: [s.code] })));
       return [
         bold(title),
         ...(extra ? [dim(extra)] : []),
-        ...ordered.map((s) => `${favs.has(s.code) ? yellow('*') : ' '}${cyan(s.code)}  ${pad(s.name, 28)} ${dim(s.road)}${s.distance != null ? dim(`  ${Math.round(s.distance)} m`) : ''}`),
+        ...ordered.map((s, i) => `${numbered(i, ordered.length)} ${favs.has(s.code) ? yellow('*') : ' '}${cyan(s.code)}  ${pad(s.name, 28)} ${dim(s.road)}${s.distance != null ? dim(`  ${Math.round(s.distance)} m`) : ''}`),
       ];
+    }
+
+    // ---------- picking from a list ----------
+
+    // What the list the last command showed offers, and the last list shown: [{ label, words }],
+    // `words` the command a pick runs. A bare number right after a list picks from it (run).
+    let fresh = null;
+    let last = null;
+    function offer(items) {
+      const list = items.filter((x) => x && Array.isArray(x.words) && x.words.length);
+      fresh = list.length ? list : null;
+      if (!fresh) return;
+      last = fresh;
+      try { host.picks?.save(fresh); } catch { /* this session's only */ }
+    }
+    const offered = () => fresh;
+    // "1." to "12.", lined up.
+    const numbered = (i, n) => dim(`${String(i + 1).padStart(String(n).length)}.`);
+    // The time options a command was given, to run it again for one of its picks.
+    const whenArgs = (opts) => ['leave', 'arrive', 'day'].flatMap((k) => (opts[k] != null && opts[k] !== true ? [`--${k}`, String(opts[k])] : []));
+    // A list kept by the host, checked: it's read from a file.
+    function keptPicks() {
+      let v = null;
+      try { v = host.picks?.load(); } catch { return null; }
+      return Array.isArray(v) ? v.filter((x) => x && typeof x.label === 'string' && Array.isArray(x.words) && x.words.length && x.words.every((w) => typeof w === 'string')) : null;
     }
 
     // ---------- train times ----------
@@ -518,8 +553,10 @@
       codes.forEach((c, i) => {
         const r = B.restricted(c);
         const b = B.crossBorder(c);
-        lines.push(`${dim(String(i + 1).padStart(3))}  ${cyan(c)}  ${pad(nameOf(c) || '?', 28)} ${dim(stopsIndex[c]?.road || '')}${r ? yellow('  authorised only') : b ? yellow(`  ${b.label.toLowerCase()}`) : ''}`);
+        lines.push(`${dim(`${String(i + 1).padStart(3)}.`)} ${cyan(c)}  ${pad(nameOf(c) || '?', 28)} ${dim(stopsIndex[c]?.road || '')}${r ? yellow('  authorised only') : b ? yellow(`  ${b.label.toLowerCase()}`) : ''}`);
       });
+      // A stop picked: this bus's timings there.
+      offer(codes.map((c) => ({ label: `${nameOf(c) || c} (${c}), bus ${no}`, words: [c, no] })));
       out(...lines);
     }
 
@@ -601,11 +638,14 @@
         let live = null;
         if (!when) live = await get(`/api/bus-arrivals?stop=${start}`).catch(() => null);
         const favs = new Set(config().buses);
-        for (const r of pinned(running, favs, config().settings.pinBus, (x) => x.bus)) {
+        const ordered = pinned(running, favs, config().settings.pinBus, (x) => x.bus);
+        ordered.forEach((r, i) => {
           const svc = live?.services?.find((s) => s.serviceNo === r.bus);
           const etas = svc ? [svc.next, svc.next2, svc.next3].map(etaCell).join(' ') : '';
-          lines.push(`  ${bold(pad(r.bus, 5))} ~${Math.round(r.minutes)} min ride  ${etas}`);
-        }
+          lines.push(`${numbered(i, ordered.length)} ${bold(pad(r.bus, 5))} ~${Math.round(r.minutes)} min ride  ${etas}`);
+        });
+        // A bus picked: its timings at the start.
+        offer(ordered.map((r) => ({ label: `Bus ${r.bus} at ${stopText(start)}`, words: [start, r.bus] })));
         if (when) {
           const ms = W.atToMs(when.at);
           const totals = running.map((r) => (r.minutes + W.BUS_WAIT_MIN) * 60000);
@@ -643,6 +683,8 @@
       const show = Number(opts.show || 0);
       if (show) lines.push('', ...(await journeySteps(net, journeys[show - 1], start, end, when)));
       else lines.push(dim('--show N for a journey step by step.'));
+      // A journey picked: it step by step.
+      offer(journeys.map((legs, i) => ({ label: `${legs.map((l) => l.bus).join(' → ')}, step by step`, words: ['route', start, end, '--show', String(i + 1), ...whenArgs(opts)] })));
       out(...lines);
     }
 
@@ -784,6 +826,11 @@
         }
       });
       if (options.some((o) => Ways.fare(o, fareType))) lines.push(dim(`Fares: ${FARE_NAMES[fareType].toLowerCase()} card fares by distance, roughly (sgbus settings fare). --sort best|fastest|walk|changes to sort another way.`));
+      // A way picked: it step by step, the same ends, time, sort and stop on the way.
+      offer(options.map((o, i) => ({
+        label: `Way ${i + 1}: ${o.walkOnly ? 'Walk' : o.legs.filter((l) => l.mode !== 'walk').map((l) => l.route).join(' → ')}`,
+        words: ['nav', fromText, toText, '--way', String(i + 1), ...whenArgs(opts), ...(opts.via ? ['--via', String(opts.via)] : []), ...(opts.sort ? ['--sort', String(opts.sort)] : [])],
+      })));
       const pick = Math.min(options.length, Math.max(1, Number(opts.way) || 1));
       lines.push('', bold(`Way ${pick}:`), ...(await waySteps(options[pick - 1], when, to.label, via?.label)));
       if (options.length > 1) lines.push(dim('--way N for another one step by step.'));
@@ -910,13 +957,25 @@
       throw new Fail(`Unknown: sgbus fav ${what}. See sgbus help.`);
     }
 
+    // Everything saved, numbered right through: a stop picked for its timings, a route or a nav
+    // planned.
     function favList() {
       const c = config();
+      const n = c.favs.length + c.routes.length + c.navs.length;
+      const routeText = (r) => `${r.startName} (${r.start}) → ${r.endName} (${r.end})`;
+      const navText = (x) => `${x.from.label} → ${x.via ? `${x.via.label} → ` : ''}${x.to.label}`;
+      offer([
+        ...c.favs.map((f) => ({ label: `${f.name || nameOf(f.code) || f.code} (${f.code})`, words: [f.code] })),
+        ...c.routes.map((r, i) => ({ label: routeText(r), words: ['routes', String(i + 1)] })),
+        ...c.navs.map((x, i) => ({ label: navText(x), words: ['navs', String(i + 1)] })),
+      ]);
+      let k = 0;
+      const num = () => numbered(k++, n);
       out(
-        bold('Favourite stops'), ...(c.favs.length ? c.favs.map((f) => `  ${cyan(f.code)}  ${f.name || nameOf(f.code) || ''}`) : [dim('  none: sgbus fav add <stop>')]),
+        bold('Favourite stops'), ...(c.favs.length ? c.favs.map((f) => `${num()} ${cyan(f.code)}  ${f.name || nameOf(f.code) || ''}`) : [dim('  none: sgbus fav add <stop>')]),
         bold('Favourite buses'), `  ${c.buses.join(', ') || dim('none: sgbus fav bus add <bus>')}`,
-        bold('Routes'), ...(c.routes.length ? c.routes.map((r, i) => `  ${i + 1}. ${r.startName} (${r.start}) → ${r.endName} (${r.end})`) : [dim('  none: sgbus route <start> <end> --save')]),
-        bold('Navs'), ...(c.navs.length ? c.navs.map((n, i) => `  ${i + 1}. ${n.from.label} → ${n.via ? `${n.via.label} → ` : ''}${n.to.label}`) : [dim('  none: sgbus nav <from> <to> --save')]),
+        bold('Routes'), ...(c.routes.length ? c.routes.map((r) => `${num()} ${routeText(r)}`) : [dim('  none: sgbus route <start> <end> --save')]),
+        bold('Navs'), ...(c.navs.length ? c.navs.map((x) => `${num()} ${navText(x)}`) : [dim('  none: sgbus nav <from> <to> --save')]),
       );
     }
 
@@ -939,7 +998,9 @@
       const [first, second] = args;
       if (!first) {
         if (!list.length) return out(dim(kind === 'routes' ? 'No saved routes: sgbus route <start> <end> --save' : 'No saved navs: sgbus nav <from> <to> --save'));
-        return out(...list.map((x, i) => (kind === 'routes' ? `${i + 1}. ${x.startName} (${x.start}) → ${x.endName} (${x.end})` : `${i + 1}. ${x.from.label} → ${x.via ? `${x.via.label} → ` : ''}${x.to.label}`)));
+        const text = (x) => (kind === 'routes' ? `${x.startName} (${x.start}) → ${x.endName} (${x.end})` : `${x.from.label} → ${x.via ? `${x.via.label} → ` : ''}${x.to.label}`);
+        offer(list.map((x, i) => ({ label: text(x), words: [kind, String(i + 1)] })));
+        return out(...list.map((x, i) => `${numbered(i, list.length)} ${text(x)}`));
       }
       if (first === 'rm') {
         const i = Number(second) - 1;
@@ -960,8 +1021,12 @@
       const c = config();
       const [op, name, ...rest] = args;
       if (!op || op === 'list') {
-        const row = (label, p) => `  ${pad(bold(label), 12)} ${p ? `${p.label}${p.stop ? dim(` (${p.stop})`) : ''}${p.buses?.length ? yellow(`  ★ ${p.buses.join(', ')}`) : ''}` : dim('not set')}`;
-        return out(bold('Places'), row('Home', c.places.home), row('Work', c.places.work), ...c.places.others.map((p) => row(p.name || p.label, p)), dim('Use one by its name in nav and route: sgbus nav home work'), dim('★ the buses you like to take there: sgbus place buses home 228'));
+        // Each place that's set, numbered, picked for the stops near it.
+        const all = [['Home', c.places.home], ['Work', c.places.work], ...c.places.others.map((p) => [p.name || p.label, p])];
+        const set = all.filter(([, p]) => p);
+        offer(set.map(([label, p]) => ({ label: `Stops near ${label}`, words: [p.stop || 'near', ...(p.stop ? [] : [`${p.lat},${p.lng}`])] })));
+        const row = (label, p) => `${p ? numbered(set.findIndex(([, q]) => q === p), set.length) : ' '.repeat(String(set.length).length + 1)} ${pad(bold(label), 12)} ${p ? `${p.label}${p.stop ? dim(` (${p.stop})`) : ''}${p.buses?.length ? yellow(`  ★ ${p.buses.join(', ')}`) : ''}` : dim('not set')}`;
+        return out(bold('Places'), ...all.map(([label, p]) => row(label, p)), dim('Use one by its name in nav and route: sgbus nav home work'), dim('★ the buses you like to take there: sgbus place buses home 228'));
       }
       if (op === 'set') {
         if (!name || !rest.length) throw new Fail('sgbus place set <home|work|name> <address, postal code, stop, station, lat,lng or plus code>');
@@ -970,10 +1035,12 @@
         const key = name.toLowerCase();
         if (key === 'home' || key === 'work') c.places[key] = { ...p, ...(c.places[key]?.buses && { buses: c.places[key].buses }) };
         else {
-          // Moved, it keeps what the host knows it by (the web app's id).
+          // Moved, it keeps what the host knows it by (the web app's id), its icon and its place
+          // in your order; a new one goes last.
           const was = c.places.others.find((o) => o.name.toLowerCase() === key);
-          c.places.others = c.places.others.filter((o) => o !== was);
-          c.places.others.push({ ...(was?.id && { id: was.id }), name, ...p, ...(was?.buses && { buses: was.buses }) });
+          const place = { ...(was?.id && { id: was.id }), name, ...p, ...(was?.icon && { icon: was.icon }), ...(was?.buses && { buses: was.buses }) };
+          if (was) c.places.others = c.places.others.map((o) => (o === was ? place : o));
+          else c.places.others.push(place);
         }
         saveConfig();
         return out(`${name}: ${p.label}`);
@@ -1028,9 +1095,13 @@
       if (host.routinesNote) throw new Fail(host.routinesNote);
       const c = config();
       const [op, ...rest] = args;
-      const show = () => out(...(c.routines.length
-        ? c.routines.map((r, i) => `${dim(`${i + 1}.`)} ${bold(`${r.time.slice(0, 2)}:${r.time.slice(2)}`)} ${daysText(r.days)} · ${r.name} ${dim(r.code)}${r.buses.length ? ` · ${r.buses.join(', ')}` : ''}`)
-        : [dim('No routines yet: sgbus routine add <stop> <HH:MM> [--days weekdays] [--buses 14,60]')]));
+      // A routine picked: its stop's timings, for its buses.
+      const show = () => {
+        offer(c.routines.map((r) => ({ label: `${r.name} (${r.code})${r.buses.length ? `, ${r.buses.join(', ')}` : ''}`, words: [r.code, ...(r.buses.length ? [r.buses.join(',')] : [])] })));
+        return out(...(c.routines.length
+          ? c.routines.map((r, i) => `${numbered(i, c.routines.length)} ${bold(`${r.time.slice(0, 2)}:${r.time.slice(2)}`)} ${daysText(r.days)} · ${r.name} ${dim(r.code)}${r.buses.length ? ` · ${r.buses.join(', ')}` : ''}`)
+          : [dim('No routines yet: sgbus routine add <stop> <HH:MM> [--days weekdays] [--buses 14,60]')]));
+      };
       if (!op || op === 'list') return show();
       if (op === 'add') {
         const [stop, time] = rest;
@@ -1194,7 +1265,9 @@
       }
       if (opts.json) return out(JSON.stringify(events, null, 2));
       if (!events.length) return out(dim('No events with a location in the next two weeks.'));
-      out(...events.map((ev, i) => `${dim(`${String(i + 1).padStart(2)}.`)} ${pad(ev.allDay ? 'all day' : W.clockDay(ev.start), 18)} ${bold(ev.title)} ${dim(`@ ${ev.location}`)}`), dim('sgbus calendar nav N for the way there.'));
+      // An event picked: the way there.
+      offer(events.map((ev, i) => ({ label: `The way to ${ev.title}`, words: ['calendar', 'nav', String(i + 1), ...(opts.from ? ['--from', String(opts.from)] : [])] })));
+      out(...events.map((ev, i) => `${numbered(i, events.length)} ${pad(ev.allDay ? 'all day' : W.clockDay(ev.start), 18)} ${bold(ev.title)} ${dim(`@ ${ev.location}`)}`), dim('sgbus calendar nav N for the way there.'));
     }
 
     // ---------- settings ----------
@@ -1210,7 +1283,7 @@
         `  sort        ${pad(c.settings.sort, 9)}${dim("how nav sorts its ways: best (walking counts 1.5), fastest, walk, changes")}`,
         `  fare        ${pad(c.settings.fare, 9)}${dim("nav's fares: adult, student, senior (or PwD), workfare")}`,
         `  buses       ${pad(c.settings.buses.join(',') || 'none', 9)}${dim('buses you would rather take: nav tags them Your bus, first in Best')}`,
-        dim(`Kept in ${host.savedIn}`),
+        dim(`Kept in ${host.savedIn}. Privacy policy: sgbus privacy`),
       );
       if (!field) return show();
       if (field === 'customs') {
@@ -1268,6 +1341,7 @@
 
     // ---------- help ----------
 
+    const PRIVACY = 'https://sgbus.uwuapps.org/privacy';
     const HELP_TITLE = `sgbus ${VERSION}: Singapore's live bus timings in the terminal, from ${SITE.replace(/^https?:\/\//, '')}`;
     const HELP_PROMPT = `
   sgbus                           on its own, a prompt of its own: type each command without
@@ -1307,7 +1381,7 @@
       ['  sgbus routine add <stop> <HH:MM> [--days weekdays|weekends|daily|mon,wed] [--buses 14,60,22*]', 'routines'],
       ['  sgbus routines                  list them; sgbus routine edit N [--time --days --buses --stop],', 'routines'],
       ['                                  sgbus routine rm N', 'routines'],
-      ['  sgbus routine run [--notify]    send the ones due now (the sgbus-routines.timer does this)', 'linux'],
+      ['  sgbus routine run [--notify]    send the ones due now (the routines\' timer or scheduled task does this)', 'linux'],
       '',
       'Around Singapore',
       '  sgbus alerts [--all]            train disruptions, station lifts out and traffic incidents',
@@ -1318,7 +1392,9 @@
       '',
       '  sgbus settings [pin.stop|pin.bus top|bottom | restricted on|off | customs auto|15|30|45|60]',
       '  sgbus settings [sort best|fastest|walk|changes | fare adult|student|senior|workfare | buses <bus ...>|none]',
+      '  sgbus privacy                   the privacy policy, what\'s kept about you and how to delete it',
       ['  sgbus update                    get the newest version', 'linux'],
+      '  sgbus pick N                    one from the last list; right after a list, just its number',
       '  --json                          the data rather than the text, for scripts',
       '',
       `Saved in ${host.savedIn}. Also on Telegram: ${BOT}. Guide: guide.sgbus.uwuapps.org`,
@@ -1351,8 +1427,16 @@
     // One command, as its words: from the command line, or a line typed at a prompt.
     async function run(argv) {
       if (host.reload) configCache = null;
+      // The list the command before showed, for a bare number to pick from; this one's own, if
+      // it shows one, is offered afresh.
+      const shown = fresh;
+      fresh = null;
       const { args, opts } = parseArgs(argv);
       const [cmd, ...rest] = args;
+      if (shown && args.length === 1 && /^\d{1,3}$/.test(cmd) && !Object.keys(opts).length) {
+        const n = Number(cmd);
+        if (n >= 1 && n <= shown.length) return run(shown[n - 1].words);
+      }
       if (opts.version || cmd === 'version') return out(`sgbus ${VERSION}`);
       if (!cmd || opts.help || cmd === 'help') return out(HELP);
       switch (cmd) {
@@ -1396,6 +1480,15 @@
         case 'weather': return weather(opts);
         case 'calendar': return calendarCommand(rest, opts);
         case 'settings': return settingsCommand(rest);
+        // The privacy policy (main-site/privacy.html), as Settings' Help and extras links it.
+        case 'privacy': return out(`${bold("SG Bus Timings' privacy policy")}: ${PRIVACY}`, dim('What it keeps about you, where, and how to have it deleted.'));
+        case 'pick': {
+          const list = shown || last || keptPicks();
+          if (!list?.length) throw new Fail('Nothing to pick from yet: show a list first, such as sgbus bedok int.');
+          const n = Number(rest[0]);
+          if (!Number.isInteger(n) || n < 1 || n > list.length) throw new Fail(`sgbus pick <1 to ${list.length}>: one from the last list.`);
+          return run(list[n - 1].words);
+        }
         case 'update':
           if (!host.update) throw new Fail('The web app updates itself: when there\'s a new version, a bar at the bottom offers it.');
           return host.update();
@@ -1423,6 +1516,9 @@
       out(...stopListLines(extra || 'Did you mean', found));
     }
 
+    // Words as they'd be typed, quoted where they have spaces: what a pick runs, echoed.
+    const commandText = (words) => words.map((w) => (/[\s'"]/.test(w) ? `"${w.replace(/"/g, "'")}"` : w)).join(' ');
+
     function report(e) {
       if (e instanceof Fail) note(red(e.message));
       else note(red(`Something went wrong: ${e.stack || e}`));
@@ -1432,7 +1528,7 @@
 
     // What Tab finishes, at either prompt: a command, home, work or one of your places.
     const COMMANDS = ['stop', 'search', 'near', 'bus', 'route', 'nav', 'favs', 'fav', 'routes', 'navs', 'places', 'place',
-      'routines', 'routine', 'alerts', 'weather', 'calendar', 'settings', ...(host.linux ? ['update'] : []), 'help', 'clear', 'exit'];
+      'routines', 'routine', 'alerts', 'weather', 'calendar', 'settings', 'privacy', 'pick', ...(host.linux ? ['update'] : []), 'help', 'clear', 'exit'];
     function complete(line) {
       if (host.reload) configCache = null;
       const word = line.split(/\s+/).pop().toLowerCase();
@@ -1446,7 +1542,7 @@
     const remembered = (line) => !/^\s*(sgbus\s+)?calendar\s+set\b/i.test(line);
 
     return {
-      Fail, run, report, complete, wordsOf, intro, promptHelp, HELP,
+      Fail, run, report, complete, wordsOf, intro, promptHelp, HELP, offered, commandText,
       get, config, stopTimings, visible, ansi, plain, remembered, bold, dim, red, green,
       stopWatching: () => stopWatching?.(),
       watching: () => !!stopWatching,

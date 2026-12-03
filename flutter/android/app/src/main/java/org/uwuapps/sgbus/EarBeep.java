@@ -65,6 +65,17 @@ final class EarBeep {
         return false;
     }
 
+    // Whether there are earphones that take media (not a call-only earpiece): where a spoken
+    // stop can go (StopSpeaker).
+    static boolean anyMedia(Context context) {
+        AudioManager am = context.getSystemService(AudioManager.class);
+        if (am == null) return false;
+        for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            if (isMedia(d.getType())) return true;
+        }
+        return false;
+    }
+
     // The beeps, off the main thread. Nothing at all without earphones.
     static void beep(Context context) {
         Context app = context.getApplicationContext();

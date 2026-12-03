@@ -23,6 +23,15 @@
  *   share({ text, url, app })  straight to Telegram or WhatsApp ("telegram", "whatsapp"), for
  *                            the share card's buttons (js/share.js): { sent: false } when it
  *                            isn't installed
+ *   recapStart({ width, height, fps, durationMs, name, audio }), recapFrame({ path, index }),
+ *   recapFinish() -> { name, size }, recapCancel(), recapShare({ name, title, text })
+ *                            Your year in a video (RecapVideo), shared as shareImage's are
+ *   recapPlay({ path }), recapStop()  its song played back from the start, looping, as the
+ *                            window replays the video and keeps its last page up; stopped when
+ *                            the app's left
+ *   shareImage({ data, name, title, text })  a PNG (base64 `data`) through Android's share
+ *                            sheet, as a file in the app's cache shared by FileProvider
+ *                            (res/xml/share_paths.xml): your trip stats' picture
  *   setPlaces({ home, work })  Home and Work from Places, each { label, lat, lng, url } or
  *                            null, for Bus home and Bus to work (PlaceShortcuts) (2.1.0)
  *   listen()                 Android's own speech screen, for searching by voice: { text },
@@ -77,6 +86,7 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.location.LocationManager;
+import android.media.MediaPlayer;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
@@ -86,12 +96,14 @@ import android.os.Build;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
+import android.util.Base64;
 import android.view.WindowManager;
 
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.FileProvider;
 import androidx.core.location.LocationManagerCompat;
 
 import org.uwuapps.sgbus.bridge.JSArray;
@@ -108,6 +120,9 @@ import com.google.android.gms.location.LocationSettingsRequest;
 import com.google.android.gms.location.Priority;
 import com.google.firebase.messaging.FirebaseMessaging;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.net.URISyntaxException;
 
 @AppPlugin(name = "SgBus")
@@ -136,6 +151,9 @@ public class SgBusPlugin extends Plugin {
         features.put("board"); // the board channel, for Get ready to board (Notifications)
         features.put("share");
         features.put("shareto"); // share's app, straight to Telegram or WhatsApp (2.1.0)
+        features.put("shareimage"); // shareImage: a picture through the share sheet
+        // Your year in a video (RecapVideo): H.264 from Android 7, every phone the app runs on.
+        features.put("recapvideo");
         // Offline Sharing (OfflineSharePlugin, 2.1.0): by tap, as an NFC tag, and by Nearby.
         if (OfflineSharePlugin.canTap(getContext())) features.put("sharetap");
         if (OfflineSharePlugin.canNearby(getContext())) features.put("sharenearby");
@@ -606,6 +624,160 @@ public class SgBusPlugin extends Plugin {
         call.resolve(out);
     }
 
+    // A picture through the share sheet: written to the cache's shared/ folder (the only one
+    // FileProvider hands out, res/xml/share_paths.xml), replacing the last one, and lent to the
+    // app picked with a read grant for that one share.
+    @PluginMethod
+    public void shareImage(PluginCall call) {
+        String data = call.getString("data", "");
+        String name = call.getString("name", "sgbus.png").replaceAll("[^A-Za-z0-9._-]", "");
+        if (data.isEmpty() || !name.endsWith(".png")) {
+            call.reject("Nothing to share");
+            return;
+        }
+        try {
+            byte[] bytes = Base64.decode(data, Base64.DEFAULT);
+            File dir = new File(getContext().getCacheDir(), "shared");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no folder");
+            File file = new File(dir, name);
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                out.write(bytes);
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".files", file);
+            Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("image/png")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            String text = call.getString("text", "");
+            if (!text.isEmpty()) send.putExtra(Intent.EXTRA_TEXT, text);
+            String title = call.getString("title");
+            if (title != null && !title.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, title);
+            Intent chooser = Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(chooser);
+            JSObject out = new JSObject();
+            out.put("sent", true);
+            call.resolve(out);
+        } catch (IOException | IllegalArgumentException e) {
+            call.reject("Couldn't share the picture: " + e.getMessage());
+        }
+    }
+
+    // Your year in a video (RecapVideo, lib/features/trips/recap.dart): started, a frame at a
+    // time from the RGBA file Dart wrote, then finished into the cache's shared/ folder, and
+    // shared from there as shareImage's pictures are.
+    @PluginMethod
+    public void recapStart(PluginCall call) {
+        String name = call.getString("name", "sgbus-recap.mp4").replaceAll("[^A-Za-z0-9._-]", "");
+        String audio = call.getString("audio");
+        try {
+            if (!name.endsWith(".mp4")) throw new IOException("not an mp4");
+            RecapVideo.start(getContext(), call.getInt("width", 720), call.getInt("height", 1280), call.getInt("fps", 30),
+                    call.getInt("durationMs", 15000), name, audio == null || audio.isEmpty() ? null : audio);
+            call.resolve();
+        } catch (IOException | RuntimeException e) {
+            RecapVideo.cancel();
+            call.reject("Couldn't start the video: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void recapFrame(PluginCall call) {
+        try {
+            RecapVideo.frame(call.getString("path", ""), call.getInt("index", 0));
+            call.resolve();
+        } catch (IOException | RuntimeException e) {
+            RecapVideo.cancel();
+            call.reject("Couldn't make the video: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void recapFinish(PluginCall call) {
+        try {
+            File file = RecapVideo.finish();
+            JSObject out = new JSObject();
+            out.put("name", file.getName());
+            out.put("size", file.length());
+            call.resolve(out);
+        } catch (IOException | RuntimeException e) {
+            call.reject("Couldn't make the video: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void recapCancel(PluginCall call) {
+        RecapVideo.cancel();
+        call.resolve();
+    }
+
+    private MediaPlayer mRecapSong;
+
+    @PluginMethod
+    public void recapPlay(PluginCall call) {
+        String path = call.getString("path", "");
+        File file = new File(path);
+        // Only the song the app wrote out into its own cache.
+        if (!file.isFile() || !file.getAbsolutePath().startsWith(getContext().getCacheDir().getAbsolutePath())) {
+            call.reject("no song");
+            return;
+        }
+        stopRecapSong();
+        try {
+            MediaPlayer player = new MediaPlayer();
+            player.setDataSource(file.getAbsolutePath());
+            // Round and round, until the window closes or the app's left.
+            player.setLooping(true);
+            player.prepare();
+            player.start();
+            mRecapSong = player;
+            call.resolve();
+        } catch (IOException | RuntimeException e) {
+            stopRecapSong();
+            call.reject("couldn't play", e);
+        }
+    }
+
+    @PluginMethod
+    public void recapStop(PluginCall call) {
+        stopRecapSong();
+        call.resolve();
+    }
+
+    private void stopRecapSong() {
+        MediaPlayer player = mRecapSong;
+        mRecapSong = null;
+        if (player == null) return;
+        try { player.stop(); } catch (RuntimeException ignored) { /* not started */ }
+        player.release();
+    }
+
+    @PluginMethod
+    public void recapShare(PluginCall call) {
+        String name = call.getString("name", "").replaceAll("[^A-Za-z0-9._-]", "");
+        File file = new File(new File(getContext().getCacheDir(), "shared"), name);
+        if (!name.endsWith(".mp4") || !file.isFile()) {
+            call.reject("Nothing to share");
+            return;
+        }
+        try {
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".files", file);
+            Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("video/mp4")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            String text = call.getString("text", "");
+            if (!text.isEmpty()) send.putExtra(Intent.EXTRA_TEXT, text);
+            String title = call.getString("title");
+            if (title != null && !title.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, title);
+            getActivity().startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            JSObject out = new JSObject();
+            out.put("sent", true);
+            call.resolve(out);
+        } catch (IllegalArgumentException e) {
+            call.reject("Couldn't share the video: " + e.getMessage());
+        }
+    }
+
     @PluginMethod
     public void openSettings(PluginCall call) {
         String what = call.getString("what", "app");
@@ -753,6 +925,8 @@ public class SgBusPlugin extends Plugin {
         // Leaving the app with the flag-down screen up: the torch doesn't stay on behind it.
         if (mTorchOn) setTorch(false);
         mTorchOn = false;
+        // Nor does the year's song.
+        stopRecapSong();
     }
 
     // ---------- where sound goes ----------

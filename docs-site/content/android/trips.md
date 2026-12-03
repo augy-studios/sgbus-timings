@@ -36,6 +36,52 @@ Tap a trip to open it. Each ride shows where you got on and off, how long you **
 
 Waiting and riding are measured on the trip where your location showed when you got on; otherwise they're the planned times.
 
+## Share your stats
+
+**Share my stats**, under your stats, makes one picture of them: Total Stats
+(your trips, rides and time on the move), Trip Mix and Trip Modes, in the
+colours on show. It opens your phone's share sheet, to send it or save it. On a computer,
+the desktop app's **Save as image** copies it and saves it in Downloads. The picture is made on your device:
+nothing about your trips is sent anywhere unless you share it.
+
+<figure>
+<img src="/screenshots/android/trips-stats-image.png" alt="The picture: SG Bus Timings, My trip stats, since Mon 5 Oct, on the theme's green. Total Stats: 14 trips, 15 rides, 9 hours on the move. Trip Mix: a bar of walking 1 hour 16%%, waiting 1 hour 12%% and riding 6 hours 72%%. Trip Modes: MRT 11 rides 73%%, SBS Transit 4 rides 27%%. At the bottom, sgbus.uwuapps.org." width="360" height="450" loading="lazy">
+<figcaption>The picture, in the theme's colours and font.</figcaption>
+</figure>
+
+Once you have a trip here, a window says so once: **Share your trip stats**. **Bring me there** lights up the
+Your trips button in the Edge Tray (in the desktop app's wide window, the one down the left), then opens Your trips at **Share my stats**, whose button on the tour makes the
+picture. **Close** puts it away, and it doesn't come back.
+
+<figure>
+<img src="/screenshots/android/share-tip.png" alt="Share your trip stats, in a window over Your trips: your trips can make a picture of your stats. Close and Bring me there." width="412" height="892" loading="lazy">
+<figcaption>Once, after your first trip.</figcaption>
+</figure>
+
+## Your year in a video
+
+<figure>
+<img src="/screenshots/android/recap.png" alt="Your 2026 in a video, in a window over Your trips: the last page, with the song's pill at the top and the year's tiles, then Your video is ready, Close, Make it again, Share this page and Share video." width="412" height="892" loading="lazy">
+<figcaption>Made, and played back with the song.</figcaption>
+</figure>
+
+**Your 2026 in a video**, under Share my stats, makes an 18-second video of your year, upright for stories, to a
+song. A pill at the top names it, Dazzling by Kei Morimoto, with bars that move to the music. The scenes are
+**Your 2026**, your trips, rides and time on the move, **Trip Mix**, **Trip Modes**, **Your tops** (your
+most-ridden bus and line, your busiest month and your longest trip), then **That's your 2026**: the year on one
+page, with uwu. You see each scene as the phone makes it, which takes a little while. Then it plays back with the
+song, and the last page stays while the song plays on, starting again each time it ends, until you close the window or leave the app.
+**Share this page** shares that page as a picture. **Share video** opens the share sheet, to send it or save it. It's made on your phone from Your trips: nothing is sent anywhere unless you share it.
+The Android app only, not the desktop app.
+
+<figure>
+<img src="/screenshots/android/recap-page.png" alt="The last page as shared: SG Bus Timings, That's your 2026, tiles for Trips 14, On the move 9 hours, Most-ridden bus 69, Most-ridden line EW, Busiest month October and Longest trip 1 hour, then uwu and sgbus.uwuapps.org." width="360" height="640" loading="lazy">
+<figcaption>Share this page: the year on one page.</figcaption>
+</figure>
+
+It's for this year's trips. In January, until your first trip of the new year, it's last year's. Each December,
+once you've taken three trips that year, a window offers it once: **Make my video** opens Your trips and makes it.
+
 ## Where they're kept
 
 Your trips stay on your phone. [Sync](sync.md) can copy them to another device. **Clear Your trips**, at the bottom, deletes every

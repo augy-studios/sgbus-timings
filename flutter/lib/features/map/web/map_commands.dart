@@ -48,6 +48,9 @@ class MapCommands {
         'ground': hex(ground),
       };
 
+  /// New edges for the camera: its box and how far out it zooms.
+  static Map<String, Object?> limits({double? minZoom, LatLngBounds? bounds}) => {'cmd': 'limits', 'minZoom': ?minZoom, 'bounds': ?bounds?.toList()};
+
   /// Swaps the map's style (light and dark follow the app's theme); the page reports when the new
   /// one has loaded, and the live map adds its sources and layers again.
   static Map<String, Object?> setStyle(String style, Color ground) => {'cmd': 'setStyle', 'style': style, 'ground': hex(ground)};
@@ -109,6 +112,9 @@ class MapCommands {
         'layers': layerIds,
         'filter': ?filter,
       };
+
+  /// Makes the mouse pointer a hand over the dots of [layerIds], the ones a click opens.
+  static Map<String, Object?> pointerLayers(List<String> layerIds) => {'cmd': 'pointerLayers', 'layers': layerIds};
 
   /// The line of JavaScript that runs [command] as number [id], with [data] (already JSON: a
   /// source's GeoJSON) as its second argument. U+2028 and U+2029 are escaped as JSON allows but

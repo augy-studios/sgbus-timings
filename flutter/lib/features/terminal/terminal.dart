@@ -13,6 +13,7 @@
 // is in Places, settings are Settings'. What's typed is only read as words, never run as code,
 // and what's printed is text with nothing but the commands' own colours.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -89,6 +90,10 @@ class TerminalScreen extends StatefulWidget {
 class _TerminalScreenState extends State<TerminalScreen> {
   late final SgbusCore core;
   final rows = <String>[];
+  // Beside each row, what tapping it picks, for a list's numbered lines; null for the rest.
+  final picks = <Pick?>[];
+  // Where the last command's echo is, so only its own list's lines are made tappable.
+  int echoAt = 0;
   final input = TextEditingController();
   final focus = FocusNode();
   final scroll = ScrollController();
@@ -105,6 +110,7 @@ class _TerminalScreenState extends State<TerminalScreen> {
     history = [for (final h in Store.I.list(TerminalScreen.historyKey)) if (h is String) h];
     at = history.length;
     rows.addAll([...core.intro(), '']);
+    picks.addAll(List.filled(rows.length, null));
   }
 
   @override
@@ -119,8 +125,15 @@ class _TerminalScreenState extends State<TerminalScreen> {
   void print(String text) {
     if (!mounted) return;
     setState(() {
-      rows.addAll(text.split('\n'));
-      if (rows.length > TerminalScreen.maxRows) rows.removeRange(0, rows.length - TerminalScreen.maxRows);
+      final add = text.split('\n');
+      rows.addAll(add);
+      picks.addAll(List.filled(add.length, null));
+      if (rows.length > TerminalScreen.maxRows) {
+        final cut = rows.length - TerminalScreen.maxRows;
+        rows.removeRange(0, cut);
+        picks.removeRange(0, cut);
+        echoAt = math.max(0, echoAt - cut);
+      }
     });
     _toEnd();
   }
@@ -130,11 +143,44 @@ class _TerminalScreenState extends State<TerminalScreen> {
       });
 
   void clearScreen() {
-    if (mounted) setState(rows.clear);
+    if (!mounted) return;
+    setState(() {
+      rows.clear();
+      picks.clear();
+      echoAt = 0;
+    });
   }
 
   // What was typed, after the prompt, as a terminal leaves it on screen.
-  void echo(String text) => print('${SgbusCore.green('sgbus')}${SgbusCore.dim('>')} ${SgbusCore.clean(text)}');
+  void echo(String text) {
+    echoAt = rows.length;
+    print('${SgbusCore.green('sgbus')}${SgbusCore.dim('>')} ${SgbusCore.clean(text)}');
+  }
+
+  // A list's numbered lines, made tappable: each runs what its number picks, as if typed
+  // (core.offered, as the site's terminal.js clickable). Only the lines since the command's echo,
+  // and each number once, from the top.
+  void tappable(List<Pick> items) {
+    var next = 1;
+    setState(() {
+      for (var i = echoAt; i < rows.length && next <= items.length; i++) {
+        final m = RegExp(r'^\s*(\d+)\.\s').firstMatch(SgbusCore.visible(rows[i]));
+        if (m == null || int.parse(m[1]!) != next) continue;
+        picks[i] = items[next - 1];
+        next++;
+      }
+    });
+    if (next > 1) print(SgbusCore.dim('Tap one, or type its number.'));
+  }
+
+  // A numbered line tapped: what it picks, echoed as a command and run.
+  Future<void> pick(Pick item) async {
+    if (busy) return;
+    final text = SgbusCore.commandText(item.words);
+    echo(text);
+    remember(text);
+    await execute(item.words);
+  }
 
   void remember(String text) {
     // Your calendar's private link isn't kept.
@@ -206,9 +252,15 @@ class _TerminalScreenState extends State<TerminalScreen> {
       print('${core.promptHelp()}\n');
       return focus.requestFocus();
     }
+    await execute(words);
+  }
+
+  Future<void> execute(List<String> words) async {
     setState(() => busy = true);
     try {
       await core.run(words);
+      final items = core.offered();
+      if (items != null && mounted) tappable(items);
     } catch (e) {
       core.report(e);
     } finally {
@@ -296,7 +348,17 @@ class _TerminalScreenState extends State<TerminalScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                       itemCount: rows.length + 1,
                       itemBuilder: (_, i) {
-                        if (i < rows.length) return Text.rich(TerminalScreen.row(rows[i], dark: dark), style: mono);
+                        if (i < rows.length) {
+                          final line = Text.rich(TerminalScreen.row(rows[i], dark: dark), style: mono);
+                          final p = picks[i];
+                          if (p == null) return line;
+                          // A list's numbered line: tapped, it picks.
+                          return Semantics(
+                            button: true,
+                            label: p.label,
+                            child: InkWell(key: ValueKey('pick:$i'), borderRadius: BorderRadius.circular(4), onTap: () => pick(p), child: line),
+                          );
+                        }
                         if (busy) return const SizedBox(height: 20);
                         return TourTarget(
                           id: 'terminal.prompt',

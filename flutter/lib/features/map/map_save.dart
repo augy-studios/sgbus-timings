@@ -14,6 +14,9 @@
 // offline regions: the same download (the same box, zooms and limits, as the site's
 // js/map-save.js counts them) goes into the map's own disk cache instead (web/map_prefetch.dart),
 // where its local server finds it with no connection. The sheet is the same.
+//
+// Below it, the sheet offers the bigger download, uwuMaps' Malaysia, Singapore and Brunei in one file
+// (map_pack.dart), as the site's does.
 import 'dart:async';
 import 'dart:convert';
 
@@ -27,6 +30,7 @@ import '../../data/when.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
 import 'live_map.dart';
+import 'map_pack.dart';
 import 'sg_map.dart';
 import 'web/map_prefetch.dart';
 import 'web/map_server.dart';
@@ -47,6 +51,9 @@ class MapSave {
 
   static Map<String, dynamic> get meta => Store.I.map(metaKey);
   static bool get saved => meta['at'] is num;
+
+  /// Whether either map is kept for offline: Singapore's, or the bigger pack.
+  static bool get anySaved => saved || MapPack.saved;
 
   static Future<void> open(BuildContext context) => showModalBottomSheet<void>(
         context: context,
@@ -75,10 +82,55 @@ class _SaveSheetState extends State<_SaveSheet> {
   Completer<void>? _current;
   MapPrefetch? _prefetch; // the desktop's download, while it runs
 
+  // The bigger pack's download: the app's, not the sheet's, so it keeps going with the sheet shut
+  // and shows again when it's opened (MapPack.active and its progress).
+  MapPackDownload? get _pack => MapPack.active;
+  bool get _packStarting => MapPack.progress.value?.starting ?? false;
+  int get _packGot => MapPack.progress.value?.got ?? 0;
+  int get _packSize => MapPack.progress.value?.size ?? 0;
+  String get _packMessage => MapPack.message;
+  MapPackInfo? _packInfo; // the release's now, for its size and whether it's been rebuilt
+
   @override
   void initState() {
     super.initState();
+    MapPack.progress.addListener(_packChanged);
+    if (_pack == null) MapPack.message = '';
     _checkWeek();
+    _checkPack();
+  }
+
+  @override
+  void dispose() {
+    MapPack.progress.removeListener(_packChanged);
+    super.dispose();
+  }
+
+  void _packChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _checkPack() async {
+    if (Net.off.value) return;
+    try {
+      final info = await MapPack.catalogue();
+      if (mounted) setState(() => _packInfo = info);
+    } catch (_) {
+      // Its size is guessed, and whether it's been rebuilt isn't known.
+    }
+  }
+
+  Future<void> _downloadPack() async {
+    if (Net.off.value) {
+      setState(() => MapPack.message = tr('mapSave.offline', 'Saving the map needs a connection.'));
+      return;
+    }
+    await MapPack.download(info: _packInfo);
+  }
+
+  Future<void> _removePack() async {
+    await MapPack.remove();
+    if (mounted) setState(() => MapPack.message = tr('mapSave.removed', 'Removed. The map keeps what you look at, as before.'));
   }
 
   static Future<String?> _thisWeek() async {
@@ -255,6 +307,54 @@ class _SaveSheetState extends State<_SaveSheet> {
     setState(() => _message = tr('mapSave.removed', 'Removed. The map keeps what you look at, as before.'));
   }
 
+  /// The bigger pack's part of the sheet, as the site's packHtml (js/map-save.js).
+  List<Widget> _packPart(SgColors sg) {
+    final m = MapPack.meta;
+    final note = _packMessage.isEmpty ? null : Padding(padding: const EdgeInsets.only(top: 8), child: Text(_packMessage, style: TextStyle(color: sg.muted)));
+    return [
+      Text(tr('mapSave.packTitle', 'Malaysia, Singapore and Brunei'), key: const Key('mapSave.pack'), style: const TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      if (_pack != null) ...[
+        Text(_packStarting ? tr('mapSave.packStarting', 'Getting ready…') : tr('mapSave.packSaving', 'Saving the map… {got} of {mb}', {'got': _mb(_packGot), 'mb': _mb(_packSize)})),
+        const SizedBox(height: 10),
+        LinearProgressIndicator(value: _packStarting || _packSize == 0 ? null : _packGot / _packSize),
+        const SizedBox(height: 10),
+        TextButton.icon(
+          onPressed: _pack!.cancelled ? null : () => setState(() => _pack!.cancel()),
+          icon: const Icon(Icons.close),
+          label: Text(tr('mapSave.packStop', 'Stop')),
+        ),
+      ] else if (MapPack.saved) ...[
+        Row(children: [
+          Icon(Icons.download_done, color: sg.ok),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: tr('mapSave.saved', 'Map saved for offline'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              TextSpan(text: ' (${When.clockDay((m['at'] as num).toInt())}, ${_mb((m['size'] as num?) ?? 0)})'),
+            ])),
+          ),
+        ]),
+        ?note,
+        if (_packInfo != null && _packInfo!.build != m['build'])
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('mapSave.packNewer', 'uwuMaps has rebuilt it since. Update to get the newer one; the one saved still works offline meanwhile.'), style: TextStyle(color: sg.muted))),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, children: [
+          if (_packInfo != null && _packInfo!.build != m['build'])
+            FilledButton.tonalIcon(onPressed: _downloadPack, icon: const Icon(Icons.sync), label: Text(tr('mapSave.update', 'Update map'))),
+          TextButton.icon(key: const Key('mapSave.packRemove'), onPressed: _removePack, icon: const Icon(Icons.close), label: Text(tr('mapSave.remove', 'Remove'))),
+        ]),
+      ] else ...[
+        Text(tr('mapSave.packIntro', "Or the whole of Malaysia, Singapore and Brunei in one file, from uwuMaps' map, rebuilt each month: for a trip across the Causeway or further.")),
+        const SizedBox(height: 6),
+        Text(tr('mapSave.packSize', 'About {mb}. Best on Wi-Fi.', {'mb': _packInfo == null ? '230 MB' : _mb(_packInfo!.size)}), style: TextStyle(color: sg.muted)),
+        ?note,
+        const SizedBox(height: 12),
+        FilledButton.icon(key: const Key('mapSave.packDownload'), onPressed: _downloadPack, icon: const Icon(Icons.download), label: Text(tr('mapSave.packDownload', 'Download Malaysia, Singapore and Brunei'))),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final sg = context.sg;
@@ -263,8 +363,10 @@ class _SaveSheetState extends State<_SaveSheet> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(tr('html.singapore_s_map_offline', 'Singapore’s map, offline'), style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
+          Text(tr('html.the_map_offline', 'The map, offline'), style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          Text(tr('mapSave.sgTitle', 'Just Singapore'), key: const Key('mapSave.sg'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
           if (_progress != null) ...[
             Text('${_updating ? tr('mapSave.updating', 'Updating the map… {done} of {total}', {'done': (_progress! * 100).round(), 'total': 100}) : tr('mapSave.saving', 'Saving the map… {done} of {total}', {'done': (_progress! * 100).round(), 'total': 100})} · ${_mb(_bytes)}'),
             const SizedBox(height: 10),
@@ -301,6 +403,8 @@ class _SaveSheetState extends State<_SaveSheet> {
             const SizedBox(height: 12),
             FilledButton.icon(onPressed: _download, icon: const Icon(Icons.download), label: Text(tr('mapSave.download', 'Download the Singapore map'))),
           ],
+          const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider(height: 1)),
+          ..._packPart(sg),
         ]),
       ),
     );

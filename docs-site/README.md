@@ -76,6 +76,15 @@ lifts and its choice) is always still: the crowds, forecast and lifts are made u
 are the live site's usual weekday (`/api/trains-all`). The app's `explorer-outram` is the same, from
 `flutter/test/fixtures/` (`crowd`, `crowd-forecast`, `lifts`, `trains-outram`).
 
+3 December 2026's groups (`places-icons`, `alerts-tabs`, `stop-directions`, `waze`, `spoken`,
+`shake`, `share-tip`) are always still. `recap` (Your trips' stats, the year in a video's window on
+its last page and that page as shared) runs on the page's own clock, as the video is recorded as
+it plays: about 25 seconds. `search-tabs`, `terminal-picks` and `stats-image` (the picture Save
+as image downloads) are still too; `trip-wait` (waiting at the stop, the bus's next times) stands
+in for the page's location, clock and the bus's times, as `last-call` does. The app's are in
+`guide_test.dart`'s `guide: december` (with `trips-stats-image`), `guide: search tabs` (with
+`terminal-picks`) and `guide: last call and direct buses` (`trip-waiting`, `trip-timings`).
+
 `STILL=1` takes any group still instead: the page's clock stopped on a Friday morning
 (`STILL_AT`) and every stop's timings made up from its real routes, so a shot comes out the
 same whenever it's taken. The help desk #13 groups (`near-me`, `bug-report`, `explorer-back`,
@@ -108,7 +117,28 @@ draws (the tray and its menu, the Mac's menu bar, the Jump List, the Dock, notif
 be drawn this way.
 
 The command line's (`cli-*.png`, `web/linux-cli.md`) are its real output drawn as a terminal,
-from the built file: `node ../cli/build.mjs`, then `node screenshots/cli-shots.cjs`.
+from the built file: `node ../cli/build.mjs`, then `node screenshots/cli-shots.cjs`. Shot names
+after it take only those (`cli-pick.png`, the list's picker, is driven in a real terminal through
+`script`). For a version already released, build in a copy of the repo instead, so its committed
+files in `release/` aren't rewritten, and point `SGBUS=` at that copy's `cli/dist/sgbus`.
+
+### JPEG XL
+
+Each screenshot has a lossless JPEG XL beside it (`trip.jxl` by `trip.png`), about a third of its
+size, for browsers that show JPEG XL: Safari now, and Firefox and Chrome once they ship it
+([Mozilla's intent to ship](https://hacks.mozilla.org/2026/08/intent-to-ship-jpeg-xl)). The build
+puts each in a `<picture>`, the `.jxl` first and the PNG for the rest. After taking or changing
+screenshots, make theirs:
+
+```sh
+node jxl.mjs            # the missing and out-of-date ones, and drops any left without a PNG
+node jxl.mjs --check    # only says which are missing or out of date
+```
+
+It needs libjxl's `cjxl` (`apt install libjxl-tools`, `brew install jpeg-xl`, or the Windows build
+from [libjxl's releases](https://github.com/libjxl/libjxl/releases); or `CJXL=<path>`).
+`screenshots/jxl.json` keeps the hash of each PNG its `.jxl` was made from. A screenshot changed
+since is served as its PNG alone, never an out-of-date `.jxl`, and the build says how many.
 
 ## Building
 

@@ -10,6 +10,8 @@ release/2.5.0/
   sg-bus-timings-2.5.0-mapping.txt         Android     the same, for reading the APK's crashes; not uploaded
   sgbus                                    Linux CLI   node cli/build.mjs, from 2.2.2 (cli/README.md)
   sg-bus-timings-cli-2.5.0-all.deb         Linux CLI   the same
+  sgbus-2.5.0-windows.zip                  Windows CLI the same, for Windows with Node
+  winget/                                  Windows CLI node cli/build-exe.mjs: winget's manifests (cli/windows/WINGET.md)
 ```
 
 The desktop installers aren't kept here: GitHub Actions builds them onto the release (below).
@@ -18,6 +20,7 @@ Each release carries:
 ```text
   sg-bus-timings-2.5.0-setup.exe           Windows     x64 and Arm64 in one
   sg-bus-timings-2.5.0.msi                 Windows     x64, for installing on many PCs at once
+  sgbus.exe                                Windows CLI node cli/build-exe.mjs: Node inside it, which winget installs (~80 MB, not in git)
   latest.yml                               Windows     what the desktop app reads to update itself
   sg-bus-timings-2.5.0-mac-arm64.dmg       macOS       Apple silicon
   sg-bus-timings-2.5.0-mac-x64.dmg         macOS       Intel
@@ -70,8 +73,9 @@ The workflow runs the Flutter tests first, and builds nothing from code that fai
 them yourself: `flutter/installers/README.md`; the Linux ones on a machine of your own,
 `flutter/installers/linux/LINUX-BUILD.md`.
 
-The command-line edition, on any computer with Node: `node cli/build.mjs`. It writes both its
-files into `release\<version>\`.
+The command-line edition, on any computer with Node: `node cli/build.mjs`. It writes its
+files into `release\<version>\`. `node cli/build-exe.mjs` after it makes `sgbus.exe` and winget's
+manifests, downloading Node's own `node.exe` (it needs the network); the workflow does both.
 
 For a new version, raise it first in all three places, or the builds stop: `version:` in
 `flutter/pubspec.yaml` (the name and, after the `+`, a higher `versionCode`, or phones with the old
@@ -130,13 +134,16 @@ one won't take it as an update: `flutter/README.md`, "Build the APK"), `appVersi
    ```
 
 6. Drag in both APKs from `release\<version>\`, the phone's and the `-watch` one (the
-   desktop installers and the command line's `sgbus` and `.deb` follow by themselves), into
+   desktop installers and the command line's `sgbus`, `.deb`, `sgbus.exe` and Windows zip follow
+   by themselves), into
    the box that says
    **Attach binaries by dropping them here or selecting them**. Wait for them all to finish
    uploading.
 7. Tick **Set as the latest release**, then **Publish release**.
 8. Within the hour, check the release's **Assets** have every file listed at the top, and that
-   **Actions** > **Build desktop apps** went green. A job that failed can be run again from there
+   **Actions** > **Build desktop apps** went green. Then send the new version to winget, with the
+   manifests from that run's `sg-bus-timings-cli` artifact (`cli/windows/WINGET.md`), so
+   `winget upgrade UwuApps.SGBus` finds it. A job that failed can be run again from there
    (**Re-run failed jobs**); it replaces any file of the same name.
 
 `https://github.com/augy-studios/sgbus-timings/releases/latest` always points at the newest

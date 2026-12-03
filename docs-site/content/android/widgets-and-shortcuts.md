@@ -25,7 +25,23 @@ Once Home or Work is set in [Places](places.md):
 ## The app's icon
 
 Long-press the app's icon for shortcuts: **Near me**, **Navigate**, **Alerts** and **Card value**, or, with Home or Work set, **Bus home** and **Bus to work** in place of the
-last two. Drag one onto your home screen for an icon of its own.
+last two. Your favourite stops come after them, up to six, where your launcher has room. Drag one onto your home screen for an icon of its own.
+
+## Ask by voice
+
+Ask Google Assistant or Gemini, and it opens the app at the right place:
+
+| Say | Opens |
+|---|---|
+| "Open Navigate in SG Bus" | Navigate. Also **Stops near me**, **Service alerts** and **Card value** |
+| "Show Bedok Int on SG Bus" | That stop's timings. A stop's code or a bus works too: "Show bus 65 on SG Bus" |
+| "Get me to Orchard on SG Bus" | Navigate, from where you are to there |
+
+What you say is searched as if you'd typed it, as the microphone in the search box does. **Get me to**
+only works with the phone's language set to English (United States), as Google allows for now.
+
+Your favourite stops are shortcuts too, so the Assistant knows them by name. Like the app's other
+shortcuts, they're given to Google Play services on your phone. See [Privacy](../help/privacy.md).
 
 ## SimplyGo and MyICA
 
@@ -41,6 +57,7 @@ The website's own links, shared links and places shared from Google Maps open in
 | `uwu://sgbus/` | The app |
 | `uwu://sgbus/84009` | That stop's timings |
 | `uwu://sgbus/bus/22` | A bus's route |
+| `uwu://sgbus/find/Bedok%20Int` | Searches as if typed, and opens the first match |
 | `uwu://sgbus/nav` | Navigate |
 | `uwu://sgbus/near` | Stops near you |
 | `uwu://sgbus/map/84009` | The live map, walking to that stop |

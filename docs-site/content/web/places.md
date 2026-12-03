@@ -8,7 +8,7 @@ of your own if you like: "Gym", "Mum's". Open it with the bookmark in the Edge
 Tray.
 
 <figure>
-<img src="/screenshots/web/places-list.png" alt="Places: Home at Bedok Mall with its menu open showing Edit Home, Share Home and Clear; Work at One Raffles Place; Gym at Our Tampines Hub; Mum's at Blk 101 Simei Street 1; and a Save a new place button." width="392" height="543" loading="lazy">
+<img src="/screenshots/web/places-list.png" alt="Places: Home at Bedok Mall with its menu open showing Edit Home, Share Home and Clear; Work at One Raffles Place with its briefcase; then Gym at Our Tampines Hub and Mum’s at Blk 101 Simei Street 1, each with a handle to drag it up or down; and a Save a new place button." width="338" height="585" loading="lazy">
 <figcaption>Your places. The menu beside each edits, shares or deletes it.</figcaption>
 </figure>
 
@@ -59,6 +59,33 @@ here**, with commas between. Going to within 400 m of the place,
 [Navigate](nav.md#your-buses) tags a way on one of them as **Your bus** and
 puts it first when sorting by **Best**.
 
+## Put them in order
+
+Home and Work always come first. Your own places go in the order you put them in:
+hold the dots at the start of a place's row and drag it up or down. With a
+keyboard, move to the dots and press the up or down arrow. The same order is used
+under Navigate's ends, on Glance and in the search boxes.
+
+## Give a place an icon
+
+<figure>
+<img src="/screenshots/web/places-icon-picker.png" alt="Pick an icon for Gym: tabs for All, General, Food and drink, Shopping and more, then Default and a grid of icons, the dumbbell picked." width="396" height="720" loading="lazy">
+<figcaption>Pick an icon, by kind, or Default for the pin.</figcaption>
+</figure>
+
+Each of your own places can wear an icon in place of the pin: tap its menu and
+**Change icon**, or tap **Icon** in its form. Pick from nearly 300, sorted into
+food and drink (rice, noodles, bubble tea, satay and more), shopping, health,
+school and work, sport and fun (swimming, yoga, karaoke), outdoors and pets
+(camping, picnics), places of worship, love and dates, travel, and home and
+errands; **Default** puts the pin back. Home and Work
+keep their own.
+
+The icon shows wherever the place does: in Places, on its button under
+Navigate's ends, on the Places tab of the search boxes, on
+[Glance](main-screen.md#pick-whose-buses), and on [Explorer's](explorer.md) card
+for the stop or station it's at.
+
 ## Home and Work
 
 **Home** and **Work** are always first. Until one is set it says so, and its
@@ -69,8 +96,9 @@ it. Their menus edit, share or clear them.
 
 Tap the menu, the three dots, beside a place:
 
-- **Edit** changes where it is, its name, or its buses, in the same window as a
-  new place.
+- **Edit** changes where it is, its name, its icon or its buses, in the same
+  window as a new place.
+- **Change icon** picks another icon for it.
 - **Share** makes a "How to get to" link: whoever opens it gets Navigate with the
   place in **To**, from wherever they are. See [Links you can share](links.md).
 - **Delete** removes it; for Home and Work, **Clear** unsets it.
@@ -82,5 +110,7 @@ Tap the menu, the three dots, beside a place:
 ## Where they're kept
 
 Your places stay in this browser. [Syncing favourites](sync.md) can copy them to
-another device; it never replaces a Home or Work that device already has. The
+another device; it never replaces a Home or Work that device already has. Its
+**Order and icons** item puts the other device's places in this one's order, with
+its icons. The
 [Telegram bot](../bot/places.md) keeps its own.

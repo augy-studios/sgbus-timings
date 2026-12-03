@@ -13,6 +13,10 @@
 // - The views that aren't pages, the sgbus terminal and Explorer, each full screen over the page,
 //   have one too (`view`): shown the first time the view opens (first(id), from js/terminal.js
 //   and js/map.js), and from Settings opening the view (`open`) and leaving it open after.
+// - A guide (guide(steps)) walks to one thing across pages, as js/share-tip.js's Bring me there
+//   does: a step can do something first (`before`, such as opening a page), its thing found once
+//   that's done, and the last can say what its button does (`label`, `act`). Not a page's tour,
+//   so nothing's marked seen, and it ends where it got to.
 // Plain script: exports go on window.
 (function () {
   const $ = (sel) => document.querySelector(sel);
@@ -65,7 +69,7 @@
     alerts: {
       icon: 'bell',
       steps: [
-        { el: '#alertModes', text: () => I18n.t('tour.alerts.1', 'Be told about MRT and LRT disruptions and road incidents, even with the app closed: every update, disruptions only, or off.') },
+        { el: '#alertsTabs [data-alerts-tab="notifications"]', text: () => I18n.t('tour.alerts.1', 'Be told about MRT and LRT disruptions and road incidents, even with the app closed: every update, disruptions only, or off.') },
         { el: '#alertsBody', text: () => I18n.t('tour.alerts.2', 'What’s going on right now, on the trains and the roads.') },
       ],
     },
@@ -134,6 +138,7 @@
   let root = null;
   let began = null;
   let page = null;
+  let guiding = false; // a guide's, not a page's tour
 
   function seen(id) {
     try {
@@ -183,14 +188,29 @@
     window.addEventListener('scroll', place, true);
   }
 
+  // A guide's step: what it does first, then its thing, looked for a few times while the page
+  // draws it; none there, and the guide ends.
+  function showGuided(i, tries = 0) {
+    const s = steps[i];
+    if (tries === 0 && s.before) {
+      s.before();
+      return setTimeout(() => showGuided(i, 1), 450);
+    }
+    s.target = target(s);
+    if (s.target) return show(i);
+    if (tries < 6) return setTimeout(() => showGuided(i, tries + 1), 300);
+    end();
+  }
+
   function show(i) {
+    if (guiding && !steps[i].target) return showGuided(i);
     at = i;
     const el = steps[i].target;
     if (el.closest('#trayButtons') && document.documentElement.hasAttribute('data-tray-closed')) window.setTrayOpen?.(true);
     el.scrollIntoView({ block: 'center', behavior: 'instant' });
     root.querySelector('.tourText').textContent = typeof steps[i].text === 'function' ? steps[i].text() : steps[i].text;
     root.querySelector('.tourDots').innerHTML = steps.map((_, n) => `<span${n === i ? ' class="on"' : ''}></span>`).join('');
-    root.querySelector('.tourNext').textContent = i === steps.length - 1 ? I18n.t('common.done', 'Done') : I18n.t('trip.next', 'Next');
+    root.querySelector('.tourNext').textContent = i === steps.length - 1 ? steps[i].label?.() || I18n.t('common.done', 'Done') : I18n.t('trip.next', 'Next');
     requestAnimationFrame(place);
     root.querySelector('.tourNext').focus({ preventScroll: true });
   }
@@ -245,11 +265,22 @@
   }
 
   function next() {
-    if (at < steps.length - 1) show(at + 1);
-    else end();
+    if (at < steps.length - 1) return show(at + 1);
+    const act = steps[at]?.act;
+    end();
+    act?.();
   }
 
   function end() {
+    if (guiding) {
+      guiding = false;
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+      root?.remove();
+      root = null;
+      document.body.classList.remove('touring');
+      return;
+    }
     if (page) markSeen(page);
     const view = TOURS[page]?.view ? TOURS[page] : null;
     window.removeEventListener('resize', place);
@@ -321,6 +352,20 @@
     }, from === id ? 0 : 400);
   }
 
+  // A guide: `steps` as a tour's, each with `before` and the last with `label` and `act` if it
+  // likes, from where you are.
+  function guide(list) {
+    if (root) return false;
+    steps = list.map((s) => ({ ...s, target: null }));
+    guiding = true;
+    page = null;
+    began = null;
+    document.body.classList.add('touring');
+    build();
+    show(0);
+    return true;
+  }
+
   // Something over the page: a window, the live map or Explorer, or the terminal.
   const covered = () => document.body.classList.contains('modal-open') || document.body.classList.contains('map-open');
 
@@ -380,5 +425,5 @@
       .join('');
   }
 
-  window.Tour = { start, first, maybeStart, end, pickers, PAGES };
+  window.Tour = { start, first, maybeStart, end, guide, pickers, PAGES };
 })();

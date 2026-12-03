@@ -1,15 +1,55 @@
 # SG Bus Timings in the terminal
 
-`sgbus`, the command-line edition for Linux: everything the site and the Telegram bot do
-that needs no screen. A stop's timings, search, a bus's route, the route planner, Navigate,
+`sgbus`, the command-line edition for Linux and Windows: everything the site and the Telegram
+bot do that needs no screen. A stop's timings, search, a bus's route, the route planner, Navigate,
 favourites, places, routines, service alerts, the weather and your calendar. It shares the
 apps' version number, and goes on the same GitHub release.
 
 It needs only Node.js 18 or newer, so it runs anywhere Node does: a server over SSH, a
-Raspberry Pi, any distribution. No key, no account: the data is the site's own public
-`/api/*`.
+Raspberry Pi, any distribution, Windows. On Windows, `sgbus.exe` has Node inside it, so it
+needs nothing at all. No key, no account: the data is the site's own public `/api/*`.
 
-## Install
+The web app's terminal (Settings, or Ctrl+\`) and the Android and desktop app's have the same
+commands, from the same file on the web (`main-site/js/sgbus-core.js`) and its Dart port in the
+app (`flutter/lib/features/terminal/core.dart`). Only what a browser or a phone can't do is left
+out there: `update`, `routine run` and `shell`.
+
+## Install on Windows
+
+**With winget** (Windows 10 and 11), which needs nothing else and keeps it up to date:
+
+```powershell
+winget install UwuApps.SGBus
+winget upgrade UwuApps.SGBus     # a newer version, later
+```
+
+**Or by hand**: download `sgbus.exe` from the
+[latest release](https://github.com/augy-studios/sgbus-timings/releases/latest), put it in a
+folder on your PATH (such as `%LOCALAPPDATA%\Programs\sgbus`), and type `sgbus 84009` in
+Command Prompt, PowerShell or Windows Terminal. `sgbus update` replaces it with a newer one.
+
+**With Node.js already installed**: `sgbus-<version>-windows.zip` from the release is the
+script and a `sgbus.cmd` to run it (its `README.txt` says how to put it on your PATH), about
+80 KB rather than 80 MB. `sgbus update` replaces the script.
+
+Ctrl+C on `sgbus.cmd` asks "Terminate batch job (Y/N)?", as cmd does for any batch file; Y. The
+`.exe` doesn't. What you save is kept in `%APPDATA%\sgbus\config.json`, the stop list and the
+prompt's history in `%LOCALAPPDATA%\sgbus\Cache\`.
+
+**Routines** arrive as Windows notifications once Task Scheduler runs them every minute;
+`sgbus routine add` prints the line that sets that up, once:
+
+```powershell
+schtasks /create /tn "SG Bus Timings routines" /sc minute /tr "conhost.exe --headless \"C:\path\to\sgbus.exe\" routine run --notify"
+```
+
+`conhost --headless` runs it without a window flashing up each minute. The notifications come
+from PowerShell, the one app any script on Windows may send them as.
+
+How winget gets each new version (a pull request to Microsoft's winget-pkgs each release):
+[windows/WINGET.md](windows/WINGET.md).
+
+## Install on Linux
 
 **Debian, Ubuntu, Mint, Raspberry Pi OS** (any architecture):
 
@@ -100,6 +140,26 @@ What you save is kept in `~/.config/sgbus/config.json` (or `$XDG_CONFIG_HOME/sgb
 stop and route lists in `~/.cache/sgbus/` for 12 hours. It doesn't sync with the apps or the
 bot yet.
 
+## Pick from a list
+
+Every list is numbered: stops found by name, the stops near a place, a bus's route, the route
+planner's journeys, Navigate's ways, your favourites, places, routines and calendar events.
+Under one, in a terminal, a line lets you pick without typing anything from it:
+
+```text
+› 3. Blk 122 (72061)  ↑↓ then Enter, or its number · Esc
+```
+
+Up and Down move through the options, Enter picks, typing its number goes straight to it (two
+digits quickly for 12), and Esc leaves the list. At the `sgbus>` prompt, typing a letter leaves
+it too and starts your next command. A stop picked shows its timings; a stop on a bus's route,
+that bus's timings there; a journey or a way, it step by step; a place, the stops near it; an
+event, the way there.
+
+Right after a list, its number on its own picks from it at the prompt (`3`), so `bus 2` is how
+to ask for bus 2 then. `sgbus pick 3` picks from the last list shown, even from a one-off
+command after `sgbus bedok`; without a terminal (a pipe, a script), a list just says so.
+
 ## How it's made
 
 The commands themselves are `main-site/js/sgbus-core.js`, the same file the web app's
@@ -117,12 +177,24 @@ characters taken out before it's printed, so nothing but sgbus's own colours rea
 terminal.
 
 `node build.mjs` (from `cli/`) puts those scripts and the core inside one file and builds the Debian
-package, an `ar` archive written in plain Node, so it builds on Windows too:
+package, an `ar` archive, and the Windows zip, both written in plain Node, so it builds on any
+computer with Node:
 
 | File | What |
 |---|---|
 | `release/<version>/sgbus` | The single file, for any Linux with Node.js 18 |
 | `release/<version>/sg-bus-timings-cli-<version>-all.deb` | `/usr/bin/sgbus`, the routines' systemd user timer (`linux/`), bash completion, and the `md5sums`, `changelog.Debian.gz` and `copyright` Debian's policy asks for |
+| `release/<version>/sgbus-<version>-windows.zip` | The single file as `sgbus.js`, with `sgbus.cmd` and a `README.txt` (`windows/`), for Windows with Node |
+
+`node build-exe.mjs`, after it, builds `sgbus.exe`: Node's own `node.exe` for Windows x64, for the
+version of Node running the build, downloaded from nodejs.org and checked against its
+`SHASUMS256.txt`, with the single file put inside it as a
+[single executable application](https://nodejs.org/api/single-executable-applications.html)
+(with `postject`). It builds on Linux too, and needs the network. `node.exe`'s signature is taken
+off first, since putting sgbus inside breaks it. It also writes winget's three manifests for the
+version, with `sgbus.exe`'s SHA-256, into `release/<version>/winget/`. `sgbus.exe`, about 80 MB,
+goes only on the release (`.gitignore`). The release workflow builds both and runs them on
+Windows before attaching them (`.github/workflows/build-desktop.yml`, `cli-windows`).
 
 Raise `version` in `package.json` with the apps' (the build refuses to run if it differs from
 `flutter/pubspec.yaml`'s), build, and attach both files to the release (`release/README.md`).

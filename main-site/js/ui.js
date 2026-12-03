@@ -395,7 +395,8 @@
 
   function holdable(target) {
     var el = target && target.closest && target.closest("button, a, [role=tab], [role=button]");
-    return el && !el.disabled && labelOf(el) ? el : null;
+    // A drag handle (wireReorder) is held to drag, never to show what it does.
+    return el && !el.disabled && !el.hasAttribute("data-reorder-handle") && labelOf(el) ? el : null;
   }
 
   function hideTip() {
@@ -481,7 +482,79 @@
     }
   }
 
+
+  // Rows put in order by dragging, for Places' own places (js/places.js) and Favourites' lists
+  // (script.js). Each row that moves is a child of `list` with data-reorder="<its key>" and a
+  // handle in it, [data-reorder-handle], held and dragged up or down; the others make room as it
+  // passes. Arrow Up and Down on a focused handle move its row one place, for a keyboard.
+  // `onMove(from, to)` gets the indexes among the rows that move, and redraws the list.
+  function wireReorder(list, onMove) {
+    list.classList.add("reorderList");
+    var rowsOf = function () { return Array.prototype.slice.call(list.querySelectorAll(":scope > [data-reorder]")); };
+    var refocus = function (key) {
+      var row = list.querySelector('[data-reorder="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"] [data-reorder-handle]');
+      if (row) row.focus({ preventScroll: true });
+    };
+    list.addEventListener("keydown", function (e) {
+      var handle = e.target.closest && e.target.closest("[data-reorder-handle]");
+      if (!handle || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      var rows = rowsOf();
+      var row = handle.closest("[data-reorder]");
+      var from = rows.indexOf(row);
+      var to = from + (e.key === "ArrowUp" ? -1 : 1);
+      if (from < 0 || to < 0 || to >= rows.length) return;
+      e.preventDefault();
+      var key = row.dataset.reorder;
+      onMove(from, to);
+      refocus(key);
+    });
+    list.addEventListener("pointerdown", function (e) {
+      var handle = e.target.closest && e.target.closest("[data-reorder-handle]");
+      if (!handle || !list.contains(handle) || (e.pointerType === "mouse" && e.button !== 0)) return;
+      var rows = rowsOf();
+      var row = handle.closest("[data-reorder]");
+      var from = rows.indexOf(row);
+      if (from < 0 || rows.length < 2) return;
+      e.preventDefault();
+      var rects = rows.map(function (r) { return r.getBoundingClientRect(); });
+      var gap = rects.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 8;
+      var step = rects[from].height + gap;
+      var startY = e.clientY;
+      var to = from;
+      try { handle.setPointerCapture(e.pointerId); } catch (err) { /* moves still reach the list */ }
+      row.classList.add("reordering");
+      list.classList.add("dragging");
+      var move = function (ev) {
+        var dy = ev.clientY - startY;
+        row.style.transform = "translateY(" + dy + "px)";
+        var mid = rects[from].top + rects[from].height / 2 + dy;
+        to = from;
+        var i;
+        for (i = 0; i < from; i++) if (mid < rects[i].top + rects[i].height / 2) { to = i; break; }
+        if (to === from) for (i = rows.length - 1; i > from; i--) if (mid > rects[i].top + rects[i].height / 2) { to = i; break; }
+        rows.forEach(function (r, j) {
+          if (j === from) return;
+          var shift = from < to && j > from && j <= to ? -step : to < from && j >= to && j < from ? step : 0;
+          r.style.transform = shift ? "translateY(" + shift + "px)" : "";
+        });
+      };
+      var end = function () {
+        handle.removeEventListener("pointermove", move);
+        handle.removeEventListener("pointerup", end);
+        handle.removeEventListener("pointercancel", end);
+        rows.forEach(function (r) { r.style.transform = ""; });
+        row.classList.remove("reordering");
+        list.classList.remove("dragging");
+        if (to !== from) onMove(from, to);
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", end);
+      handle.addEventListener("pointercancel", end);
+    });
+  }
+
   window.hydrateIcons = hydrateIcons;
+  window.wireReorder = wireReorder;
   window.toggleRowMenu = toggleRowMenu;
   window.openModal = openModal;
   window.wireCombobox = wireCombobox;

@@ -131,6 +131,9 @@ async function navAnswer() {
       const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
       set('sgbus_first_run', 'done');
       set('sgbus_tour', 'done');
+      // The event colours' one-off windows (js/gta6.js), already offered, so none covers the page.
+      set('sgbus_gta6_offer', '1');
+      set('sgbus_ikea_offer', '1');
       set('sgbus_tours', ['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places']);
       set('sgbus_start', 'timings');
       if (side === 'left') set('sgbus_tray_side', 'left');

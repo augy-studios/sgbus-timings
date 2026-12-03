@@ -4,7 +4,9 @@ description: What the web app and the bot keep about you, where, and who else is
 ---
 
 SG Bus Timings needs very little about you, and keeps it as close to you as it
-can.
+can. This page goes through it feature by feature. The privacy policy itself, which
+Google Play links to, is at
+[sgbus.uwuapps.org/privacy](https://sgbus.uwuapps.org/privacy).
 
 ## The web app
 
@@ -44,7 +46,8 @@ sees, such as your IP address.
 
 The web app and this guide use Google Analytics to count visits and see which
 pages are used. It's a Google service that may set cookies; Google's own privacy
-policy covers what it collects. There are no ads.
+policy covers what it collects. The apps don't use it. The web app's
+page-not-found page loads Google AdSense's script; no other page has ads.
 
 ### Sync
 
@@ -152,12 +155,27 @@ goes with them. The map itself comes from OpenStreetMap's or OneMap's servers,
 which see your IP address and which part of the map you're looking at, like any
 website's map.
 
+The bigger offline map (Malaysia, Singapore and Brunei) is one file on GitHub, from
+uwuMaps. The apps download it from GitHub, and the website through SG Bus Timings'
+server. Either way, only the file is asked for, the same for everyone. Directions
+open in Citymapper, Google Maps or Waze only when you pick one.
+
+Spoken stops, if you turn them on, are said by your phone's voice. On the website,
+some browsers' voices are online: they're sent the words said, such as "Next stop:
+Orchard Station", and nothing else.
+
 ### The Android app
 
 The [Android app](../android/overview.md) is an app of its own that asks the same
 servers for the same things, so everything on this page applies to it the same
 way. It keeps its own storage, not Chrome's. On its own it reads nothing about you.
 It opens SimplyGo when you tap that button, and reads your calendar only as above.
+
+For Ask by voice, the app's shortcuts (Near me, Navigate, Alerts, Card value, Bus home, Bus to
+work and your favourite stops, by name) are given to Google Play services on your phone, so Google
+Assistant and Gemini can open them. Google keeps them in the phone's own index. When you ask, what
+you say is handled by Google, as any request to the Assistant is, and the app is given only the
+words it needs, such as a stop's name.
 
 On a trip it keeps your location coming with the screen off, for the trip only: it
 isn't sent anywhere the website wouldn't send it.
@@ -196,8 +214,19 @@ forecast is the same for everyone.
 ### Directions
 
 The **Directions** button on a stop's timings opens the live map (see
-[The live map](#the-live-map)) or Citymapper, with the stop as the destination.
-Once you're in Citymapper, its own privacy policy applies.
+[The live map](#the-live-map)), Citymapper or Google Maps, with the stop as the
+destination. Once you're in one of them, its own privacy policy applies. Driving
+offers Waze the same way, with Waze's own policy.
+
+### Team runs
+
+A [team run](../web/easter-eggs.md#team-runs) you join shares, with everyone who has its code, the
+name you give it, each ride you take (its line, bus and stops) and each trip you
+finish with a ride on it: where it started and ended, and when. That's how every
+member's phone works out the team's feats. It's kept in a database run by Supabase
+for SG Bus Timings until 14 days after the team's last ride or trip. Leaving the
+team stops adding more; to have what's there deleted sooner, email Augy with the
+team's code.
 
 ### Bug reports
 

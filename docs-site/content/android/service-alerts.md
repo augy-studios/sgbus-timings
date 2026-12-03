@@ -9,9 +9,13 @@ roads the buses run on, and the changes LTA and the operators announce ahead of 
 ## See what's happening now
 
 <figure>
-<img src="/screenshots/android/alerts.png" alt="Service alerts: Trains, with all train services running normally; Roads, with 31 incidents across Singapore, one able to block or reroute a bus, and Show the other 30; and Newsfeed, with notices coming up, the first outlined as it affects your bus 196." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/alerts.png" alt="Service alerts with its tabs along the top, All picked, then Trains and Station lifts: Trains, with all train services running normally; Roads, with 31 incidents across Singapore, one able to block or reroute a bus; then the Newsfeed, with no bus or train changes announced for the next two weeks, and the operators' notices." width="412" height="892" loading="lazy">
 <figcaption>Service alerts, a page in the Edge Tray.</figcaption>
 </figure>
+
+The tabs along its top pick what it shows: **All**, or just **Trains**,
+**Station lifts**, **Roads** or the **Newsfeed**, and **Notifications** for what
+to be notified of. The tab you were on is the one it opens on next time.
 
 **Service alerts**, the warning triangle in the Edge Tray, has four parts:
 
@@ -47,7 +51,7 @@ A stop's [timings](timings.md#notes-on-some-stops) say so too when buses skip it
 
 ## Get notified
 
-Under **Notify me, even with the app closed**, each is chosen separately, **Off** or one of two:
+On the **Notifications** tab, under **Notify me, even with the app closed**, each is chosen separately, **Off** or one of two:
 
 | | First choice | Second choice |
 |---|---|---|

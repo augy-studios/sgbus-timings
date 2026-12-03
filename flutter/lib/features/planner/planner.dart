@@ -219,6 +219,7 @@ class _PlannerTabState extends State<PlannerTab> {
                     for (final place in Places.all(unset: true))
                       Pill(
                         icon: place.icon,
+                        lucide: place.picked,
                         label: place.name,
                         unset: place.unset,
                         tooltip: place.unset ? tr('nav.setInPlaces', 'Set your {place} in Places', {'place': place.name.toLowerCase()}) : null,

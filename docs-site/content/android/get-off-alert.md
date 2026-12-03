@@ -30,6 +30,15 @@ Google Play doesn't ask: if your phone stops trips, turn battery optimisation of
 A bar along the top of the app says where you are: the bus or line, how many stops are left, which part of
 the journey you're on (each ride and each walk is a part), and the minutes left to the end of the whole trip.
 
+While you wait at the stop, the line under the bar says your bus's next three times there, checked every 30
+seconds: **255 at Sing Huat Hardware: 1 min, 13 min, 20 min**. Tap it, or **Timings**, for that stop's
+timings. If the stop can't be asked for a minute, the line goes rather than show old times.
+
+<figure>
+<img src="/screenshots/android/trip-waiting.png" alt="The trip bar over Glance at Bedok Int: To Our Tampines Hub, Bus 38: 28 stops to Tampines Int, about 35 min left, the strip of stops, and under it a line saying Bus 38 at Bedok Int: 6 min, 17 min, 29 min, with Timings." width="412" height="892" loading="lazy">
+<figcaption>Waiting at the stop: your bus's next times, and Timings.</figcaption>
+</figure>
+
 Under the words, a strip shows the part you're on from where it starts to where you get off: a dot for each
 stop or station, filled in as you pass it, a ring where you are and a dark dot where you get off. Over it, the
 stops left, the minutes and the distance to there, and an icon for each part of the trip, the one you're on
@@ -60,6 +69,14 @@ Tap the trip bar for the trip's own screen, with every stop on the way, a blue d
 you move, and the stops you've passed greyed out. It marks **Alert** where the alert goes off, and **Get off**
 or **Change**. Tap a bus stop for its timings, with the trip still running: your bus and every other bus that
 goes straight from there to where you get off.
+
+Each bus ride has a **Timings** button beside it, for its bus at the stop you get on at. It's there for a bus
+after a change too, so you can see when it's coming before you get there.
+
+<figure>
+<img src="/screenshots/android/trip-timings.png" alt="The trip screen, To Our Tampines Hub: Change my way, a note saying Bus 38 at Bedok Int: 6 min, 17 min, 29 min with Timings, a note that bus 38 is about 8 min slower than usual for traffic, then Bus 38 to Tampines Int with a Timings button, and its stops from Bedok Int, where a blue dot is, through Panasonic and on." width="412" height="892" loading="lazy">
+<figcaption>The trip screen: the note, and the bus ride's own Timings.</figcaption>
+</figure>
 
 At the top, the **map** button shows the trip on the [live map](live-map.md#your-trip-on-a-map), the **share**
 button sends your [live progress](sharing.md#share-my-eta), and the **stop** button ends the trip.
@@ -105,6 +122,21 @@ just in them; with none, the phone only buzzes. Never out loud on a quiet bus.
 
 To turn the alert off, set **Get Off Alert on a trip** to **Off**. Trips still show how many stops are left.
 
+### Spoken stops
+
+<figure>
+<img src="/screenshots/android/settings-spoken.png" alt="Settings' Trips and alerts: Get Off Alert on a trip, then Spoken stops, On: on a trip, each stop is said as it comes, and the alerts too, in the phone's voice, in earphones or hearing aids only, never out loud. Then Shake to refresh, Shake to report a bug and Picture-in-picture." width="412" height="892" loading="lazy">
+<figcaption>Spoken stops, in Settings' Trips and alerts.</figcaption>
+</figure>
+
+Turn on **Spoken stops** in [Settings](settings.md#trips-and-alerts) and the phone says each stop as you pass it,
+such as "Next stop: Orchard Station" (on a train, "Next station"). The Get Off Alert and the last call are said too,
+and "You've arrived" at the end. Any music dips while it speaks.
+
+It's said in earphones or hearing aids only, never out loud: with none in, nothing's said. A one-ear earpiece that
+only takes calls doesn't count. It uses the phone's own voice, in the app's language; with no voice for Chinese, Malay
+or Tamil, nothing's said. As you turn it on, it says a sample, so you can hear how loud it is.
+
 ## Live Updates
 
 <figure>
@@ -125,6 +157,9 @@ A trip carries on with the phone locked or the app in the background. The screen
 runs, an **On a trip** notification shows where you are on it, with **End trip** to stop it, and the alert sounds
 over the lock screen. The notification's icon shows what you're on: a bus, a train in its line's colour, or walking,
 with the bus or line beside the app's name.
+
+Swiping away a **Get off** notification, or clearing them all, leaves the **On a trip** one: if it goes, it comes
+straight back while the trip runs. **End trip** is how it goes for good.
 
 It also has a bar of your whole trip: a segment for each part, in its colour, with a marker for each alert still to
 come. On Android 16 and later that's a Live Update, near the top of your notifications and lock screen, with what
@@ -206,7 +241,8 @@ asks when you next open the app.
 - **I'm cycling** or **I'm driving**: it reminds you to **cycle safely** or **drive safely**, then asks whether to change where
   you're going next. Pick a bus or train still ahead, such as **Cycle to Blk 1, then Bus 99**, and the trip becomes the way
   there, then the trip as it was from that ride on. Or **Cycle all the way there** or **Drive all the way there** switches the
-  rest of the trip.
+  rest of the trip. Driving first asks **Drive with Waze?**: **Open Waze** opens Waze's directions to where you're driving, and
+  the trip still switches to driving, for the ride after and its alerts; **Stay here** just switches it.
 - **Close** keeps walking.
 
 Either choice opens the live map on the way there, and the bar says what changed, with **Undo**.

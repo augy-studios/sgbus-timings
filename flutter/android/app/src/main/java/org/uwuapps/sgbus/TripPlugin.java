@@ -199,6 +199,16 @@ public class TripPlugin extends Plugin {
         call.resolve(out);
     }
 
+    // Spoken stops (Settings): `text` said in the phone's voice for `lang`, in earphones or
+    // hearing aids only, never out loud (StopSpeaker). Answers said: false with none in, or no
+    // voice for the language.
+    @PluginMethod
+    public void speak(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("said", StopSpeaker.speak(getContext(), call.getString("text", ""), call.getString("lang", "en")));
+        call.resolve(out);
+    }
+
     // A buzz with no notification from here: "board", two short ones, for Get ready to board and
     // the like.
     @PluginMethod

@@ -1,6 +1,6 @@
 # SG Bus Timings - Patch Notes
 
-**Latest update: 1 December 2026**
+**Latest update: 4 December 2026**
 **Live at: https://sgbus.uwuapps.org**
 **Guide: https://guide.sgbus.uwuapps.org**
 **Telegram bot: https://t.me/sgbus_app**
@@ -8,6 +8,59 @@
 Newest first. Each update covers the web app and the Telegram bot.
 
 ---
+
+## 4 December 2026: Place icons, your year in a video and spoken stops (2.10.0)
+
+### Website, Android and desktop apps
+
+- **Icons for your places** - A place's menu has **Change icon**, and its form an **Icon** button: pick from nearly 300, sorted by kind, from rice, noodles, bubble tea and satay to swimming, karaoke, camping and places of worship. **Default** puts the pin back; Home and Work keep their own. The icon shows in Places, under Navigate's ends, in the search boxes, on Glance and on Explorer's card for its stop or station.
+- **Places in your own order** - Hold the dots at the start of a place's row and drag it up or down (or the arrow keys on a keyboard). Home and Work stay first. The same order is used under Navigate's ends, on Glance and in the search boxes.
+- **Icons for your lists** - **Change icon** on a list's tab, and its stops and buses wear it in place of the star: in the search boxes, on Glance and on Explorer's card. With more than one list, **Reorder lists** drags the tabs.
+- **Search boxes** - Your places have a tab of their own (the bookmark), each with its icon, and **Edit places**; on Bus timings, a place picked opens its stop, or the stops near it. The star tab has your favourite stops, each wearing its list's icon. The main search has Favourites first; Navigate's boxes have Places first.
+- **Order and icons in Sync** - Your places' and lists' order and icons go across with the rest, and a place or list new to a device brings its icon.
+- **Share my stats** - Under your trip stats: one picture of your trips, rides and time on the move, Trip Mix and Trip Modes, in the colours on show, to share or save. A window offers it once, after your first trip.
+- **Your 2026 in a video** - An 18-second video of your year, upright for stories, to Dazzling by Kei Morimoto: your trips, Trip Mix, Trip Modes, your most-ridden bus and line, your busiest month and longest trip, then the year on one page, which **Share this page** shares as a picture. Each December, after three trips that year, a window offers it once. Made on your device: nothing is sent anywhere unless you share it. The website and the Android app.
+- **Your bus's next times** - Waiting at the stop on a trip, a line over the bar has your bus's next three times there, checked every 30 seconds; tap it for the stop's timings. Each bus ride on the timeline has its own **Timings** button too.
+- **Spoken stops** - In Settings' Trips and alerts: on a trip, each stop is said as it comes ("Next stop: Orchard Station"), with the Get Off Alert, the last call and "You've arrived", in the phone's voice and the app's language. The Android app only ever says them in earphones or hearing aids, and dips any music.
+- **Google Maps** - Directions on a stop opens into Live map, Citymapper and Google Maps, and Navigate's walks open in either.
+- **Drive with Waze?** - Driving on Navigate, or switching a trip to driving, asks first: **Open Waze** opens Waze's directions there, and **Stay here** carries on in SG Bus Timings.
+- **Walks in your language** - The live map's turns are worded in the language you've set.
+- **Malaysia, Singapore and Brunei, offline** - The map's offline sheet offers uwuMaps' map of all three, about 230 MB, beside Just Singapore. It comes in pieces: **Stop** keeps what came, and downloading again carries on. Saved, it's used wherever the usual map can't load, and the map scrolls and zooms out over all of Malaysia and Brunei.
+- **Service Alerts in tabs** - All, Trains, Station lifts, Roads, Newsfeed and Notifications. It opens on the one you were on last.
+- **Hue and intensity** - In Your colours, a **Hue** slider turns the colour round the wheel, as strong as it was, and **Soft**, **Natural**, **Bright** and **Bold** set how strong.
+- **Rising** - The 12, 34, 56, 78, 90 egg's colour is coral pink now.
+- **Shake to report a bug** - On an Android phone, a hard shake on any page asks **Report a bug?** first. A firm shake on a stop's timings still just refreshes them. **Shake to report a bug** in Trips and alerts turns it off.
+- **Privacy policy** - At sgbus.uwuapps.org/privacy: what SG Bus Timings keeps about you, where, and how to have it deleted. In Settings' Help and extras.
+
+### Android app 2.10.0
+
+- **Ask by voice** - Google Assistant and Gemini open the app at the right place: "Open Navigate in SG Bus", "Show Bedok Int on SG Bus", "Get me to Orchard on SG Bus".
+- **Favourite stops as shortcuts** - Holding the app's icon lists up to six of your favourite stops after the usual shortcuts, and the Assistant knows them by name.
+- **The trip stays** - Swiping away the **On a trip** notification, or clearing them all, puts it back while the trip runs. **End trip** is how it goes.
+- **Explorer's map** - The operators' and NUS's credits fade away after a few seconds, and the compass sits in line under the side buttons.
+
+### Desktop app 2.10.0
+
+- **Offline maps** - The same two maps, kept on the computer.
+- **Save as image** - Copies your stats' picture and saves it in Downloads.
+- **The map's pointer** - A hand over the dots a click opens, as on the website.
+
+### Telegram bot
+
+- **Google Maps** - A stop's **Directions** has it beside Live map and Citymapper.
+- **/privacy** - The privacy policy, and a **🔒 Privacy policy** button in /settings.
+- **Your places' order and icons** - Kept through /sync, so they go back to the apps the same.
+
+### Command line 2.10.0
+
+- **On Windows** - `sgbus.exe`, with everything it needs inside it, on the release, and soon `winget install UwuApps.SGBus`; or the zip for Windows with Node. Routines arrive as Windows notifications once Task Scheduler runs them: `sgbus routine add` prints the line to set that up.
+- **Pick from a list** - Every list is numbered. Up and Down, then Enter, or its number; Esc leaves it. Right after a list its number picks from it, and `sgbus pick 3` picks from the last one shown.
+- **In the web and app terminals** - Tap a numbered line to pick it.
+- **`sgbus privacy`** - The privacy policy's link.
+
+### Wear OS 2.10.0
+
+- **Privacy policy** - At the foot of the watch app, opened on your phone, with its address beside it.
 
 ## 1 December 2026: Crowd levels, station lifts and Explorer's arrows (2.9.0)
 

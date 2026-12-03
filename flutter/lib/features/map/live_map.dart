@@ -79,6 +79,7 @@ import 'dead_reckon.dart';
 import 'map_card.dart';
 import 'map_marks.dart';
 import '../tour/tour.dart';
+import 'map_pack.dart';
 import 'map_save.dart';
 import 'orbit_handle.dart';
 import 'sg_map.dart';
@@ -285,6 +286,16 @@ class LiveMap extends StatefulWidget {
 
   static const layersKey = 'sgbus_explorer_layers';
 
+  // The buttons down the map's side: from this far under the screen's top inset, each
+  // [roundPitch] tall with its gap (48 and 10).
+  static const sideTop = 96.0;
+  static const roundPitch = 58.0;
+
+  /// Where the map's own compass goes, from the top right (logical pixels): under the side
+  /// buttons, lined up with them, rather than behind one of them (bug report 20261203-6BMN),
+  /// whichever are showing and whatever the status bar's height.
+  static math.Point<double> compassUnder(int buttons, double topInset) => math.Point(12, topInset + sideTop + buttons * roundPitch + 4);
+
   /// The layers that are off until they're turned on, and those turned on, kept apart from
   /// [layersKey], which lists the ones turned off.
   static const offByDefault = {'discontinued'};
@@ -295,6 +306,13 @@ class LiveMap extends StatefulWidget {
   static const stopZoom = 14.0;
   static const campusZoom = 13.0;
   static const speedStale = Duration(seconds: 6);
+  /// How far the map goes: Singapore and a little round it, or with the bigger offline map saved
+  /// (map_pack.dart), all of Malaysia, Singapore and Brunei, the pack's bounds. In step with the
+  /// site's edges() (js/map-engine.js), whose zooms are one more.
+  static ({LatLngBounds bounds, double minZoom}) get edges => MapPack.saved
+      ? (bounds: LatLngBounds(southwest: const LatLng(0.7, 99), northeast: const LatLng(7.6, 119.5)), minZoom: 4)
+      : (bounds: LatLngBounds(southwest: const LatLng(0.9, 103.2), northeast: const LatLng(1.8, 104.5)), minZoom: 9);
+
   static const styleLight = 'https://tiles.openfreemap.org/styles/liberty';
   static const styleDark = 'https://tiles.openfreemap.org/styles/dark';
 
@@ -447,6 +465,12 @@ class _LiveMapState extends State<LiveMap> {
   Timer? _tripTimer;
   // Explorer's crowd levels, asked again every 3 minutes while it's open (data/crowd.dart).
   Timer? _crowdTimer;
+  // The shuttle operators' credit (bug report 20261203-2UCT): shown for creditMs when it comes
+  // into view or changes, then faded away, as the website's compact credits fold away.
+  static const creditMs = 6000;
+  String _creditSeen = '';
+  bool _creditOn = false;
+  Timer? _creditTimer;
   int _builtLeg = -1;
   List<TripLeg>? _builtLegs;
   ({List<List<double>> path, List<int> stops})? _tripTrack;
@@ -482,18 +506,31 @@ class _LiveMapState extends State<LiveMap> {
     ink.off = _layersOff();
     ink.addListener(_inkChanged);
     AppNav.pip.addListener(_redrawPip);
+    Net.off.addListener(_netChanged);
+    MapPack.changed.addListener(_netChanged);
+    // The bigger offline map, if it's saved: drawn from with no connection (map_pack.dart).
+    MapPack.load().then((_) => _netChanged());
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  // Online or off: on Android, the style swaps to the bigger offline map's and back. The pack saved
+  // or removed: the map's edges widen or narrow.
+  void _netChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     if (LiveMap._open == this) LiveMap._open = null;
+    Net.off.removeListener(_netChanged);
+    MapPack.changed.removeListener(_netChanged);
     _motion?.cancel();
     _reckonTimer?.cancel();
     LiveMap._leftFrom = _leavingFrom;
     _watch?.cancel();
     _tripTimer?.cancel();
     _crowdTimer?.cancel();
+    _creditTimer?.cancel();
     Crowd.changes.removeListener(_crowdChanged);
     Lifts.changes.removeListener(_crowdChanged);
     _flush?.cancel();
@@ -824,6 +861,8 @@ class _LiveMapState extends State<LiveMap> {
       ),
       enableInteraction: false,
     );
+    // On the desktop, a hand over what a click opens, as on the website.
+    await m.setPointerLayers(_tappable);
     await _push();
     _track();
     // Explorer back on its card before the map was ready to go there.
@@ -911,6 +950,10 @@ class _LiveMapState extends State<LiveMap> {
   List<MapDot> _dotsPushed = [];
   MapPick? _leavingFrom;
 
+  /// The layers whose dots a click opens: a dot that says what it is, a station, a stop, a shuttle
+  /// stop, a discontinued one. The desktop's pointer is a hand over them (setPointerLayers).
+  static const _tappable = ['sg-dot', 'sg-poi-station', 'sg-poi-stop', 'sg-poi-campus', 'sg-poi-gone'];
+
   Future<void> _onTap(math.Point<double> point, LatLng at) async {
     final m = _map;
     if (m == null) return;
@@ -918,7 +961,7 @@ class _LiveMapState extends State<LiveMap> {
     const pad = 10.0;
     final hits = await m.queryRenderedFeaturesInRect(
       Rect.fromLTRB(point.x - pad, point.y - pad, point.x + pad, point.y + pad),
-      ['sg-dot', 'sg-poi-station', 'sg-poi-stop', 'sg-poi-campus', 'sg-poi-gone'],
+      _tappable,
       null,
     );
     if (!mounted) return;
@@ -1458,7 +1501,7 @@ class _LiveMapState extends State<LiveMap> {
     for (final s in (route['steps'] as List? ?? const [])) {
       if (s is! Map || s['at'] is! List) continue;
       final at = nearestOn(path, [(s['at'][0] as num).toDouble(), (s['at'][1] as num).toDouble()]);
-      if (at.along > along + 5) return tr('map.inDist', 'In {d}: {step}', {'d': distText(at.along - along), 'step': s['text']});
+      if (at.along > along + 5) return tr('map.inDist', 'In {d}: {step}', {'d': distText(at.along - along), 'step': walkStepText(s)});
     }
     return null;
   }
@@ -1877,6 +1920,22 @@ class _LiveMapState extends State<LiveMap> {
     }
   }
 
+  /// The credit [text] now in view: shown for a while when it's new (into view, or another
+  /// university's), then faded. Called as the map's drawn, so the change waits for the frame.
+  void _creditNow(String text) {
+    if (text == _creditSeen) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || text == _creditSeen) return;
+      _creditSeen = text;
+      _creditTimer?.cancel();
+      setState(() => _creditOn = text.isNotEmpty);
+      if (text.isEmpty) return;
+      _creditTimer = Timer(const Duration(milliseconds: creditMs), () {
+        if (mounted) setState(() => _creditOn = false);
+      });
+    });
+  }
+
   /// The universities' credits while one of their routes is in view.
   List<({String uni, String text, String url})> _shuttleCredits(Size size) {
     final shown = [
@@ -2035,22 +2094,28 @@ class _LiveMapState extends State<LiveMap> {
   Widget build(BuildContext context) {
     final sg = context.sg;
     final size = MediaQuery.sizeOf(context);
+    final side = _sideButtons();
     final map = LiveMap.preview
         ? MapPreview(ink: ink, centre: _centre, zoom: _zoom, here: here)
         : SgMap(
-            styleString: _dark ? LiveMap.styleDark : LiveMap.styleLight,
+            // With no connection on Android, the bigger offline map's copy of the style, if it's
+            // saved (the desktop's server falls back to it by itself).
+            styleString: (SgMap.inWebView ? null : MapPack.styleFor(_dark, offline: Net.off.value)) ?? (_dark ? LiveMap.styleDark : LiveMap.styleLight),
             initialCameraPosition: CameraPosition(target: _centre, zoom: _zoom),
-            minMaxZoomPreference: const MinMaxZoomPreference(9, 19),
-            cameraTargetBounds: CameraTargetBounds(LatLngBounds(southwest: const LatLng(0.9, 103.2), northeast: const LatLng(1.8, 104.5))),
+            minMaxZoomPreference: MinMaxZoomPreference(LiveMap.edges.minZoom, 19),
+            cameraTargetBounds: CameraTargetBounds(LiveMap.edges.bounds),
             trackCameraPosition: true,
             tiltGesturesEnabled: false,
             compassEnabled: true,
             compassViewPosition: CompassViewPosition.topRight,
-            compassViewMargins: const math.Point(16, 200),
+            compassViewMargins: LiveMap.compassUnder(side.length, MediaQuery.paddingOf(context).top),
             myLocationEnabled: _located && _estAt == null && _rideKind == null,
             myLocationRenderMode: _located ? MyLocationRenderMode.compass : MyLocationRenderMode.normal,
             onCameraTrackingDismissed: _trackingDismissed,
+            // In the corner, clear of the navigation bar: with no margins, MapLibre leaves room for
+            // a logo the map doesn't show, a third of the way across (bug report 20261203-2UCT).
             attributionButtonPosition: AttributionButtonPosition.bottomLeft,
+            attributionButtonMargins: math.Point(12, MediaQuery.paddingOf(context).bottom + 8),
             onMapCreated: _mapMade,
             onStyleLoadedCallback: _onStyle,
             onMapClick: _onTap,
@@ -2064,6 +2129,9 @@ class _LiveMapState extends State<LiveMap> {
             },
           );
     final top = MediaQuery.paddingOf(context).top;
+    // The shuttle operators' credit in view, shown for a while when it's new (_creditNow).
+    final credit = mode == MapMode.explore ? _shuttleCredits(size).map((c) => c.text).join(' · ') : '';
+    _creditNow(credit);
     // Shrunk into picture-in-picture: the map alone.
     if (AppNav.pip.value) return Scaffold(body: map);
     return Scaffold(
@@ -2116,23 +2184,30 @@ class _LiveMapState extends State<LiveMap> {
             ),
           ),
         ),
-        // The shuttle operators' credits, while their routes are in view.
-        if (mode == MapMode.explore)
-          for (final credits in [_shuttleCredits(size)])
-            if (credits.isNotEmpty)
-              Positioned(
-                left: 48,
-                right: 72,
-                bottom: MediaQuery.paddingOf(context).bottom + 10,
+        // The shuttle operators' credits, for a while once their routes come into view (_creditNow),
+        // beside the map's own (i) in the corner.
+        if (credit.isNotEmpty)
+          Positioned(
+            left: 48,
+            right: 72,
+            bottom: MediaQuery.paddingOf(context).bottom + 10,
+            child: IgnorePointer(
+              ignoring: !_creditOn,
+              child: AnimatedOpacity(
+                key: const ValueKey('map.credit'),
+                opacity: _creditOn ? 1 : 0,
+                duration: const Duration(milliseconds: 400),
                 child: Align(
                   alignment: Alignment.bottomLeft,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.85), borderRadius: BorderRadius.circular(6)),
-                    child: Text(credits.map((c) => c.text).join(' · '), style: TextStyle(fontSize: 11, color: context.sg.muted)),
+                    child: Text(credit, style: TextStyle(fontSize: 11, color: context.sg.muted)),
                   ),
                 ),
               ),
+            ),
+          ),
         // How fast you're going, on a ride or a drive.
         if (_showsSpeed && _kmh != null)
           Positioned(
@@ -2151,19 +2226,8 @@ class _LiveMapState extends State<LiveMap> {
         // The buttons down the side.
         Positioned(
           right: 12,
-          top: top + 96,
-          child: Column(children: [
-            if (mode != MapMode.explore && mode != MapMode.traffic)
-              _round(Icons.zoom_out_map, tr('html.show_the_whole_route', 'Show the whole route'), _overview),
-            if (!following && mode != MapMode.traffic && (here != null || mode == MapMode.follow))
-              _round(Icons.my_location, tr('html.back_to_street_level_following', 'Back to street level, following'), () => _setFollowing(true)),
-            if (_located && mode != MapMode.follow && !LiveMap.preview && SgMap.hasCompass)
-              TourTarget(id: 'map.compass', child: _round(turning ? Icons.explore : Icons.explore_outlined, tr('html.turn_the_map_with_the', 'Turn the map with the way you face'), () => _setTurning(!turning), on: turning)),
-            if (mode == MapMode.explore) ...[
-              TourTarget(id: 'map.layers', child: _round(Icons.layers_outlined, tr('tray.layers', 'Layers'), _openLayers)),
-              _round(Icons.download_for_offline_outlined, tr('html.save_the_map_for_offline', 'Save the map for offline'), () => MapSave.open(context)),
-            ],
-          ]),
+          top: top + LiveMap.sideTop,
+          child: Column(children: side),
         ),
         // The handle, beside the buttons rather than among them: a drag starting within about 30 points
         // of the screen's edge is Android's back gesture, and dragging left from there leaves the app.
@@ -2244,10 +2308,28 @@ class _LiveMapState extends State<LiveMap> {
   /// For screenshots: a card open, as a tap would.
   void openCardFor(MapPick pick) => _openCard(pick);
 
+  /// For tests: the map moved to [lat], [lng] at [zoom], as a drag there would.
+  @visibleForTesting
+  void jumpForTest(double lat, double lng, double zoom) => _jump(LatLng(lat, lng), zoom);
+
   // Lifted off the map by a shadow; in MapPreview, which can't draw one, edged instead.
   double get _lift => LiveMap.preview ? 0 : 3;
   ShapeBorder _panel(double r) =>
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(r), side: LiveMap.preview ? BorderSide(color: context.sg.border) : BorderSide.none);
+
+  /// The buttons down the side, as they are now.
+  List<Widget> _sideButtons() => [
+        if (mode != MapMode.explore && mode != MapMode.traffic)
+          _round(Icons.zoom_out_map, tr('html.show_the_whole_route', 'Show the whole route'), _overview),
+        if (!following && mode != MapMode.traffic && (here != null || mode == MapMode.follow))
+          _round(Icons.my_location, tr('html.back_to_street_level_following', 'Back to street level, following'), () => _setFollowing(true)),
+        if (_located && mode != MapMode.follow && !LiveMap.preview && SgMap.hasCompass)
+          TourTarget(id: 'map.compass', child: _round(turning ? Icons.explore : Icons.explore_outlined, tr('html.turn_the_map_with_the', 'Turn the map with the way you face'), () => _setTurning(!turning), on: turning)),
+        if (mode == MapMode.explore) ...[
+          TourTarget(id: 'map.layers', child: _round(Icons.layers_outlined, tr('tray.layers', 'Layers'), _openLayers)),
+          _round(Icons.download_for_offline_outlined, tr('html.save_the_map_for_offline', 'Save the map for offline'), () => MapSave.open(context)),
+        ],
+      ];
 
   Widget _round(IconData icon, String label, VoidCallback onTap, {bool on = false}) {
     return Padding(
@@ -2433,3 +2515,53 @@ class _PreviewPainter extends CustomPainter {
 
 /// Whether the platform can draw the map: not in tests.
 bool get platformMap => Native.available;
+
+/// A walk's turn in your language (bug report 20261202-4E5C), from its `turn`, `road` and `exit`
+/// (main-site/api/_lib/foot.js), or, from a route without them (an older answer still cached),
+/// from its English `text` where it's one of the usual forms; else that text as it is. In step
+/// with the site's stepText (js/map.js).
+String walkStepText(Map s) {
+  final text = '${s['text'] ?? ''}'.trim();
+  final turn = s['turn'];
+  if (turn is String) return _stepWords(turn, s['road'] is String ? s['road'] as String : null, (s['exit'] as num?)?.toInt()) ?? text;
+  if (RegExp(r"^you'?ve arrived\.?$", caseSensitive: false).hasMatch(text)) return _stepWords('arrive', null, null)!;
+  final round = RegExp(r'^at the roundabout, take exit (\d+)(?:\s+onto\s+(.+))?$', caseSensitive: false).firstMatch(text);
+  if (round != null) return _stepWords('roundabout', round[2], int.parse(round[1]!))!;
+  final m = _stepRe.firstMatch(text);
+  if (m == null) return text;
+  final bear = RegExp(r'^(bear|keep)\s', caseSensitive: false).hasMatch(text);
+  final String t;
+  if (m[1] != null) {
+    t = 'depart';
+  } else if (m[5] != null) {
+    t = 'uturn';
+  } else if (m[4] != null || m[3]!.toLowerCase() == 'straight') {
+    t = 'straight';
+  } else {
+    t = '${m[2] != null ? '${m[2]!.trim().toLowerCase()}-' : bear ? 'slight-' : ''}${m[3]!.toLowerCase()}';
+  }
+  return _stepWords(t, m[6], null) ?? text;
+}
+
+final _stepRe = RegExp(
+    r'^(?:(head)(?:\s+(?:north|south|east|west|north-?east|north-?west|south-?east|south-?west))?|(?:turn\s+|bear\s+|keep\s+|go\s+)?(sharp\s+|slight\s+)?(left|right|straight)|(continue)|(turn\s+around|u-?turn))(?:\s+(?:on|onto|along|into)\s+(.+?))?\.?$',
+    caseSensitive: false);
+
+String? _stepWords(String turn, String? road, int? exit) {
+  final v = {'road': road ?? '', 'n': exit ?? 1};
+  final r = road != null && road.isNotEmpty;
+  return switch (turn) {
+    'depart' => r ? tr('map.step.departRoad', 'Head along {road}', v) : tr('map.step.depart', 'Head off'),
+    'left' => r ? tr('map.step.leftRoad', 'Turn left onto {road}', v) : tr('map.step.left', 'Turn left'),
+    'right' => r ? tr('map.step.rightRoad', 'Turn right onto {road}', v) : tr('map.step.right', 'Turn right'),
+    'slight-left' => r ? tr('map.step.slightLeftRoad', 'Bear left onto {road}', v) : tr('map.step.slightLeft', 'Bear left'),
+    'slight-right' => r ? tr('map.step.slightRightRoad', 'Bear right onto {road}', v) : tr('map.step.slightRight', 'Bear right'),
+    'sharp-left' => r ? tr('map.step.sharpLeftRoad', 'Turn sharp left onto {road}', v) : tr('map.step.sharpLeft', 'Turn sharp left'),
+    'sharp-right' => r ? tr('map.step.sharpRightRoad', 'Turn sharp right onto {road}', v) : tr('map.step.sharpRight', 'Turn sharp right'),
+    'straight' => r ? tr('map.step.straightRoad', 'Go straight along {road}', v) : tr('map.step.straight', 'Go straight'),
+    'uturn' => tr('map.step.uturn', 'Turn around'),
+    'roundabout' => r ? tr('map.step.roundaboutRoad', 'At the roundabout, take exit {n} onto {road}', v) : tr('map.step.roundabout', 'At the roundabout, take exit {n}', v),
+    'arrive' => tr('map.step.arrive', "You've arrived"),
+    _ => null,
+  };
+}

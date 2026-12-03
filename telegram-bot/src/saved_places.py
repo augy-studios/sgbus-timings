@@ -3,7 +3,11 @@
 ("Gym", "Mum's"), only in /places. All of them are offered by the place buttons on the /nav
 and /route panels. The web app has the same, kept in the browser.
 
-They share one table: Home and Work under their own kind, the rest under "p:<n>"."""
+They share one table: Home and Work under their own kind, the rest under "p:<n>".
+
+The web app and the Android app can give the chat's own places an icon and an order. The bot
+doesn't show them (its places keep 📍), but keeps both, from /sync, so they go back the same:
+`app_icon` and the order list_places answers in."""
 
 import re
 import time
@@ -16,6 +20,9 @@ CUSTOM_ICON = "📍"
 # More than anybody saves, and it keeps the /nav and /route panels to a few rows.
 MAX_CUSTOM = 30
 _CUSTOM_RE = re.compile(r"^p:(\d+)$")
+# An app icon's name, as main-site/js/place-icons.js has them ("utensils", "dice-5").
+ICON_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+_COLS = "kind, name, label, lat, lng, stop_code, buses, icon, position"
 
 
 def is_kind(kind) -> bool:
@@ -35,6 +42,7 @@ def _row(row) -> dict:
         "lng": row["lng"],
         **({"stop": row["stop_code"]} if row["stop_code"] else {}),
         "buses": [b for b in (row["buses"] or "").split(",") if b],
+        **({"app_icon": row["icon"]} if not fixed and row["icon"] else {}),
     }
 
 
@@ -42,15 +50,16 @@ def get_place(chat_id: int, kind: str) -> "dict | None":
     """{kind, name, icon, label, lat, lng}, with `stop` the stop code when it's a bus stop;
     None while unset (or for a place deleted since)."""
     row = db.execute(
-        "SELECT kind, name, label, lat, lng, stop_code, buses FROM saved_places WHERE chat_id = ? AND kind = ?", (chat_id, kind)
+        f"SELECT {_COLS} FROM saved_places WHERE chat_id = ? AND kind = ?", (chat_id, kind)
     ).fetchone()
     return _row(row) if row else None
 
 
 def list_places(chat_id: int) -> list:
-    """Every place the chat has saved: Home and Work first, then the rest as they were saved."""
+    """Every place the chat has saved: Home and Work first, then the rest in the apps' order
+    (arrange), then any saved since as they were saved."""
     rows = db.execute(
-        "SELECT kind, name, label, lat, lng, stop_code, buses FROM saved_places WHERE chat_id = ? ORDER BY rowid", (chat_id,)
+        f"SELECT {_COLS} FROM saved_places WHERE chat_id = ? ORDER BY position IS NULL, position, rowid", (chat_id,)
     ).fetchall()
     places = [_row(r) for r in rows]
     return sorted(places, key=lambda p: (0 if p["kind"] == "home" else 1 if p["kind"] == "work" else 2))
@@ -107,6 +116,65 @@ def set_place_buses(chat_id: int, kind: str, buses: list) -> None:
             "UPDATE saved_places SET buses = ?, updated_at = ? WHERE chat_id = ? AND kind = ?",
             (",".join(buses) or None, int(time.time() * 1000), chat_id, kind),
         )
+
+
+def set_app_icon(chat_id: int, kind: str, icon: "str | None") -> None:
+    """One of the chat's own places' app icon (sync only); None or "" for the pin."""
+    icon = icon if isinstance(icon, str) and ICON_RE.match(icon) and len(icon) <= 40 else None
+    with db:
+        db.execute("UPDATE saved_places SET icon = ? WHERE chat_id = ? AND kind = ? AND kind LIKE 'p:%'", (icon, chat_id, kind))
+
+
+def _point_key(lat: float, lng: float) -> str:
+    """Where a place is, as the apps key it in an arrangement (js/places.js pointKey)."""
+    return f"{lat:.5f},{lng:.5f}"
+
+
+def arrange_value(chat_id: int) -> str:
+    """The chat's own places' order and icons as the apps send them (js/places.js arrangeValue):
+    JSON of [where, icon] in order, '' for none."""
+    import json
+
+    own = [p for p in list_places(chat_id) if p["kind"].startswith("p:")]
+    if not own:
+        return ""
+    return json.dumps([[_point_key(p["lat"], p["lng"]), p.get("app_icon", "")] for p in own], separators=(",", ":"), ensure_ascii=False)
+
+
+def apply_arrange(chat_id: int, value) -> bool:
+    """Takes an app's order and icons (js/places.js applyArrange): the chat's own places in
+    that order, those it hasn't named after them, each one it names wearing its icon. Answers
+    whether anything changed."""
+    import json
+
+    try:
+        want = json.loads(value) if isinstance(value, str) and len(value) <= 20000 else None
+    except ValueError:
+        return False
+    if not isinstance(want, list) or not want or len(want) > 100:
+        return False
+    key_re = re.compile(r"^-?\d{1,3}\.\d{5},-?\d{1,3}\.\d{5}$")
+    want = [
+        (e[0], e[1] if len(e) > 1 and isinstance(e[1], str) and ICON_RE.match(e[1]) and len(e[1]) <= 40 else None)
+        for e in want
+        if isinstance(e, list) and e and isinstance(e[0], str) and key_re.match(e[0])
+    ]
+    if not want:
+        return False
+    rank = {k: i for i, (k, _) in enumerate(want)}
+    icons = dict(want)
+    own = [p for p in list_places(chat_id) if p["kind"].startswith("p:")]
+    ordered = sorted(enumerate(own), key=lambda t: rank.get(_point_key(t[1]["lat"], t[1]["lng"]), len(want) + t[0]))
+    changed = False
+    with db:
+        for pos, (_, p) in enumerate(ordered):
+            key = _point_key(p["lat"], p["lng"])
+            icon = icons[key] if key in icons else p.get("app_icon")
+            row = db.execute("SELECT icon, position FROM saved_places WHERE chat_id = ? AND kind = ?", (chat_id, p["kind"])).fetchone()
+            if row["icon"] != (icon or None) or row["position"] != pos:
+                db.execute("UPDATE saved_places SET icon = ?, position = ? WHERE chat_id = ? AND kind = ?", (icon or None, pos, chat_id, p["kind"]))
+                changed = True
+    return changed
 
 
 def clear_place(chat_id: int, kind: str) -> None:

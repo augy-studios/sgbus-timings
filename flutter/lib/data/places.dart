@@ -1,6 +1,9 @@
 // Places (the site's js/places.js): Home and Work under their own keys (sgbus_home, sgbus_work,
-// { label, lat, lng, stop? }), and the rest one list, sgbus_places, [{ id, name, label, lat,
-// lng, stop? }], `name` empty for none.
+// { label, lat, lng, stop? }), and the rest one list, sgbus_places, in the order you put them in,
+// [{ id, name, label, lat, lng, stop?, icon? }], `name` empty for none, `icon` one of the icons
+// a place can wear (place_icons_data.dart), none for the pin. Home and Work keep theirs and stay
+// at the top. Their order and icons sync as one item (arrangeValue), as on the web.
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -8,10 +11,11 @@ import 'package:material_ui/material_ui.dart';
 import '../i18n/i18n.dart';
 import '../native/native_bridge.dart';
 import 'geo.dart';
+import 'place_icons_data.dart';
 import 'store.dart';
 
 class Place {
-  Place({required this.key, required this.name, required this.label, required this.lat, required this.lng, this.stop, this.id, this.icon = Icons.place_outlined, this.unset = false});
+  Place({required this.key, required this.name, required this.label, required this.lat, required this.lng, this.stop, this.id, this.icon = Icons.place_outlined, this.picked, this.unset = false});
   final String key; // home, work, p:<id>
   final String name;
   final String label;
@@ -20,6 +24,8 @@ class Place {
   final String? stop;
   final String? id;
   final IconData icon;
+  /// The icon picked for one of your own, if any (PlaceIcon.of draws it, or [icon] without).
+  final String? picked;
   final bool unset;
 
   Map<String, Object?> point() => {'label': label, 'lat': lat, 'lng': lng, if (stop != null) 'stop': stop};
@@ -48,6 +54,102 @@ class Places {
       ];
 
   static void setCustom(List<Map<String, dynamic>> list) => Store.I.putJson(key, list.take(maxPlaces).toList());
+
+  /// One of the icons a place or list can wear, or null.
+  static String? cleanIcon(Object? v) => v is String && placeIconPaths.containsKey(v) ? v : null;
+
+  /// One of your own places moved from [from] to [to], counting only your own.
+  static void move(int from, int to) {
+    final list = custom();
+    if (from < 0 || from >= list.length || to < 0 || to >= list.length || from == to) return;
+    list.insert(to, list.removeAt(from));
+    setCustom(list);
+  }
+
+  /// One of your own places' icon: [icon] null or '' for the pin.
+  static void setIcon(String key, String? icon) {
+    final list = custom();
+    final i = list.indexWhere((p) => 'p:${p['id']}' == key);
+    if (i < 0) return;
+    final clean = cleanIcon(icon);
+    if (clean == null) {
+      list[i].remove('icon');
+    } else {
+      list[i]['icon'] = clean;
+    }
+    setCustom(list);
+  }
+
+  // Where a place is, as an arrangement keys it (js/places.js pointKey).
+  static String pointKey(Object? p) {
+    final m = p as Map;
+    return '${(m['lat'] as num).toStringAsFixed(5)},${(m['lng'] as num).toStringAsFixed(5)}';
+  }
+
+  /// Your own places' order and icons, for sync's "arrange" item: JSON of [where, icon] in
+  /// order, '' while there are none. In step with js/places.js arrangeValue.
+  static String arrangeValue() {
+    final list = custom();
+    return list.isEmpty ? '' : jsonEncode([for (final p in list) [pointKey(p), cleanIcon(p['icon']) ?? '']]);
+  }
+
+  /// The other device's, checked, or null.
+  static List<(String, String)>? cleanArrange(Object? value) {
+    if (value is! String || value.length > 20000) return null;
+    Object? v;
+    try {
+      v = jsonDecode(value);
+    } catch (_) {
+      return null;
+    }
+    if (v is! List || v.isEmpty || v.length > maxPlaces) return null;
+    final key = RegExp(r'^-?\d{1,3}\.\d{5},-?\d{1,3}\.\d{5}$');
+    final out = [
+      for (final e in v)
+        if (e is List && e.isNotEmpty && e[0] is String && key.hasMatch(e[0] as String)) (e[0] as String, cleanIcon(e.length > 1 ? e[1] : null) ?? ''),
+    ];
+    return out.isEmpty ? null : out;
+  }
+
+  /// Takes it: your own places in the other's order, those it hasn't got after them, each one it
+  /// has wearing its icon. Says whether anything changed.
+  static bool applyArrange(Object? value) {
+    final want = cleanArrange(value);
+    if (want == null) return false;
+    final list = custom();
+    final rank = {for (final (i, e) in want.indexed) e.$1: i};
+    final icons = {for (final e in want) e.$1: e.$2};
+    final ordered = [for (final (i, p) in list.indexed) (p, rank[pointKey(p)] ?? want.length + i)]..sort((a, b) => a.$2.compareTo(b.$2));
+    final next = [
+      for (final (p, _) in ordered)
+        if (!icons.containsKey(pointKey(p))) p else {...Map<String, dynamic>.from(p)..remove('icon'), if (icons[pointKey(p)]!.isNotEmpty) 'icon': icons[pointKey(p)]},
+    ];
+    if (jsonEncode(next) == jsonEncode(list)) return false;
+    setCustom(next);
+    return true;
+  }
+
+  /// The saved place at a bus stop or a station, for Explorer's card: one saved as that stop,
+  /// or within [within] metres. Nearest first; null for none. As js/places.js `at`.
+  static Place? at({double? lat, double? lng, String? stop, double within = 60}) {
+    final places = all();
+    if (stop != null) {
+      for (final p in places) {
+        if (p.stop == stop) return p;
+      }
+    }
+    if (lat == null || lng == null) return null;
+    Place? best;
+    var bestM = within;
+    for (final p in places) {
+      final m = metresAB([lat, lng], [p.lat, p.lng]);
+      if (m <= bestM) {
+        best = p;
+        bestM = m;
+      }
+    }
+    return best;
+  }
 
   static String newId() => '${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}${math.Random().nextInt(1 << 24).toRadixString(36)}';
 
@@ -88,6 +190,7 @@ class Places {
         lng: (p['lng'] as num).toDouble(),
         stop: p['stop'] as String?,
         id: p['id'] as String,
+        picked: cleanIcon(p['icon']),
       ));
     }
     return out;

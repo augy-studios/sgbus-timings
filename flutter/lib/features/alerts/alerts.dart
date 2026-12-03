@@ -404,6 +404,40 @@ class _AlertsPageState extends State<AlertsPage> {
   bool _showOthers = false;
   late Map<String, String> _modes = Alerts.modes();
   bool? _releases;
+  // Its tabs (the site's showTab, js/alerts.js): every alert, one kind of them, or what to be
+  // notified of. The one on show is kept for next time.
+  static const _tabKey = 'sgbus.alertsTab';
+  static const _tabs = ['all', 'trains', 'lifts', 'roads', 'newsfeed', 'notifications'];
+  String _tab = _tabs.contains(Store.I.get(_tabKey)) ? Store.I.get(_tabKey)! : 'all';
+
+  void _showTab(String t) {
+    Store.I.put(_tabKey, t);
+    setState(() => _tab = t);
+  }
+
+  Widget _tabsRow() {
+    Widget chip(String id, IconData? icon, String label) => Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: ChoiceChip(
+            key: ValueKey('alertsTab:$id'),
+            avatar: icon == null ? null : Icon(icon, size: 18),
+            label: Text(label),
+            selected: _tab == id,
+            onSelected: (_) => _showTab(id),
+          ),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        chip('all', null, tr('alerts.tab.all', 'All')),
+        chip('trains', Icons.train_outlined, tr('alerts.trains', 'Trains')),
+        chip('lifts', Icons.elevator_outlined, tr('alerts.station_lifts', 'Station lifts')),
+        chip('roads', Icons.traffic_outlined, tr('alerts.roads', 'Roads')),
+        chip('newsfeed', Icons.newspaper_outlined, tr('alerts.newsfeed', 'Newsfeed')),
+        TourTarget(id: 'alerts.modes', child: chip('notifications', Icons.notifications_outlined, tr('alerts.tab.notifications', 'Notifications'))),
+      ]),
+    );
+  }
 
   @override
   void initState() {
@@ -802,6 +836,7 @@ class _AlertsPageState extends State<AlertsPage> {
     final sg = context.sg;
     final d = _data;
     final off = tr('alerts.off', 'Off');
+    bool show(String part) => _tab == 'all' || _tab == part;
     final at = d?['fetchedAt'] is num ? DateTime.fromMillisecondsSinceEpoch((d!['fetchedAt'] as num).toInt(), isUtc: true).add(const Duration(hours: 8)) : null;
     return SafeArea(
       child: RefreshIndicator(
@@ -815,13 +850,14 @@ class _AlertsPageState extends State<AlertsPage> {
               icon: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh),
             ),
           ]),
-          if (d == null && !_failed) EmptyNote(tr('alerts.loading', 'Loading service alerts…')),
-          if (_failed && d == null) EmptyNote(tr('alerts.loadFailed', 'Couldn’t reach LTA for service alerts. Check your connection, then tap Refresh.'), icon: Icons.cloud_off),
-          if (d != null) ...[
-            TourTarget(id: 'alerts.body', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _train(d['train']))),
+          _tabsRow(),
+          if (_tab != 'notifications' && d == null && !_failed) EmptyNote(tr('alerts.loading', 'Loading service alerts…')),
+          if (_tab != 'notifications' && _failed && d == null) EmptyNote(tr('alerts.loadFailed', 'Couldn’t reach LTA for service alerts. Check your connection, then tap Refresh.'), icon: Icons.cloud_off),
+          if (_tab != 'notifications' && d != null) ...[
+            if (show('trains')) TourTarget(id: 'alerts.body', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _train(d['train']))),
             // Lifts out of service at stations (data/lifts.dart); none from a server from before them.
-            if (d.containsKey('lifts')) ..._lifts(d['lifts']),
-            ..._traffic(d['traffic']),
+            if (show('lifts') && d.containsKey('lifts')) ..._lifts(d['lifts']),
+            if (show('roads')) ..._traffic(d['traffic']),
             if (at != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -830,8 +866,9 @@ class _AlertsPageState extends State<AlertsPage> {
                   style: TextStyle(color: sg.muted, fontSize: 12),
                 ),
               ),
-            ..._newsfeed(_news),
+            if (show('newsfeed')) ..._newsfeed(_news),
           ],
+          if (_tab == 'notifications') ...[
           SectionLabel(tr('alerts.notify_me_even_with_the', 'Notify me, even with the app closed:')),
           SgCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -857,6 +894,7 @@ class _AlertsPageState extends State<AlertsPage> {
               Text(_problem ?? _note(_modes), style: TextStyle(color: _problem != null ? sg.error : sg.muted, fontSize: 13)),
             ]),
           ),
+          ],
         ]),
       ),
     );

@@ -331,7 +331,8 @@
     return `<div class="statRow">${icon ? ico(icon) : ''}<span class="statLabel">${escapeHtml(label)}</span><span class="statValue">${escapeHtml(value)}</span></div>`;
   }
 
-  function stats(trips) {
+  // The numbers the stats show, for the panel and the picture of them (statsImage).
+  function statsData(trips) {
     let walk = 0;
     let wait = 0;
     let ride = 0;
@@ -348,8 +349,21 @@
       }
     }
     const all = walk + wait + ride;
-    const since = trips[trips.length - 1].startedAt;
+    // The first trip's start, whatever order they're stored in (a sync can bring any).
+    const since = Math.min(...trips.map((t) => t.startedAt));
     const byCount = [...modes].sort((a, b) => b[1] - a[1]);
+    return { trips: trips.length, rides, walk, wait, ride, all, since, byCount };
+  }
+
+  // Your year in a video (js/recap.js), for the year it would show.
+  function recapButton(trips) {
+    const year = window.Recap?.year(trips);
+    if (!year) return '';
+    return `<button type="button" class="btn recapBtn" data-recap>${ico('li:film')} ${escapeHtml(I18n.t('recap.title', 'Your {year} in a video', { year }))}</button>`;
+  }
+
+  function stats(trips) {
+    const { rides, walk, wait, ride, all, since, byCount } = statsData(trips);
     return `<h3 class="statsTitle">${escapeHtml(I18n.t('history.stats', 'Stats'))}</h3>` +
       `<p class="statsSince">${escapeHtml(I18n.t('history.since', '{trips} and {rides} since {date}, about {d} on the move.', { trips: tripsText(trips.length), rides: ridesText(rides), date: shortFmt.format(since), d: duration(all) }))}</p>` +
       `<p class="statsHead">${escapeHtml(I18n.t('history.mix', 'Trip Mix'))}</p>` +
@@ -362,7 +376,245 @@
       `<div class="statsCard card">` +
       byCount.map(([mode, n]) => statRow('', `${mode} (${ridesText(n)})`, pct(n, rides))).join('') +
       `</div>` +
-      `<p class="estimateNote">${escapeHtml(I18n.t("history.statsNote", "Waiting and riding are measured on the trip where your location showed when you got on; otherwise, and for walking, they're the plan's. Trip Modes counts each bus or train you got on."))}</p>`;
+      `<p class="estimateNote">${escapeHtml(I18n.t("history.statsNote", "Waiting and riding are measured on the trip where your location showed when you got on; otherwise, and for walking, they're the plan's. Trip Modes counts each bus or train you got on."))}</p>` +
+      `<div class="statsShare">` +
+      `<button type="button" class="btn" data-stats-share>${ico('share')} ${escapeHtml(I18n.t('history.shareStats', 'Share my stats'))}</button>` +
+      `<button type="button" class="iconBtn" data-stats-save>${ico('download')} ${escapeHtml(I18n.t('history.saveStats', 'Save as image'))}</button>` +
+      `</div>` +
+      recapButton(trips);
+  }
+
+  // ---------- the stats as a picture ----------
+  // One portrait card, 1080 by 1350 (a phone's feed and stories both take it), of Total Stats,
+  // Trip Mix and Trip Modes, in the colours on show: shared through the phone's share sheet, or
+  // saved. Drawn here, so nothing about your trips leaves the device unless you share it. In
+  // step with the app's trips_page.dart (StatsCard).
+  const IMG_W = 1080;
+  const IMG_H = 1350;
+  const MAX_MODES = 5;
+
+  // A CSS colour as the page shows it (color-mix() and var() worked out), for the canvas.
+  function cssColour(value, fallback) {
+    const el = document.createElement('span');
+    el.style.color = fallback;
+    el.style.color = value;
+    el.style.display = 'none';
+    document.body.appendChild(el);
+    const out = getComputedStyle(el).color || fallback;
+    el.remove();
+    return out;
+  }
+
+  // A colour as rgba() with another opacity, for the tiles and tracks, which read on any page.
+  function alpha(colour, a) {
+    const m = colour.match(/rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
+    return m ? `rgba(${m[1]}, ${m[2]}, ${m[3]}, ${a})` : colour;
+  }
+
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h);
+  }
+
+  // Text cut short with an ellipsis to fit `max` pixels.
+  function fit(g, text, max) {
+    if (g.measureText(text).width <= max) return text;
+    let t = text;
+    while (t.length > 1 && g.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+    return `${t}…`;
+  }
+
+  function statsImage(trips) {
+    const d = statsData(trips);
+    const c = {
+      brand: cssColour('var(--brand)', '#2bb673'),
+      onBrand: cssColour('var(--on-brand)', '#121815'),
+      bg: cssColour('var(--surface)', '#ffffff'),
+      ink: cssColour('var(--ink)', '#121815'),
+      muted: cssColour('var(--muted-strong)', '#5b625f'),
+      bar: cssColour('var(--brand-ink)', '#0f7234'),
+      // Trip Mix's three, the same whatever the colours: told apart at a glance.
+      walk: '#2f9e44',
+      wait: '#f08c00',
+      ride: '#1c7ed6',
+    };
+    // The page behind is solid, even where the colours' surface lets the backdrop through.
+    if (/rgba\(.*,\s*0(\.\d+)?\)$/.test(c.bg)) c.bg = /^rgba?\(\s*(\d+)/.exec(c.ink)?.[1] > 128 ? '#15191a' : '#ffffff';
+    c.card = alpha(c.ink, 0.07);
+    c.track = alpha(c.ink, 0.12);
+    // The look's own font (Jua, or the phone's own in Material You): fontsReady has it loaded.
+    const font = statsFont();
+    const f = (size, weight = 400) => `${weight} ${size}px ${font}`;
+    const canvas = document.createElement('canvas');
+    canvas.width = IMG_W;
+    canvas.height = IMG_H;
+    const g = canvas.getContext('2d');
+    const pad = 72;
+    const inner = IMG_W - pad * 2;
+
+    // The page behind, and the banner.
+    g.fillStyle = c.bg;
+    g.fillRect(0, 0, IMG_W, IMG_H);
+    g.fillStyle = c.brand;
+    roundRect(g, 0, -40, IMG_W, 330, 48);
+    g.fill();
+    g.fillStyle = c.onBrand;
+    g.textBaseline = 'alphabetic';
+    g.font = f(36, 600);
+    g.fillText('SG Bus Timings', pad, 110);
+    g.font = f(76, 800);
+    g.fillText(fit(g, I18n.t('history.myStats', 'My trip stats'), inner), pad, 196);
+    g.font = f(34, 500);
+    g.fillText(fit(g, I18n.t('history.sinceDate', 'Since {date}', { date: shortFmt.format(d.since) }), inner), pad, 250);
+
+    // Total Stats: three tiles.
+    let y = 340;
+    g.fillStyle = c.ink;
+    g.font = f(40, 700);
+    g.fillText(I18n.t('history.totalStats', 'Total Stats'), pad, y);
+    y += 28;
+    const tiles = [
+      [String(d.trips), d.trips === 1 ? I18n.t('history.tripWord', 'trip') : I18n.t('history.tripsWord', 'trips')],
+      [String(d.rides), d.rides === 1 ? I18n.t('history.rideWord', 'ride') : I18n.t('history.ridesWord', 'rides')],
+      [duration(d.all), I18n.t('history.onTheMove', 'on the move')],
+    ];
+    const gap = 24;
+    const tileW = (inner - gap * 2) / 3;
+    tiles.forEach(([big, small], i) => {
+      const x = pad + i * (tileW + gap);
+      g.fillStyle = c.card;
+      roundRect(g, x, y, tileW, 190, 28);
+      g.fill();
+      g.fillStyle = c.ink;
+      let size = 76;
+      g.font = f(size, 800);
+      while (size > 34 && g.measureText(big).width > tileW - 40) g.font = f((size -= 4), 800);
+      g.fillText(big, x + 24, y + 104);
+      g.fillStyle = c.muted;
+      g.font = f(30, 500);
+      g.fillText(fit(g, small, tileW - 48), x + 24, y + 158);
+    });
+
+    // Trip Mix: one bar in three parts, and what each part is.
+    y += 190 + 80;
+    g.fillStyle = c.ink;
+    g.font = f(40, 700);
+    g.fillText(I18n.t('history.mix', 'Trip Mix'), pad, y);
+    y += 30;
+    const parts = [
+      [I18n.t('history.walkingWord', 'Walking'), d.walk, c.walk],
+      [I18n.t('history.waitingWord', 'Waiting'), d.wait, c.wait],
+      [I18n.t('history.ridingWord', 'Riding'), d.ride, c.ride],
+    ];
+    g.save();
+    roundRect(g, pad, y, inner, 56, 28);
+    g.clip();
+    g.fillStyle = c.track;
+    g.fillRect(pad, y, inner, 56);
+    let x = pad;
+    for (const [, min, colour] of parts) {
+      const w = d.all ? (min / d.all) * inner : 0;
+      g.fillStyle = colour;
+      g.fillRect(x, y, w, 56);
+      x += w;
+    }
+    g.restore();
+    y += 56 + 54;
+    for (const [label, min, colour] of parts) {
+      g.fillStyle = colour;
+      g.beginPath();
+      g.arc(pad + 14, y - 11, 14, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = c.ink;
+      g.font = f(34, 600);
+      g.fillText(fit(g, `${label} · ${duration(min)}`, inner - 180), pad + 44, y);
+      g.font = f(34, 700);
+      g.textAlign = 'right';
+      g.fillText(pct(min, d.all), pad + inner, y);
+      g.textAlign = 'left';
+      y += 54;
+    }
+
+    // Trip Modes: a bar each, the most ridden first, the rest as Others.
+    y += 36;
+    g.fillStyle = c.ink;
+    g.font = f(40, 700);
+    g.fillText(I18n.t('history.modes', 'Trip Modes'), pad, y);
+    y += 22;
+    const shown = d.byCount.slice(0, MAX_MODES);
+    const rest = d.byCount.slice(MAX_MODES).reduce((n, [, k]) => n + k, 0);
+    if (rest) shown[MAX_MODES - 1] = [I18n.t('history.others', 'Others'), shown[MAX_MODES - 1][1] + rest];
+    const rowH = Math.min(84, (IMG_H - 110 - y) / Math.max(1, shown.length));
+    for (const [mode, n] of shown) {
+      y += rowH;
+      g.fillStyle = c.ink;
+      g.font = f(32, 600);
+      g.fillText(fit(g, `${mode} (${ridesText(n)})`, inner - 140), pad, y - 26);
+      g.font = f(32, 700);
+      g.textAlign = 'right';
+      g.fillText(pct(n, d.rides), pad + inner, y - 26);
+      g.textAlign = 'left';
+      g.fillStyle = c.track;
+      roundRect(g, pad, y - 14, inner, 14, 7);
+      g.fill();
+      g.fillStyle = c.bar;
+      roundRect(g, pad, y - 14, Math.max(14, d.rides ? (n / d.rides) * inner : 0), 14, 7);
+      g.fill();
+    }
+
+    // Where it's from.
+    g.fillStyle = c.muted;
+    g.font = f(30, 600);
+    g.textAlign = 'center';
+    g.fillText('sgbus.uwuapps.org', IMG_W / 2, IMG_H - 56);
+    g.textAlign = 'left';
+    return canvas;
+  }
+
+  // The font the page is in, as the look and theme set it (style.css: Jua, or system-ui in
+  // Material You), for the picture to be drawn in the same.
+  const statsFont = () => getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
+  const STATS_WEIGHTS = [500, 600, 700, 800];
+
+  // A canvas draws a web font only once it's loaded, and falls back without a word otherwise:
+  // each weight the picture uses, asked for first (a second at most, then drawn regardless).
+  async function fontsReady() {
+    if (!document.fonts?.load) return;
+    const font = statsFont();
+    const loads = Promise.all(STATS_WEIGHTS.map((w) => document.fonts.load(`${w} 40px ${font}`).catch(() => null)));
+    await Promise.race([loads, new Promise((r) => setTimeout(r, 1000))]);
+  }
+
+  const imageBlob = (trips) => new Promise((resolve, reject) => statsImage(trips).toBlob((b) => (b ? resolve(b) : reject(new Error('no image'))), 'image/png'));
+
+  // Share: the phone's share sheet with the picture where the browser can send one, otherwise
+  // it's saved. Save as image: straight to a file.
+  async function shareStats(save) {
+    const trips = load();
+    if (!trips.length) return;
+    let file;
+    try {
+      await fontsReady();
+      file = new File([await imageBlob(trips)], 'sgbus-stats.png', { type: 'image/png' });
+    } catch {
+      alert(I18n.t('history.imageFailed', 'Couldn’t make the picture. Please try again.'));
+      return;
+    }
+    if (!save && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: I18n.t('history.myStats', 'My trip stats'), text: I18n.t('history.shareText', 'My trip stats from SG Bus Timings: sgbus.uwuapps.org') });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = 'sgbus-stats.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
   // ---------- the panel ----------
@@ -426,6 +678,8 @@
         render();
         return;
       }
+      if (e.target.closest('[data-stats-share]')) return shareStats(false);
+      if (e.target.closest('[data-stats-save]')) return shareStats(true);
       if (e.target.closest('[data-trips-clear]')) {
         if (confirm(I18n.t('history.clearConfirm', 'Clear every trip from Your trips on this device? Your stats go with them.'))) store([]);
         return;
@@ -445,5 +699,5 @@
     });
   }
 
-  window.TripHistory = { init, open, record, list: load, clean, merge, chip, toName, day };
+  window.TripHistory = { init, open, record, list: load, clean, merge, chip, toName, day, statsImage, statsFont, fontsReady };
 })();

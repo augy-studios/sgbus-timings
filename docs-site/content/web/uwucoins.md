@@ -182,7 +182,7 @@ whole theme from it, the background, text, buttons and cards, in light and dark,
 with all the text easy to read.
 
 <figure>
-<img src="/screenshots/web/theme-your-colours.png" alt="Your colours in the theme picker: a colour wheel with a brightness slider beside it, a preview of the background, a card with its softer text and a button in the colour picked, the presets Classic, Rising and Sunset, Sunset picked, and Use this colour." width="358" height="622" loading="lazy">
+<img src="/screenshots/web/theme-your-colours.png" alt="Your colours in the theme picker: a colour wheel with a brightness slider, a preview of a card with its softer text and a button in the colour picked, then Hue, a rainbow slider, and Intensity: Soft, Natural, Bright and Bold. Then the presets Classic, Rising and Sunset, Sunset picked, and Use this colour." width="358" height="784" loading="lazy">
 <figcaption>Your colours: one colour on the wheel, or a preset.</figcaption>
 </figure>
 

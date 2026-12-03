@@ -27,7 +27,7 @@ Live bus arrival timings for Singapore, powered by LTA DataMall.
 - Link your calendar to plan the way to each event, arriving on time
 - Save bus stops and bus numbers as favourites for quick access; favourites are pinned and starred wherever they're shown
 - Choose whether favourites pin to the top or bottom of the list
-- Tap Directions on any stop's timings, then pick Live map (walking directions in the web app) or Citymapper to get there
+- Tap Directions on any stop's timings, then pick Live map (walking directions in the web app), Citymapper or Google Maps to get there
 - Set up routines to get a bus stop's timings sent to you automatically at a time you choose
 - Subscribe to Service Alerts: train service alerts and traffic alerts, each all updates or disruptions only
 - Use this bot inline in any chat: type @{username} then a bus stop number or name
@@ -65,6 +65,7 @@ Live bus arrival timings for Singapore, powered by LTA DataMall.
 - /calendar - your calendar's events with a location, to plan the way there
 - /settings - view and change your settings (name, birthday, home, work, routine notifications)
 - /sync - sync with the web app or the Android app, by the code its Settings shows
+- /privacy - the privacy policy: what's kept about you, and how to delete it
 - /done - finish whatever you're in the middle of
 - /cancel - stop whatever you're in the middle of
 """

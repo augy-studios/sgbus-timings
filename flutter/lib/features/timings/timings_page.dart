@@ -14,6 +14,7 @@ import '../../api/api.dart';
 import '../../app/nav.dart';
 import '../../data/location.dart';
 import '../../data/network.dart';
+import '../../data/places.dart';
 import '../../data/search.dart';
 import '../../data/stops.dart';
 import '../../data/store.dart';
@@ -44,6 +45,11 @@ class TimingsPage extends StatefulWidget {
 class _TimingsPageState extends State<TimingsPage> {
   final _q = TextEditingController();
   final _focus = FocusNode();
+  // The search's dropdown (suggestions, or past searches and favourites): open from a tap in the
+  // box until something's picked or there's a tap outside it. Not tied to the box's focus, so
+  // scrolling it, which puts the keyboard away (keyboardDismissBehavior), leaves it open.
+  bool _open = false;
+  final _searchGroup = Object();
   List<StopRowItem>? _near;
   LocationError? _nearError;
   bool _nearBusy = false;
@@ -54,7 +60,9 @@ class _TimingsPageState extends State<TimingsPage> {
   void initState() {
     super.initState();
     _q.addListener(() => setState(() {}));
-    _focus.addListener(() => setState(() {}));
+    _focus.addListener(() => setState(() {
+          if (_focus.hasFocus) _open = true;
+        }));
     TimingsPage.focusSearch.addListener(() => _focus.requestFocus());
     TimingsPage.askNear.addListener(() => _showNear(ask: true));
     Stops.load().then((_) {
@@ -64,6 +72,17 @@ class _TimingsPageState extends State<TimingsPage> {
     AppNav.register('near', (_) {
       AppNav.showPage('timings');
       _showNear(ask: true);
+    });
+    // "Show Bedok Int on SG Bus" (Links.openHash's find/): searched as if typed, once the stops
+    // are in, so the stop or the bus opens.
+    AppNav.register('find', (a) async {
+      AppNav.showPage('timings');
+      final text = StopSearch.asTyped('${a['text']}');
+      if (text.isEmpty) return;
+      await Stops.load();
+      if (!mounted) return;
+      _q.text = text;
+      _submit(text);
     });
   }
 
@@ -97,14 +116,31 @@ class _TimingsPageState extends State<TimingsPage> {
     }
   }
 
-  void _openStop(String code, {String? service}) {
+  // Something picked: the dropdown closes, with the keyboard.
+  void _done() {
+    _open = false;
     _focus.unfocus();
+  }
+
+  // A saved place picked (the Places tab): the stop it is, or the stops near it, as a postal
+  // code's are. As the site's openSavedPlaceStops.
+  Future<void> _openPlace(Place p) async {
+    if (p.stop != null) return _openStop(p.stop!);
+    _done();
+    await Stops.load();
+    final stops = [for (final n in Stops.near(p.lat, p.lng)) StopRowItem(n.stop.code, distance: n.metres)];
+    if (!mounted) return;
+    await showStopList(context, tr('search.stopsNearPlace', 'Stops near {place}', {'place': p.name}), stops, onPick: _openStop);
+  }
+
+  void _openStop(String code, {String? service}) {
+    _done();
     Recents.add(Recents.stop(code));
     StopScreen.open(code, service: service);
   }
 
   Future<void> _postal(String code) async {
-    _focus.unfocus();
+    _done();
     Recents.add(Recents.postal(code));
     try {
       await Stops.load();
@@ -153,18 +189,28 @@ class _TimingsPageState extends State<TimingsPage> {
       final r = await Native.call('SgBus', 'listen', {'prompt': tr('voice.prompt', 'Say a stop, its code, or a bus')});
       final text = r?['text'] as String?;
       if (text == null) return;
-      _q.text = text;
+      _q.text = StopSearch.asTyped(text);
       _focus.requestFocus();
     } on NativeError catch (e) {
       if (e.code != 'cancelled') AppNav.say(e.message);
     }
   }
 
+  // The dropdown, one tap region with the box: a tap anywhere else closes it, once the keyboard
+  // has gone; while it's up, the box keeps it open, as before.
+  Widget _dropdown(Widget child) => TapRegion(
+        groupId: _searchGroup,
+        onTapOutside: (_) {
+          if (_open && !_focus.hasFocus) setState(() => _open = false);
+        },
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) {
     final sg = context.sg;
     final q = _q.text;
-    final searching = _focus.hasFocus && q.trim().isNotEmpty;
+    final searching = _open && q.trim().isNotEmpty;
     final match = searching ? StopSearch.match(q) : null;
     final services = searching ? BusNet.matchServices(q, 4) : const <String>[];
     final postal = searching && StopSearch.isPostal(q) ? q.trim() : null;
@@ -181,7 +227,7 @@ class _TimingsPageState extends State<TimingsPage> {
         children: [
           const Greeting(),
           const SizedBox(height: 16),
-          TourTarget(id: 'timings.search', child: TextField(
+          TourTarget(id: 'timings.search', child: TapRegion(groupId: _searchGroup, child: TextField(
             controller: _q,
             focusNode: _focus,
             textInputAction: TextInputAction.search,
@@ -196,13 +242,13 @@ class _TimingsPageState extends State<TimingsPage> {
                   TourTarget(id: 'timings.scan', child: IconButton(tooltip: tr('timings.scan_a_stops_code', "Scan a stop's code"), icon: const Icon(Icons.photo_camera_outlined), onPressed: () => AppNav.open('scan'))),
               ]),
             ),
-          )),
+          ))),
           if (searching) ...[
             const SizedBox(height: 8),
             // Part of the search box for a click: on a computer, a mouse button going down outside
             // the box takes its focus, which hid the list before the button came up, so a click
             // on a suggestion did nothing. Each suggestion lets go of the focus itself.
-            TextFieldTapRegion(child: SgCard(
+            _dropdown(TextFieldTapRegion(child: SgCard(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 if (station != null)
@@ -211,7 +257,7 @@ class _TimingsPageState extends State<TimingsPage> {
                     code: tr('trains.title', 'Train times'),
                     name: tr('trains.searchItem', 'Next trains at {station}', {'station': Stations.label(station)}),
                     onTap: () {
-                      _focus.unfocus();
+                      _done();
                       TrainsScreen.open(station);
                     },
                   ),
@@ -225,7 +271,7 @@ class _TimingsPageState extends State<TimingsPage> {
                     name: BusNet.endsText(no),
                     menu: DeskTarget.bus(no),
                     onTap: () {
-                      _focus.unfocus();
+                      _done();
                       Recents.add(Recents.bus(no));
                       BusScreen.open(no);
                     },
@@ -240,7 +286,7 @@ class _TimingsPageState extends State<TimingsPage> {
                       if (Campus.ended(r)) tr('campus.discontinued', 'Discontinued'),
                     ].join(' · '),
                     onTap: () {
-                      _focus.unfocus();
+                      _done();
                       CampusRouteScreen.open(r.key);
                     },
                   ),
@@ -262,25 +308,26 @@ class _TimingsPageState extends State<TimingsPage> {
                     name: c.name,
                     road: tr('campus.shuttleStop', 'Shuttle buses only'),
                     onTap: () {
-                      _focus.unfocus();
+                      _done();
                       CampusStopScreen.open(c.key);
                     },
                   ),
                 if (match.stops.isEmpty && services.isEmpty && postal == null && station == null && (campus == null || (campus.routes.isEmpty && campus.stops.isEmpty)))
                   EmptyNote(tr('search.noMatch', 'No bus stops matched that. Try a bus stop number or part of its name.')),
               ]),
-            )),
-          ] else if (_focus.hasFocus) ...[
+            ))),
+          ] else if (_open) ...[
             const SizedBox(height: 8),
             // As the suggestions: a click on a recent search mustn't hide the panel first.
-            TextFieldTapRegion(child: RecentsPanel(
+            _dropdown(TextFieldTapRegion(child: RecentsPanel(
               favs: true,
+              onPlace: _openPlace,
               accepts: (r) => r.kind == 'stop' || r.kind == 'bus' || r.kind == 'postal',
               onPick: (r) {
                 if (r.kind == 'stop') {
                   _openStop(r.code!);
                 } else if (r.kind == 'bus') {
-                  _focus.unfocus();
+                  _done();
                   BusScreen.open(r.code!);
                 } else {
                   _postal(r.code!);
@@ -288,10 +335,10 @@ class _TimingsPageState extends State<TimingsPage> {
               },
               onFavStop: _openStop,
               onFavBus: (no) {
-                _focus.unfocus();
+                _done();
                 BusScreen.open(no);
               },
-            )),
+            ))),
           ] else ...[
             const SizedBox(height: 8),
             TourTarget(id: 'timings.near', child: SectionLabel(

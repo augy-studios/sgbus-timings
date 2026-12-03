@@ -42,11 +42,11 @@ to see its timings for the same bus. It is the same list as the
 ## Directions to the stop
 
 <figure>
-<img src="/screenshots/web/more-directions.png" alt="A stop's tools with Directions opened into two buttons, Live map and Citymapper, after Pick a bus." width="309" height="112" loading="lazy">
-<figcaption>Directions opens into Live map and Citymapper.</figcaption>
+<img src="/screenshots/web/stop-directions.png" alt="A stop's tools with Directions opened: Pick a bus, Live map, Citymapper, Google Maps and Board." width="340" height="140" loading="lazy">
+<figcaption>Directions opens into Live map, Citymapper and Google Maps.</figcaption>
 </figure>
 
-Tap **Directions** and it opens into two buttons, **Live map** and
-**Citymapper**. **Live map** walks you to the stop on the [live map](live-map.md),
-turn by turn from where you are. **Citymapper** opens the way there in Citymapper's
-app or website.
+Tap **Directions** and it opens into three buttons, **Live map**, **Citymapper**
+and **Google Maps**. **Live map** walks you to the stop on the [live map](live-map.md),
+turn by turn from where you are. **Citymapper** and **Google Maps** open the way
+there in their app, or their website without it. Google Maps walks you there.

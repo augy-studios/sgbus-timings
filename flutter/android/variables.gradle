@@ -7,6 +7,8 @@ ext {
     androidxAppCompatVersion = '1.7.1'
     androidxCoreVersion = '1.17.0'
     coreSplashScreenVersion = '1.2.0'
+    // Ask by voice: favourite stops' shortcuts given to Google Play services' index (PlaceShortcuts).
+    coreGoogleShortcutsVersion = '1.1.0'
     // The bridge to the page (bridge/Bridge.java): WebViewCompat's message listener and
     // document-start script, both held to the site's own origin.
     androidxWebkitVersion = '1.14.0'
@@ -21,6 +23,8 @@ ext {
     wearTilesVersion = '1.6.2'
     protolayoutVersion = '1.4.2'
     concurrentFuturesVersion = '1.2.0'
+    // The watch's Privacy policy button, opening the page on the phone (RemoteActivityHelper).
+    wearRemoteInteractionsVersion = '1.1.0'
     // The widget's refresh (WidgetRefreshWorker).
     workVersion = '2.11.2'
     // The updater's Material 3 page, its colours from the wallpaper (UpdateActivity).

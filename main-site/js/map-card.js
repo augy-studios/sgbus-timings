@@ -240,6 +240,16 @@
   const foot = () => `<button class="btn mcGo" type="button" data-mc-go>${ico('navigate')} ${esc(I18n.t('stop.tool.directions', 'Directions'))}</button>`;
   const timingsBtn = (code) => `<button class="btn mcGo" type="button" data-mc-timings="${esc(code)}">${ico('clock')} ${esc(I18n.t('mapCard.showTimings', 'Show bus timings'))}</button>`;
 
+  // Yours, under a card's name: the place you saved here (js/places.js), with its icon, or else
+  // a list in Favourites this stop is in that wears an icon (script.js). '' for neither.
+  function mineHtml({ code = null, lat, lng }) {
+    const place = window.Places?.at({ lat, lng, stop: code }, code ? 40 : 150);
+    if (place) return `<span class="mcMine">${ico(place.icon)}<span>${esc(place.name)}</span></span>`;
+    if (!code) return '';
+    const list = LS.getFavLists().find((l) => window.PlaceIcons?.has(l.icon) && l.items.some((k) => k === `stop:${code}` || k.startsWith(`stopbus:${code}/`)));
+    return list ? `<span class="mcMine">${ico(`li:${list.icon}`)}<span>${esc(list.name)}</span></span>` : '';
+  }
+
   // ---------- a bus stop ----------
 
   const sgMinutes = () => {
@@ -291,7 +301,7 @@
         }).join('')
         : `<p class="mcNote">${esc(I18n.t('mapCard.noBuses', 'No buses call here.'))}</p>`;
       body.innerHTML =
-        head(`<span class="mcCode">${esc(code)}</span><div class="mcTitle"><strong>${esc(s.n || I18n.t('favs.stopNoName', 'Bus stop'))}</strong><span>${esc(s.road || '')}</span></div>`) +
+        head(`<span class="mcCode">${esc(code)}</span><div class="mcTitle"><strong>${esc(s.n || I18n.t('favs.stopNoName', 'Bus stop'))}</strong><span>${esc(s.road || '')}</span>${mineHtml({ code, lat: s.lat, lng: s.lng })}</div>`) +
         `<div class="mcPills">${pills}</div>` +
         followHtml(code, buses) +
         (buses.length ? `<p class="mcKey"><span class="mcKeyDot on"></span>${esc(I18n.t('mapCard.keyRunning', 'Running'))}<span class="mcKeyDot last"></span>${esc(I18n.t('mapCard.keyLast', 'Last 3 buses'))}<span class="mcKeyDot off"></span>${esc(I18n.t('mapCard.keyOff', 'Not running now'))}</p>` : '') +
@@ -402,7 +412,7 @@
     dest = { label: I18n.t('mapCard.station', '{name} station', { name: st.name }), lat: st.lat, lng: st.lng };
     const mine = token;
     const codes = st.codes.map((c) => `<span class="lineCode" style="${lineStyle(colourOf(c))}">${esc(c)}</span>`).join('');
-    const top = head(`<div class="mcTitle"><strong>${esc(st.name)}</strong><span class="mcCodes">${codes}</span></div>`);
+    const top = head(`<div class="mcTitle"><strong>${esc(st.name)}</strong><span class="mcCodes">${codes}</span>${mineHtml({ lat: st.lat, lng: st.lng })}</div>`);
     body.innerHTML = `${top}<p class="mcNote">${esc(I18n.t('mapCard.findingDoors', 'Finding the doors…'))}</p>${foot()}`;
     place();
     // The doors and the trains together; the trains asked again every half a minute while the

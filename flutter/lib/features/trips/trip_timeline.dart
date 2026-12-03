@@ -204,6 +204,7 @@ class _LegColumnState extends State<_LegColumn> {
     final also = Trip.directBuses(l);
     final way = Trip.loopWay(l);
     final end = l.points.length - 1;
+    final board = l.kind == 'bus' && l.service != null ? l.board ?? l.codes?.firstOrNull : null;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -218,6 +219,18 @@ class _LegColumnState extends State<_LegColumn> {
               TextSpan(text: '  ${tr('trip.legTo', 'to {to}', {'to': l.to})}', style: TextStyle(color: sg.muted)),
             ])),
           ),
+          // Timings for this bus at its stop, on each bus part, a later one after a change too
+          // (help desk 20261202-SYF3; the site's tlTimes in js/trip.js).
+          if (board != null)
+            KeyedSubtree(
+              key: ValueKey('tlTimes:${widget.index}'),
+              child: TextButton.icon(
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
+                onPressed: () => StopScreen.open(board, service: busesAt(l, board)),
+                icon: const Icon(Icons.schedule, size: 18),
+                label: Text(tr('trip.timings', 'Timings'), semanticsLabel: tr('trip.timingsAt', 'Timings for {ride} at {stop}', {'ride': l.label, 'stop': l.names.isNotEmpty ? l.names.first : board})),
+              ),
+            ),
         ]),
         if (also.isNotEmpty)
           Padding(

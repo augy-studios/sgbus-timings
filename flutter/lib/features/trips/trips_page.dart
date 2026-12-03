@@ -11,17 +11,24 @@ import '../../data/places.dart';
 import '../../data/store.dart';
 import '../../data/when.dart';
 import '../../i18n/i18n.dart';
+import '../../native/native_bridge.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
 import '../nav/nav_page.dart';
 import '../share/share_card.dart';
 import '../tour/tour.dart';
+import 'recap.dart';
+import 'stats_card.dart';
 import 'trip.dart';
 
 class TripsPage extends StatefulWidget {
   const TripsPage({super.key});
 
   static const recent = 10;
+
+  /// Share my stats as the page last drew it, for ShareTip's guide (features/misc/extras.dart)
+  /// to press: null until the page has stats to share.
+  static Future<void> Function()? shareStats;
   static const _sgOffsetMs = 8 * 3600 * 1000;
   static const _dayMs = 24 * 3600 * 1000;
   static const _operators = {'SBST': 'SBS Transit', 'SMRT': 'SMRT', 'TTS': 'Tower Transit', 'GAS': 'Go-Ahead Singapore'};
@@ -331,6 +338,45 @@ class _TripsPageState extends State<TripsPage> {
               style: TextStyle(color: sg.muted, fontSize: 13),
             ),
           ),
+          // Your stats as a picture (stats_card.dart), to share.
+          if (StatsCard.canShare)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TourTarget(
+                  id: 'trips.share',
+                  child: FilledButton.icon(
+                    key: const ValueKey('trips.shareStats'),
+                    icon: Icon(Native.has('shareimage') ? Icons.share_outlined : Icons.download_outlined),
+                    label: Text(Native.has('shareimage') ? tr('history.shareStats', 'Share my stats') : tr('history.saveStats', 'Save as image')),
+                    onPressed: TripsPage.shareStats = () async {
+                      final png = await StatsCard.png(
+                        StatsNumbers(trips: trips.length, rides: rides, walk: walk, wait: wait, ride: ride, since: _day(_num(trips.last['startedAt']).toInt()), modes: TripsPage.modes(trips)),
+                        sg, _dur, _rides,
+                        // In the look's own font, as the page is.
+                        font: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+                        fallback: Theme.of(context).textTheme.bodyMedium?.fontFamilyFallback);
+                      await StatsCard.share(png);
+                    },
+                  ),
+                ),
+              ),
+            ),
+          // Your year in a video (recap.dart), for the year it would show.
+          if (RecapData.yearFor(trips, When.nowMs()) case final year? when RecapWindow.can)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.tonalIcon(
+                  key: const ValueKey('trips.recap'),
+                  icon: const Icon(Icons.movie_outlined),
+                  label: Text(tr('recap.title', 'Your {year} in a video', {'year': year})),
+                  onPressed: () => RecapWindow.open(year),
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Align(

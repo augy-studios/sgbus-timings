@@ -66,7 +66,8 @@
       return true;
     }
 
-    const offerDue = () => open() && !owned() && !get(offerKey) && !offeredNow;
+    // Nor in the visit the reminder to share your stats shows (js/share-tip.js).
+    const offerDue = () => open() && !owned() && !get(offerKey) && !offeredNow && !window.ShareTip?.offeredNow();
 
     function offer() {
       if (!quiet()) return false;
@@ -113,6 +114,8 @@
     byId: (id) => EVENTS.find((e) => e.ID === id) || null,
     // The first the wheel's egg slice gives, or null.
     due: () => EVENTS.find((e) => e.due()) || null,
+    // Whether one's window showed this visit, for js/share-tip.js to wait for another.
+    offeredNow: () => offeredNow,
   };
 
   const init = () => EVENTS.forEach((e) => e.init());

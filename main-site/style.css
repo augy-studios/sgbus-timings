@@ -1112,7 +1112,11 @@ body.on-trip .tray-buttons { max-height: calc(100dvh - var(--hud-top) - 24px - v
     .favListBar { flex-wrap: wrap; }
     .favListTabs { flex-basis: 100%; }
 }
-.favListNew .ico svg, .favListTools .ico svg { width: 15px; height: 15px; }
+.favListNew .ico svg, .favListTools .ico svg, .favListTabs .tab .ico svg { width: 15px; height: 15px; }
+.favListTabs .tab .ico { vertical-align: -2px; }
+.favListOrder { margin-top: 0; }
+.favListOrderRow .placeMain { cursor: default; }
+.favListOrderRow .placeMain:hover { background: none; }
 .favListTools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .favListTools [aria-pressed="true"] { background: var(--brand-fill); color: var(--on-brand); }
 .favListForm { margin: 0 0 12px; }
@@ -1898,6 +1902,12 @@ body.on-trip .tray-buttons { max-height: calc(100dvh - var(--hud-top) - 24px - v
 #alertModes .modal-section-label { display: flex; align-items: center; gap: 6px; margin-top: 10px; margin-bottom: 6px; }
 
 .alertsBody { margin-top: 6px; }
+/* Service alerts' tabs (js/alerts.js, showTab): one row that scrolls sideways on a phone. */
+.alertsTabs { margin: 0 0 12px; }
+.alertsTabs .tab [data-icon] svg { width: 16px; height: 16px; display: block; }
+.alertsTabs .tab [data-icon] { display: inline-flex; }
+.alertsPart:not([hidden]) ~ .alertsPart > .alertsHead:first-child { margin-top: 16px; }
+.alertsPart > .alertsHead:first-child { margin-top: 4px; }
 .alertsHead {
     display: flex;
     align-items: center;
@@ -2805,6 +2815,15 @@ p.shuttleEnds { margin: 2px 0 8px; font-weight: 600; }
     background: var(--brand-fill); color: var(--on-brand);
 }
 .tripSwitched svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
+/* Your bus's next times while you wait, tapped for the stop's timings. */
+.tripMine {
+    display: flex; align-items: flex-start; gap: 6px; margin: 10px 12px 0; padding: 8px 10px; border-radius: 10px;
+    font: inherit; font-size: 0.8125rem; line-height: 1.35; text-align: left; cursor: pointer; color: inherit;
+    border: 1px solid color-mix(in srgb, var(--trip-dot) 45%, transparent); background: color-mix(in srgb, var(--trip-dot) 12%, transparent);
+}
+.tripMine svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
+.tripMine u { white-space: nowrap; }
+.tripMine:focus-visible { outline: 2px solid var(--trip-dot); outline-offset: 2px; }
 /* Traffic on a bus still ahead (orange, as slow roads are on the live map), tapped for the map. */
 .tripTraffic {
     display: flex; align-items: flex-start; gap: 6px; margin: 10px 12px 0; padding: 8px 10px; border-radius: 10px;
@@ -2866,6 +2885,7 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
 :root[data-keyboard] .tripBar .tripDrawer,
 :root[data-keyboard] .tripBar .tripWarn,
 :root[data-keyboard] .tripBar .tripTraffic,
+:root[data-keyboard] .tripBar .tripMine,
 :root[data-keyboard] .tripBar .tripFaster,
 :root[data-keyboard] .tripBar .tripChange,
 :root[data-keyboard] .tripBar .tripNote,
@@ -2909,6 +2929,8 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
 .tlHead { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-weight: 700; font-size: 0.8125rem; }
 .tlHead svg { width: 16px; height: 16px; }
 .tlHead span { font-weight: 400; color: var(--muted-strong); }
+.tlHead .tlTimes { margin-left: auto; padding: 4px 10px; font-size: 0.75rem; font-weight: 600; gap: 4px; }
+.tlHead .tlTimes svg { width: 14px; height: 14px; }
 /* The other buses that go straight to the same stop (js/trip.js). */
 .tlAlso { margin: -2px 0 6px 22px; font-size: 0.75rem; color: var(--muted-strong); }
 .tlStops { position: relative; list-style: none; margin: 0; padding: 0 0 0 28px; }
@@ -3055,6 +3077,9 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
 .statRow .ico svg { width: 20px; height: 20px; color: var(--brand-ink); }
 .statLabel { flex: 1; min-width: 0; }
 .statValue { font-weight: 700; color: var(--ok); }
+/* Share my stats and Save as image (js/history.js, statsImage). */
+.statsShare { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.statsShare .ico svg { width: 18px; height: 18px; }
 
 /* ===== Places (js/places.js) ===== */
 .placesList { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; }
@@ -3087,6 +3112,48 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
     text-overflow: ellipsis;
 }
 .placeMore { margin-right: 8px; padding: 8px; }
+/* Your own places can be put in any order (js/places.js, wireReorder in js/ui.js): a handle at
+   the row's start to drag (the end can be under the open Edge Tray's tab), the row lifted
+   while it moves. Home and Work stay at the top. */
+.placeRow.canMove { grid-template-columns: auto 1fr auto; }
+.placeRow.canMove .placeMain { padding-left: 4px; }
+.reorderHandle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 40px; margin-left: 4px;
+    border-radius: 10px; color: var(--muted-strong);
+    cursor: grab; touch-action: none;
+}
+.reorderHandle .ico svg { width: 20px; height: 20px; }
+.reorderHandle:hover { background: color-mix(in srgb, var(--brand) 14%, transparent); }
+.reorderHandle:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 1px; }
+.reordering { position: relative; z-index: 2; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22); cursor: grabbing; transition: none !important; }
+.reorderList.dragging { user-select: none; -webkit-user-select: none; }
+.reorderList.dragging > :not(.reordering) { transition: transform 0.15s ease; }
+
+/* An icon to pick, in the place form and a list's tools (js/icon-pick.js). */
+.iconField { display: inline-flex; align-items: center; gap: 10px; }
+.iconField .ico svg { width: 22px; height: 22px; color: var(--brand-ink); }
+
+/* ===== The icon picker (#iconPickModal, js/icon-pick.js) ===== */
+.iconPickModal { display: flex; flex-direction: column; max-height: min(86vh, 720px); }
+.iconPickCats { margin: 2px 0 10px; flex: none; }
+.iconPickDefault { align-self: flex-start; margin-bottom: 6px; flex: none; }
+.iconPickDefault.picked, .iconTile.picked {
+    background: color-mix(in srgb, var(--brand) 26%, transparent);
+    outline: 2px solid var(--brand-ink);
+}
+.iconPickGrid { overflow-y: auto; min-height: 0; padding: 2px; }
+.iconPickHead { margin: 10px 0 6px; font-size: 0.8125rem; font-weight: 700; color: var(--muted-strong); }
+.iconPickHead:first-child { margin-top: 0; }
+.iconPickRow { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; }
+.iconTile {
+    display: flex; align-items: center; justify-content: center;
+    aspect-ratio: 1; border-radius: 12px;
+    border: 1px solid var(--surface-border); background: var(--surface-strong);
+    color: var(--ink);
+}
+.iconTile:hover { background: color-mix(in srgb, var(--brand) 16%, var(--surface-strong)); }
+.iconTile svg { width: 24px; height: 24px; }
 .placeMenu, .recentMenu {
     display: flex;
     flex-wrap: wrap;
@@ -3701,7 +3768,10 @@ section.panelModal.docked {
     text-align: left;
     cursor: pointer;
 }
-.glanceStopName { font-size: 1.1rem; color: var(--brand-ink); }
+.glanceStopName { font-size: 1.1rem; color: var(--brand-ink); flex: 1; min-width: 0; }
+/* A stop's own icon (script.js, customIconAt): a list it's in, or a place saved as it. */
+.glanceStopIcon { flex: none; align-self: center; color: var(--brand-ink); }
+.glanceStopIcon .ico svg { width: 20px; height: 20px; display: block; }
 .glanceWalk { font-size: 0.85rem; color: var(--muted-strong); white-space: nowrap; }
 .glanceRow {
     display: grid;
@@ -3887,6 +3957,10 @@ body.touring { overflow: hidden; }
 }
 .termScreen, .termLine { white-space: pre-wrap; overflow-wrap: anywhere; }
 .termRow { min-height: 1.45em; }
+/* A list's numbered line, picked with a click or Enter (js/terminal.js, clickable). */
+.termPick { cursor: pointer; border-radius: 4px; }
+.termPick:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.termPick:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .termLine { display: flex; align-items: baseline; gap: 1ch; }
 .termLine[hidden] { display: none; }
 .termIn {
@@ -3927,11 +4001,16 @@ body.touring { overflow: hidden; }
     max-width: 520px; margin: 0 auto; padding: 12px 14px; border-radius: 18px; font-size: 0.875rem;
 }
 .mapSaveSheet[hidden] { display: none; }
-.mapPanel.mapSaveOpen .mapFabs { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 190px); }
+/* Two parts now (Just Singapore, and Malaysia, Singapore and Brunei): scrolled on a short screen. */
+.mapSaveSheet { max-height: min(70vh, 460px); overflow-y: auto; }
+.mapPanel.mapSaveOpen .mapFabs { bottom: calc(max(12px, env(safe-area-inset-bottom)) + min(70vh, 460px) + 12px); }
 .mapSaveHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .mapSaveBody p { margin: 4px 0; }
 .mapSaveBody .ico { vertical-align: -3px; }
 .mapSaveMsg { font-size: 0.8125rem; color: var(--muted); }
+/* Just Singapore, and Malaysia, Singapore and Brunei (js/map-save.js), one above the other. */
+.mapSavePart + .mapSavePart { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--surface-border); }
+.mapSaveHeadline { margin: 0 0 2px; }
 .mapSaveBody progress { width: 100%; height: 8px; accent-color: var(--brand-fill); }
 .mapCard {
     position: absolute;
@@ -4000,6 +4079,9 @@ body.touring { overflow: hidden; }
 .mcCode.mcUni { align-self: flex-start; max-width: 100%; overflow-wrap: anywhere; line-height: 1.3; }
 .mcTitle strong { overflow-wrap: anywhere; }
 .mcCodes { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Yours (js/map-card.js, mineHtml): the place saved here, or a list it's in, with its icon. */
+.mcTitle > .mcMine { display: inline-flex; align-items: center; gap: 6px; color: var(--brand-ink); font-weight: 600; }
+.mcMine .ico svg { width: 16px; height: 16px; display: block; }
 /* A station's code, a pill in its line's colour. */
 .lineCode {
     display: inline-flex;
@@ -4148,6 +4230,8 @@ body.touring { overflow: hidden; }
 .colourCard { padding: 6px 10px; border-radius: 10px; }
 .colourButton { padding: 6px 12px; border-radius: 10px; font-weight: 700; }
 .colourPresetsLabel { margin-top: 10px; }
+.colourHueRow { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.colourHue { background: linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000); }
 .colourPresets { display: flex; flex-wrap: wrap; gap: 8px; }
 .colourPreset {
     display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
@@ -4683,3 +4767,9 @@ body.coins-hidden #coinsBtn { display: none !important; }
 .mcFollow { display: flex; align-items: center; gap: 6px; margin: 2px 0 6px; font-size: 0.8125rem; color: var(--muted-strong); }
 .mcFollow .ico svg { width: 16px; height: 16px; }
 .mcFollow select { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--surface-border); background: var(--surface-strong); color: var(--ink); font: inherit; }
+
+/* Your year in a video (js/recap.js): the video as it's made, upright, and its button in Your trips. */
+.recapModal { max-width: 440px; }
+.recapCanvas { display: block; width: min(100%, 300px); aspect-ratio: 9 / 16; height: auto; margin: 8px auto; border-radius: 18px; background: var(--surface); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
+.recapStatus { text-align: center; min-height: 1.4em; }
+.recapBtn { margin-top: 10px; width: 100%; }

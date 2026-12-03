@@ -209,6 +209,13 @@ class _PlaceSheetState extends State<_PlaceSheet> {
               accepts: (r) => r.hasPoint,
               onPick: (r) => Navigator.pop(context, PlacePick(label: r.label, lat: r.lat!, lng: r.lng!, kind: r.kind == 'stop' || r.kind == 'station' ? r.kind : 'place', sub: r.sub, code: r.code)),
               onPlace: (p) => Navigator.pop(context, PlacePick(label: p.name, lat: p.lat, lng: p.lng, code: p.stop, kind: p.stop != null ? 'stop' : 'saved')),
+              // A favourite stop: the stop, where it is.
+              onFavStop: (code) {
+                final s = Stops.of(code);
+                if (s?.lat == null || s?.lng == null) return;
+                final name = Stops.nameOf(code).isNotEmpty ? Stops.nameOf(code) : code;
+                Navigator.pop(context, PlacePick(label: name, lat: s!.lat!, lng: s.lng!, kind: 'stop', code: code, sub: tr('favs.stop', 'Bus stop {code}', {'code': code})));
+              },
               // An event: the way to its place, arriving by its start; or, its location matching
               // nothing, the location in the box to pick the place by hand.
               onEvent: widget.calendar

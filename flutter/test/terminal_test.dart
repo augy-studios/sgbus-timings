@@ -5,12 +5,14 @@ import 'package:sgbus_timings/api/api.dart';
 import 'package:sgbus_timings/data/favs.dart';
 import 'package:sgbus_timings/data/places.dart';
 import 'package:sgbus_timings/data/store.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sgbus_timings/features/terminal/core.dart';
+import 'package:sgbus_timings/features/terminal/terminal.dart';
+import 'package:sgbus_timings/theme/theme.dart';
 
 import 'shots/harness.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
   final printed = <String>[];
   late SgbusCore core;
   String said() => SgbusCore.visible(printed.join('\n'));
@@ -30,6 +32,13 @@ void main() {
     }
     return said();
   }
+
+  test('privacy: the privacy policy\'s link, in help and settings too', () async {
+    final said = await run('privacy');
+    expect(said, contains('https://sgbus.uwuapps.org/privacy'));
+    expect(await run('help'), contains('sgbus privacy'));
+    expect(await run('settings'), contains('Privacy policy: sgbus privacy'));
+  });
 
   test('words and options, as a shell and the site read them', () {
     expect(SgbusCore.wordsOf('nav "Bedok Mall" \'home\' 22*'), ['nav', 'Bedok Mall', 'home', '22*']);
@@ -66,10 +75,11 @@ void main() {
   });
 
   test("a bus's route, and search", () async {
+    expect(await run('14'), startsWith('Bus 14'));
     final s = await run('bus 14');
     expect(s, startsWith('Bus 14'));
     expect(s, contains('84009'));
-    expect(await run('14'), startsWith('Bus 14'));
+    expect(await run('14'), isNot(startsWith('Bus 14')), reason: "right after its route, 14 is the route's 14th stop");
     final found = await run('search bedok int');
     expect(found, contains('84009'));
   });
@@ -82,8 +92,38 @@ void main() {
 
   test('Navigate, from the fixture', () async {
     final s = await run('nav 84009 17009');
-    expect(s, contains('quickest first'));
+    expect(s, contains('to get there, by best:'));
     expect(s, contains('Way 1:'));
+  });
+
+  test('Navigate sorts, tags and prices its ways as the Linux one does', () async {
+    expect(await run('nav 84009 17009 --sort fastest'), contains('by fastest:'));
+    expect(await run('nav 84009 17009 --sort sideways'), contains('--sort wants best, fastest, walk, changes.'));
+    final s = await run('nav 84009 17009');
+    expect(s, matches(RegExp(r'Fastest|Least walking|Fewest changes')), reason: 'each way tagged with what it is best at');
+    expect(s, contains('card fares by distance'));
+  });
+
+  test('trains: a station\'s next trains, how crowded, and lifts out', () async {
+    expect(await run('trains tampines'), contains('Trains at Tampines'));
+    final s = await run('trains EW2');
+    expect(s, contains('Trains at'));
+    expect(s, anyOf(contains('Timetable times from LTA'), contains('Live:')));
+    expect(await run('trains nowhere at all'), contains('No MRT or LRT station matched'));
+  });
+
+  test('settings sort, fare and buses, and a place\'s buses, are Navigate\'s own', () async {
+    expect(await run('settings sort walk'), contains('sort        walk'));
+    expect(Store.I.get('sgbus_nav_sort'), isNotNull);
+    expect(await run('settings fare student'), contains('fare        student'));
+    expect(await run('settings fare gold'), contains('sgbus settings fare adult|student|senior|workfare'));
+    expect(await run('settings buses 228 69'), contains('228,69'));
+    expect(await run('settings buses none'), contains('buses       none'));
+    await run('place set home 84009');
+    expect(await run('place buses home 228'), contains('Buses to home: 228'));
+    expect(await run('places'), contains('★ 228'));
+    expect(await run('place buses nowhere 228'), contains("There's no place nowhere"));
+    expect(await run('place buses home'), contains('No buses kept for home.'));
   });
 
   test('favourites, places and settings are the app\'s own', () async {
@@ -132,6 +172,42 @@ void main() {
     expect(said.indexOf('Station lifts'), allOf(greaterThan(said.indexOf('Trains')), lessThan(said.indexOf('Traffic'))));
     expect(said, contains('1 lift out of service'));
     expect(said, contains('MacPherson DT26  Exit A street level – concourse (lift B2L01)'));
+  });
+
+  test('lists are numbered, and a bare number right after one picks from it', () async {
+    final list = await run('near 1.3247,103.9293');
+    expect(list, matches(RegExp(r'^1\.  \d{5}', multiLine: true)));
+    final first = core.offered()!.first;
+    expect(first.words.single, matches(RegExp(r'^\d{5}$')));
+    expect(await run('1'), contains('(${first.words.single})'), reason: 'its timings');
+    expect(await run('22'), contains('Bus 22'), reason: 'after timings, a number is a bus again');
+    expect(core.offered()!.first.words, [isA<String>(), '22'], reason: 'a stop on the route picked with the bus');
+    expect(await run('3'), contains('22'));
+    expect(await run('pick 1'), contains('22'), reason: 'pick reaches back to the last list');
+    expect(await run('pick 99'), contains('sgbus pick <1 to'));
+  });
+
+  test('a way picked from nav keeps its ends and asks for that way', () async {
+    await run('nav 84009 17009 --sort walk');
+    final ways = core.offered()!;
+    expect(ways.first.words, containsAllInOrder(['nav', '84009', '17009', '--way', '1', '--sort', 'walk']));
+    expect(SgbusCore.commandText(['nav', 'Bedok Mall', 'home']), 'nav "Bedok Mall" home');
+  });
+
+  testWidgets('the screen: a list\'s numbered lines are tappable', (t) async {
+    t.view.physicalSize = const Size(412, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.dark), home: const TerminalScreen()));
+    await t.enterText(find.byType(TextField).first, 'near 1.3247,103.9293');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await settle(t);
+    final picks = find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('pick:'));
+    expect(picks, findsNWidgets(SgbusCore.nearby));
+    expect(find.textContaining('Tap one, or type its number.', findRichText: true), findsOneWidget);
+    await t.tap(picks.at(1));
+    await settle(t);
+    expect(find.textContaining(RegExp(r'sgbus> \d{5}$'), findRichText: true), findsWidgets, reason: 'echoed as typed');
   });
 
   test('help, at the prompt without "sgbus"', () {

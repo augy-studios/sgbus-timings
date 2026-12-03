@@ -124,7 +124,7 @@ export function parseLink(kind, data, now = Date.now()) {
 // Keep in step with EGGS in js/eggs.js.
 export const FEATS = {
   lines: { name: 'Every line ridden', did: 'Rode every MRT and LRT line.', colour: '#00838f' },
-  up: { name: '12, 34, 56, 78, 90', did: 'Rode buses 12, 34, 56, 78 and 90.', colour: '#ff9e40' },
+  up: { name: '12, 34, 56, 78, 90', did: 'Rode buses 12, 34, 56, 78 and 90.', colour: '#ff6f91' },
   down: { name: '9, 87, 65, 43, 21', did: 'Rode buses 9, 87, 65, 43 and 21.', colour: '#8e5bd0' },
   loop: { name: 'There and back again', did: 'Went somewhere and came back to where they started.', colour: '#fa9e0d' },
   long: { name: 'The long way round', did: 'Took a trip of over three hours.', colour: '#2f5fd0' },

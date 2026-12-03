@@ -223,13 +223,21 @@ The map changes as you tap. Your choice is kept on this device for next time.
 ## Save the map for offline
 
 <figure>
-<img src="/screenshots/web/explorer-save-map.png" alt="Explorer over Orchard with the Save the map sheet open at the bottom: Singapore's map, offline. Keep Singapore's map on this phone, so the live map shows the streets with no connection, on a trip or a walk. 616 tiles from OpenFreeMap, about 24 MB. Best on Wi-Fi. A Download the Singapore map button." width="390" height="844" loading="lazy">
+<img src="/screenshots/web/explorer-save-map.png" alt="Explorer over Orchard with The map, offline open at the bottom. Just Singapore: keep Singapore’s map on this phone, so the live map shows the streets with no connection, on a trip or a walk; 616 tiles from OpenFreeMap, about 24 MB, best on Wi-Fi, and Download the Singapore map. Then Malaysia, Singapore and Brunei: the whole of Malaysia, Singapore and Brunei in one file, from uwuMaps’ map, rebuilt each month, about 230 MB, and Download Malaysia, Singapore and Brunei." width="390" height="844" loading="lazy">
 <figcaption>Save the map: the download button, and how big it is.</figcaption>
 </figure>
 
-Tap the download button at the bottom right of Explorer for **Singapore's map,
-offline**. It says how many map tiles that is and roughly how big; tap
-**Download the Singapore map**, best on Wi-Fi. Once it's saved, Explorer and
+Tap the download button at the bottom right of Explorer for **The map,
+offline**. It offers two maps, so pick one:
+
+- **Just Singapore**: OpenFreeMap's map of Singapore. It says how many map tiles
+  that is and roughly how big; tap **Download the Singapore map**, best on
+  Wi-Fi.
+- **Malaysia, Singapore and Brunei**: the whole of all three in one file, from
+  [uwuMaps](https://github.com/augy-studios/uwuMaps), rebuilt each month. It's
+  much bigger (about 230 MB), so download it on Wi-Fi with **Download Malaysia,
+  Singapore and Brunei**. It comes in pieces: tap **Stop** and what came is
+  kept, and downloading again carries on from there. Once it's saved, Explorer and
 the [live map](live-map.md) show Singapore's streets with no connection, on a
 trip or a walk, and Explorer stays in the Edge Tray offline.
 
@@ -241,9 +249,15 @@ trip or a walk, and Explorer stays in the Edge Tray offline.
 The saved map goes right down to street level. Tilt it with two fingers and the
 buildings stand up in 3D, with every label, just as they do online.
 
-The same sheet then says when it was saved and how big it is, with **Remove**
-to delete it. When OpenFreeMap has a newer map out, **Update map** fetches it,
-and the one saved keeps working offline meanwhile.
+The same sheet then says when each was saved and how big it is, with **Remove**
+to delete it. When OpenFreeMap has a newer map out, or uwuMaps has rebuilt
+theirs, **Update map** fetches it, and the one saved keeps working offline
+meanwhile.
+
+Online, the map is OpenFreeMap's weekly one either way. The bigger map is only
+used with no connection, wherever the usual map can't load. While it's saved, the
+map goes further too: scroll and zoom out over all of Malaysia and Brunei, not
+just Singapore and Johor Bahru.
 
 ## Turn it off
 

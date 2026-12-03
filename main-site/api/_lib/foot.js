@@ -3,8 +3,10 @@
 // for light use with attribution). With neither, a straight line, source "line".
 //
 // footRoute(from, to, { mode }) with `mode` "walk", "cycle" or "drive" answers { distance
-// (metres), minutes, path: [[lat, lng], ...], steps: [{ text, at: [lat, lng], distance }],
-// source }. For the live map's walks (api/walk.js), Navigate's walking and cycling (api/nav.js),
+// (metres), minutes, path: [[lat, lng], ...], steps: [{ text, at: [lat, lng], distance, turn?,
+// road?, exit? }], source }. `text` is in English; `turn` (TURN_WORDS' values) with `road` and a
+// roundabout's `exit` is for the apps to say it in your language (js/map.js stepText, in step
+// with the app's walkStepText in live_map.dart; bug report 20261202-4E5C). For the live map's walks (api/walk.js), Navigate's walking and cycling (api/nav.js),
 // and a trip switched to cycling or driving once it's seen you're not walking (js/trip.js).
 //
 // A walk isn't kept to the roads: both routers walk the footpath network, so it cuts through
@@ -81,9 +83,19 @@ function decodePolyline(str) {
 const titleCase = (s) => String(s).toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 export const round5 = ([a, b]) => [Math.round(a * 1e5) / 1e5, Math.round(b * 1e5) / 1e5];
 
+// A router's word for a turn, as `turn`: OneMap's direction ("Slight Left") or OSRM's modifier.
+const TURN_WORDS = {
+  head: "depart", depart: "depart", left: "left", right: "right",
+  "slight left": "slight-left", "bear left": "slight-left", "keep left": "slight-left",
+  "slight right": "slight-right", "bear right": "slight-right", "keep right": "slight-right",
+  "sharp left": "sharp-left", "sharp right": "sharp-right", straight: "straight", continue: "straight",
+  uturn: "uturn", "u-turn": "uturn", "turn around": "uturn", roundabout: "roundabout", arrive: "arrive", destination: "arrive",
+};
+export const turnOf = (word) => TURN_WORDS[String(word || "").trim().toLowerCase().replace(/\s+/g, " ")] || null;
+
 // OneMap's answer: route_geometry, route_instructions as rows of [direction, road, metres,
 // "lat,lng", seconds, ..., instruction text last], and route_summary's totals.
-function fromOneMap(data, mode) {
+export function fromOneMap(data, mode) {
   if (typeof data?.route_geometry !== "string" || !data.route_geometry) return null;
   const path = decodePolyline(data.route_geometry);
   if (path.length < 2) return null;
@@ -93,7 +105,11 @@ function fromOneMap(data, mode) {
     const said = r.slice(5).reverse().find((x) => typeof x === "string" && x.split(" ").length >= 3);
     const text = said ? titleCase(said).replace(/\bOn\b/g, "on").replace(/\bAlong\b/g, "along").replace(/\bInto\b/g, "into")
       : `${titleCase(r[0] || "Continue")}${r[1] ? ` along ${titleCase(r[1])}` : ""}`;
-    return { text, at: at && at.every(Number.isFinite) ? at : null, distance: Number(r[2]) || 0 };
+    const turn = turnOf(r[0]);
+    return {
+      text, at: at && at.every(Number.isFinite) ? at : null, distance: Number(r[2]) || 0,
+      ...(turn && { turn }), ...(turn && r[1] && { road: titleCase(r[1]) }),
+    };
   }).filter((s) => s?.at);
   const sum = data.route_summary || {};
   const distance = Number(sum.total_distance) || 0;
@@ -107,7 +123,7 @@ const TURNS = {
 };
 
 // OSRM's answer, its steps put into words.
-function fromOsrm(data, mode) {
+export function fromOsrm(data, mode) {
   const route = data?.routes?.[0];
   const coords = route?.geometry?.coordinates;
   if (!Array.isArray(coords) || coords.length < 2) return null;
@@ -119,7 +135,12 @@ function fromOsrm(data, mode) {
     else if (m.type === "arrive") text = "You've arrived";
     else if (m.type === "roundabout" || m.type === "rotary") text = `At the roundabout, take exit ${m.exit || 1}${road}`;
     else text = `${TURNS[m.modifier] || "Continue"}${road}`;
-    return { text, at: [m.location?.[1], m.location?.[0]], distance: Math.round(s.distance || 0) };
+    const turn = m.type === "depart" || m.type === "arrive" ? m.type
+      : m.type === "roundabout" || m.type === "rotary" ? "roundabout" : turnOf(m.modifier) || "straight";
+    return {
+      text, at: [m.location?.[1], m.location?.[0]], distance: Math.round(s.distance || 0),
+      turn, ...(s.name && turn !== "arrive" && { road: s.name }), ...(turn === "roundabout" && { exit: m.exit || 1 }),
+    };
   }).filter((s) => s.at.every(Number.isFinite));
   return {
     distance: Math.round(route.distance || 0),

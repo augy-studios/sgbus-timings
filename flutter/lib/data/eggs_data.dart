@@ -35,7 +35,7 @@ class EggsData {
         buses: const ['12', '34', '56', '78', '90'],
         name: () => tr('eggs.up', '12, 34, 56, 78, 90'),
         how: () => tr('eggs.up.how', 'You rode buses 12, 34, 56, 78 and 90.'),
-        preset: EggPreset('rising', '#ff9e40', () => tr('colours.preset.rising', 'Rising'))),
+        preset: EggPreset('rising', '#ff6f91', () => tr('colours.preset.rising', 'Rising'))),
     EggDef('down',
         goal: () => tr('eggs.down.goal', 'Ride buses 9, 87, 65, 43 and 21.'),
         buses: const ['9', '87', '65', '43', '21'],

@@ -10,6 +10,11 @@
 // around, has each again. A step whose thing isn't on screen is left out. A thing is marked with
 // TourTarget(id: 'glance.hero', child: ...). Seen: sgbus_tour ("done", Glance's) and sgbus_tours
 // (the others' ids), as the site keeps them.
+//
+// A guide (Tours.guide) walks to one thing across pages, as the site's guide in js/tour.js: a step
+// can do something first (`before`, such as opening a page), its thing found once that's done,
+// and the last can say what its button does (`label`, `act`). Not a page's tour: nothing's marked
+// seen. ShareTip (features/misc/extras.dart) has one.
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -60,6 +65,17 @@ class _TourTargetState extends State<TourTarget> {
 }
 
 typedef TourStep = ({String target, String Function() text});
+
+/// A guide's step (Tours.guide): a tour's, with what it does first, and for the last, what its
+/// button says and does.
+class GuideStep {
+  const GuideStep(this.target, this.text, {this.before, this.label, this.act});
+  final String target;
+  final String Function() text;
+  final FutureOr<void> Function()? before;
+  final String Function()? label;
+  final VoidCallback? act;
+}
 
 class Tours {
   Tours._();
@@ -164,10 +180,27 @@ class Tours {
     _running = true;
     await Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
       opaque: false,
-      pageBuilder: (_, _, _) => _TourOverlay(steps: shown),
+      pageBuilder: (_, _, _) => _TourOverlay(steps: [for (final s in shown) GuideStep(s.target, s.text)]),
       transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
     ));
     _running = false;
+  }
+
+  /// A guide: [steps] from where you are, less those with nothing on screen to light that don't
+  /// open anything first (the Edge Tray's button on a desktop window with the rail, say). False
+  /// if a tour's already going.
+  static Future<bool> guide(List<GuideStep> list) async {
+    final context = AppNav.context;
+    final steps = [for (final s in list) if (s.before != null || TourTarget.rectOf(s.target) != null) s];
+    if (context == null || _running || steps.isEmpty) return false;
+    _running = true;
+    await Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
+      opaque: false,
+      pageBuilder: (_, _, _) => _TourOverlay(steps: steps),
+      transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+    ));
+    _running = false;
+    return true;
   }
 
   /// As the app opens, before anything's kept: whether this is someone new. Someone who's used
@@ -254,7 +287,7 @@ class _FirstRunState extends State<_FirstRun> {
 
 class _TourOverlay extends StatefulWidget {
   const _TourOverlay({required this.steps});
-  final List<TourStep> steps;
+  final List<GuideStep> steps;
 
   @override
   State<_TourOverlay> createState() => _TourOverlayState();
@@ -262,16 +295,43 @@ class _TourOverlay extends StatefulWidget {
 
 class _TourOverlayState extends State<_TourOverlay> {
   int _i = 0;
+  bool _going = false;
 
   @override
   void initState() {
     super.initState();
-    _reveal();
+    _go(0);
   }
 
-  void _next() {
-    setState(() => _i++);
-    _reveal();
+  void _next() => _go(_i + 1);
+
+  // On to step [i]: what it does first, then its thing, looked for a few times while the page
+  // draws it. Not there: on to the next, or for one that opened something, the end.
+  Future<void> _go(int i) async {
+    if (_going) return;
+    _going = true;
+    try {
+      for (; i < widget.steps.length; i++) {
+        final s = widget.steps[i];
+        if (s.before != null) {
+          await s.before!();
+          await Future<void>.delayed(const Duration(milliseconds: 450));
+        }
+        for (var tries = 0; TourTarget.rectOf(s.target) == null && tries < 6 && s.before != null; tries++) {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
+        if (!mounted) return;
+        if (TourTarget.rectOf(s.target) != null) {
+          setState(() => _i = i);
+          await _reveal();
+          return;
+        }
+        if (s.before != null) break;
+      }
+      if (mounted) Navigator.pop(context);
+    } finally {
+      _going = false;
+    }
   }
 
   // A step's thing can be further down a page than the screen shows (Service alerts' Notify me,
@@ -325,8 +385,12 @@ class _TourOverlayState extends State<_TourOverlay> {
                         const Spacer(),
                         if (!last) TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('tour.skip', 'Skip'))),
                         FilledButton(
-                          onPressed: () => last ? Navigator.pop(context) : _next(),
-                          child: Text(last ? tr('common.done', 'Done') : tr('trip.next', 'Next')),
+                          onPressed: () {
+                            if (!last) return _next();
+                            Navigator.pop(context);
+                            s.act?.call();
+                          },
+                          child: Text(last ? s.label?.call() ?? tr('common.done', 'Done') : tr('trip.next', 'Next')),
                         ),
                       ]),
                     ]),

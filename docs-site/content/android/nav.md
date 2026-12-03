@@ -23,7 +23,7 @@ bus stop at it, or the nearest one within 150 m. The time you picked comes too.
 ## Set where you're going
 
 <figure>
-<img src="/screenshots/android/nav-end.png" alt="A sheet slid up over Navigate, titled From: a Where box, Use my location, then tabs for past searches, saved places and the calendar." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/nav-end.png" alt="A sheet slid up over Navigate, titled From: a Where box, Use my location, then four tabs, for past searches (picked), saved places, favourite stops and the calendar, and a note that your searches show here." width="412" height="892" loading="lazy">
 <figcaption>Tap From or To for this sheet.</figcaption>
 </figure>
 
@@ -130,7 +130,13 @@ Under the ways, **Walk there** says how long walking the whole way takes, where 
 compete, **Cycle there** how long cycling takes, with **Cycling** set to **I have a bike** in
 [Settings](settings.md#navigate), and **Drive there** how long driving takes. Each says when
 it's **quicker than any bus or train**. **Walk it**, **Cycle it** and **Drive it** show the way
-on the [live map](live-map.md).
+on the [live map](live-map.md). **Drive it** first asks **Drive with Waze?**: **Open Waze** opens
+Waze's directions there, and **Stay here** shows the drive on the live map.
+
+<figure>
+<img src="/screenshots/android/waze.png" alt="Drive with Waze? Waze can take you to Changi Airport, with live traffic. Or carry on here in SG Bus Timings. Stay here and Open Waze, over Navigate." width="412" height="892" loading="lazy">
+<figcaption>Driving asks about Waze first.</figcaption>
+</figure>
 
 ### Shuttle buses
 
@@ -171,7 +177,7 @@ connection first, so it can keep what it needs.
 Tap a way to see it part by part:
 
 - **Walks**, with the distance and roughly how long. **Live map** opens the walk on the
-  [live map](live-map.md), and **Citymapper** in Citymapper's app or website. A walk to or from a
+  [live map](live-map.md), and **Citymapper** and **Google Maps** in their app or website. A walk to or from a
   station says [which exit](#the-nearest-exit).
 - **Trains**, with the line, the direction to take, how many stops, and where to get off, with
   [which door to stand at](#which-door-to-stand-at). Setting off now, it says how crowded the station

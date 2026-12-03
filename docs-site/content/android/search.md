@@ -83,7 +83,10 @@ The search box has two more buttons:
 </figure>
 
 Tap into the box before you type for your [past searches](past-searches.md). The
-star tab beside them has your favourite stops and buses.
+star tab beside them has your favourite stops and buses, each wearing its list's
+icon if it has one, and the pin tab your [places](places.md): a place picked opens
+its stop, or the stops near it. You can scroll the list with the keyboard down:
+it stays open until you pick something or tap outside it.
 
 ## Stops near me
 

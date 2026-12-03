@@ -1,15 +1,19 @@
 /*
  * The watch's screen: your favourite stops, nearest first, and the next buses at the one
  * picked (the nearest to start with). Asks once for the watch's location, to know which is
- * nearest, for here and the tile (TimingsTile). Plain views, scrolled with the crown.
+ * nearest, for here and the tile (TimingsTile). Plain views, scrolled with the crown. At the foot,
+ * Privacy policy opens SG Bus Timings' privacy policy on the phone (RemoteActivityHelper), with its
+ * address beside it for a phone that can't be reached.
  */
 package org.uwuapps.sgbus.wear;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.location.Location;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -21,6 +25,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.wear.remote.interactions.RemoteActivityHelper;
 import androidx.wear.tiles.TileService;
 
 import org.json.JSONObject;
@@ -33,6 +38,7 @@ public class MainActivity extends Activity {
     private static final int ASK_LOCATION = 1;
     private static final int BRAND = 0xFFCCFFCC;
     private static final int GREY = 0xFFAAAAAA;
+    private static final String PRIVACY = "https://sgbus.uwuapps.org/privacy";
 
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -100,6 +106,7 @@ public class MainActivity extends Activity {
         list.removeAllViews();
         if (stop == null) {
             list.addView(text("Star your stops in SG Bus Timings on your phone, and they show up here.", 14, Color.WHITE, false));
+            addPrivacy();
             return;
         }
         list.addView(text(stop.optString("name", stop.optString("code")), 16, BRAND, true));
@@ -139,6 +146,25 @@ public class MainActivity extends Activity {
                 list.addView(b);
             }
         }
+        addPrivacy();
+    }
+
+    // The privacy policy, opened on the phone; its address beside it, to open there by hand.
+    private void addPrivacy() {
+        Button privacy = new Button(this);
+        privacy.setText("Privacy policy");
+        privacy.setAllCaps(false);
+        privacy.setOnClickListener(v -> {
+            Intent open = new Intent(Intent.ACTION_VIEW).addCategory(Intent.CATEGORY_BROWSABLE).setData(Uri.parse(PRIVACY));
+            try {
+                new RemoteActivityHelper(this, work).startRemoteActivity(open, null);
+                privacy.setText("Opened on your phone");
+            } catch (RuntimeException e) {
+                privacy.setText("Open it on your phone");
+            }
+        });
+        list.addView(privacy);
+        list.addView(text("sgbus.uwuapps.org/privacy", 12, GREY, false));
     }
 
     private TextView text(String s, float sp, int color, boolean bold) {
