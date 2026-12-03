@@ -12,8 +12,8 @@
 //      the busiest month and the longest trip. In January, last year's until a trip this year.
 //   2. The scenes: six, 18.2 seconds in all, each drawn without error, in its order; the last page
 //      as shared, without the bar along the top.
-//   3. Your trips: the button, for the year; tapped, the video is made with the song in it, and
-//      offered to share; the song plays on until the window's closed; Share this page saves a PNG.
+//   3. Your trips: the button, for the year; tapped, the video is made with the song in it, from
+//      SONG_START_MS (with ffmpeg, matched against the song), and offered to share; the song plays on until the window's closed; Share this page saves a PNG.
 //   4. December: the window, once a year, over nothing else; Make my video opens it.
 //   5. No errors.
 const path = require('path');
@@ -36,6 +36,45 @@ let failures = 0;
 function ok(name, cond, extra = '') {
   console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra && !cond ? ` :: ${extra}` : ''}`);
   if (!cond) failures++;
+}
+
+// Where in the song the video's sound starts, in ms, matched by its loudness every 20 ms against
+// the song's; null without ffmpeg.
+function songAt(video) {
+  const loud = (file, from = 0, len = 0) => {
+    const args = ['-v', 'error', ...(from ? ['-ss', String(from)] : []), '-i', file, ...(len ? ['-t', String(len)] : []), '-vn', '-ac', '1', '-ar', '8000', '-f', 's16le', '-'];
+    const raw = require('child_process').execFileSync('ffmpeg', args, { maxBuffer: 1 << 27 });
+    const pcm = new Int16Array(raw.buffer, raw.byteOffset, raw.length >> 1);
+    const out = [];
+    for (let i = 0; i + 160 <= pcm.length; i += 160) {
+      let sum = 0;
+      for (let j = i; j < i + 160; j++) sum += pcm[j] * pcm[j];
+      out.push(Math.sqrt(sum / 160));
+    }
+    return out;
+  };
+  try {
+    // Half a second in, for six seconds, clear of the recording's first moments.
+    const clip = loud(video, 0.5, 6);
+    const song = loud(path.join(SITE, 'audio/recap-song.m4a'));
+    const norm = (a) => {
+      const m = a.reduce((n, x) => n + x, 0) / a.length;
+      const d = Math.sqrt(a.reduce((n, x) => n + (x - m) ** 2, 0)) || 1;
+      return a.map((x) => (x - m) / d);
+    };
+    const c = norm(clip);
+    let best = -2;
+    let bestAt = 0;
+    for (let k = 0; k + c.length <= song.length; k++) {
+      const w = norm(song.slice(k, k + c.length));
+      let r = 0;
+      for (let i = 0; i < c.length; i++) r += c[i] * w[i];
+      if (r > best) [best, bestAt] = [r, k];
+    }
+    return bestAt * 20 - 500;
+  } catch {
+    return null;
+  }
 }
 
 const at = (iso) => Date.parse(`${iso}+08:00`);
@@ -152,6 +191,11 @@ const TRIPS = [
     let streams = '';
     try { streams = require('child_process').execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', await download.path()]).toString(); } catch { streams = 'no ffprobe'; }
     ok('3. the video has the song in it', streams === 'no ffprobe' || /audio/.test(streams), streams);
+    if (streams !== 'no ffprobe') {
+      const start = await page.evaluate(() => Recap.SONG_START_MS);
+      const at = songAt(await download.path());
+      ok('3. the song from the middle (SONG_START_MS), not its start', start > 0 && at != null && Math.abs(at - start) <= 250, `${at} ms, not ${start}`);
+    }
     ok('3. the song plays on over the last page', await page.evaluate(() => Recap.playing()));
     ok('3. and loops when it ends', await page.evaluate(() => Recap.looping()));
     const [picture] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('#recapSharePage')]);

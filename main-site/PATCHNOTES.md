@@ -9,6 +9,16 @@ Newest first. Each update covers the web app and the Telegram bot.
 
 ---
 
+## 4 December 2026: Your year in a video, on the beat (2.10.2)
+
+### Website and Android app 2.10.2
+
+- **Your year in a video** - The song starts 56 seconds in, at the hit that opens its middle part, so the video starts on the beat. Played back, it carries on to the song's end, then goes round again from the start.
+
+### Wear OS 2.10.2
+
+- No changes of its own: numbered 2.10.2 to stay in step with the phone.
+
 ## 4 December 2026: Approximate location on Google Play (2.10.1)
 
 ### Android app 2.10.1

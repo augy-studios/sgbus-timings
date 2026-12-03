@@ -8,7 +8,8 @@
 // encoder (RecapVideo.java, through SgBusPlugin.recap*), at its own time, so the video keeps time
 // however long a frame takes.
 //
-// The song: assets/recap/song.m4a, the whole of it, from its start, not cut to the scenes, named
+// The song: assets/recap/song.m4a, from Recap.songStartMs (0:56.1, the hit that opens its middle
+// part), then on to its end and round again from its start, not cut to the scenes, named
 // in a pill at the top with five bars that move to it (song-bars.txt, RecapBars), the site's own
 // files. Once the video's made, the window plays it back with the song, and the last page stays
 // while the song plays on, looping (SgBusPlugin.recapPlay), and can be shared as a picture.
@@ -177,6 +178,9 @@ class Recap {
   static const track = 'assets/recap/song.m4a';
   static const song = (title: 'Dazzling', artist: 'Kei Morimoto');
 
+  /// Where the video starts in the song: the site's SONG_START_MS.
+  static const songStartMs = 56100;
+
   /// Which scene [ms] falls in, how far through it (0 to 1), and which step of it.
   static ({String id, double p, double step}) sceneAt(double ms) {
     var at = 0.0;
@@ -255,9 +259,9 @@ Color _hex(String? s, Color fallback) {
   return m == null ? fallback : Color(0xFF000000 | int.parse(m[1]!, radix: 16));
 }
 
-/// One frame, [ms] into the video (and the song), in 1080 by 1920 points: in step with the site's
-/// Recap.frame. [music]: the song's playing, so the pill's drawn; [still]: the last page alone, as
-/// shared, without the pill or the bar along the top.
+/// One frame, [ms] into the video (and Recap.songStartMs plus that into the song), in 1080 by 1920
+/// points: in step with the site's Recap.frame. [music]: the song's playing, so the pill's drawn;
+/// [still]: the last page alone, as shared, without the pill or the bar along the top.
 void paintRecap(Canvas c, double ms, RecapData d, RecapLook l, {bool music = false, bool still = false}) {
   final s = Recap.sceneAt(ms);
   const w = Recap.width, h = Recap.height;
@@ -292,7 +296,7 @@ void paintRecap(Canvas c, double ms, RecapData d, RecapLook l, {bool music = fal
 
   c.drawRect(const Rect.fromLTWH(0, 0, w, h), Paint()..color = bg);
   // Bubbles drifting up, swelling with the song's low notes.
-  final kick = music ? RecapBars.at(ms, 0) : 0.0;
+  final kick = music ? RecapBars.at(ms + Recap.songStartMs, 0) : 0.0;
   final bubble = brandScene ? l.onBrand : l.brand;
   for (var i = 0; i < 9; i++) {
     final seed = (i * 7919) % 97;
@@ -308,7 +312,7 @@ void paintRecap(Canvas c, double ms, RecapData d, RecapLook l, {bool music = fal
   switch (s.id) {
     case 'intro':
       text('SG Bus Timings', w / 2, 700, 48, FontWeight.w600, ink, align: TextAlign.center);
-      final k = _pop(s.step / 0.8) * (1 + 0.04 * (music ? RecapBars.at(ms, 0) : 0));
+      final k = _pop(s.step / 0.8) * (1 + 0.04 * (music ? RecapBars.at(ms + Recap.songStartMs, 0) : 0));
       c.save();
       c.translate(w / 2, 980);
       c.scale(k, k);
@@ -442,7 +446,7 @@ void paintRecap(Canvas c, double ms, RecapData d, RecapLook l, {bool music = fal
     const py = 112.0, ph = 76.0;
     c.drawRRect(rr(px, py, pw, ph, ph / 2), Paint()..color = ink.withValues(alpha: 0.12));
     for (var i = 0; i < 5; i++) {
-      final bh = 8 + RecapBars.at(ms, i) * 40;
+      final bh = 8 + RecapBars.at(ms + Recap.songStartMs, i) * 40;
       c.drawRRect(rr(px + 40 + i * 16, py + (ph - bh) / 2, 10, bh, 5), Paint()..color = ink);
     }
     final shown = TextPainter(
@@ -520,6 +524,7 @@ class RecapMaker {
       'durationMs': Recap.durationMs.round(),
       'name': name,
       'audio': audio,
+      'audioStartMs': Recap.songStartMs,
     });
     final raw = File('${dir.path}/recap-frame.rgba');
     try {
@@ -610,14 +615,14 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
     WidgetsBinding.instance.addPostFrameCallback((_) => _make());
   }
 
-  // Back from the start with the song; the last page stays while it plays on, looping, until the
-  // window closes.
+  // Back from the start, with the song from Recap.songStartMs; the last page stays while it plays
+  // on, looping, until the window closes.
   Future<void> _play() async {
     final path = RecapMaker.songPath;
     final bars = RecapBars.loaded;
     if (path == null || bars == null || !mounted) return;
     try {
-      await Native.call('SgBus', 'recapPlay', {'path': path});
+      await Native.call('SgBus', 'recapPlay', {'path': path, 'startMs': Recap.songStartMs});
     } catch (_) {
       return;
     }

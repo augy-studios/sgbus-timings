@@ -12,11 +12,12 @@
 //            until the window closes, and can be shared as a picture (sharePage), as Spotify
 //            Wrapped's last card can.
 //
-// The song: TRACK, the whole of it, from its start as the video starts. It isn't cut to the
-// scenes. A pill at the top names it (SONG), with five bars that move to it: BARS holds each
-// bar's height for every frame (a line "5 30", then a digit 0 to z per bar per frame), worked
-// out from the song once, so the video and the page show the same. If either is missing, the
-// video is silent and the pill isn't drawn. The app has the same files (assets/recap/).
+// The song: TRACK, from SONG_START_MS (0:56.1, the hit that opens its middle part) as the video
+// starts, then on to its end and round again from its start. It isn't cut to the scenes. A pill
+// at the top names it (SONG), with five bars that move to it: BARS holds each bar's height for
+// every frame (a line "5 30", then a digit 0 to z per bar per frame), worked out from the song
+// once, so the video and the page show the same. If either is missing, the video is silent and
+// the pill isn't drawn. The app has the same files (assets/recap/).
 //
 // Drawn with frame(g, ms, data, look) on a canvas, recorded as it plays (canvas.captureStream,
 // MediaRecorder: MP4 where the browser makes it, WebM otherwise). The Android app draws the same
@@ -25,7 +26,8 @@
 // Offered in Your trips' stats, for the year (the one before, in January, until a trip this year),
 // and once each December (KEY), in a window like js/share-tip.js's.
 //
-// window.Recap = { year(trips, now), data(trips, year), frame, open(year), KEY, DURATION_MS }.
+// window.Recap = { year(trips, now), data(trips, year), frame, open(year), KEY, DURATION_MS,
+// SONG_START_MS }.
 // Plain script: exports go on window.
 (function () {
   const KEY = 'sgbus_recap_offer';
@@ -35,6 +37,8 @@
   const TRACK = '/audio/recap-song.m4a';
   const BARS = '/audio/recap-song-bars.txt';
   const SONG = { title: 'Dazzling', artist: 'Kei Morimoto' };
+  // Where the video starts in the song (in step with Recap.songStartMs in recap.dart).
+  const SONG_START_MS = 56100;
   const STEP_MS = 650;
   const SCENES = [['intro', 4], ['totals', 5], ['mix', 5], ['modes', 4], ['tops', 6], ['end', 4]];
   const DURATION_MS = SCENES.reduce((n, [, b]) => n + b, 0) * STEP_MS;
@@ -200,12 +204,12 @@
     return s;
   }
 
-  // The song's bars: bar `i` (0, the lowest, to 4) `ms` into it, 0 to 1, from the start again
-  // as the song loops; 0 without them.
+  // The song's bars: bar `i` (0, the lowest, to 4) `ms` into the video (SONG_START_MS into the
+  // song), 0 to 1, from the song's start again as it loops; 0 without them.
   let bars = null;
   function bar(ms, i) {
     if (!bars || !bars.frames) return 0;
-    const f = Math.max(0, Math.floor((ms / 1000) * bars.fps)) % bars.frames;
+    const f = Math.max(0, Math.floor(((ms + SONG_START_MS) / 1000) * bars.fps)) % bars.frames;
     return parseInt(bars.data[f * bars.n + i] || '0', 36) / 35;
   }
   async function loadBars() {
@@ -261,7 +265,7 @@
     }
   }
 
-  // One frame, `ms` into the video (and the song). opts.music: the song's playing, so the pill's
+  // One frame, `ms` into the video (and SONG_START_MS plus that into the song). opts.music: the song's playing, so the pill's
   // drawn; opts.still: the last page alone, as shared, without the pill or the bar along the top.
   function frame(g, ms, d, c, opts = {}) {
     const s = sceneAt(ms);
@@ -562,7 +566,8 @@
     const done = new Promise((resolve) => { recorder.onstop = resolve; });
     frame(g, 0, d, c, { music });
     recorder.start(250);
-    source?.start();
+    // From the middle of the song; looped later, it goes round from the song's own start.
+    source?.start(0, Math.min(SONG_START_MS / 1000, source.buffer.duration));
     const start = performance.now();
     await new Promise((resolve) => {
       const step = () => {
@@ -732,5 +737,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
-  window.Recap = { year, data, frame, sceneAt, open, can, sharePage, playing: () => !!live, looping: () => !!live?.source?.loop, KEY, DURATION_MS, STEP_MS, SCENES, SONG, W, H, offeredNow: () => offeredNow };
+  window.Recap = { year, data, frame, sceneAt, open, can, sharePage, playing: () => !!live, looping: () => !!live?.source?.loop, KEY, DURATION_MS, STEP_MS, SCENES, SONG, SONG_START_MS, W, H, offeredNow: () => offeredNow };
 })();

@@ -23,10 +23,12 @@
  *   share({ text, url, app })  straight to Telegram or WhatsApp ("telegram", "whatsapp"), for
  *                            the share card's buttons (js/share.js): { sent: false } when it
  *                            isn't installed
- *   recapStart({ width, height, fps, durationMs, name, audio }), recapFrame({ path, index }),
+ *   recapStart({ width, height, fps, durationMs, name, audio, audioStartMs }),
+ *   recapFrame({ path, index }),
  *   recapFinish() -> { name, size }, recapCancel(), recapShare({ name, title, text })
  *                            Your year in a video (RecapVideo), shared as shareImage's are
- *   recapPlay({ path }), recapStop()  its song played back from the start, looping, as the
+ *   recapPlay({ path, startMs }), recapStop()  its song played back from startMs (the video's
+ *                            audioStartMs), then round from its start, looping, as the
  *                            window replays the video and keeps its last page up; stopped when
  *                            the app's left
  *   shareImage({ data, name, title, text })  a PNG (base64 `data`) through Android's share
@@ -672,7 +674,8 @@ public class SgBusPlugin extends Plugin {
         try {
             if (!name.endsWith(".mp4")) throw new IOException("not an mp4");
             RecapVideo.start(getContext(), call.getInt("width", 720), call.getInt("height", 1280), call.getInt("fps", 30),
-                    call.getInt("durationMs", 15000), name, audio == null || audio.isEmpty() ? null : audio);
+                    call.getInt("durationMs", 15000), name, audio == null || audio.isEmpty() ? null : audio,
+                    call.getInt("audioStartMs", 0));
             call.resolve();
         } catch (IOException | RuntimeException e) {
             RecapVideo.cancel();
@@ -728,6 +731,8 @@ public class SgBusPlugin extends Plugin {
             // Round and round, until the window closes or the app's left.
             player.setLooping(true);
             player.prepare();
+            int startMs = call.getInt("startMs", 0);
+            if (startMs > 0 && startMs < player.getDuration()) player.seekTo(startMs);
             player.start();
             mRecapSong = player;
             call.resolve();

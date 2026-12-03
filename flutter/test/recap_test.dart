@@ -130,6 +130,9 @@ void main() {
     expect([for (var i = 0; i < 5; i++) RecapBars.at(bars.songMs + 40000, i)], [for (var i = 0; i < 5; i++) RecapBars.at(40000, i)], reason: 'from the start again as the song loops');
     expect(File('assets/recap/song-bars.txt').readAsStringSync(), File('../main-site/audio/recap-song-bars.txt').readAsStringSync(), reason: 'in step with the site');
     expect(File('assets/recap/song.m4a').readAsBytesSync().length, File('../main-site/audio/recap-song.m4a').readAsBytesSync().length);
+    // The video starts in the middle of the song, at the hit that opens it, as the site's does.
+    expect(Recap.songStartMs, inInclusiveRange(55000, bars.songMs - Recap.durationMs));
+    expect(File('../main-site/js/recap.js').readAsStringSync(), contains('const SONG_START_MS = ${Recap.songStartMs};'), reason: 'in step with the site');
   });
 
   test('the pill while the song plays; the last page alone, as shared, a 1080 by 1920 PNG', () async {
@@ -165,6 +168,7 @@ void main() {
     expect(start, containsPair('durationMs', 18200));
     expect(start, containsPair('name', 'sgbus-2026.mp4'));
     expect(start['audio'], endsWith('recap-song.m4a'), reason: 'the song, written out for the encoder');
+    expect(start, containsPair('audioStartMs', Recap.songStartMs), reason: 'from the middle of the song');
     expect(RecapMaker.songPath, start['audio']);
     final frames = _calls['recapFrame']!;
     expect(frames.length, 546);
@@ -194,6 +198,7 @@ void main() {
     }
     expect(_calls['recapFinish'], hasLength(1));
     expect(_calls['recapPlay']!.single!['path'], endsWith('recap-song.m4a'));
+    expect(_calls['recapPlay']!.single!['startMs'], Recap.songStartMs);
     await t.pump(const Duration(seconds: 20));
     expect(find.byKey(const ValueKey('recap.sharePage')), findsOneWidget);
     expect(find.byKey(const ValueKey('recap.share')), findsOneWidget);

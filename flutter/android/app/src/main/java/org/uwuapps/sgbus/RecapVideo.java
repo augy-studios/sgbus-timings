@@ -4,9 +4,10 @@
  *
  * Dart draws each frame and writes it, as raw RGBA, to a file in the cache; frame() reads it,
  * turns it into the encoder's YUV 4:2:0 and queues it at its own time (index / fps), so the video
- * keeps time however long each frame took to draw. finish() ends the stream, copies the beat in
- * up to the video's length and hands back the file, in the cache's shared/ folder for the share
- * sheet (SgBusPlugin.recapShare, res/xml/share_paths.xml). One video at a time.
+ * keeps time however long each frame took to draw. finish() ends the stream, copies the beat in,
+ * from audioStartMs into it (Recap.songStartMs) for the video's length, and hands back the file,
+ * in the cache's shared/ folder for the share sheet (SgBusPlugin.recapShare,
+ * res/xml/share_paths.xml). One video at a time.
  */
 package org.uwuapps.sgbus;
 
@@ -35,6 +36,7 @@ final class RecapVideo {
     private final long durationUs;
     private final File out;
     private final String audioPath;
+    private final long audioStartUs;
     private final MediaCodec codec;
     private final MediaMuxer muxer;
     private final MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
@@ -44,12 +46,13 @@ final class RecapVideo {
     private MediaExtractor audio;
     private boolean started;
 
-    private RecapVideo(Context c, int width, int height, int fps, long durationMs, String name, String audioPath) throws IOException {
+    private RecapVideo(Context c, int width, int height, int fps, long durationMs, String name, String audioPath, long audioStartMs) throws IOException {
         this.width = width;
         this.height = height;
         this.fps = fps;
         this.durationUs = durationMs * 1000;
         this.audioPath = audioPath;
+        this.audioStartUs = Math.max(0, audioStartMs) * 1000;
         File dir = new File(c.getCacheDir(), "shared");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no folder");
         out = new File(dir, name);
@@ -89,9 +92,9 @@ final class RecapVideo {
         }
     }
 
-    static synchronized void start(Context c, int width, int height, int fps, long durationMs, String name, String audioPath) throws IOException {
+    static synchronized void start(Context c, int width, int height, int fps, long durationMs, String name, String audioPath, long audioStartMs) throws IOException {
         cancel();
-        current = new RecapVideo(c, width, height, fps, durationMs, name, audioPath);
+        current = new RecapVideo(c, width, height, fps, durationMs, name, audioPath, audioStartMs);
     }
 
     // Frame `index`, from the RGBA file Dart wrote.
@@ -197,14 +200,20 @@ final class RecapVideo {
         codec.queueInputBuffer(slot, 0, 0, durationUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
         drain(true);
         if (!started) throw new IOException("nothing encoded");
-        // The beat, up to the video's end.
+        // The beat, from audioStartUs into it, for the video's length, its times moved to the video's
+        // start. Every AAC frame stands alone, so it can start on any of them.
         if (audio != null) {
             ByteBuffer buffer = ByteBuffer.allocate(256 * 1024);
             MediaCodec.BufferInfo a = new MediaCodec.BufferInfo();
+            if (audioStartUs > 0) audio.seekTo(audioStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
             while (true) {
                 int n = audio.readSampleData(buffer, 0);
-                long t = audio.getSampleTime();
+                long t = audio.getSampleTime() - audioStartUs;
                 if (n < 0 || t > durationUs) break;
+                if (t < 0) {
+                    audio.advance();
+                    continue;
+                }
                 a.set(0, n, t, (audio.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0 ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
                 muxer.writeSampleData(audioTrack, buffer, a);
                 audio.advance();
