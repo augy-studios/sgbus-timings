@@ -259,14 +259,35 @@ public final class Bridge {
 
     // Only asked for on the Android versions that have them; before, they're granted with the
     // app (or by another permission already asked, as Bluetooth's by location before 12).
-    private static boolean applies(String permission) {
+    // Precise location only where the manifest asks for it: the Google Play build has approximate
+    // alone (app/src/play/AndroidManifest.xml), which then stands for location by itself, as
+    // Android refuses a permission that isn't declared.
+    private boolean applies(String permission) {
         int sdk = Build.VERSION.SDK_INT;
         return switch (permission) {
             case Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.NEARBY_WIFI_DEVICES -> sdk >= Build.VERSION_CODES.TIRAMISU;
             case Manifest.permission.ACCESS_BACKGROUND_LOCATION, Manifest.permission.ACTIVITY_RECOGNITION -> sdk >= Build.VERSION_CODES.Q;
             case Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE -> sdk >= Build.VERSION_CODES.S;
+            case Manifest.permission.ACCESS_FINE_LOCATION -> declaresFine();
             default -> true;
         };
+    }
+
+    private Boolean declaresFine;
+
+    private boolean declaresFine() {
+        if (declaresFine == null) {
+            boolean found = false;
+            try {
+                String[] all = activity.getPackageManager()
+                        .getPackageInfo(activity.getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
+                if (all != null) for (String p : all) found |= Manifest.permission.ACCESS_FINE_LOCATION.equals(p);
+            } catch (PackageManager.NameNotFoundException e) {
+                found = true; // This app, so it's there: as the manifest has it but on Google Play.
+            }
+            declaresFine = found;
+        }
+        return declaresFine;
     }
 
     private boolean granted(String permission) {

@@ -9,6 +9,17 @@ Newest first. Each update covers the web app and the Telegram bot.
 
 ---
 
+## 4 December 2026: Approximate location on Google Play (2.10.1)
+
+### Android app 2.10.1
+
+- **Approximate location on Google Play** - The app from Google Play asks only for your approximate location, never your precise one. Stops near me, Navigate, the live map and trips work from it, less exactly. The app from GitHub keeps precise location.
+- **Offline Sharing on Android 10 and 11** - In the app from Google Play, by tap only: sharing without touching needs precise location there.
+
+### Wear OS 2.10.1
+
+- No changes of its own: numbered 2.10.1 to stay in step with the phone.
+
 ## 4 December 2026: Place icons, your year in a video and spoken stops (2.10.0)
 
 ### Website, Android and desktop apps

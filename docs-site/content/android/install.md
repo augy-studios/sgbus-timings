@@ -10,12 +10,13 @@ or newer.
 
 Both are the same app, with the same screens, and either one brings across what
 you've saved. Google allows a few permissions only for other kinds of app, so the
-app from Google Play uses your location only while you're using it: with the app
-open, or a trip running. It never asks for location **All the time**, and goes
-without four things:
+app from Google Play uses your approximate location only, and only while you're
+using it: with the app open, or a trip running. It never asks for your precise
+location or for location **All the time**, and goes without five things:
 
 | In the app from GitHub | In the app from Google Play |
 |---|---|
+| Your precise location, for Stops near me, the live map and following a trip | Your approximate location: the stops near you, the live map's dot and a trip's progress are less exact. On Android 10 and 11, Offline Sharing works only by tap |
 | [Timings near a stop](reminders.md#timings-near-a-stop), as you walk up to a favourite stop, which needs location with the app closed | Not there. Open the stop, or put it on a [widget](widgets-and-shortcuts.md#the-bus-timings-widget) |
 | ["On a bus?"](reminders.md#on-a-bus), offering a trip when the phone notices you're riding | Not there. Start the trip yourself from Navigate or a bus's route |
 | On your first trip, an offer to leave the app out of battery optimisation | Not asked. Turn it off yourself in Android's settings for the app if your phone stops trips |

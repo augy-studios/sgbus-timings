@@ -178,7 +178,8 @@ you say is handled by Google, as any request to the Assistant is, and the app is
 words it needs, such as a stop's name.
 
 On a trip it keeps your location coming with the screen off, for the trip only: it
-isn't sent anywhere the website wouldn't send it.
+isn't sent anywhere the website wouldn't send it. The app from Google Play asks only
+for your approximate location, never your precise one.
 
 **Card value** reads the value, expiry and number of the card you hold to the
 phone, shows them, and forgets them. Nothing is written to the card, and nothing

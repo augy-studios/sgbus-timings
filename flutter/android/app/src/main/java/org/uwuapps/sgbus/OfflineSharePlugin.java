@@ -113,8 +113,13 @@ public class OfflineSharePlugin extends Plugin {
                 && context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION);
     }
 
+    // Nearby on Android 10 and 11 needs precise location, which the Google Play build doesn't ask
+    // for (app/src/play/AndroidManifest.xml): not offered there.
     static boolean canNearby(Context context) {
-        return GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS;
+        int sdk = Build.VERSION.SDK_INT;
+        boolean located = sdk < Build.VERSION_CODES.Q || sdk >= Build.VERSION_CODES.S
+                || SgBusPlugin.declares(context, Manifest.permission.ACCESS_FINE_LOCATION);
+        return located && GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS;
     }
 
     private ConnectionsClient client() {

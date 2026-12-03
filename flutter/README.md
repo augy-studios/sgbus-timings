@@ -95,6 +95,7 @@ has them:
 | Permission | On Google Play instead |
 |---|---|
 | `USE_EXACT_ALARM` | `SCHEDULE_EXACT_ALARM`, which the person allows in Android's Alarms & reminders. Without it, routines, last bus and Time to leave still come, but Android can deliver them late |
+| `ACCESS_FINE_LOCATION` | Approximate location only (`ACCESS_COARSE_LOCATION`): Near me, Navigate, the live map and trips work from it, less exactly. The bridge counts precise as granted where the manifest lacks it (`Bridge.applies`), and Nearby sharing isn't offered on Android 10 and 11, which need precise for it (`OfflineSharePlugin.canNearby`) |
 | `ACCESS_BACKGROUND_LOCATION` | No Timings near a stop. Trips carry on through their foreground service, and Time to leave plans from Home when the phone can't say where it is |
 | `ACTIVITY_RECOGNITION` | No "On a bus?" |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | A trip doesn't ask; Android's own list stays a button away |
