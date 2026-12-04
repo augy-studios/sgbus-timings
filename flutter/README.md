@@ -33,7 +33,7 @@ The third column names the site's side; its Dart port is listed in `PORTING.md`.
 | **New versions as notifications** (2.1.1): "SG Bus Timings 2.1.1 is out" the moment a release is published, for phones that turned on **New versions of the app** in Service alerts. A GitHub webhook calls the site, which pushes to the FCM topic `sgbus-releases` the switch joins; tapping it opens `UpdateActivity`'s check for that version. Setup: `FIREBASE-SETUP.md` | `SgBusPlugin.releases` / `setReleases` (`firebase-messaging`), `Notifications` (`releases` channel), `MainActivity.onNewIntent`, `UpdateActivity.check` | `js/app-update.js`, `api/push/release.js`, `api/_lib/release.js`, `api/_push/fcm.js` (`sendToTopic`) |
 | **Live Updates** (Android 16 and later): the trip's notification promoted to the top and the lock screen. Most phones leave it off, so the first trip shows where to turn it on, once, and Settings, Trips, has the button (`lib/features/trips/live_updates.dart`) | `TripPlugin.liveUpdates`, `status().liveUpdates` | None (the app's own) |
 | **The phone's calendar**, for Navigate's Calendar tab | `PhoneCalendarPlugin`, `CalendarReader` | `js/calendar.js` |
-| **Card value**: an EZ-Link or NETS FlashPay card's stored value and recent rides over NFC, and from 2.0.8 Android offering the app when a card's held to the phone (`TECH_DISCOVERED`, `res/xml/nfc_tech.xml`), straight to it while it's open (foreground dispatch) | `CardPlugin`, `MainActivity` | `js/card.js` |
+| **Card value**: an EZ-Link or NETS FlashPay card's stored value and recent rides over NFC, read only while its sheet waits (reader mode). From 2.0.8 Android also opened the app for any smart card held to the phone (`TECH_DISCOVERED`); that's gone, as it took Touch 'n Go and bank cards from their own apps, and `MainActivity` ignores cards that reach it | `CardPlugin`, `MainActivity` | `js/card.js` |
 | **Bus timings widget** on the home screen: any stop, resizable, refreshed every 15 minutes or on tap. From 2.1.1 the widget picker shows it with example buses (`res/layout/widget_timings_preview.xml` on Android 12 and later, `drawable-nodpi/widget_preview.png` and its `-night` before) | `TimingsWidget`, `TimingsWidgetService`, `WidgetConfigActivity`, `WidgetStore`, `WidgetRefreshWorker` | favourites from `script.js` (`shareFavsWithWidgets`) |
 | **Picture-in-picture** during a trip or with the live map open | `MainActivity` (PiP), `SgBusPlugin.pip` | `js/pip.js` |
 | **Share sheet** for every share button (the WebView has no `navigator.share`) | `SgBusPlugin.share` | `js/app-bridge.js` |
@@ -45,6 +45,7 @@ The third column names the site's side; its Dart port is listed in `PORTING.md`.
 | **Reminders** (2.1.0), with the app closed: Timings near a stop (Play services geofences around picked favourites, a quiet notification refreshed by WorkManager), Time to leave (a 15-minute WorkManager job planning calendar events through `/api/nav`, then an exact alarm), last bus (exact alarms from LTA's last bus times), "On a bus?" (Play services activity transitions). Set again after a restart or an update | `RemindersPlugin`, `NearStops`, `LeaveTime`, `LastBus`, `OnABus`, `BootReceiver` | `js/reminders.js` |
 | **Bus home and Bus to work** (2.1.0): dynamic launcher shortcuts and Quick Settings tiles, from Places' Home and Work | `PlaceShortcuts`, `PlaceTile`, `SgBusPlugin.setPlaces` | `js/reminders.js` (`sendPlaces`) |
 | **Ask by voice**: Google Assistant's and Gemini's App Actions (open a feature, find a stop or bus by `#find/`, Get me to), and favourite stops as shortcuts given to Google Play services (`core-google-shortcuts`) | `res/xml/shortcuts.xml`, `values/voice.xml`, `PlaceShortcuts.favourites` | `script.js`'s `#find/`, `js/voice.js` |
+| **Ask Gemini**: AppFunctions (`androidx.appfunctions`, Android 16+) Gemini can call to answer without opening the app: a stop's buses, a station's trains, the trains' status, your favourite stops. The app's only Kotlin, made into `GeminiFunctionService` by KSP. See *Ask Gemini* below | `kotlin/.../GeminiFunctions.kt`, `xml/gemini_app.xml`, `values/gemini.xml` | `/api/bus-arrivals`, `/api/places`, `/api/trains`, `/api/service-alerts` |
 | **Voice search** (2.1.0): Android's speech screen (`RecognizerIntent`), so no microphone permission | `SgBusPlugin.listen` | `js/voice.js` |
 | **Scan a stop's code** (2.1.0): the page's camera, read by ML Kit's on-device text recognition (`play-services-mlkit-text-recognition`) | `ScanPlugin` | `js/scan.js` |
 | **Flag-down screen** (2.1.0): full brightness and a steady torch | `SgBusPlugin.flag` | `js/flag.js` |
@@ -300,6 +301,31 @@ APK:
 
 Check [Google's guide](https://developer.android.com/developer-verification/guides) for the
 current steps; they were still settling in October 2026.
+
+## Ask Gemini
+
+The app's AppFunctions (`GeminiFunctions.kt`) let Gemini answer from the app on Android 16 and
+later. Gemini only calls a third-party app's functions once it's a connected app, which is still a
+developer preview (December 2026):
+
+1. Apply for the [Connected Apps Platform developer preview](https://connected.google.com/console/help/?apply).
+2. In Google Connected Console, make an Android MCP connected app and link it to the Play app
+   `org.uwuapps.sgbus`. It wants at least three capabilities and three example prompts: the four
+   functions, and the guide's examples ("When's the next 22 at Bedok Int?").
+3. Upload the `.aab` to a Play testing track and add testers to both. Only they can use it until
+   the production release with it is approved, which publishes the connected app too.
+
+On a phone, from a computer, the functions can be tried without Gemini:
+
+```
+adb shell cmd app_function list-app-functions --package org.uwuapps.sgbus
+adb shell "cmd app_function execute-app-function --package org.uwuapps.sgbus \
+  --function 'org.uwuapps.sgbus.BaseGeminiFunctionService#getBusArrivals' \
+  --parameters '{\"stop\": \"Bedok Int\", \"buses\": [\"17\"]}'"
+```
+
+Check [Google's AppFunctions guide](https://developer.android.com/ai/appfunctions) for the
+current steps.
 
 ## Install it
 

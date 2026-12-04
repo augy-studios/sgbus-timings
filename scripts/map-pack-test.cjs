@@ -13,9 +13,12 @@
 // /api/mappack answered from it as the real one answers. Needs Playwright as
 // scripts/map-save-3d-test.cjs does.
 //
+// The pack's other parts (Overture's buildings, uwuMaps' routing and search data) are stood in by
+// a made-up "route" part of a few pieces, served as ?a=route.
+//
 // What it checks:
-//   1. The sheet: Just Singapore, then Malaysia, Singapore and Brunei with its size.
-//   2. Download: every piece in, saved, and sw.js answers a Singapore tile from it offline, as a
+//   1. The sheet: Just Singapore, then Malaysia, Singapore and Brunei with its size, every part's.
+//   2. Download: every piece of every part in, saved, and sw.js answers a Singapore tile from it offline, as a
 //      vector tile, marked as from the pack; one outside it (Tokyo) isn't answered.
 //   3. Stopped partway: what came is kept, and downloading again fetches only the rest.
 //   4. Remove: the pieces go, and offline the tile isn't answered.
@@ -65,6 +68,10 @@ async function packFile() {
 
 (async () => {
   const pack = await packFile();
+  // Another part of the pack: 2½ pieces of bytes that mean nothing.
+  const route = Buffer.alloc(PART * 2 + PART / 2, 7);
+  const ROUTE_PIECES = 3;
+  const SIZE = pack.length + route.length;
   let pieces = 0;
   let offline = false;
   const server = http.createServer((req, res) => {
@@ -72,9 +79,12 @@ async function packFile() {
     const json = (status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     if (url.pathname === '/api/mappack') {
       if (offline) { res.writeHead(503); return res.end(); }
-      if (!url.searchParams.has('part')) return json(200, { id: 'malaysia', name: 'Malaysia, Singapore and Brunei', build: BUILD, built: '2026-12-03T00:00:00Z', size: pack.length, part: PART });
+      if (!url.searchParams.has('part')) return json(200, { id: 'malaysia', name: 'Malaysia, Singapore and Brunei', build: BUILD, built: '2026-12-03T00:00:00Z', size: SIZE, part: PART, archives: [{ name: 'base', size: pack.length }, { name: 'route', size: route.length }] });
       const n = Number(url.searchParams.get('part'));
-      const body = pack.subarray(n * PART, (n + 1) * PART);
+      const a = url.searchParams.get('a') || 'base';
+      const file = a === 'base' ? pack : a === 'route' ? route : null;
+      if (!file) return json(404, {});
+      const body = file.subarray(n * PART, (n + 1) * PART);
       if (!body.length) return json(416, {});
       pieces++;
       res.writeHead(200, { 'content-type': 'application/octet-stream' });
@@ -145,22 +155,23 @@ async function packFile() {
 
   // ---------- 1. the sheet ----------
   await page.evaluate(() => MapSave.open());
-  // Both sizes: Singapore's estimate, and the pack's from /api/mappack (230 MB is the guess before).
-  await page.waitForFunction((mb) => { const t = document.getElementById('mapSaveBody').innerText; return /about \d+(\.\d)? MB\. Best on Wi-Fi/.test(t) && t.includes(`About ${mb} MB.`); }, (pack.length / 1024 / 1024).toFixed(0), { timeout: 10000 }).catch(() => {});
+  // Both sizes: Singapore's estimate, and the pack's from /api/mappack, every part's together
+  // (540 MB is the guess before).
+  await page.waitForFunction((mb) => { const t = document.getElementById('mapSaveBody').innerText; return /about \d+(\.\d)? MB\. Best on Wi-Fi/.test(t) && t.includes(`About ${mb} MB.`); }, (SIZE / 1024 / 1024).toFixed(0), { timeout: 10000 }).catch(() => {});
   const text = await sheet();
   ok('1. Just Singapore, then Malaysia, Singapore and Brunei', /Just Singapore[\s\S]*Download the Singapore map[\s\S]*Malaysia, Singapore and Brunei[\s\S]*Download Malaysia, Singapore and Brunei/.test(text), text);
-  ok('1. with its size', text.includes(`About ${(pack.length / 1024 / 1024).toFixed(0)} MB. Best on Wi-Fi.`), text);
+  ok('1. with its size, every part\'s', text.includes(`About ${(SIZE / 1024 / 1024).toFixed(0)} MB. Best on Wi-Fi.`), text);
   ok('1. offline, a Singapore tile isn\'t there before', !(await tile(IN)).ok);
 
   // ---------- 3, first: stopped partway ----------
-  const total = Math.ceil(pack.length / PART);
+  const total = Math.ceil(pack.length / PART) + ROUTE_PIECES;
   await click('download');
   await page.waitForFunction(() => /Saving the map/.test(document.getElementById('mapSaveBody').innerText), null, { timeout: 10000 });
   await page.waitForFunction(() => document.querySelector('[data-map-pack="cancel"]') && Number(document.querySelector('#mapSaveBody progress')?.value) >= 1, null, { timeout: 30000 });
   await click('cancel');
   await page.waitForFunction(() => /Stopped\. What came is kept/.test(document.getElementById('mapSaveBody').innerText), null, { timeout: 30000 });
   const kept = await page.evaluate(async () => (await (await caches.open('sgbus-map-pack')).keys()).length);
-  ok('3. stopped: what came is kept, not the whole', kept >= 1 && kept < Math.ceil(18 * 1024 * 1024 / (4 * 1024 * 1024)) + 1 && !(await page.evaluate(() => localStorage.getItem('sgbus_map_pack'))), `${kept} kept`);
+  ok('3. stopped: what came is kept, not the whole', kept >= 1 && kept < total && !(await page.evaluate(() => localStorage.getItem('sgbus_map_pack'))), `${kept} kept`);
   const before = pieces;
 
   // ---------- 2. download ----------
@@ -168,12 +179,13 @@ async function packFile() {
   await page.waitForFunction(() => !!localStorage.getItem('sgbus_map_pack'), null, { timeout: 60000 });
   ok('3. carried on: only the rest fetched', pieces - before === total - kept, `${pieces - before} fetched, ${total - kept} left`);
   const m = await page.evaluate(() => JSON.parse(localStorage.getItem('sgbus_map_pack')));
-  ok('2. saved: its build and size', m.build === BUILD && m.size === pack.length, JSON.stringify(m));
+  ok('2. saved: its build and size, every part\'s', m.build === BUILD && m.size === SIZE, JSON.stringify(m));
   ok('2. the sheet says so, with Remove', /Map saved for offline[\s\S]*Remove/.test((await sheet()).split('Malaysia, Singapore and Brunei')[1] || ''), await sheet());
   ok('2. every piece kept, and marked whole', await page.evaluate(async (t) => {
     const keys = (await (await caches.open('sgbus-map-pack')).keys()).map((k) => new URL(k.url).pathname);
-    return keys.filter((k) => /^\/__pack\/malaysia\/1\/\d+$/.test(k)).length === t && keys.includes('/__pack/malaysia/1/complete');
+    return keys.filter((k) => /^\/__pack\/malaysia\/1\/\d+$/.test(k)).length === t - 3 && keys.filter((k) => /^\/__pack\/malaysia\/1\/route\/\d+$/.test(k)).length === 3 && keys.includes('/__pack/malaysia/1/complete');
   }, total));
+  ok('2. the basemap read by its own size', await page.evaluate(async (n) => (await (await (await caches.open('sgbus-map-pack')).match('/__pack/malaysia/1/complete')).json()).size === n, pack.length));
   offline = true;
   const got = await tile(IN);
   ok('2. offline: a Singapore tile, from the pack, a vector tile unzipped', got.ok && got.fromPack && got.first === 0x1a && got.bytes > 10000, JSON.stringify(got));

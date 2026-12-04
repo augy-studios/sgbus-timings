@@ -62,11 +62,12 @@ they stay in Favourites. Removing a favourite from Favourites takes it out of ev
 
 Lists hold stops, buses and buses at stops. Bus-only routes and navs stay in Favourites.
 
-A list can wear an icon: on its tab, tap **Change icon** and pick one, or
-**Default** for none. The icon is on the list's tab, and a stop or bus in the list
+A list can wear an icon: on its tab, tap **Change icon** and pick one, from its
+tabs or with **Search icons**, as for a [place](places.md), or **Default** for none. The icon is on the list's tab, and a stop or bus in the list
 wears it in place of the star: in the search boxes' Favourites tab, on Glance, and
 on Explorer's card for the stop. With more than one list, **Reorder lists** shows
-them with handles: drag one up or down to move its tab.
+them in order: drag one by its dots, or press and hold it, then drag it up or down. Or
+tap its up and down arrows. Each move changes the order of the tabs.
 
 
 A list with a stop in it is also a choice on [Glance](main-screen.md#pick-whose-buses).

@@ -61,7 +61,7 @@ picture. **Close** puts it away, and it doesn't come back.
 ## Your year in a video
 
 <figure>
-<img src="/screenshots/android/recap.png" alt="Your 2026 in a video, in a window over Your trips: the last page, with the song's pill at the top and the year's tiles, then Your video is ready, Close, Make it again, Share this page and Share video." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/recap.png" alt="Your 2026 as a story, full screen: bars for its six scenes at the top, the song's pill and the close button, then the last page with the year's tiles. Under it, Your video is ready, Make it again, Share this page and Share video." width="412" height="892" loading="lazy">
 <figcaption>Made, and played back with the song.</figcaption>
 </figure>
 
@@ -69,13 +69,20 @@ picture. **Close** puts it away, and it doesn't come back.
 song. A pill at the top names it, Dazzling by Kei Morimoto, with bars that move to the music. The scenes are
 **Your 2026**, your trips, rides and time on the move, **Trip Mix**, **Trip Modes**, **Your tops** (your
 most-ridden bus and line, your busiest month and your longest trip), then **That's your 2026**: the year on one
-page, with uwu. You see each scene as the phone makes it, which takes a little while. Then it plays back with the
-song, and the last page stays while the song plays on, starting again each time it ends, until you close the window or leave the app.
-**Share this page** shares that page as a picture. **Share video** opens the share sheet, to send it or save it. It's made on your phone from Your trips: nothing is sent anywhere unless you share it.
+page, with uwu. It opens full screen, as a story. The first time, you see each scene as the phone makes it, which
+takes a little while. Then it plays back with the whole song from its start, and the last page stays while the
+song plays on, starting again each time it ends, until you close it or leave the app. Tap the right of the story
+for the next scene and the left for the one before, hold it to pause, and pull it down or tap ✕ to close.
+
+The video is kept: next time it opens straight away, as it was made. **Make it again** makes it afresh from Your
+trips as they are now. **Share this page** shares the page showing as a picture. **Share video** opens the share
+sheet, to send it or save it. What you share speaks as you: **My 2026**, **I took**, **That's my 2026**, or with
+your name from Settings, **Augy's 2026** and **Augy's tops**. The video you share starts from the middle of the
+song. It's made on your phone from Your trips: nothing is sent anywhere unless you share it.
 The Android app only, not the desktop app.
 
 <figure>
-<img src="/screenshots/android/recap-page.png" alt="The last page as shared: SG Bus Timings, That's your 2026, tiles for Trips 14, On the move 9 hours, Most-ridden bus 69, Most-ridden line EW, Busiest month October and Longest trip 1 hour, then uwu and sgbus.uwuapps.org." width="360" height="640" loading="lazy">
+<img src="/screenshots/android/recap-page.png" alt="The last page as shared: SG Bus Timings, That's my 2026, tiles for Trips 14, On the move 9 hours, Most-ridden bus 69, Most-ridden line EW, Busiest month October and Longest trip 1 hour, then uwu and sgbus.uwuapps.org." width="360" height="640" loading="lazy">
 <figcaption>Share this page: the year on one page.</figcaption>
 </figure>
 

@@ -192,21 +192,15 @@
 
             <!-- Another phone's Offline Sharing held to this one (ShareTagService on that
                  phone): a tag with a link to the site, opened here (MainActivity.tappedLink)
-                 rather than in the browser. Before the card's filter, as Android tries NDEF
-                 first. -->
+                 rather than in the browser. There's no filter for cards: a card is read only
+                 while the Card value sheet waits for one (CardPlugin's reader mode). One that
+                 opened the app for any smart card held to the phone, closed or not, opened it
+                 for Touch 'n Go and bank cards too, over the apps they were meant for. -->
             <intent-filter>
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="https" android:host="sgbus.uwuapps.org" />
             </intent-filter>
-
-            <!-- A card held to the phone (CardPlugin.tapped): Android offers this app for it,
-                 with the app closed or in the background. -->
-            <intent-filter>
-                <action android:name="android.nfc.action.TECH_DISCOVERED" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <meta-data android:name="android.nfc.action.TECH_DISCOVERED" android:resource="@xml/nfc_tech" />
 
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
@@ -280,6 +274,29 @@
             <meta-data android:name="android.nfc.cardemulation.host_apdu_service"
                 android:resource="@xml/share_tag_service" />
         </service>
+
+        <!-- Ask Gemini: the app's AppFunctions (GeminiFunctions.kt), on Android 16 and later. The
+             service and assets/gemini_functions.xml are made by AppFunctions' compiler; only the
+             system's AppFunctions service may bind it. What Gemini is told about using them
+             together is xml/gemini_app.xml. -->
+        <service
+            android:name=".GeminiFunctionService"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
+            android:exported="true"
+            tools:targetApi="36">
+            <property
+                android:name="android.app.appfunctions.schema"
+                android:value="app_functions_schema.xsd" />
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="gemini_functions.xml" />
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
+            </intent-filter>
+        </service>
+        <property
+            android:name="android.app.appfunctions.app_metadata"
+            android:resource="@xml/gemini_app" />
 
         <!-- The reminders (RemindersPlugin): each one's events from Play services or the alarm,
              which no other app may send (not exported), and setting them again after a restart

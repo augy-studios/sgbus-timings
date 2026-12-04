@@ -177,6 +177,11 @@ Assistant and Gemini can open them. Google keeps them in the phone's own index. 
 you say is handled by Google, as any request to the Assistant is, and the app is given only the
 words it needs, such as a stop's name.
 
+For Ask Gemini, on Android 16 and later, Gemini can ask the app for a stop's next buses, a
+station's next trains, whether the trains are running, and your favourite stops (each one's code
+and name). The app answers only what it's asked, and Gemini then has the answer under Google's
+privacy policy. A stop or station named is searched for on our server, as one typed in the app is.
+
 On a trip it keeps your location coming with the screen off, for the trip only: it
 isn't sent anywhere the website wouldn't send it. The app from Google Play asks only
 for your approximate location, never your precise one.

@@ -1,8 +1,11 @@
 // Your year in a video (features/trips/recap.dart; the site's js/recap.js, checked by
 // scripts/recap-test.cjs): the year's numbers as the site works them out, the scenes, the song's
 // pill and bars, every frame drawn and handed to Android's encoder at its own time with the song,
-// the last page as a picture, the button in Your trips, the window, and December's window.
+// the last page as a picture, the button in Your trips, the window, and December's window. The
+// words: to you on screen, as the one sharing in what's shared. The story: kept once made, opened
+// straight onto it; tapped, on a scene or back one; held, paused; Share this page, the one showing.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -198,7 +201,7 @@ void main() {
     }
     expect(_calls['recapFinish'], hasLength(1));
     expect(_calls['recapPlay']!.single!['path'], endsWith('recap-song.m4a'));
-    expect(_calls['recapPlay']!.single!['startMs'], Recap.songStartMs);
+    expect(_calls['recapPlay']!.single!['startMs'], 0, reason: 'the story plays the whole song, from its start');
     await t.pump(const Duration(seconds: 20));
     expect(find.byKey(const ValueKey('recap.sharePage')), findsOneWidget);
     expect(find.byKey(const ValueKey('recap.share')), findsOneWidget);
@@ -207,6 +210,104 @@ void main() {
     expect(_calls['recapStop'], isNotNull, reason: 'the song stopped with the window');
     expect(find.byKey(const ValueKey('recap.preview')), findsNothing);
   }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('the words: to you on screen; shared, by name in the titles, else my, and I', () {
+    Store.memory({});
+    String say(RecapWords w) => [w.year(2026), w.took, w.tops, w.thatsYear(2026)].join(' | ');
+    expect(say(const RecapWords.shown()), "Your 2026 | You took | Your tops | That's your 2026");
+    expect(say(RecapWords.sharing()), "My 2026 | I took | My tops | That's my 2026");
+    Store.I.put('sgbus_name', ' Augy ');
+    expect(say(RecapWords.sharing()), "Augy's 2026 | I took | Augy's tops | That's my 2026");
+    expect(say(const RecapWords.shown()), "Your 2026 | You took | Your tops | That's your 2026");
+  });
+
+  test('the scenes\' starts, and the moment shared of each page', () {
+    expect(Recap.starts, [0, 2600, 5850, 9100, 11700, 15600]);
+    expect(Recap.indexAt(0), 0);
+    expect(Recap.indexAt(2600), 1);
+    expect(Recap.indexAt(99999), 5);
+    expect(Recap.stillAt(100), 2599);
+    expect(Recap.stillAt(12000), 15599);
+    expect(Recap.stillAt(16000), Recap.durationMs);
+  });
+
+  test('kept as made: the numbers and look read back as they were', () {
+    final d = RecapData.of(_trips, 2026);
+    final back = RecapData.fromJson(jsonDecode(jsonEncode(d.toJson())) as Map);
+    expect(jsonEncode(back.toJson()), jsonEncode(d.toJson()));
+    expect(back.bus?.no, '65');
+    final look = RecapLook.fromJson(jsonDecode(jsonEncode(_look.toJson())) as Map);
+    expect([look.brand, look.onBrand, look.bg, look.ink, look.muted, look.bar], [_look.brand, _look.onBrand, _look.bg, _look.ink, _look.muted, _look.bar]);
+  });
+
+  testWidgets('the story: kept, opened straight onto it; tapped and held; the page showing shared; made again', (t) async {
+    _phone();
+    Store.memory({});
+    Store.I.putJson(Trip.tripsKey, _trips);
+    When.now = () => DateTime.parse('2026-12-03T10:00:00+08:00');
+    t.view.physicalSize = const Size(420, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    // A video made before, still in the encoder's folder.
+    final dir = (await t.runAsync(RecapMaker.folder))!;
+    final kept = File('${dir.path}/shared/sgbus-2026.mp4')..createSync(recursive: true);
+    addTearDown(() => kept.existsSync() ? kept.deleteSync() : null);
+    final d = RecapData.of(_trips, 2026);
+    RecapMaker.keep('sgbus-2026.mp4', d, _look);
+    await t.runAsync(() => RecapBars.load());
+    await t.pumpWidget(MaterialApp(navigatorKey: AppNav.navigatorKey, theme: AppLook.I.theme(Brightness.light), home: const Scaffold(body: SizedBox())));
+    unawaited(RecapWindow.open(2026));
+    await t.pump();
+    final until = DateTime.now().add(const Duration(seconds: 20));
+    while (_calls['recapPlay'] == null && DateTime.now().isBefore(until)) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await t.pump(const Duration(milliseconds: 1));
+    }
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await t.pump(const Duration(milliseconds: 16));
+    expect(_calls['recapStart'], isNull, reason: 'not made again');
+    expect(_calls['recapPlay']!.single!['startMs'], 0);
+    expect(find.byKey(const ValueKey('recap.share')), findsOneWidget);
+
+    // Tapped on its right: on to the next scene, the song from there.
+    final story = t.getRect(find.byKey(const ValueKey('recap.preview')));
+    Future<void> settleCalls(String method, int n) async {
+      final until = DateTime.now().add(const Duration(seconds: 10));
+      while ((_calls[method]?.length ?? 0) < n && DateTime.now().isBefore(until)) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+        await t.pump(const Duration(milliseconds: 1));
+      }
+    }
+
+    await t.tapAt(Offset(story.right - 20, story.center.dy));
+    await settleCalls('recapPlay', 2);
+    expect(_calls['recapPlay']![1]!['startMs'], Recap.starts[1].round());
+    // On its left, just begun: back to the first.
+    await t.tapAt(Offset(story.left + 20, story.center.dy));
+    await settleCalls('recapPlay', 3);
+    expect(_calls['recapPlay']![2]!['startMs'], 0);
+    // Held: paused, the song too.
+    final stops = _calls['recapStop']?.length ?? 0;
+    final g = await t.startGesture(story.center);
+    await t.pump(const Duration(milliseconds: 700));
+    expect(_calls['recapStop']?.length ?? 0, stops + 1);
+    await g.up();
+    await settleCalls('recapPlay', 4);
+
+    // Share this page: the page showing (the intro), through the share sheet.
+    await t.tap(find.byKey(const ValueKey('recap.sharePage')));
+    await settleCalls('shareImage', 1);
+    expect(_calls['shareImage']!.single!['name'], 'sgbus-2026.png');
+
+    // Make it again: forgotten, and made afresh.
+    await t.tap(find.byKey(const ValueKey('recap.again')));
+    await settleCalls('recapStart', 1);
+    expect(_calls['recapStart'], hasLength(1));
+    await t.tap(find.byKey(const ValueKey('recap.close')));
+    await t.pump();
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await t.pump(const Duration(milliseconds: 300));
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   group('December', () {
     test('once a year, for a year of three trips or more, with Your trips on', () {

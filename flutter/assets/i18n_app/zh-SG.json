@@ -221,5 +221,8 @@
   "recap.september": "九月",
   "recap.october": "十月",
   "recap.november": "十一月",
-  "recap.december": "十二月"
+  "recap.december": "十二月",
+  "places.moveHold": "移动{place}。拖动这里，或按住这一行再拖动。",
+  "places.moveUp": "上移",
+  "places.moveDown": "下移"
 }

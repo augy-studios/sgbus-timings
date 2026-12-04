@@ -127,8 +127,8 @@ Tap the download button under **Layers** for **The map, offline**. It offers two
 
 - **Just Singapore**: OpenFreeMap's map of Singapore. It says how many map tiles that is and roughly how big; tap
   **Download the Singapore map**, best on Wi-Fi.
-- **Malaysia, Singapore and Brunei**: the whole of all three in one file, from
-  [uwuMaps](https://github.com/augy-studios/uwuMaps), rebuilt each month. It's much bigger (about 230 MB), so
+- **Malaysia, Singapore and Brunei**: the whole of all three, from
+  [uwuMaps](https://github.com/augy-studios/uwuMaps), rebuilt each month. It's much bigger (about 540 MB), so
   download it on Wi-Fi with **Download Malaysia, Singapore and Brunei**. Tap **Stop** and what came is kept:
   downloading again carries on from there. It keeps going with the sheet shut.
 

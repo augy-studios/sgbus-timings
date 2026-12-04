@@ -186,7 +186,6 @@ public class SgBusPlugin extends Plugin {
         }
         if (NfcAdapter.getDefaultAdapter(getContext()) != null) {
             features.put("card"); // CardPlugin
-            features.put("cardtap"); // CardPlugin's "tapped", a card held to the phone (2.0.8)
         }
         // 2.2.0
         features.put("locationon"); // location, turnOnLocation: the phone's Location switch

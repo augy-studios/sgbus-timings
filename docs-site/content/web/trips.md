@@ -111,18 +111,24 @@ Kei Morimoto, with bars that move to the music:
 6. **That's your 2026**: the year on one page, with uwu.
 
 <figure>
-<img src="/screenshots/web/recap-window.png" alt="Your 2026 in a video, on its last page: a pill at the top with bars and Dazzling by Kei Morimoto, then That's your 2026 with Trips 14, On the move 9 hours, Most-ridden bus 69, Most-ridden line EW, Busiest month October and Longest trip 1 hour, and uwu. Under it, Your video is ready, then Make it again, Share this page, Save video and Share video." width="396" height="825" loading="lazy">
+<img src="/screenshots/web/recap-window.png" alt="Your 2026 as a story, full screen: bars for its six scenes at the top, a pill with Dazzling by Kei Morimoto and the close button, then the last page, That's your 2026, with Trips 14, On the move 9 hours, Most-ridden bus 69, Most-ridden line EW, Busiest month October and Longest trip 1 hour, and uwu. Under it, Your video is ready, then Make it again, Share this page, Save video and Share video." width="420" height="1600" loading="lazy">
 <figcaption>The last page stays while the song plays on.</figcaption>
 </figure>
 
-It plays as it's made, which takes 18 seconds. Then the last page stays while
-the song plays on, starting again each time it ends, until you close the window. **Share this page**
-shares that page as a picture, as you'd share the last card of a year in
-review. **Share video** opens your phone's share sheet, and **Save video**
-saves it.
+It opens full screen, as a story, and plays as it's made, which takes 18
+seconds, with the whole song from its start. Then the last page stays while the
+song plays on, starting again each time it ends, until you close the window.
+Once it's made, tap the right of the story for the next scene and the left for
+the one before, and hold it to pause.
+
+**Share this page** shares the page showing as a picture, as you'd share a card
+of a year in review. **Share video** opens your phone's share sheet, and
+**Save video** saves it. What you share speaks as you: **My 2026**, **I took**,
+**That's my 2026**, or with your name from Settings, **Augy's 2026** and
+**Augy's tops**. The video you share starts from the middle of the song.
 
 <figure>
-<img src="/screenshots/web/recap-page.png" alt="The last page as shared: SG Bus Timings, That's your 2026, six tiles of the year's numbers, uwu, See you on the next bus, and sgbus.uwuapps.org." width="360" height="640" loading="lazy">
+<img src="/screenshots/web/recap-page.png" alt="The last page as shared: SG Bus Timings, That's my 2026, six tiles of the year's numbers, uwu, See you on the next bus, and sgbus.uwuapps.org." width="360" height="640" loading="lazy">
 <figcaption>Share this page: the year on one page, for your stories.</figcaption>
 </figure>
 

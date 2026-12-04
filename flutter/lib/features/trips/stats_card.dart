@@ -4,11 +4,18 @@
 //
 // StatsCard.png(...) draws it; StatsCard.share(...) sends it: Android's share sheet
 // (SgBusPlugin.shareImage), or on the desktop, copied and saved in Downloads, as a screenshot is.
+//
+// On some Android phones the GPU can hand back memory it used before instead of the card: what was
+// on screen, such as Your year in a video's window over Your trips, smeared sideways (Augy,
+// 3 December 2026). So the card is read back as plain pixels and checked where its colours are
+// known, drawn again if they're not there, and made into a PNG here (package:image), never sent
+// as anything but the card.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:pasteboard/pasteboard.dart';
 
@@ -47,10 +54,56 @@ class StatsCard {
 
   static String _pct(double part, double whole) => '${whole > 0 ? (part / whole * 100).round() : 0}%';
 
+  // Tries at drawing the card before giving up on a GPU that keeps answering with something else.
+  static const _tries = 4;
+
   /// The card as a PNG, in [font] (the look's own: Jua, or the phone's in Material You), with
-  /// [fallback] for what it hasn't got, as the theme has them.
+  /// [fallback] for what it hasn't got, as the theme has them. Throws a StateError if the card
+  /// couldn't be drawn as it is (see the top of this file).
   static Future<Uint8List> png(StatsNumbers d, SgColors sg, String Function(double min) dur, String Function(int n) ridesText,
       {String? font, List<String>? fallback}) async {
+    final bg = sg.surface.a < 1 ? Color.alphaBlend(sg.surface, sg.bg.withValues(alpha: 1)) : sg.surface;
+    // Where the card's colours are known: the banner's top edge, and the page's bottom corners.
+    final known = [
+      (const Offset(width / 2, 6), Color.alphaBlend(sg.brand, bg.withValues(alpha: 1))),
+      (const Offset(8, height - 8), bg.withValues(alpha: 1)),
+      (const Offset(width - 8, height - 8), bg.withValues(alpha: 1)),
+    ];
+    for (var i = 0; i < _tries; i++) {
+      final image = await _picture(d, sg, dur, ridesText, font: font, fallback: fallback).toImage(width.toInt(), height.toInt());
+      final ByteData? raw;
+      try {
+        raw = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+      } finally {
+        image.dispose();
+      }
+      if (raw != null && raw.lengthInBytes == width * height * 4 && looksDrawn(raw, width.toInt(), known)) {
+        final out = img.Image.fromBytes(width: width.toInt(), height: height.toInt(), bytes: raw.buffer, bytesOffset: raw.offsetInBytes, numChannels: 4, order: img.ChannelOrder.rgba);
+        return img.encodePng(out, level: 6);
+      }
+      // Again once the screen's drawn its next frame, when the GPU's settled.
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+    }
+    throw StateError('the stats card didn\'t draw');
+  }
+
+  /// Whether the RGBA pixels [raw], [w] wide, have each colour in [known] where it's meant to be
+  /// (give or take a little, for the GPU's rounding).
+  @visibleForTesting
+  static bool looksDrawn(ByteData raw, int w, List<(Offset, Color)> known) {
+    int ch(double v) => (v * 255).round();
+    for (final (at, colour) in known) {
+      final o = (at.dy.toInt() * w + at.dx.toInt()) * 4;
+      if (o < 0 || o + 3 >= raw.lengthInBytes) return false;
+      final want = [ch(colour.r), ch(colour.g), ch(colour.b)];
+      for (var k = 0; k < 3; k++) {
+        if ((raw.getUint8(o + k) - want[k]).abs() > 8) return false;
+      }
+    }
+    return true;
+  }
+
+  static ui.Picture _picture(StatsNumbers d, SgColors sg, String Function(double min) dur, String Function(int n) ridesText, {String? font, List<String>? fallback}) {
     final rec = ui.PictureRecorder();
     final c = Canvas(rec, const Rect.fromLTWH(0, 0, width, height));
     const pad = 72.0;
@@ -153,10 +206,7 @@ class StatsCard {
     // Where it's from.
     text('sgbus.uwuapps.org', width / 2, height - 56, 30, FontWeight.w600, muted, align: TextAlign.center);
 
-    final image = await rec.endRecording().toImage(width.toInt(), height.toInt());
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    return bytes!.buffer.asUint8List();
+    return rec.endRecording();
   }
 
   /// Sends the card: Android's share sheet, or on the desktop copied and saved in Downloads.

@@ -3136,7 +3136,10 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
 
 /* ===== The icon picker (#iconPickModal, js/icon-pick.js) ===== */
 .iconPickModal { display: flex; flex-direction: column; max-height: min(86vh, 720px); }
+.iconPickSearch { flex: none; margin: 2px 0 10px; }
 .iconPickCats { margin: 2px 0 10px; flex: none; }
+.iconPickCats.hidden { display: none; }
+.iconPickNone { margin: 12px 2px; color: var(--muted-strong); }
 .iconPickDefault { align-self: flex-start; margin-bottom: 6px; flex: none; }
 .iconPickDefault.picked, .iconTile.picked {
     background: color-mix(in srgb, var(--brand) 26%, transparent);
@@ -4768,8 +4771,47 @@ body.coins-hidden #coinsBtn { display: none !important; }
 .mcFollow .ico svg { width: 16px; height: 16px; }
 .mcFollow select { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--surface-border); background: var(--surface-strong); color: var(--ink); font: inherit; }
 
-/* Your year in a video (js/recap.js): the video as it's made, upright, and its button in Your trips. */
-.recapModal { max-width: 440px; }
-.recapCanvas { display: block; width: min(100%, 300px); aspect-ratio: 9 / 16; height: auto; margin: 8px auto; border-radius: 18px; background: var(--surface); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
-.recapStatus { text-align: center; min-height: 1.4em; }
+/* Your year in a video (js/recap.js): a story, full screen on black, the video as big as fits,
+   upright; tap its sides for the scenes, hold to pause. Its button in Your trips. */
+#recapModal { padding: 0; background: #000; align-items: stretch; }
+#recapModal .modal.recapModal {
+    position: relative;
+    max-width: none;
+    max-height: none;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: #000;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+    color: #fff;
+    overflow: hidden;
+    gap: 6px;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+}
+/* The title's for screen readers; the ✕ sits over the story, under its bar along the top. */
+#recapModal .modal-head { position: absolute; z-index: 2; top: calc(max(8px, env(safe-area-inset-top)) + 3.2%); right: 18px; }
+#recapModal .modal-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#recapModal .modal-head .icon-btn { color: #fff; background: rgba(0, 0, 0, 0.35); }
+.recapCanvas {
+    display: block;
+    flex: 1 1 0;
+    min-height: 0;
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 9 / 16;
+    align-self: center;
+    border-radius: 16px;
+    background: #111;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+#recapModal .estimateNote { color: rgba(255, 255, 255, 0.7); text-align: center; margin: 0; }
+#recapModal .tripActions { justify-content: center; }
+#recapModal .iconBtn { color: #fff; background: rgba(255, 255, 255, 0.14); }
+.recapStatus { text-align: center; min-height: 1.4em; color: #fff; margin: 0; }
 .recapBtn { margin-top: 10px; width: 100%; }

@@ -221,5 +221,8 @@
   "recap.september": "September",
   "recap.october": "October",
   "recap.november": "November",
-  "recap.december": "December"
+  "recap.december": "December",
+  "places.moveHold": "Move {place}. Drag this, or hold the row and drag.",
+  "places.moveUp": "Move up",
+  "places.moveDown": "Move down"
 }

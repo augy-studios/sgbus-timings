@@ -35,7 +35,7 @@ his: ask, don't assume.
 | Folder | What | Made with | Read first |
 | --- | --- | --- | --- |
 | `main-site/` | The website (a PWA, sgbus.uwuapps.org) and its API in `api/` | HTML, CSS and JavaScript, no framework or bundler; Vercel Functions | `main-site/README.md` |
-| `flutter/` | The Android app and the desktop app (Windows, macOS, Linux) | Flutter 3.50.0, Java for Android's native parts | `flutter/README.md` |
+| `flutter/` | The Android app and the desktop app (Windows, macOS, Linux) | Flutter 3.50.0, Java for Android's native parts (Kotlin only for Ask Gemini's AppFunctions) | `flutter/README.md` |
 | `flutter/android/wear/` | The Wear OS watch app | Native Java, not Flutter | `flutter/android/wear/README.md` |
 | `cli/` | `sgbus`, the command line for Linux and Windows | Node.js 18+, running the website's own scripts; `sgbus.exe` has Node inside | `cli/README.md`, `cli/windows/WINGET.md` |
 | `telegram-bot/` | The bot, @sgbus_app, and its Mini App | Python 3.10+, Telethon, SQLite | `telegram-bot/README.md`, `SETUP.md` |
@@ -109,8 +109,10 @@ Every app shares one version number. Raise it in all three places together, or t
   bus routes, shuttles from `Campus.neighbours`). Checks: `scripts/explorer-hop-test.cjs`, the app's
   `test/map_hop_test.dart`.
 - **Offline map:** Explorer's sheet saves Singapore's map from OpenFreeMap, or uwuMaps' Malaysia,
-  Singapore and Brunei pack (one PMTiles file on its `offline-packs` release). The site fetches the
-  pack through `api/mappack.js` (GitHub sends no CORS headers), and `sw.js` reads it offline
+  Singapore and Brunei pack, the whole of it, about 540 MB, from its `offline-packs` release: the
+  PMTiles basemap the map draws, then Overture's buildings and uwuMaps' routing and search data
+  (each an archive in the release's `malaysia.json`). The site fetches every part through
+  `api/mappack.js` (GitHub sends no CORS headers), and `sw.js` reads the basemap offline
   (`js/pmtiles-lite.js`). The apps fetch it from GitHub (`flutter/lib/features/map/map_pack.dart`):
   Android draws it with `pmtiles://file://`, and the desktop's map server reads it (`pmtiles.dart`).
   Checks: `scripts/map-pack-test.cjs`, the app's `test/map_pack_test.dart` and `pmtiles_test.dart`.
@@ -123,7 +125,7 @@ Every app shares one version number. Raise it in all three places together, or t
     change);
   - the bot's `planning_areas.json` (`scripts/vendor-planning-areas.mjs`);
   - the icons a place or list can wear, `js/place-icons.js` and the app's
-    `lib/data/place_icons_data.dart`, from Lucide and Tabler (`tb-` names) (`scripts/vendor-place-icons.mjs`). The app draws
+    `lib/data/place_icons_data.dart`, from Lucide and Tabler (`tb-` names), with animals from IconOven, Lucide Lab and UIX (`ov-`, `lb-`, `ux-`) and Wildicons' filled pixel ones (`wi-`) (`scripts/vendor-place-icons.mjs`). The app draws
     their path data itself (`lib/widgets/place_icon.dart`), so both look the same.
 - **Database:** Supabase, reached only from the API. `migrations/` holds numbered SQL files that
   the owner runs by hand in Supabase's SQL editor. Never edit one once written: add the next number.

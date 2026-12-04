@@ -19,6 +19,7 @@ import '../../theme/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/icon_pick.dart';
 import '../../widgets/place_icon.dart';
+import '../../widgets/reorder_handle.dart';
 import '../timings/bus_screen.dart';
 import '../timings/stop_screen.dart';
 
@@ -134,7 +135,8 @@ class _FavsPageState extends State<FavsPage> {
     if (picked != null) Favs.I.setListIcon(list.id, picked);
   }
 
-  // Reorder lists: each with a handle to drag, in a sheet; each move kept as it's made.
+  // Reorder lists: each with a handle to drag (or held and dragged, or moved up and down by its
+// arrows), in a sheet; each move kept as it's made.
   Future<void> _reorder() => AppSheet.show<void>(
         context: context,
         isScrollControlled: true,
@@ -156,22 +158,41 @@ class _FavsPageState extends State<FavsPage> {
                   },
                   children: [
                     for (final (i, l) in lists.indexed)
-                      ListTile(
-                        key: ValueKey('order:${l.id}'),
-                        contentPadding: EdgeInsets.zero,
-                        leading: ReorderableDragStartListener(
-                          index: i,
-                          child: Tooltip(
-                            message: tr('places.moveName', 'Move {place}. Drag, or use the up and down arrow keys.', {'place': l.name}),
-                            child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.drag_indicator, color: sg.muted)),
-                          ),
-                        ),
-                        title: Row(children: [
-                          PlaceIcon.of(l.icon, Icons.bookmark_border, color: sg.brandInk, size: 20),
-                          const SizedBox(width: 10),
-                          Flexible(child: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700))),
-                        ]),
-                      ),
+                      () {
+                        void move(int by) {
+                          Favs.I.moveList(i, i + by);
+                          set(() {});
+                        }
+
+                        final row = ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: ReorderHandle(index: i, name: l.name, onMove: move, padding: const EdgeInsets.all(8)),
+                          title: Row(children: [
+                            PlaceIcon.of(l.icon, Icons.bookmark_border, color: sg.brandInk, size: 20),
+                            const SizedBox(width: 10),
+                            Flexible(child: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700))),
+                          ]),
+                          // Move up and Move down, for anyone who'd rather not drag.
+                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                            IconButton(
+                              key: ValueKey('up:${l.id}'),
+                              tooltip: tr('places.moveUp', 'Move up'),
+                              onPressed: i > 0 ? () => move(-1) : null,
+                              icon: const Icon(Icons.arrow_upward_rounded),
+                            ),
+                            IconButton(
+                              key: ValueKey('down:${l.id}'),
+                              tooltip: tr('places.moveDown', 'Move down'),
+                              onPressed: i < lists.length - 1 ? () => move(1) : null,
+                              icon: const Icon(Icons.arrow_downward_rounded),
+                            ),
+                          ]),
+                        );
+                        // Held anywhere, the row drags too (on a phone).
+                        return ReorderHandle.keys
+                            ? KeyedSubtree(key: ValueKey('order:${l.id}'), child: row)
+                            : ReorderableDelayedDragStartListener(key: ValueKey('order:${l.id}'), index: i, child: row);
+                      }(),
                   ],
                 ),
               ),

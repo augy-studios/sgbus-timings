@@ -158,6 +158,20 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
   ok('1. the picker has categories, Food and drink among them', await page.evaluate(() => /Food and drink/.test(document.querySelector('#iconPickCats').textContent)));
   ok('1. well over 100 icons to pick from', await page.evaluate(() => document.querySelectorAll('#iconPickGrid .iconTile').length > 100));
   await shot('picker');
+  // The search: tabs hidden while it finds, a pixel animal filled, nothing found said, and the
+  // tabs back once it's cleared.
+  await page.fill('#iconPickSearch', 'rooster');
+  ok('1. a search hides the tabs', await page.evaluate(() => document.querySelector('#iconPickCats').classList.contains('hidden')));
+  ok('1. and finds the pixel rooster, filled', await page.evaluate(() => {
+    const t = [...document.querySelectorAll('#iconPickGrid .iconTile')];
+    return t.length === 1 && t[0].dataset.iconPick === 'wi-rooster' && t[0].querySelector('svg').getAttribute('fill') === 'currentColor';
+  }));
+  await page.fill('#iconPickSearch', 'pet');
+  ok('1. "pet" finds a dog by its tag, near the top', await page.evaluate(() => [...document.querySelectorAll('#iconPickGrid .iconTile')].slice(0, 4).some((t) => t.dataset.iconPick === 'dog')));
+  await page.fill('#iconPickSearch', 'zzzz');
+  ok('1. nothing found says so', await page.evaluate(() => !!document.querySelector('#iconPickGrid .iconPickNone')));
+  await page.fill('#iconPickSearch', '');
+  ok('1. cleared, the tabs are back', await page.evaluate(() => !document.querySelector('#iconPickCats').classList.contains('hidden') && document.querySelectorAll('#iconPickGrid .iconTile').length > 600));
   await page.click('#iconPickCats [data-icon-cat="food"]');
   ok('1. a category shows only its icons', await page.evaluate(() => document.querySelectorAll('#iconPickGrid .iconPickHead').length === 1));
   await page.click('#iconPickGrid [data-icon-pick="utensils"]');

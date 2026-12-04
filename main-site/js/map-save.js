@@ -18,11 +18,13 @@
 // is kept with the download, and once a newer one's out, Update map fetches that week's, keeping
 // the old until each is replaced.
 //
-// Or the bigger map (3 December 2026): uwuMaps' "Malaysia, Singapore and Brunei" pack, one PMTiles
-// file of the same OpenMapTiles tiles, about 230 MB, rebuilt monthly, through api/mappack.js in 4 MiB
-// pieces kept in PACK_CACHE. sw.js reads a tile from it (js/pmtiles-lite.js) when the network
-// can't give one and the Singapore map hasn't it, so it covers Malaysia and Brunei too. A download
-// stopped keeps its pieces, to carry on from; a newer build is offered as Update.
+// Or the bigger map (3 December 2026): uwuMaps' "Malaysia, Singapore and Brunei" pack, rebuilt
+// monthly, the whole of it as uwuMaps keeps it, about 540 MB in its parts: the basemap (a PMTiles
+// file of the same OpenMapTiles tiles), Overture's buildings, and uwuMaps' routing and search data.
+// Each part comes through api/mappack.js in 4 MiB pieces kept in PACK_CACHE. sw.js reads a tile
+// from the basemap (js/pmtiles-lite.js) when the network can't give one and the Singapore map
+// hasn't it, so it covers Malaysia and Brunei too. A download stopped keeps its pieces, to carry on
+// from; a newer build, or one saved without all its parts, is offered as Update.
 //
 // Window.MapSave = { open(), close() }. Plain script: exports go on window.
 (function () {
@@ -69,7 +71,7 @@
 
   let state = null; // the download under way: { total, done, bytes, sent, failed, cancelled, tooBig, update }
   let pack = null; // the bigger map's download under way: { starting, total, done, bytes, size, cancelled, update }
-  let packInfo = null; // the newest build, from api/mappack.js: { id, name, build, built, size, part }
+  let packInfo = null; // the newest build, from api/mappack.js: { id, name, build, built, size, part, archives }
   let packMessage = '';
   let newer = null; // this week's tiles, when they're newer than the ones saved
   let message = '';
@@ -305,12 +307,17 @@
 
   // ---------- the bigger map ----------
 
-  const pieceUrl = (id, build, n) => `/__pack/${id}/${build}/${n}`;
+  // A piece of the basemap at /__pack/<id>/<build>/<n>, where sw.js reads it, and of any other
+  // part at /__pack/<id>/<build>/<archive>/<n>.
+  const pieceUrl = (id, build, n, archive = 'base') => (archive === 'base' ? `/__pack/${id}/${build}/${n}` : `/__pack/${id}/${build}/${archive}/${n}`);
 
   async function packCatalogue() {
     const r = await fetch('/api/mappack', { cache: 'no-cache' });
     if (!r.ok) throw new Error(I18n.t('mapSave.packDown', "uwuMaps' map isn't answering right now"));
-    return r.json();
+    const info = await r.json();
+    // Every part, the basemap first: { name, size }.
+    if (!Array.isArray(info.archives) || !info.archives.length) info.archives = [{ name: 'base', size: info.size }];
+    return info;
   }
 
   async function downloadPack() {
@@ -347,28 +354,31 @@
         for (let i = 0; i < extras.length && !pack.cancelled; i += 4) await Promise.all(extras.slice(i, i + 4).map((url) => fetch(url).catch(() => null)));
       } catch { /* the map's own, kept as it's used */ }
 
-      const total = Math.ceil(info.size / info.part);
+      // Every piece of every part, the basemap's first: [archive, n, its size].
+      const jobs = info.archives.flatMap(({ name, size }) => Array.from({ length: Math.ceil(size / info.part) }, (_, n) => [name, n, Math.min(info.part, size - n * info.part)]));
+      const total = jobs.length;
       Object.assign(pack, { starting: false, total, size: info.size });
       render(true);
       const cache = await caches.open(PACK_CACHE);
       const have = new Set((await cache.keys()).map((k) => new URL(k.url).pathname));
       let next = 0;
       let failure = null;
-      const piece = async (n) => {
-        let r = await fetch(`/api/mappack?part=${n}&v=${info.build}`).catch(() => null);
-        if (!r?.ok && r?.status !== 409) r = await fetch(`/api/mappack?part=${n}&v=${info.build}`).catch(() => null);
+      const piece = async (archive, n, i) => {
+        const url = `/api/mappack?part=${n}&v=${info.build}${archive === 'base' ? '' : `&a=${archive}`}`;
+        let r = await fetch(url).catch(() => null);
+        if (!r?.ok && r?.status !== 409) r = await fetch(url).catch(() => null);
         if (r?.status === 409) throw new Error(I18n.t('mapSave.rebuilt', 'the map was rebuilt as it came. Download it again.'));
-        if (!r?.ok) throw new Error(I18n.t('mapSave.pieceFailed', 'part {n} of {total} didn\'t come', { n: n + 1, total }));
+        if (!r?.ok) throw new Error(I18n.t('mapSave.pieceFailed', 'part {n} of {total} didn\'t come', { n: i + 1, total }));
         return r.arrayBuffer();
       };
       const worker = async () => {
         while (!pack.cancelled && !failure && next < total) {
-          const n = next++;
-          const key = pieceUrl(info.id, info.build, n);
-          const size = n === total - 1 ? info.size - n * info.part : info.part;
+          const i = next++;
+          const [archive, n, size] = jobs[i];
+          const key = pieceUrl(info.id, info.build, n, archive);
           if (!have.has(key)) {
             try {
-              const buf = await piece(n);
+              const buf = await piece(archive, n, i);
               await cache.put(key, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }));
             } catch (err) {
               failure = err;
@@ -388,7 +398,9 @@
         packMessage = I18n.t('mapSave.packStopped', 'Stopped. What came is kept: download it again to carry on from there.');
         return render(true);
       }
-      await cache.put(pieceUrl(info.id, info.build, 'complete'), new Response(JSON.stringify({ size: info.size, part: info.part }), { headers: { 'content-type': 'application/json' } }));
+      // sw.js reads the basemap by this: its size and pieces'.
+      const base = info.archives.find((x) => x.name === 'base');
+      await cache.put(pieceUrl(info.id, info.build, 'complete'), new Response(JSON.stringify({ size: base.size, part: info.part, archives: info.archives }), { headers: { 'content-type': 'application/json' } }));
       // An older build's pieces go, once this one's whole.
       for (const k of await cache.keys()) {
         if (!new URL(k.url).pathname.startsWith(`/__pack/${info.id}/${info.build}/`)) await cache.delete(k);
@@ -431,7 +443,8 @@
         `<div class="mapActions"><button type="button" class="iconBtn" data-map-pack="cancel">${ico('close')} ${escapeHtml(I18n.t('mapSave.packStop', 'Stop'))}</button></div>`;
     }
     if (m) {
-      const newer = packInfo && packInfo.build !== m.build ? packInfo : null;
+      // A newer build, or the same one now with more parts than were saved (before every part came).
+      const newer = packInfo && (packInfo.build !== m.build || packInfo.size !== m.size) ? packInfo : null;
       return head + say +
         `<p>${ico('download')} <b>${escapeHtml(I18n.t('mapSave.saved', 'Map saved for offline'))}</b> (${escapeHtml(day(m.at))}, ${escapeHtml(mb(m.size))})</p>` +
         (newer ? `<p class="mapSaveMsg">${escapeHtml(I18n.t('mapSave.packNewer', "uwuMaps has rebuilt it since. Update to get the newer one; the one saved still works offline meanwhile."))}</p>` : '') +
@@ -440,8 +453,8 @@
         `<button type="button" class="iconBtn" data-map-pack="remove">${ico('close')} ${escapeHtml(I18n.t('mapSave.remove', 'Remove'))}</button></div>`;
     }
     return head + say +
-      `<p>${escapeHtml(I18n.t('mapSave.packIntro', "Or the whole of Malaysia, Singapore and Brunei in one file, from uwuMaps' map, rebuilt each month: for a trip across the Causeway or further."))}</p>` +
-      `<p class="mapSaveMsg">${escapeHtml(I18n.t('mapSave.packSize', 'About {mb}. Best on Wi-Fi.', { mb: packInfo ? mb(packInfo.size) : '230 MB' }))}</p>` +
+      `<p>${escapeHtml(I18n.t('mapSave.packIntro', "Or the whole of Malaysia, Singapore and Brunei, from uwuMaps' map, rebuilt each month: for a trip across the Causeway or further."))}</p>` +
+      `<p class="mapSaveMsg">${escapeHtml(I18n.t('mapSave.packSize', 'About {mb}. Best on Wi-Fi.', { mb: packInfo ? mb(packInfo.size) : '540 MB' }))}</p>` +
       `<div class="mapActions"><button type="button" class="btn" data-map-pack="download">${ico('download')} ${escapeHtml(I18n.t('mapSave.packDownload', 'Download Malaysia, Singapore and Brunei'))}</button></div>`;
   }
 

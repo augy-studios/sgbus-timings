@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sgbus_timings/app/nav.dart';
 import 'package:sgbus_timings/data/favs.dart';
@@ -33,7 +34,25 @@ void main() {
   test('every icon reads into a drawing inside the 24 grid, in the site\'s categories', () {
     expect(placeIconPaths.length, greaterThan(100));
     expect(SvgPath.allInGrid(), isTrue);
-    expect(placeIconCategories.map((c) => c.$1), containsAll(['food', 'shopping', 'health', 'travel']));
+    expect(placeIconCategories.map((c) => c.$1), containsAll(['food', 'shopping', 'health', 'travel', 'pets', 'wild', 'birds', 'sea', 'bugs']));
+    // Animals, in five tabs, each animal in one of them: the pets stay in Outdoors too.
+    List<String> cat(String id) => placeIconCategories.firstWhere((c) => c.$1 == id).$2;
+    expect(cat('pets'), containsAll(['dog', 'cat', 'rabbit', 'tb-dog-bowl', 'ov-hamster', 'tb-horse', 'ov-cow', 'ov-chicken']));
+    expect(cat('wild'), containsAll(['ov-lion', 'ov-elephant', 'panda', 'ov-monkey', 'tb-deer']));
+    expect(cat('birds'), containsAll(['bird', 'ov-owl', 'ov-penguin', 'ov-flamingo']));
+    expect(cat('sea'), containsAll(['fish', 'ov-octopus', 'ov-whale', 'ov-crab']));
+    expect(cat('bugs'), containsAll(['bug', 'ov-bee', 'turtle', 'ov-frog', 'ux-t-rex']));
+    final animals = [for (final id in ['pets', 'wild', 'birds', 'sea', 'bugs']) ...cat(id)];
+    expect(animals.length, greaterThan(150));
+    expect(animals.toSet().length, animals.length);
+    // The Pixel animals: Wildicons', filled, in a tab of their own.
+    expect(cat('pixel').length, greaterThan(200));
+    expect(cat('pixel'), containsAll(['wi-rooster', 'wi-scorpion', 'wi-puffer-fish', 'wi-orca', 'wi-phoenix']));
+    expect(cat('pixel'), containsAll(['wi-coral', 'wi-sponge']), reason: 'run off the grid, drawn clipped');
+    // And their plants, in the next tab.
+    expect(cat('pixplants'), containsAll(['wi-big-tree', 'wi-cactus', 'wi-venus-flytrap', 'wi-mushroom', 'wi-rocks']));
+    expect(placeIconFilled, {...cat('pixel'), ...cat('pixplants')});
+    expect(placeIconCategories.firstWhere((c) => c.$1 == 'outdoors').$2, containsAll(['dog', 'cat', 'paw-print']));
     for (final (_, names) in placeIconCategories) {
       for (final n in names) {
         expect(placeIconPaths.containsKey(n), isTrue, reason: n);
@@ -119,6 +138,43 @@ void main() {
     expect(mergeFavs(other), 0, reason: 'nothing twice');
   });
 
+  test('search: by name, by tag and by tab, the best matches first', () {
+    expect(iconSearch(''), isEmpty);
+    expect(iconSearch('rooster'), ['wi-rooster']);
+    final fish = iconSearch('fish');
+    expect(fish.first, 'fish');
+    expect(fish.indexOf('ux-goldfish'), greaterThan(fish.indexOf('ov-fish-school')), reason: 'inside a name after a word of it');
+    expect(iconSearch('pet').take(3), containsAll(['paw-print', 'dog']), reason: 'Lucide tags them pet');
+    expect(iconSearch('dino'), containsAll(['ux-t-rex', 'wi-velociraptor']));
+    expect(iconSearch('hawker'), containsAll(['rice', 'noodles', 'satay']));
+    expect(iconSearch('pixel owl'), ['wi-owl'], reason: 'every word, one of them by its tab');
+    expect(iconSearch('flytrap'), ['wi-venus-flytrap']);
+    expect(iconSearch('pixel plants'), containsAll(['wi-palm', 'wi-rocks']), reason: 'by its tab');
+    expect(iconSearch('zzzz'), isEmpty);
+  });
+
+  testWidgets('a pixel animal is filled, an outline icon stroked', (t) async {
+    Future<int> inked(String name) async {
+      final key = GlobalKey();
+      await t.pumpWidget(Center(child: RepaintBoundary(key: key, child: LucideIcon(name, size: 32, color: const Color(0xFF000000)))));
+      final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      final bytes = await t.runAsync(() async {
+        final image = await boundary.toImage();
+        return (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+      });
+      var n = 0;
+      for (var i = 3; i < bytes!.lengthInBytes; i += 4) {
+        if (bytes.getUint8(i) > 128) n++;
+      }
+      return n;
+    }
+
+    final rooster = await inked('wi-rooster');
+    final dog = await inked('dog');
+    expect(rooster, greaterThan(250), reason: 'a solid body');
+    expect(rooster, greaterThan(dog), reason: 'outlines ink less');
+  });
+
   testWidgets('the icon picker: a category, an icon picked, and Default', (t) async {
     Store.memory({});
     late BuildContext ctx;
@@ -136,6 +192,26 @@ void main() {
     await t.tap(find.byKey(const ValueKey('icon:utensils')));
     await t.pumpAndSettle();
     expect(got, 'utensils');
+    // Searching hides the tabs and shows what it finds; nothing found says so.
+    pickIcon(ctx).then((v) => got = v);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('icon:search')), 'rooster');
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('cat:food')), findsNothing);
+    expect(find.text('Results'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('icon:wi-rooster')));
+    await t.pumpAndSettle();
+    expect(got, 'wi-rooster');
+    pickIcon(ctx).then((v) => got = v);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('icon:search')), 'zzzz');
+    await t.pumpAndSettle();
+    expect(find.textContaining('No icon matches'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('icon:search')), '');
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('cat:food')), findsOneWidget, reason: 'cleared, the tabs are back');
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
     pickIcon(ctx).then((v) => got = v);
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('icon:default')));

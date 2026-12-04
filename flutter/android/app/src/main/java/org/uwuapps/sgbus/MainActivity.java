@@ -264,11 +264,12 @@ public class MainActivity extends AppCompatActivity implements FlutterEngineConf
         SgBusPlugin.onPip(inPip);
     }
 
-    // ---------- a card held to the phone ----------
-    // Android offers a card to this app (AndroidManifest.xml, res/xml/nfc_tech.xml) when the app
-    // isn't open; while it is, it comes here first (foreground dispatch), unless the card value
-    // is already waiting for one (CardPlugin's reader mode). Either way it lands in
-    // onNewIntent, and CardPlugin reads it and tells the Dart side (lib/features/card/).
+    // ---------- a tag held to the phone ----------
+    // While the app's open, a tag comes here first (foreground dispatch), unless the card value
+    // is waiting for a card (CardPlugin's reader mode). It lands in onNewIntent: another phone's
+    // Offline Sharing link is opened (tappedLink); anything else, such as a card, is ignored, so
+    // the app doesn't take a card meant for another app. Cards are read only by the Card value
+    // sheet, and the app no longer asks Android to open it for one (AndroidManifest.xml).
 
     // The app's language changed in Android's settings (Settings, Apps, SG Bus Timings,
     // Language): told to the Dart side, which follows it (SgBusPlugin.onLanguage). The activity
@@ -344,8 +345,9 @@ public class MainActivity extends AppCompatActivity implements FlutterEngineConf
         // Sharing offline, this phone's a tag itself, and the phone it's held to can look like a
         // card to it: that's not one to read.
         if (ShareTagService.sharing() && isTag(intent)) return;
-        // A card: shown wherever the app is.
-        if (CardPlugin.tapped(intent)) return;
+        // Any other tag, such as a card: not this app's to read unless the Card value sheet
+        // asked for one, and then it came to CardPlugin's reader mode, not here.
+        if (isTag(intent)) return;
         String url = pageFor(intent);
         if (url != null) SgBusPlugin.open(url);
     }

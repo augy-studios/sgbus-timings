@@ -2462,6 +2462,32 @@ async function drawConsole(browser, shots) {
     await page.evaluate(() => { window.IconPick.open({ title: 'Gym', current: 'dumbbell', fallback: 'pin' }); });
     await page.waitForTimeout(800);
     await el(page, '#iconPickModal .modal', 'places-icon-picker.png');
+    // Its Pets and farm tab, the first of the animals', scrolled into view.
+    await page.evaluate(() => { window.closeModal('iconPickModal'); window.IconPick.open({ title: 'Mum', current: 'cat', fallback: 'pin' }); });
+    await page.waitForTimeout(600);
+    await page.locator('[data-icon-cat="pets"]').scrollIntoViewIfNeeded();
+    await page.click('[data-icon-cat="pets"]');
+    await page.waitForTimeout(500);
+    await page.locator('[data-icon-cat="pets"]').evaluate((b) => b.scrollIntoView({ inline: 'center', block: 'nearest' }));
+    await page.waitForTimeout(300);
+    await el(page, '#iconPickModal .modal', 'places-icon-animals.png');
+    // Its Pixel animals and Pixel plants tabs, then a search for "fish": outlines and pixel ones
+    // together.
+    await page.locator('[data-icon-cat="pixel"]').scrollIntoViewIfNeeded();
+    await page.click('[data-icon-cat="pixel"]');
+    await page.waitForTimeout(500);
+    await page.locator('[data-icon-cat="pixel"]').evaluate((b) => b.scrollIntoView({ inline: 'center', block: 'nearest' }));
+    await page.waitForTimeout(300);
+    await el(page, '#iconPickModal .modal', 'places-icon-pixel.png');
+    await page.locator('[data-icon-cat="pixplants"]').scrollIntoViewIfNeeded();
+    await page.click('[data-icon-cat="pixplants"]');
+    await page.waitForTimeout(500);
+    await page.locator('[data-icon-cat="pixplants"]').evaluate((b) => b.scrollIntoView({ inline: 'center', block: 'nearest' }));
+    await page.waitForTimeout(300);
+    await el(page, '#iconPickModal .modal', 'places-icon-plants.png');
+    await page.fill('#iconPickSearch', 'fish');
+    await page.waitForTimeout(400);
+    await el(page, '#iconPickModal .modal', 'places-icon-search.png');
     await ctx.close();
   }
   // Bus timings' search and Navigate's From, each dropped down to its Places tab (the places'

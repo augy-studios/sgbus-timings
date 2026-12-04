@@ -12,6 +12,12 @@
 // (a heart is general and love). DRAWN holds the few drawn here for what Lucide lacks. An icon is stored by its
 // Lucide name ("utensils"); none stored is the default (a pin for a place, a star for a list).
 //
+// The Pixel animals are Wildicons', filled: see WILDICONS.
+//
+// The animals come from three more sets as well, through Iconify's packages of them (one JSON file
+// each, pinned below), all on the same 24 grid with round strokes: IconOven (ov-), Lucide Lab
+// (lb-) and UIX Icons (ux-). Their names start with those letters, so they never clash.
+//
 // Run: node scripts/vendor-place-icons.mjs [lucide-static version] [@tabler/icons version]
 
 import { writeFileSync } from 'node:fs';
@@ -23,7 +29,57 @@ const VERSION = process.argv[2] || '1.84.0';
 // hasn't (places of worship, swimming, yoga, a grill, EV charging...): drawn on the same 24 grid
 // with the same 2 px round strokes. Their names start tb- here, so they never clash with Lucide's.
 const TABLER = process.argv[3] || '3.54.0';
+// The animal sets: prefix, Iconify package and its version.
+const ICONIFY = {
+  ov: ['iconoven', '1.2.1'], // IconOven (iconoven.com, by Appic Marketing), MIT licence
+  lb: ['lucide-lab', '1.2.3'], // Lucide Lab (github.com/lucide-icons/lucide-lab), ISC licence
+  ux: ['uix', '1.2.0'], // UIX Icons Regular (github.com/mdrakibshekh/uix-icons), MIT licence
+};
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+// Wildicons (wildicons.fun, by Alejandro, @alelepd; MIT licence): 240 wildlife icons, solid
+// pixel art on a 32 grid, not strokes, drawn filled (FILLED below). Their animals make the Pixel
+// animals tab, and their plants the Pixel plants tab. Each is the file's name, or "file:name"
+// where its name here reads better; stored as wi-<name>.
+const WILD_NAMES = (list) => list.map((w) => { const [file, name] = w.split(':'); return [`wi-${(name || file).replace(/_/g, '-')}`, file]; });
+const WILDICONS = WILD_NAMES([
+  'cat', 'dog', 'dachshund', 'greyhound', 'rabbit', 'guinea_pig:guinea-pig', 'chinchilla', 'mouse', 'rat',
+  'horse', 'donkey', 'cow', 'buffalo', 'yak', 'pig', 'sheep', 'goat', 'llama', 'camel', 'chicken', 'rooster',
+  'duck', 'goose', 'turkey', 'monkey', 'gorilla', 'lemur', 'sloth', 'kinkajou', 'aardvark', 'anteater',
+  'armadillo', 'pangolin', 'hedgehog', 'echidna', 'porcupine', 'mole', 'bat', 'squirrel', 'jerboa', 'hare',
+  'beaver', 'capybara', 'raccoon', 'skunk', 'badger', 'weasel', 'suricate:meerkat', 'fox',
+  'fox_fennec:fennec-fox', 'wolf', 'wild_dog:wild-dog', 'jackal', 'hyena', 'lion', 'lioness', 'tiger',
+  'leopard', 'cheetah', 'bear', 'bear_panda:panda', 'koala', 'kangaroo', 'wombat',
+  'tasmanian_devil:tasmanian-devil', 'platypus', 'elephant', 'rhino', 'hippo', 'tapir', 'giraffe', 'zebra',
+  'deer', 'moose', 'reindeer', 'gazelle', 'saiga_antelope:saiga', 'bison', 'wildboar:wild-boar',
+  'warhog:warthog', 'eagle', 'harpy_eagle:harpy-eagle', 'falcon', 'condor', 'vulture', 'owl', 'raven',
+  'pigeon', 'robin', 'finch', 'swallow', 'lovebird', 'parrot', 'cockatoo', 'hummingbird', 'kingfisher',
+  'woodpecker', 'toucan', 'hornbill', 'peacock', 'pheasant', 'monal', 'lapwing_queltehue:lapwing', 'seagull',
+  'albatross', 'pelican', 'puffin', 'penguin', 'flamingo', 'stork', 'shoebill', 'swan', 'ostrich',
+  'cassowary', 'kiwi', 'fish', 'gold_fish:goldfish', 'clownfish', 'angelfish', 'anglerfish', 'lumpfish',
+  'blowfish:puffer-fish', 'catfish', 'knifefish', 'flyingfish:flying-fish', 'salmon', 'tuna', 'sturgeon',
+  'swordfish', 'eel', 'shark', 'shark_hammer_head:hammerhead', 'stingray', 'seahorse', 'dolphin', 'orca',
+  'whale', 'cachalot:sperm-whale', 'narwhal', 'seal', 'sealion:sea-lion', 'walrus', 'manatee', 'otter',
+  'turtle_sea:sea-turtle', 'octopus', 'octopus_dumbo:dumbo-octopus', 'squid', 'jellyfish', 'coral', 'sea_sponge:sponge', 'crab', 'lobster',
+  'shrimp', 'scallop_clam:scallop', 'sea_star:starfish', 'urchin:sea-urchin', 'anemone',
+  'dragonslug:sea-slug', 'seamonk:sea-monkey', 'flatworn:flatworm', 'bee', 'wasp', 'ant', 'termite',
+  'butterfly', 'caterpillar', 'caterpillar_dragon:dragon-caterpillar', 'ladybug', 'beetle_stag:stag-beetle',
+  'beetle_rhinoceros:rhino-beetle', 'beetle_longhorn:longhorn-beetle', 'firefly', 'dragonfly', 'mosquito',
+  'fly', 'cockroach', 'grasshopper', 'mantis', 'walkingstick:stick-insect', 'earwig', 'flea', 'tick', 'mite',
+  'spider', 'scorpion', 'centipede', 'millipede', 'woodlouse', 'snail', 'slug', 'worm', 'turtle', 'lizard',
+  'iguana', 'chameleon', 'axolotl', 'crocodile', 'snake', 'python', 'anaconda', 'frog', 'toad', 'tadpole',
+  'trex:t-rex', 'velociraptor', 'triceraptops:triceratops', 'stegosaurus', 'dino_diplodocus:diplodocus',
+  'parasaurolophus', 'pterodactyl', 'plesiosaurus', 'dragon', 'dragon_chinese:chinese-dragon', 'phoenix',
+  'unicorn', 'pegasus', 'centaur', 'minotaur',
+]);
+const WILD_PLANTS = WILD_NAMES([
+  'tree_big:big-tree', 'tree_simple:tree', 'tree_egg:round-tree', 'tree_pine:pine', 'tree_willow:willow', 'palm',
+  'tree_cactus_big:cactus', 'tree_cactus_small:small-cactus', 'aloe', 'xerophile:succulent', 'trachyandra',
+  'flower_big:flower', 'flower_small:small-flower', 'corpse_flower:corpse-flower', 'venus_flytrap:venus-flytrap',
+  'cape_sundew:sundew', 'dolls_eye_plant:dolls-eye', 'ghost_pipe:ghost-pipe', 'mushroom_big:mushroom',
+  'mushroom_small:small-mushroom', 'rocks',
+]);
+const WILD_FILE = Object.fromEntries([...WILDICONS, ...WILD_PLANTS]);
 
 // In step with the words for each category: icons.cat.<id> in main-site/js/place-icons.js's
 // callers (js/icon-pick.js) and the app's icon_pick.dart.
@@ -52,6 +108,48 @@ const ICON_CATEGORIES = [
     'anchor', 'shell', 'paw-print', 'dog', 'doghouse', 'cat', 'bird',
     'tb-campfire', 'tb-camper', 'tb-beach', 'tb-butterfly', 'tb-plant', 'tb-mushroom', 'tb-building-lighthouse',
   ]],
+  // Animals, in five tabs, as nearly every animal as the icon sets below draw.
+  // Pets and farm animals, with their things. The pets stay in Outdoors too.
+  ['pets', [
+    'paw-print', 'dog', 'cat', 'rabbit', 'tb-dog-bowl', 'doghouse', 'bone', 'ov-dog-sitting', 'ov-guide-dog',
+    'ux-dog-breed-bulldog', 'ux-dog-breed-dachshund', 'ux-husky-dog', 'ov-cat-sleeping', 'ux-cat-breed-persian', 'ov-hamster',
+    'ux-gerbil', 'ov-guinea-pig', 'ux-chinchilla', 'ov-ferret', 'ov-mouse-animal', 'rat', 'ov-bird-cage', 'ux-goldfish',
+    'tb-horse', 'ov-donkey', 'tb-pig', 'ov-cow', 'lb-cow-head', 'ux-bull', 'ux-buffalo', 'ov-sheep', 'ov-goat', 'ov-llama',
+    'ux-alpaca', 'ov-camel', 'ov-chicken', 'ux-cute-chick', 'ux-hen-with-chicks', 'ov-chicken-coop', 'ov-horse-stable',
+  ]],
+  // Wild animals, and two from stories.
+  ['wild', [
+    'ov-monkey', 'ov-gorilla', 'ov-orangutan', 'ov-lemur', 'ov-sloth', 'ov-anteater', 'ov-armadillo', 'lb-hedgehog',
+    'ov-porcupine', 'ov-mole', 'tb-bat', 'squirrel', 'ov-beaver', 'ov-raccoon', 'ov-skunk', 'ov-badger', 'ov-meerkat', 'ov-fox',
+    'ux-arctic-fox', 'ov-wolf', 'ov-hyena', 'ov-lion', 'ov-tiger', 'ov-leopard', 'ov-cheetah', 'ux-bobcat', 'ov-bear', 'panda',
+    'ov-koala', 'ov-kangaroo', 'ov-elephant', 'ux-mammoth', 'ov-rhino', 'ov-hippo', 'ov-giraffe', 'ov-zebra', 'tb-deer',
+    'ov-moose', 'ov-reindeer', 'ov-bison', 'ux-antelope', 'ux-bighorn-sheep', 'lb-unicorn-head', 'tb-dragon',
+  ]],
+  // Birds.
+  ['birds', [
+    'bird', 'tb-canary', 'birdhouse', 'feather', 'ov-birds-flying', 'ov-parrot', 'ux-budgie', 'ov-owl', 'ov-eagle',
+    'ov-falcon-perch', 'ov-crow', 'ov-pigeon', 'ov-dove-peace', 'ov-sparrow', 'ux-chickadee', 'ux-darwin-finch', 'ov-seagull',
+    'ov-pelican', 'ov-flamingo', 'ov-peacock', 'ux-pheasant', 'ux-guinea-fowl', 'ov-swan', 'ov-duck', 'ov-goose',
+    'ov-thanksgiving-turkey', 'ov-kiwi-bird', 'ov-penguin',
+  ]],
+  // Sea life.
+  ['sea', [
+    'fish', 'ov-fish-school', 'ux-coral-reef-fish', 'shell', 'shrimp', 'ov-lobster', 'ov-crab', 'ov-octopus', 'ov-squid',
+    'ux-cuttlefish', 'ov-jellyfish', 'ov-starfish', 'ov-sea-urchin', 'ov-seahorse', 'ux-eel', 'ov-shark', 'ov-manta-ray',
+    'ov-dolphin', 'ov-whale', 'ov-narwhal', 'ov-seal', 'ov-walrus', 'ov-otter', 'ov-sea-turtle', 'ov-clam', 'ov-oyster-pearl',
+    'ov-coral', 'ux-anemone',
+  ]],
+  // Bugs, then reptiles, amphibians and dinosaurs.
+  ['bugs', [
+    'bug', 'tb-butterfly', 'ov-bee', 'ov-ant', 'ov-ladybug', 'lb-beetle-scarab', 'ov-firefly', 'ov-dragonfly', 'ov-mosquito',
+    'ux-fly', 'ux-cockroach', 'ux-cicada', 'tb-spider', 'snail', 'ux-pest-slug', 'worm', 'turtle', 'ov-snake', 'ov-lizard',
+    'ux-gecko', 'ov-iguana', 'ov-chameleon', 'ux-komodo-dragon', 'ov-crocodile', 'ov-frog', 'ux-toad', 'ux-tadpole', 'ux-newt',
+    'ov-salamander', 'ov-axolotl', 'ux-t-rex', 'ux-brontosaurus', 'ux-stegosaurus', 'ux-triceratops',
+  ]],
+  // Pixel animals: Wildicons', filled, in their own tab so the outline tabs keep one look.
+  ['pixel', WILDICONS.map(([name]) => name)],
+  // Pixel plants: Wildicons' trees, cacti, flowers, mushrooms and rocks.
+  ['pixplants', WILD_PLANTS.map(([name]) => name)],
   ['worship', ['tb-building-church', 'tb-building-mosque', 'tb-om', 'dharma-wheel', 'tb-yin-yang', 'tb-menorah', 'tb-torii', 'tb-pray', 'tb-candle']],
   ['love', ['heart', 'heart-handshake', 'message-circle-heart', 'calendar-heart', 'gem', 'flower', 'gift', 'wine', 'cake', 'party-popper', 'house-heart', 'hand-heart', 'baby', 'smile', 'tb-hearts', 'tb-diamond', 'tb-confetti', 'tb-balloon', 'tb-friends']],
   ['travel', [
@@ -139,12 +237,56 @@ function toPath(tag, a) {
   }
 }
 
+// A download, tried again after a busy or failing server's answer (unpkg's 503s, a 429).
+async function get(url) {
+  for (let i = 0; ; i++) {
+    const res = await fetch(url);
+    if (res.ok || i === 4 || (res.status < 500 && res.status !== 429)) return res;
+    await new Promise((r) => setTimeout(r, 1000 * 2 ** i));
+  }
+}
+
+const sets = {};
+async function iconify(prefix, key) {
+  const [pkg, ver] = ICONIFY[prefix];
+  if (!sets[prefix]) {
+    const res = await get(`https://unpkg.com/@iconify-json/${pkg}@${ver}/icons.json`);
+    if (!res.ok) throw new Error(`${pkg}: ${res.status}`);
+    sets[prefix] = await res.json();
+  }
+  const set = sets[prefix];
+  const ic = set.icons[key];
+  if (!ic) throw new Error(`${prefix}-${key}: not in ${pkg}`);
+  if ((ic.width || set.width || 16) !== 24 || (ic.height || set.height || 16) !== 24 || ic.left || ic.top) throw new Error(`${prefix}-${key}: not on a 24 grid`);
+  // Strokes only: the site and the app draw every path as a stroke, so a filled shape or a
+  // transform would come out wrong.
+  if (/fill="currentColor"|transform=|<use|<mask/.test(ic.body)) throw new Error(`${prefix}-${key}: not plain strokes`);
+  return [...ic.body.matchAll(/<(\w+)\b([^>]*?)\/?>/g)].filter((m) => m[1] !== 'g' && !/stroke="none"/.test(m[2])).map((m) => toPath(m[1], attrs(m[2])));
+}
+
+// A Wildicon: its paths, each filled with the even-odd rule, on its own 32 grid. Its file must be
+// that and nothing else (no strokes, no clipping but to the grid itself), or this stops. The
+// coral and the sponge run off the grid and are clipped to it, as every filled one is drawn.
+async function wildicon(name) {
+  const res = await get(`https://wildicons.fun/_assets/_svg/${WILD_FILE[name]}.svg`);
+  if (!res.ok) throw new Error(`${name}: ${res.status}`);
+  const svg = await res.text();
+  const gridClip = /<clipPath id="(\w+)">\s*<rect width="32" height="32" fill="white"\/>\s*<\/clipPath>/;
+  const bare = svg.replace(/<\?xml[^>]*>/, '').replace(gridClip, '').replace(/<\/?(g|defs)\b[^>]*>/g, '').replace(/ clip-path="url\(#\w+\)"/g, '');
+  if (!/viewBox="0 0 32 32"/.test(svg) || /clip-path|stroke=|transform=|<(?!svg|path|\/)/.test(bare)) throw new Error(`${name}: not plain filled paths on a 32 grid`);
+  // A path without even-odd is always one outline, so even-odd draws it the same.
+  return [...svg.matchAll(/<path\b([^>]*?)\/?>/g)].map((m) => attrs(m[1]).d.replace(/\s+/g, ' ').trim());
+}
+
 async function icon(name) {
+  if (WILD_FILE[name]) return wildicon(name);
+  const pre = name.slice(0, 2);
+  if (name[2] === '-' && ICONIFY[pre]) return iconify(pre, name.slice(3));
   if (DRAWN[name]) return [...DRAWN[name].matchAll(/<(\w+)\b([^>]*?)\/?>/g)].map((m) => toPath(m[1], attrs(m[2])));
   const url = name.startsWith('tb-')
     ? `https://unpkg.com/@tabler/icons@${TABLER}/icons/outline/${name.slice(3)}.svg`
     : `https://unpkg.com/lucide-static@${VERSION}/icons/${name}.svg`;
-  const res = await fetch(url);
+  const res = await get(url);
   if (!res.ok) throw new Error(`${name}: ${res.status}`);
   const svg = await res.text();
   const body = svg.slice(svg.indexOf('>', svg.indexOf('<svg')) + 1, svg.lastIndexOf('</svg>'));
@@ -157,14 +299,66 @@ async function icon(name) {
 // coffee, Buy Augy a Coffee's, is in the picker already.
 const UI_ICONS = ['tb-brand-telegram'];
 
+// Words the picker's search finds an icon by, besides its name and its tabs' names: Lucide's and
+// Tabler's own tags, and a few for those drawn here. The other sets have none.
+const OWN_TAGS = {
+  rice: 'chicken rice nasi hawker food', noodles: 'mee hawker ramen food', 'bubble-tea': 'boba milk tea drink',
+  satay: 'skewer grill hawker food', dumpling: 'dim sum xiao long bao food', durian: 'fruit king of fruits',
+  'picnic-basket': 'picnic park', 'picnic-blanket': 'picnic park', 'dharma-wheel': 'buddhist temple',
+};
+// And for the animals, whose sets have no tags: their kind, and other names they go by.
+const ANIMAL_TAGS = [
+  ['dinosaur dino prehistoric', ['ux-t-rex', 'ux-brontosaurus', 'ux-stegosaurus', 'ux-triceratops', 'ux-mammoth', 'wi-t-rex', 'wi-velociraptor', 'wi-triceratops', 'wi-stegosaurus', 'wi-diplodocus', 'wi-parasaurolophus', 'wi-pterodactyl', 'wi-plesiosaurus']],
+  ['insect', ['ov-bee', 'ov-ant', 'ov-ladybug', 'lb-beetle-scarab', 'ov-firefly', 'ov-dragonfly', 'ov-mosquito', 'ux-fly', 'ux-cockroach', 'ux-cicada', 'tb-butterfly', 'wi-bee', 'wi-wasp', 'wi-ant', 'wi-termite', 'wi-butterfly', 'wi-ladybug', 'wi-stag-beetle', 'wi-rhino-beetle', 'wi-longhorn-beetle', 'wi-firefly', 'wi-dragonfly', 'wi-mosquito', 'wi-fly', 'wi-cockroach', 'wi-grasshopper', 'wi-mantis', 'wi-stick-insect', 'wi-earwig', 'wi-flea']],
+  ['myth legend', ['tb-dragon', 'lb-unicorn-head', 'wi-dragon', 'wi-chinese-dragon', 'wi-phoenix', 'wi-unicorn', 'wi-pegasus', 'wi-centaur', 'wi-minotaur']],
+  ['ape', ['ov-gorilla', 'ov-orangutan', 'wi-gorilla']],
+  ['killer whale', ['wi-orca']],
+  ['blowfish', ['wi-puffer-fish']],
+  ['ladybird', ['ov-ladybug', 'wi-ladybug']],
+  ['bunny', ['rabbit', 'wi-rabbit', 'wi-hare']],
+  ['puppy', ['ov-dog-sitting', 'ov-guide-dog', 'ux-dog-breed-bulldog', 'ux-dog-breed-dachshund', 'ux-husky-dog', 'wi-dog', 'wi-dachshund', 'wi-greyhound']],
+  ['kitten', ['ov-cat-sleeping', 'ux-cat-breed-persian', 'wi-cat']],
+  ['bull', ['wi-buffalo', 'wi-bison']],
+  ['hen', ['ov-chicken', 'wi-chicken', 'ux-hen-with-chicks']],
+  ['cockerel', ['wi-rooster']],
+  ['desert', ['wi-cactus', 'wi-small-cactus', 'wi-aloe', 'wi-succulent', 'wi-trachyandra']],
+  ['carnivorous', ['wi-venus-flytrap', 'wi-sundew']],
+  ['toadstool fungus', ['wi-mushroom', 'wi-small-mushroom']],
+  ['stone', ['wi-rocks']],
+];
+
+async function tagsOf(names) {
+  const lucide = await (await get(`https://unpkg.com/lucide-static@${VERSION}/tags.json`)).json();
+  const tabler = await (await get(`https://unpkg.com/@tabler/icons@${TABLER}/icons.json`)).json();
+  const out = {};
+  const unknown = ANIMAL_TAGS.flatMap(([, list]) => list).filter((name) => !names.includes(name));
+  if (unknown.length) throw new Error(`ANIMAL_TAGS: not icons: ${unknown.join(', ')}`);
+  for (const name of names) {
+    const raw = [...(OWN_TAGS[name] ? [OWN_TAGS[name]] : (name.startsWith('tb-') ? tabler[name.slice(3)]?.tags : lucide[name]) || []),
+      ...ANIMAL_TAGS.filter(([, list]) => list.includes(name)).map(([words]) => words)];
+    if (!raw.length) continue;
+    // Each word once, lower case, leaving out those already in its name.
+    const own = new Set(name.replace(/^(tb|ov|lb|ux|wi)-/, '').split('-'));
+    const words = [...new Set(raw.join(' ').toLowerCase().split(/[^a-z0-9]+/))].filter((w) => w.length > 1 && !own.has(w));
+    if (words.length) out[name] = words.join(' ');
+  }
+  return out;
+}
+
 const names = [...new Set([...ICON_CATEGORIES.flatMap(([, list]) => list), ...UI_ICONS])];
 const paths = {};
 for (const name of names) paths[name] = await icon(name);
+const FILLED = names.filter((name) => WILD_FILE[name]);
+const tags = await tagsOf(names);
 
 const head = (c) => `${c} Made by scripts/vendor-place-icons.mjs from Lucide ${VERSION} (lucide.dev, ISC licence:
 ${c} Copyright (c) Lucide Icons and Contributors) and Tabler Icons ${TABLER} (tabler.io/icons, MIT
-${c} licence: Copyright (c) Paweł Kuna), the tb- ones, with a few drawn for this project. Never
-${c} edit by hand: run the script again.`;
+${c} licence: Copyright (c) Paweł Kuna), the tb- ones, with a few drawn for this project. The animals
+${c} also come from IconOven ${ICONIFY.ov[1]} (iconoven.com, MIT licence), the ov- ones; Lucide Lab
+${c} (lucide-icons/lucide-lab, ISC licence: Copyright (c) Lucide Icons and Contributors), the lb- ones;
+${c} and UIX Icons (mdrakibshekh/uix-icons, MIT licence: MD Rakib Shekh), the ux- ones, through
+${c} Iconify's packages; and Wildicons (wildicons.fun, MIT licence: Alejandro, @alelepd), the wi- ones.
+${c} Never edit by hand: run the script again.`;
 
 writeFileSync(join(ROOT, 'main-site/js/place-icons.js'), `${head('//')}
 //
@@ -173,14 +367,24 @@ writeFileSync(join(ROOT, 'main-site/js/place-icons.js'), `${head('//')}
 (function () {
   var CATEGORIES = ${JSON.stringify(ICON_CATEGORIES)};
   var PATHS = ${JSON.stringify(paths, null, 0).replace(/\],"/g, '],\n    "')};
+  // Drawn filled on a 32 grid, not stroked on a 24 one: the Pixel animals.
+  var FILLED = ${JSON.stringify(Object.fromEntries(FILLED.map((name) => [name, 1])))};
+  // The search's words for each (js/icon-pick.js).
+  var TAGS = ${JSON.stringify(tags, null, 0).replace(/","/g, '",\n    "')};
   function has(name) { return typeof name === 'string' && Object.prototype.hasOwnProperty.call(PATHS, name); }
+  function filled(name) { return has(name) && FILLED[name] === 1; }
+  function tags(name) { return has(name) && TAGS[name] || ''; }
   // Hidden from screen readers, as js/icons.js's are; '' for a name it doesn't know.
   function svg(name) {
     if (!has(name)) return '';
+    if (filled(name)) {
+      return '<svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true" focusable="false">' +
+        PATHS[name].map(function (d) { return '<path fill-rule="evenodd" d="' + d + '"/>'; }).join('') + '</svg>';
+    }
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
       PATHS[name].map(function (d) { return '<path d="' + d + '"/>'; }).join('') + '</svg>';
   }
-  window.PlaceIcons = { CATEGORIES: CATEGORIES, has: has, svg: svg };
+  window.PlaceIcons = { CATEGORIES: CATEGORIES, has: has, svg: svg, filled: filled, tags: tags };
 })();
 `);
 
@@ -193,6 +397,16 @@ writeFileSync(join(ROOT, 'flutter/lib/data/place_icons_data.dart'), `${head('//'
 const placeIconCategories = <(String, List<String>)>[
 ${ICON_CATEGORIES.map(([id, list]) => `  (${dart(id)}, [${list.map(dart).join(', ')}]),`).join('\n')}
 ];
+
+/// Drawn filled (each path with the even-odd rule) on a 32 grid, not stroked on a 24 one.
+const placeIconFilled = <String>{
+${FILLED.map((name) => `  ${dart(name)},`).join('\n')}
+};
+
+/// The search's words for each (lib/widgets/icon_pick.dart).
+const placeIconTags = <String, String>{
+${Object.entries(tags).map(([name, t]) => `  ${dart(name)}: ${dart(t)},`).join('\n')}
+};
 
 const placeIconPaths = <String, List<String>>{
 ${names.map((name) => `  ${dart(name)}: [${paths[name].map(dart).join(', ')}],`).join('\n')}

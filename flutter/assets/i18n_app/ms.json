@@ -221,5 +221,8 @@
   "recap.september": "September",
   "recap.october": "Oktober",
   "recap.november": "November",
-  "recap.december": "Disember"
+  "recap.december": "Disember",
+  "places.moveHold": "Alihkan {place}. Seret ini, atau tekan lama baris ini dan seret.",
+  "places.moveUp": "Alih ke atas",
+  "places.moveDown": "Alih ke bawah"
 }

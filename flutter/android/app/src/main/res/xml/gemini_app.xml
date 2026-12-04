@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ask Gemini (AndroidManifest.xml, kotlin/.../GeminiFunctions.kt): what Gemini and other
+     assistants are told about using the app's functions together, and what a person is shown
+     of them. English, as Gemini's connected apps are; not for translating. -->
+<AppFunctionAppMetadata xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:displayDescription="@string/gemini_description"
+    app:instructions="@string/gemini_instructions" />

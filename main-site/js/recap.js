@@ -12,8 +12,9 @@
 //            until the window closes, and can be shared as a picture (sharePage), as Spotify
 //            Wrapped's last card can.
 //
-// The song: TRACK, from SONG_START_MS (0:56.1, the hit that opens its middle part) as the video
-// starts, then on to its end and round again from its start. It isn't cut to the scenes. A pill
+// The song: TRACK, in the video saved from SONG_START_MS (0:56.1, the hit that opens its middle
+// part) as it starts, then on to its end; in the story on screen, the whole song from its start,
+// round and round (Augy, 4 December 2026). It isn't cut to the scenes. A pill
 // at the top names it (SONG), with five bars that move to it: BARS holds each bar's height for
 // every frame (a line "5 30", then a digit 0 to z per bar per frame), worked out from the song
 // once, so the video and the page show the same. If either is missing, the video is silent and
@@ -22,6 +23,16 @@
 // Drawn with frame(g, ms, data, look) on a canvas, recorded as it plays (canvas.captureStream,
 // MediaRecorder: MP4 where the browser makes it, WebM otherwise). The Android app draws the same
 // frames and encodes them itself (recap.dart, RecapVideo.java), in step.
+//
+// Who the words speak to (words(), Augy, 3 December 2026, after Spotify Wrapped's): on screen, to
+// you ("Your 2026", "You took"); in the video and pages shared, as the one sharing them, by the
+// name set in Settings in the titles ("Augy's 2026", "Augy's tops"), else "My", and "I took",
+// "That's my 2026". So each frame's drawn twice as it's made: on screen, and on a canvas unseen
+// that's recorded.
+//
+// The window is a story, full screen on black: once the video's made, tap the right of it for the
+// next scene and the left for the one before, hold to pause; Share this page shares the page
+// showing, all of it shown and still.
 //
 // Offered in Your trips' stats, for the year (the one before, in January, until a trip this year),
 // and once each December (KEY), in a window like js/share-tip.js's.
@@ -140,6 +151,30 @@
     return 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2;
   };
 
+  // Where each scene starts, in ms; the scene `ms` is in, by its place in SCENES; and the moment to
+  // share of that page: its last, all of it shown (the end page's own DURATION_MS, drawn still).
+  // In step with Recap.starts, indexAt and stillAt in recap.dart.
+  const STARTS = SCENES.reduce((out, [, steps], i) => [...out, i ? out[i - 1] + SCENES[i - 1][1] * STEP_MS : 0], []);
+  const indexAt = (ms) => Math.max(0, STARTS.findLastIndex((at) => ms >= at));
+  const stillAt = (ms) => {
+    const i = indexAt(ms);
+    return i === SCENES.length - 1 ? DURATION_MS : STARTS[i] + SCENES[i][1] * STEP_MS - 1;
+  };
+
+  // The words that speak to someone: to you on screen; shared, as the one sharing (the name set in
+  // Settings, else "My"). In step with RecapWords in recap.dart.
+  function words(shared) {
+    const name = shared ? (get('sgbus_name') || '').trim() : '';
+    return {
+      year: (y) => (!shared ? I18n.t('recap.your', 'Your {year}', { year: y })
+        : name ? I18n.t('recap.namedYear', "{name}'s {year}", { name, year: y }) : I18n.t('recap.my', 'My {year}', { year: y })),
+      took: () => (shared ? I18n.t('recap.iTook', 'I took') : I18n.t('recap.youTook', 'You took')),
+      tops: () => (!shared ? I18n.t('recap.tops', 'Your tops')
+        : name ? I18n.t('recap.namedTops', "{name}'s tops", { name }) : I18n.t('recap.myTops', 'My tops')),
+      thatsYear: (y) => (shared ? I18n.t('recap.thatsMy', "That's my {year}", { year: y }) : I18n.t('recap.thatsYour', "That's your {year}", { year: y })),
+    };
+  }
+
   // Which scene `ms` falls in, how far through it (0 to 1) and which step of it (fractional).
   function sceneAt(ms) {
     let at = 0;
@@ -204,12 +239,13 @@
     return s;
   }
 
-  // The song's bars: bar `i` (0, the lowest, to 4) `ms` into the video (SONG_START_MS into the
-  // song), 0 to 1, from the song's start again as it loops; 0 without them.
+  // The song's bars: bar `i` (0, the lowest, to 4) `ms` into the video, the video's 0 `from` into
+  // the song (SONG_START_MS for the video saved; 0 for the story, which plays the song from its
+  // start), 0 to 1, from the song's start again as it loops; 0 without them.
   let bars = null;
-  function bar(ms, i) {
+  function bar(ms, i, from = SONG_START_MS) {
     if (!bars || !bars.frames) return 0;
-    const f = Math.max(0, Math.floor(((ms + SONG_START_MS) / 1000) * bars.fps)) % bars.frames;
+    const f = Math.max(0, Math.floor(((ms + from) / 1000) * bars.fps)) % bars.frames;
     return parseInt(bars.data[f * bars.n + i] || '0', 36) / 35;
   }
   async function loadBars() {
@@ -225,7 +261,7 @@
   }
 
   // Now playing: a pill at the top with the song's name and its five bars.
-  function nowPlaying(g, ms, c, ink) {
+  function nowPlaying(g, ms, c, ink, from) {
     const label = `${SONG.title} · ${SONG.artist}`;
     g.font = `600 36px ${c.font}`;
     const tw = Math.min(W - 400, g.measureText(label).width);
@@ -239,7 +275,7 @@
     g.fill();
     g.fillStyle = ink;
     for (let i = 0; i < 5; i++) {
-      const bh = 8 + bar(ms, i) * 40;
+      const bh = 8 + bar(ms, i, from) * 40;
       roundRect(g, x + 40 + i * 16, y + (h - bh) / 2, 10, bh, 5);
       g.fill();
     }
@@ -250,8 +286,8 @@
   }
 
   // Bubbles drifting up behind every scene, swelling with the song's low notes.
-  function bubbles(g, ms, colour, music) {
-    const kick = music ? bar(ms, 0) : 0;
+  function bubbles(g, ms, colour, music, from) {
+    const kick = music ? bar(ms, 0, from) : 0;
     for (let i = 0; i < 9; i++) {
       const seed = (i * 7919) % 97;
       const x = ((seed * 37) % 100) / 100 * W;
@@ -266,9 +302,13 @@
   }
 
   // One frame, `ms` into the video (and SONG_START_MS plus that into the song). opts.music: the song's playing, so the pill's
-  // drawn; opts.still: the last page alone, as shared, without the pill or the bar along the top.
+  // drawn; opts.still: a page alone, as shared, without the pill or the bar along the top;
+  // opts.words: words(true) for the video and pages shared, words(false) (to you) otherwise;
+  // opts.songFrom: where in the song the video's 0 is, for the bars (SONG_START_MS, the video
+  // saved's, by default; 0 on screen, as the story plays the song from its start).
   function frame(g, ms, d, c, opts = {}) {
     const s = sceneAt(ms);
+    const said = opts.words || words(false);
     const f = (size, weight = 700) => `${weight} ${size}px ${c.font}`;
     const pad = 96;
     const inner = W - pad * 2;
@@ -279,7 +319,7 @@
     g.save();
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
-    bubbles(g, ms, brandScene ? c.onBrand : c.brand, opts.music);
+    bubbles(g, ms, brandScene ? c.onBrand : c.brand, opts.music, opts.songFrom);
     g.textBaseline = 'alphabetic';
     g.textAlign = 'left';
     // Each scene fades in over its first quarter step.
@@ -298,9 +338,9 @@
       g.fillText('SG Bus Timings', W / 2, 700);
       g.save();
       g.translate(W / 2, 980);
-      const pulse = 1 + 0.04 * (opts.music ? bar(ms, 0) : 0);
+      const pulse = 1 + 0.04 * (opts.music ? bar(ms, 0, opts.songFrom) : 0);
       g.scale(k * pulse, k * pulse);
-      const your = I18n.t('recap.your', 'Your {year}', { year: d.year });
+      const your = said.year(d.year);
       sized(g, your, 200, 800, inner, c.font);
       g.fillText(your, 0, 0);
       g.restore();
@@ -309,7 +349,7 @@
       g.fillStyle = muted;
       g.fillText(I18n.t('recap.onTheBuses', 'on the buses and trains'), W / 2, 1110);
     } else if (s.id === 'totals') {
-      heading(I18n.t('recap.youTook', 'You took'), 420);
+      heading(said.took(), 420);
       const rows = [
         [d.trips, d.trips === 1 ? I18n.t('history.tripWord', 'trip') : I18n.t('history.tripsWord', 'trips'), (n) => String(Math.round(n))],
         [d.rides, d.rides === 1 ? I18n.t('history.rideWord', 'ride') : I18n.t('history.ridesWord', 'rides'), (n) => String(Math.round(n))],
@@ -382,7 +422,7 @@
         g.fill();
       });
     } else if (s.id === 'tops') {
-      heading(I18n.t('recap.tops', 'Your tops'), 420);
+      heading(said.tops(), 420);
       const cards = [
         d.bus && [I18n.t('recap.topBus', 'Most-ridden bus'), I18n.t('favs.bus', 'Bus {no}', { no: d.bus.no }), ridesText(d.bus.n), c.brand],
         d.line && [I18n.t('recap.topLine', 'Most-ridden line'), d.line.name, ridesText(d.line.n), d.line.colour || c.ride],
@@ -425,7 +465,7 @@
       g.font = f(44, 600);
       g.fillText('SG Bus Timings', W / 2, 300);
       g.fillStyle = ink;
-      const end = I18n.t('recap.thatsYour', "That's your {year}", { year: d.year });
+      const end = said.thatsYear(d.year);
       g.save();
       const k = pop(t / 0.8);
       g.translate(W / 2, 420);
@@ -482,7 +522,7 @@
       g.fillText('sgbus.uwuapps.org', W / 2, 1740);
     }
     g.restore();
-    if (opts.music && !opts.still) nowPlaying(g, ms, c, ink);
+    if (opts.music && !opts.still) nowPlaying(g, ms, c, ink, opts.songFrom);
     if (opts.still) return;
     // A thin bar along the top, as stories have, one part for each scene.
     let x = pad;
@@ -523,7 +563,8 @@
 
   let making = null;
   // After the video, the song plays on, looping, with the last page drawn to it, until the window
-  // closes.
+  // closes; tapped or held, it moves to a scene or stops (playFrom, pause). { ctx, source, g, d, c,
+  // start, at, paused, music, stopped, raf, ready }.
   let live = null;
   function stopLive() {
     if (!live) return;
@@ -534,45 +575,118 @@
     live = null;
   }
 
-  // Plays the video on `canvas` and records it: resolves with the file. The song plays on after.
+  // Once it's made: played back on screen from `from` ms, the whole song from its start, `from`
+  // into it, looping, the last page staying while it plays on.
+  function playFrom(from) {
+    const me = live;
+    if (!me?.ready || me.stopped) return;
+    cancelAnimationFrame(me.raf);
+    try { me.source?.stop(); } catch { /* done */ }
+    me.source = null;
+    if (me.music && trackBuffer && me.ctx) {
+      const source = me.ctx.createBufferSource();
+      source.buffer = trackBuffer;
+      source.loop = true;
+      source.connect(me.ctx.destination);
+      source.start(0, (from / 1000) % trackBuffer.duration);
+      me.source = source;
+    }
+    me.paused = false;
+    me.start = performance.now() - from;
+    const on = () => {
+      if (me.stopped || me.paused) return;
+      me.at = performance.now() - me.start;
+      frame(me.g, me.at, me.d, me.c, { music: me.music, songFrom: 0 });
+      me.raf = requestAnimationFrame(on);
+    };
+    me.raf = requestAnimationFrame(on);
+  }
+
+  // Held: it stops where it is, the song too.
+  function pause() {
+    const me = live;
+    if (!me?.ready || me.paused) return;
+    me.paused = true;
+    cancelAnimationFrame(me.raf);
+    me.at = performance.now() - me.start;
+    try { me.source?.stop(); } catch { /* done */ }
+    me.source = null;
+  }
+  const resume = () => live?.paused && playFrom(live.at);
+
+  // A tap: the next scene (`by` 1), or back (-1) to the start of this one, or the one before if
+  // this one's only just begun.
+  function skip(by) {
+    const me = live;
+    if (!me?.ready) return;
+    const now = me.paused ? me.at : performance.now() - me.start;
+    const i = indexAt(now);
+    if (by > 0) {
+      if (i < SCENES.length - 1) playFrom(STARTS[i + 1]);
+      return;
+    }
+    playFrom(STARTS[i > 0 && now - STARTS[i] < 1000 ? i - 1 : i]);
+  }
+
+  // Where the story is now, in ms.
+  const nowAt = () => (!live ? DURATION_MS : live.paused || !live.ready ? live.at ?? DURATION_MS : performance.now() - live.start);
+
+  // Plays the video on `canvas`, in words to you, and records it, in the words of the one sharing
+  // it, from a canvas unseen drawn alongside: resolves with the file. The song plays on after.
   async function make(canvas, d, onProgress) {
     stopLive();
     const c = look();
     await Promise.all([window.TripHistory?.fontsReady(), loadBars()]);
     const g = canvas.getContext('2d');
-    const stream = canvas.captureStream(FPS);
+    const recCanvas = document.createElement('canvas');
+    recCanvas.width = W;
+    recCanvas.height = H;
+    const rg = recCanvas.getContext('2d');
+    const shared = words(true);
+    const stream = recCanvas.captureStream(FPS);
+    // Two of the song: into the video, from SONG_START_MS (`recorded`); out loud with the story, the
+    // whole of it from its start (`source`, Augy, 4 December 2026).
     let ctx = null;
     let source = null;
+    let recorded = null;
     let dest = null;
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       const buffer = await track(ctx);
       if (buffer) {
         dest = ctx.createMediaStreamDestination();
+        recorded = ctx.createBufferSource();
+        recorded.buffer = buffer;
+        recorded.connect(dest);
+        dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
         source = ctx.createBufferSource();
         source.buffer = buffer;
-        source.connect(dest);
+        source.loop = true;
         source.connect(ctx.destination);
-        dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
       }
     } catch { /* silent */ }
     const music = !!source && !!bars;
-    const me = { ctx, source, stopped: false, raf: 0 };
+    const me = { ctx, source, g, d, c, music, stopped: false, raf: 0, start: 0, at: 0, paused: false, ready: false };
     live = me;
     const type = mimeType();
     const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
     const chunks = [];
     recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const done = new Promise((resolve) => { recorder.onstop = resolve; });
-    frame(g, 0, d, c, { music });
+    frame(g, 0, d, c, { music, songFrom: 0 });
+    frame(rg, 0, d, c, { music, words: shared });
     recorder.start(250);
-    // From the middle of the song; looped later, it goes round from the song's own start.
-    source?.start(0, Math.min(SONG_START_MS / 1000, source.buffer.duration));
+    // The video's from the middle of the song; the story's from its start, round and round.
+    recorded?.start(0, Math.min(SONG_START_MS / 1000, recorded.buffer.duration));
+    source?.start(0, 0);
     const start = performance.now();
+    me.start = start;
     await new Promise((resolve) => {
       const step = () => {
         const ms = performance.now() - start;
-        frame(g, Math.min(ms, DURATION_MS - 1), d, c, { music });
+        me.at = ms;
+        frame(g, Math.min(ms, DURATION_MS - 1), d, c, { music, songFrom: 0 });
+        frame(rg, Math.min(ms, DURATION_MS - 1), d, c, { music, words: shared });
         onProgress?.(clamp(ms / DURATION_MS));
         if (ms >= DURATION_MS || making?.cancelled || me.stopped) return resolve();
         me.raf = requestAnimationFrame(step);
@@ -580,18 +694,19 @@
       me.raf = requestAnimationFrame(step);
     });
     recorder.stop();
-    try { source?.disconnect(dest); } catch { /* not joined */ }
+    try { recorded?.stop(); recorded?.disconnect(dest); } catch { /* not started */ }
     await done;
     stream.getTracks().forEach((tr) => tr.stop());
-    if (!source || making?.cancelled || me.stopped) {
+    if (making?.cancelled || me.stopped) {
       if (live === me) stopLive();
     } else {
       // The song plays on, round and round, until the window closes; the last page stays, its
-      // pill and bubbles moving to it.
-      source.loop = true;
+      // pill and bubbles moving to it. From here, taps and holds move it.
+      me.ready = true;
       const on = () => {
-        if (me.stopped) return;
-        frame(g, performance.now() - start, d, c, { music });
+        if (me.stopped || me.paused) return;
+        me.at = performance.now() - me.start;
+        frame(g, me.at, d, c, { music, songFrom: 0 });
         me.raf = requestAnimationFrame(on);
       };
       me.raf = requestAnimationFrame(on);
@@ -648,15 +763,18 @@
   // The video: shared, or saved with `save`.
   const share = (save) => file && send(file, $('recapModal').dataset.year, save);
 
-  // The last page, as a picture, as Spotify Wrapped's last card is shared.
-  async function sharePage() {
+  // The page showing (`ms`, or where the story is), as a picture, all of it shown and still, in the
+  // words of the one sharing it, as Spotify Wrapped's cards are shared.
+  async function sharePage(ms) {
+    const at = typeof ms === 'number' ? ms : nowAt();
+    pause();
     const y = Number($('recapModal').dataset.year);
-    const d = data(window.TripHistory?.list() || [], y);
+    const d = live?.d || data(window.TripHistory?.list() || [], y);
     const cv = document.createElement('canvas');
     cv.width = W;
     cv.height = H;
     await window.TripHistory?.fontsReady();
-    frame(cv.getContext('2d'), DURATION_MS, d, look(), { still: true });
+    frame(cv.getContext('2d'), stillAt(at), d, live?.c || look(), { still: true, words: words(true) });
     const blob = await new Promise((resolve) => cv.toBlob(resolve, 'image/png'));
     if (blob) await send(new File([blob], `sgbus-${y}.png`, { type: 'image/png' }), y, false);
   }
@@ -716,7 +834,29 @@
     if (!$('recapModal')) return;
     $('recapShare').addEventListener('click', () => share(false));
     $('recapSave').addEventListener('click', () => share(true));
-    $('recapSharePage').addEventListener('click', sharePage);
+    $('recapSharePage').addEventListener('click', () => sharePage());
+    // The story: tap its right for the next scene, its left for the one before; hold to pause.
+    const cv = $('recapCanvas');
+    let held = null;
+    let wasHeld = false;
+    cv.addEventListener('pointerdown', () => {
+      wasHeld = false;
+      clearTimeout(held);
+      held = setTimeout(() => { wasHeld = true; pause(); }, 300);
+    });
+    const letGo = () => {
+      clearTimeout(held);
+      if (wasHeld) resume();
+    };
+    cv.addEventListener('pointerup', letGo);
+    cv.addEventListener('pointercancel', letGo);
+    cv.addEventListener('pointerleave', letGo);
+    cv.addEventListener('click', (e) => {
+      if (wasHeld) { wasHeld = false; return; }
+      const box = cv.getBoundingClientRect();
+      skip(e.clientX - box.left < box.width / 3 ? -1 : 1);
+    });
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
     $('recapAgain').addEventListener('click', () => run(Number($('recapModal').dataset.year)));
     $('recapModal').addEventListener('modalclose', () => { if (making) making.cancelled = true; making = null; stopLive(); });
     $('recapNudgeClose').addEventListener('click', () => window.closeModal('recapNudgeModal'));
@@ -737,5 +877,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
-  window.Recap = { year, data, frame, sceneAt, open, can, sharePage, playing: () => !!live, looping: () => !!live?.source?.loop, KEY, DURATION_MS, STEP_MS, SCENES, SONG, SONG_START_MS, W, H, offeredNow: () => offeredNow };
+  window.Recap = { year, data, frame, sceneAt, open, can, sharePage, words, stillAt, indexAt, STARTS, skip, pause, resume, at: nowAt, paused: () => !!live?.paused, playing: () => !!live, looping: () => !!live?.source?.loop, KEY, DURATION_MS, STEP_MS, SCENES, SONG, SONG_START_MS, W, H, offeredNow: () => offeredNow };
 })();

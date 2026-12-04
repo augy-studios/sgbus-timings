@@ -9,6 +9,40 @@ Newest first. Each update covers the web app and the Telegram bot.
 
 ---
 
+## 4 December 2026: Over 700 icons, and your year as a story (2.10.3)
+
+### Website, Android and desktop apps 2.10.3
+
+- **Over 700 icons** - A place or list's icon now comes from over 700: five tabs of animals (pets and farm, wild animals, birds, sea life, and bugs and reptiles), **Pixel animals** (over 200 in pixel art, from a rooster to a phoenix) and **Pixel plants** (trees, cacti, flowers, mushrooms and rocks).
+- **Search icons** - At the top of the picker: finds icons in every tab by name, by what they're for (*pet*, *hawker*, *swim*) or by kind (*dinosaur*, *insect*), best matches first.
+- **Malaysia, Singapore and Brunei, offline** - The download is now uwuMaps' whole pack, about 540 MB, with its buildings and its routing and search data beside the map. A map saved before is offered as **Update**.
+
+### Website and Android app 2.10.3
+
+- **Your year in a video, as a story** - It opens full screen and plays the whole song from its start. Once it's made, tap the right for the next scene and the left for the one before, and hold to pause. **Share this page** shares the page showing.
+- **Shared as you** - The video and pages you share say **My 2026**, **I took** and **That's my 2026**, or with your name from Settings, **Augy's 2026** and **Augy's tops**. The video shared still starts on the beat, 56 seconds into the song.
+
+### Android and desktop apps 2.10.3
+
+- **Moving places** - Press and hold a place anywhere and drag it, or use **Move up** and **Move down** in its menu. In the desktop app, Tab to its dots and press the up or down arrow key.
+- **Reordering lists** - Drag a list by its dots, or press and hold it and drag, or tap its up and down arrows.
+
+### Android app 2.10.3
+
+- **Card value only when it's open** - Holding a card to the phone no longer opens the app, so Touch 'n Go and bank cards go to their own apps. Open **Card value** to read an EZ-Link or NETS FlashPay card.
+- **Your year in a video is kept** - Next time it opens straight away, as it was made. **Make it again** makes it afresh from Your trips.
+- **Ask Gemini** - On Android 16 and later, Gemini can ask the app for a stop's next buses, a station's next trains, whether the trains are running, and your favourite stops, once Google adds SG Bus Timings to its connected apps.
+- **Share my stats** - The picture no longer comes out smeared on some phones.
+- **The offline map's size** - A map saved before that showed 0 MB shows its real size.
+
+### Wear OS 2.10.3
+
+- No changes of its own: numbered 2.10.3 to stay in step with the phone.
+
+### Command line 2.10.3
+
+- No changes of its own: numbered 2.10.3 to stay in step with the apps.
+
 ## 4 December 2026: Your year in a video, on the beat (2.10.2)
 
 ### Website and Android app 2.10.2

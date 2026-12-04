@@ -15,7 +15,7 @@
 // js/map-save.js counts them) goes into the map's own disk cache instead (web/map_prefetch.dart),
 // where its local server finds it with no connection. The sheet is the same.
 //
-// Below it, the sheet offers the bigger download, uwuMaps' Malaysia, Singapore and Brunei in one file
+// Below it, the sheet offers the bigger download, uwuMaps' whole Malaysia, Singapore and Brunei pack
 // (map_pack.dart), as the site's does.
 import 'dart:async';
 import 'dart:convert';
@@ -98,6 +98,33 @@ class _SaveSheetState extends State<_SaveSheet> {
     if (_pack == null) MapPack.message = '';
     _checkWeek();
     _checkPack();
+    _mendSize();
+  }
+
+  /// The most the offline regions [ids] keep, as MapLibre counts them. The light and dark styles
+  /// share their tiles, so the biggest, not their sum.
+  static Future<int> _regionsSize(Iterable<int> ids) async {
+    var most = 0;
+    for (final id in ids) {
+      try {
+        final s = await getOfflineRegionStatus(id);
+        if (s.completedResourceSize > most) most = s.completedResourceSize;
+      } catch (_) {
+        // Gone, or not answering: the others say.
+      }
+    }
+    return most;
+  }
+
+  /// A map saved on Android before its size was kept right shows 0 MB: asked of its regions again.
+  Future<void> _mendSize() async {
+    final m = MapSave.meta;
+    final ids = (m['ids'] as List? ?? const []).whereType<num>().map((n) => n.toInt()).toList();
+    if (!MapSave.saved || SgMap.inWebView || ids.isEmpty || ((m['bytes'] as num?) ?? 0) > 0) return;
+    final bytes = await _regionsSize(ids);
+    if (bytes <= 0) return;
+    Store.I.putJson(MapSave.metaKey, {...m, 'bytes': bytes});
+    if (mounted) setState(() {});
   }
 
   @override
@@ -119,6 +146,10 @@ class _SaveSheetState extends State<_SaveSheet> {
       // Its size is guessed, and whether it's been rebuilt isn't known.
     }
   }
+
+  /// Whether the release has more than the pack saved: a newer build, or the same one with parts
+  /// that weren't saved (before the whole pack was downloaded). The site's packHtml, in step.
+  bool _packNewer(Map<String, dynamic> m) => _packInfo != null && (_packInfo!.build != m['build'] || _packInfo!.size != m['size']);
 
   Future<void> _downloadPack() async {
     if (Net.off.value) {
@@ -198,7 +229,9 @@ class _SaveSheetState extends State<_SaveSheet> {
             if (e is InProgress) {
               setState(() {
                 _progress = (k + e.progress / 100) / 2;
-                _bytes = e.completedResourceSize;
+                // The dark style's count starts again from 0 (its start says 0, and its tiles,
+                // the light one's, are mostly kept already): the most either has come to.
+                if (e.completedResourceSize > _bytes) _bytes = e.completedResourceSize;
               });
               // At OpenFreeMap's limit: stopped there, keeping what it has.
               if (e.completedResourceSize >= MapSave.maxBytes - MapSave.bytesMargin && !done.isCompleted) {
@@ -224,6 +257,10 @@ class _SaveSheetState extends State<_SaveSheet> {
         }
         _message = _updating ? tr('mapSave.updateCancelled', 'Update cancelled. The map saved before is still there.') : tr('mapSave.cancelled', 'Cancelled. Nothing was kept.');
       } else {
+        // What MapLibre kept, asked once it's done: its last progress can come before the end, or
+        // not at all for a style whose tiles were all kept already.
+        final kept = await _regionsSize(ids);
+        if (kept > _bytes) _bytes = kept;
         // The old download's regions, once the new one's in.
         for (final id in (MapSave.meta['ids'] as List? ?? const [])) {
           if (!ids.contains(id)) await deleteOfflineRegion((id as num).toInt()).catchError((_) {});
@@ -336,18 +373,18 @@ class _SaveSheetState extends State<_SaveSheet> {
           ),
         ]),
         ?note,
-        if (_packInfo != null && _packInfo!.build != m['build'])
+        if (_packNewer(m))
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('mapSave.packNewer', 'uwuMaps has rebuilt it since. Update to get the newer one; the one saved still works offline meanwhile.'), style: TextStyle(color: sg.muted))),
         const SizedBox(height: 12),
         Wrap(spacing: 8, children: [
-          if (_packInfo != null && _packInfo!.build != m['build'])
+          if (_packNewer(m))
             FilledButton.tonalIcon(onPressed: _downloadPack, icon: const Icon(Icons.sync), label: Text(tr('mapSave.update', 'Update map'))),
           TextButton.icon(key: const Key('mapSave.packRemove'), onPressed: _removePack, icon: const Icon(Icons.close), label: Text(tr('mapSave.remove', 'Remove'))),
         ]),
       ] else ...[
-        Text(tr('mapSave.packIntro', "Or the whole of Malaysia, Singapore and Brunei in one file, from uwuMaps' map, rebuilt each month: for a trip across the Causeway or further.")),
+        Text(tr('mapSave.packIntro', "Or the whole of Malaysia, Singapore and Brunei, from uwuMaps' map, rebuilt each month: for a trip across the Causeway or further.")),
         const SizedBox(height: 6),
-        Text(tr('mapSave.packSize', 'About {mb}. Best on Wi-Fi.', {'mb': _packInfo == null ? '230 MB' : _mb(_packInfo!.size)}), style: TextStyle(color: sg.muted)),
+        Text(tr('mapSave.packSize', 'About {mb}. Best on Wi-Fi.', {'mb': _packInfo == null ? '540 MB' : _mb(_packInfo!.size)}), style: TextStyle(color: sg.muted)),
         ?note,
         const SizedBox(height: 12),
         FilledButton.icon(key: const Key('mapSave.packDownload'), onPressed: _downloadPack, icon: const Icon(Icons.download), label: Text(tr('mapSave.packDownload', 'Download Malaysia, Singapore and Brunei'))),

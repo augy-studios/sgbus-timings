@@ -12,8 +12,8 @@ On a phone with NFC, the app reads an **EZ-Link** or **NETS FlashPay** card.
 <figcaption>Waiting for a card.</figcaption>
 </figure>
 
-1. Tap **Card value**, the card in the [Edge Tray](main-screen.md#the-edge-tray), or long-press the app's icon and pick **Card value**. You can also just hold the card to the
-   phone: Android offers SG Bus Timings for it, even with the app closed, and the value opens straight away.
+1. Tap **Card value**, the card in the [Edge Tray](main-screen.md#the-edge-tray), or long-press the app's icon and pick **Card value**. The app reads a card only
+   while this is open: holding a card to the phone at other times doesn't open it, so it leaves cards such as Touch 'n Go and bank cards to their own apps.
 2. Hold the card flat against the back of the phone, near the camera on most phones. The moment the phone finds it, the app says **Reading your card…**: keep holding. It takes
    about a second. When it's done, the phone buzzes twice and the app says **Done: you can take your card away.**
 

@@ -1,5 +1,9 @@
 plugins {
     id "com.android.application"
+    // Kotlin and KSP for Ask Gemini's AppFunctions (src/main/kotlin/.../GeminiFunctions.kt), the
+    // only Kotlin here: the rest of the app's native parts are Java.
+    id "org.jetbrains.kotlin.android"
+    id "com.google.devtools.ksp"
     // Flutter's Gradle plugin, after Android's: the Dart side (android/lib/) and its plugins.
     id "dev.flutter.flutter-gradle-plugin"
 }
@@ -79,6 +83,12 @@ androidComponents {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    }
+}
+
 flutter {
     source = "../.."
 }
@@ -98,6 +108,9 @@ dependencies {
     implementation "com.google.android.material:material:$materialVersion"
     implementation "com.google.firebase:firebase-messaging:$firebaseMessagingVersion"
     implementation "com.google.android.play:app-update:$playAppUpdateVersion"
+    // Ask Gemini: the functions Gemini and other assistants can call, on Android 16 and later.
+    implementation "androidx.appfunctions:appfunctions:$appFunctionsVersion"
+    ksp "androidx.appfunctions:appfunctions-compiler:$appFunctionsVersion"
 }
 
 // Firebase is set up for this build: the server can push to it (android/FIREBASE-SETUP.md).

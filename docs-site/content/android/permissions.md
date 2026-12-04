@@ -16,7 +16,7 @@ The app asks for each permission only when you first use what needs it, and work
 | **Physical activity** | The app from GitHub only, if you turn on **"On a bus?"** | Noticing you're riding |
 | **Camera** | The first time you scan a stop's code | Reading the code on its pole. Nothing is recorded or sent |
 | **Battery optimisation** | The app from GitHub only: once, on your first trip | Keeping a trip running in the background. You can say no |
-| **NFC** | Not asked: Android allows it | Reading a card, opening the app when you hold a card to the phone, and Offline Sharing by tap |
+| **NFC** | Not asked: Android allows it | Reading a card in Card value, and Offline Sharing by tap |
 | **Nearby devices** | The first time you send without touching, or tap **Receive nearby** | Offline Sharing to and from phones nearby, over Bluetooth. Before Android 12, it's location instead |
 | **Install unknown apps** | The first time you tap **Update** | Installing its own updates from GitHub. Android still asks before each one |
 

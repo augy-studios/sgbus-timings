@@ -24,6 +24,9 @@ plugins {
     id "dev.flutter.flutter-plugin-loader" version "1.0.0"
     id "com.android.application" version "9.1.1" apply false
     id "org.jetbrains.kotlin.android" version "2.4.20" apply false
+    // AppFunctions' compiler, for Ask Gemini (app/src/main/kotlin/.../GeminiFunctions.kt). KSP's
+    // own version, apart from Kotlin's since 2.3.0; 2.3.10 and later work with Kotlin 2.4.
+    id "com.google.devtools.ksp" version "2.3.15" apply false
 }
 
 include ":app"

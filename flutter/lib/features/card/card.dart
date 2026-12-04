@@ -1,8 +1,9 @@
 // Card value and Scan a stop's code (the site's js/card.js and js/scan.js).
 //
 // Card value: the stored value on an EZ-Link or NETS FlashPay card, read by holding it to the back
-// of the phone (CardPlugin). Holding a card to the phone with the app closed opens it too
-// ("tapped"). Cards on SimplyGo keep their value in the SimplyGo account, so the card's own
+// of the phone (CardPlugin), only while this sheet waits for one: holding a card to the phone
+// doesn't open the app, so it never takes a Touch 'n Go or bank card from the app it's meant
+// for. Cards on SimplyGo keep their value in the SimplyGo account, so the card's own
 // figure can be out of date for them. A value outside what a card can hold isn't shown, and the
 // card's data can be copied (without its numbers) to work out why.
 //
@@ -27,35 +28,22 @@ import '../timings/stop_screen.dart';
 void registerCard() {
   AppNav.register('card', (_) => CardSheet.open());
   AppNav.register('scan', (_) => AppNav.push(const ScanScreen(), name: 'scan'));
-  // A card held to the phone while nothing was waiting for one, already read by the app.
-  Native.on('Card', 'tapped', (c) => CardSheet.open(tapped: c));
-  Native.on('Card', 'reading', (_) {
-    final open = CardSheet._state;
-    if (open != null) {
-      open._readingNow();
-    } else {
-      CardSheet.open(reading: true);
-    }
-  });
+  // The card the sheet's waiting for has been found: keep holding it.
+  Native.on('Card', 'reading', (_) => CardSheet._state?._readingNow());
 }
 
 class CardSheet extends StatefulWidget {
-  const CardSheet._({this.tapped, this.reading = false});
-  final Map<String, dynamic>? tapped;
-  final bool reading;
+  const CardSheet._();
 
   static _CardSheetState? _state;
 
   /// Opens Card value's sheet (a dialog on the desktop, though a computer has no NFC to read a
-  /// card with), or, if it's open already, hands it the card just tapped.
-  static Future<void> open({Map<String, dynamic>? tapped, bool reading = false}) async {
-    if (_state != null) {
-      if (tapped != null) _state!._tapped(tapped);
-      return;
-    }
+  /// card with), unless it's open already.
+  static Future<void> open() async {
+    if (_state != null) return;
     final context = AppNav.context;
     if (context == null || !Native.has('card')) return;
-    await AppSheet.show<void>(context: context, isScrollControlled: true, builder: (_) => CardSheet._(tapped: tapped, reading: reading));
+    await AppSheet.show<void>(context: context, isScrollControlled: true, builder: (_) => const CardSheet._());
   }
 
   @override
@@ -76,13 +64,7 @@ class _CardSheetState extends State<CardSheet> {
   void initState() {
     super.initState();
     CardSheet._state = this;
-    if (widget.tapped != null) {
-      _tapped(widget.tapped!);
-    } else if (widget.reading) {
-      _stage = 'reading';
-    } else {
-      _read();
-    }
+    _read();
   }
 
   @override
@@ -110,15 +92,6 @@ class _CardSheetState extends State<CardSheet> {
       _fail(e.code, e.data?['raw'] as String?);
     } finally {
       _reading = false;
-    }
-  }
-
-  void _tapped(Map<String, dynamic> c) {
-    if (_reading) return;
-    if (c['error'] != null) {
-      _fail('${c['error']}', c['raw'] as String?);
-    } else {
-      _show(c);
     }
   }
 

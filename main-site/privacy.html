@@ -149,6 +149,7 @@
           <tr><td>Alarms and reminders, run at start-up</td><td>Routines, last bus and time-to-leave reminders at the time you set, set again after the phone restarts.</td></tr>
           <tr><td>Voice search</td><td>Opens Android's own speech screen when you tap the microphone. What you say is handled by your phone's speech service (often Google's), which gives the app only the words.</td></tr>
           <tr><td>Ask by voice</td><td>The app's shortcuts (Near me, Navigate, Alerts, Card value, Bus home, Bus to work and your favourite stops, by name) are given to Google Play services on the phone, kept in the phone's own index, so Google Assistant and Gemini can open them. What you ask is handled by Google, which gives the app only the words it needs, such as a stop's name.</td></tr>
+          <tr><td>Ask Gemini (Android 16 and later)</td><td>Gemini can ask the app for a stop's next buses, a station's next trains, whether the trains are running, and your favourite stops (each one's code and name). The app answers only what it's asked, from our server as it shows them to you, and Gemini then has the answer under Google's privacy policy. A stop or station named is searched for on our server, as one typed in the app is.</td></tr>
           <tr><td>Internet and network state</td><td>Bus timings and everything else live, and knowing when you're offline.</td></tr>
         </tbody>
       </table>
@@ -190,7 +191,8 @@
       <li><strong>Vercel</strong> hosts our server; <strong>Supabase</strong> and <strong>Upstash</strong>
         hold share links, trips in progress and notification details for it.</li>
       <li><strong>Google:</strong> Firebase Cloud Messaging delivers the Android app's notifications, and
-        Google Play services keeps the Android app's shortcuts for Google Assistant and Gemini (Ask by voice). The
+        Google Play services keeps the Android app's shortcuts for Google Assistant and Gemini (Ask by voice),
+        and Gemini has what it asks the Android app for (Ask Gemini). The
         website and guide use Google Analytics to count visits and pages, which may set cookies; the apps don't.
         The website's page-not-found page loads Google AdSense's script.</li>
       <li><strong>OpenStreetMap</strong> and <strong>OneMap</strong> map tiles, <strong>Open-Meteo</strong>

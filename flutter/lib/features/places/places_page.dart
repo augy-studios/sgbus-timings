@@ -2,7 +2,8 @@
 // your own if you like ("Gym", "Mum's"). Tapping a place plans the way there from where you are
 // (Navigate); its menu edits it, changes its icon, shares it as a "How to get to" link, or
 // deletes it (clears Home or Work). Your own places go in the order you drag them into by their
-// handles, under Home and Work, which stay at the top. Every place is also a button under
+// handles (or hold them and drag, or Move up and Move down in their menus), under Home and Work,
+// which stay at the top. Every place is also a button under
 // Navigate's ends, and a chip on Glance, wearing its icon.
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,7 @@ import '../../widgets/icon_pick.dart';
 import '../../widgets/place_icon.dart';
 import '../tour/tour.dart';
 import '../../widgets/place_search.dart';
+import '../../widgets/reorder_handle.dart';
 import '../share/share_card.dart';
 import '../nav/ways.dart';
 
@@ -65,6 +67,12 @@ class _PlacesPageState extends State<PlacesPage> {
     setState(() {});
   }
 
+  // One of your own places up (-1) or down (1) a row: its menu, or the arrow keys on its handle.
+  void _move(int i, int by) {
+    Places.move(i, i + by);
+    setState(() {});
+  }
+
   Future<void> _pickIcon(Place p) async {
     final picked = await pickIcon(context, title: tr('places.iconFor', 'Icon for {place}', {'place': p.name}), current: p.picked);
     if (picked != null) Places.setIcon(p.key, picked);
@@ -76,21 +84,14 @@ class _PlacesPageState extends State<PlacesPage> {
     final all = Places.all(unset: true);
     final own = all.where((p) => p.key.startsWith('p:')).toList();
     final canMove = own.length > 1;
-    Widget card(Place p, {int? index}) => Padding(
-          key: ValueKey('place:${p.key}'),
+    Widget card(Place p, {int? index}) {
+      final row = Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: SgCard(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               child: ListTile(
                 leading: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (index != null)
-                    ReorderableDragStartListener(
-                      index: index,
-                      child: Tooltip(
-                        message: tr('places.moveName', 'Move {place}. Drag, or use the up and down arrow keys.', {'place': p.name}),
-                        child: Padding(padding: const EdgeInsets.only(right: 8), child: Icon(Icons.drag_indicator, color: sg.muted, key: ValueKey('handle:${p.key}'))),
-                      ),
-                    ),
+                  if (index != null) ReorderHandle(index: index, name: p.name, onMove: (by) => _move(index, by), iconKey: ValueKey('handle:${p.key}')),
                   PlaceIcon.of(p.picked, p.icon, color: sg.brandInk),
                 ]),
                 title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -107,6 +108,7 @@ class _PlacesPageState extends State<PlacesPage> {
                           if (v == 'icon') _pickIcon(p);
                           if (v == 'share') ShareCard.place(context, label: p.key == 'home' || p.key == 'work' ? p.label : p.name, lat: p.lat, lng: p.lng, note: tr('places.shareNote', "Anyone with this link can see where this place is. Place links don't expire."));
                           if (v == 'delete') _delete(p);
+                          if (index != null && (v == 'up' || v == 'down')) _move(index, v == 'up' ? -1 : 1);
                         },
                         itemBuilder: (_) {
                           final fixed = p.key == 'home' || p.key == 'work';
@@ -114,6 +116,7 @@ class _PlacesPageState extends State<PlacesPage> {
                             PopupMenuItem(value: 'edit', child: Text(fixed ? tr('places.editName', 'Edit {place}', {'place': p.name}) : tr('places.edit', 'Edit'))),
                             if (!fixed) PopupMenuItem(value: 'icon', child: Text(tr('places.changeIcon', 'Change icon'))),
                             PopupMenuItem(value: 'share', child: Text(fixed ? tr('places.shareName', 'Share {place}', {'place': p.name}) : tr('history.share', 'Share'))),
+                            if (index != null) ...moveItems(up: index > 0, down: index < own.length - 1),
                             PopupMenuItem(value: 'delete', child: Text(fixed ? tr('places.clear', 'Clear') : tr('history.delete', 'Delete'))),
                           ];
                         },
@@ -121,6 +124,12 @@ class _PlacesPageState extends State<PlacesPage> {
               ),
             ),
           );
+      // Held anywhere, the row drags too (on a phone, where the handle is small).
+      return index == null || ReorderHandle.keys
+          ? KeyedSubtree(key: ValueKey('place:${p.key}'), child: row)
+          : ReorderableDelayedDragStartListener(key: ValueKey('place:${p.key}'), index: index, child: row);
+    }
+
     return SafeArea(
       child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
         Text(tr('panel.places', 'Places'), style: Theme.of(context).textTheme.headlineMedium),

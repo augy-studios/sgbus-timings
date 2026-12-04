@@ -11,9 +11,12 @@
 //   1. The numbers: only the year's trips; totals, Trip Mix, modes, the most-ridden bus and line,
 //      the busiest month and the longest trip. In January, last year's until a trip this year.
 //   2. The scenes: six, 18.2 seconds in all, each drawn without error, in its order; the last page
-//      as shared, without the bar along the top.
+//      as shared, without the bar along the top. The words: to you on screen; shared, by the name
+//      set in Settings, else "My", and "I took"; the moment shared of each page.
 //   3. Your trips: the button, for the year; tapped, the video is made with the song in it, from
 //      SONG_START_MS (with ffmpeg, matched against the song), and offered to share; the song plays on until the window's closed; Share this page saves a PNG.
+//      The story: full screen; tapped on its left it goes back a scene, on its right on a scene;
+//      Share this page shares the page showing, and holds it still.
 //   4. December: the window, once a year, over nothing else; Make my video opens it.
 //   5. No errors.
 const path = require('path');
@@ -165,6 +168,22 @@ const TRIPS = [
     ok('2. 18.2 seconds, in steps of 650 ms', scenes.ms === 18200 && scenes.step === 650, JSON.stringify(scenes));
     ok('2. the last page as shared, without the bar along the top', scenes.story !== scenes.still, JSON.stringify(scenes));
     ok('2. every scene drawn, and they differ', scenes.varied >= 3, JSON.stringify(scenes));
+    const said = await page.evaluate(() => {
+      const say = (w) => [w.year(2026), w.took(), w.tops(), w.thatsYear(2026)].join(' | ');
+      localStorage.removeItem('sgbus_name');
+      const out = { shown: say(Recap.words(false)), mine: say(Recap.words(true)) };
+      localStorage.setItem('sgbus_name', 'Augy');
+      out.named = say(Recap.words(true));
+      out.shownNamed = say(Recap.words(false));
+      localStorage.removeItem('sgbus_name');
+      out.stills = [Recap.stillAt(100), Recap.stillAt(Recap.STARTS[2] + 10), Recap.stillAt(Recap.DURATION_MS + 5000)];
+      out.starts = Recap.STARTS;
+      return out;
+    });
+    ok('2. on screen, to you', said.shown === "Your 2026 | You took | Your tops | That's your 2026" && said.shownNamed === said.shown, JSON.stringify(said));
+    ok('2. shared, with no name: my and I', said.mine === "My 2026 | I took | My tops | That's my 2026", said.mine);
+    ok('2. shared, with a name: theirs in the titles', said.named === "Augy's 2026 | I took | Augy's tops | That's my 2026", said.named);
+    ok('2. the moment shared of a page: its last; the end page still', said.stills[0] === said.starts[1] - 1 && said.stills[1] === said.starts[3] - 1 && said.stills[2] === 18200, JSON.stringify(said));
     await context.close();
   }
 
@@ -201,6 +220,24 @@ const TRIPS = [
     const [picture] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('#recapSharePage')]);
     const pic = picture ? fs.readFileSync(await picture.path()) : Buffer.alloc(0);
     ok('3. Share this page: the last page as a PNG', picture?.suggestedFilename() === `sgbus-${y}.png` && pic.slice(1, 4).toString() === 'PNG' && pic.readUInt32BE(16) === 1080 && pic.readUInt32BE(20) === 1920, `${picture?.suggestedFilename()} ${pic.length}`);
+    ok('3. and held still while it\'s shared', await page.evaluate(() => Recap.paused()));
+    const fit = await page.evaluate(() => { const b = document.getElementById('recapCanvas').getBoundingClientRect(); return { h: b.height, w: b.width, vh: innerHeight }; });
+    ok('3. the story: full screen, upright', fit.h > fit.vh * 0.6 && Math.abs(fit.w / fit.h - 9 / 16) < 0.02, JSON.stringify(fit));
+    // Tapped: its left, back a scene (twice: to the start of the end page, then the tops); its right, on one.
+    const tap = async (side) => {
+      const b = await page.evaluate(() => { const r = document.getElementById('recapCanvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+      await page.mouse.click(b.x + b.w * (side === 'left' ? 0.1 : 0.9), b.y + b.h / 2);
+      await page.waitForTimeout(120);
+      return page.evaluate(() => Recap.indexAt(Recap.at()));
+    };
+    await tap('left');
+    const back = await tap('left');
+    const on = await tap('right');
+    ok('3. tapped on its left, back a scene; on its right, on one', back === 4 && on === 5, `${back} then ${on}`);
+    await tap('left');
+    const at = await tap('left');
+    const [mid] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('#recapSharePage')]);
+    ok('3. Share this page: the page showing, mid-story', at === 3 && mid?.suggestedFilename() === `sgbus-${y}.png` && (await page.evaluate(() => Recap.paused())), `${at} ${mid?.suggestedFilename()}`);
     await page.evaluate(() => window.closeModal('recapModal'));
     ok('3. closed: the song stops', await page.evaluate(() => !Recap.playing()));
     await context.close();

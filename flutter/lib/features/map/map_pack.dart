@@ -1,12 +1,15 @@
 // The bigger offline map (the site's js/map-save.js and api/mappack.js, in step): uwuMaps' "Malaysia,
-// Singapore and Brunei" pack, one PMTiles file of the same OpenMapTiles vector tiles as
-// OpenFreeMap's, rebuilt monthly on the augy-studios/uwuMaps repository's `offline-packs` release.
-// Explorer's Save the map sheet (map_save.dart) offers it beside Singapore's own download. Kept as
-// sgbus_map_pack: { id, build, size, built, at, ids }, as the site keeps it (ids: Android's).
+// Singapore and Brunei" pack, rebuilt monthly on the augy-studios/uwuMaps repository's
+// `offline-packs` release. The whole pack, as uwuMaps keeps it, in its parts (archives): the
+// basemap, a PMTiles file of the same OpenMapTiles vector tiles as OpenFreeMap's, then Overture's
+// buildings and uwuMaps' routing and search data. Explorer's Save the map sheet (map_save.dart)
+// offers it beside Singapore's own download. Kept as sgbus_map_pack: { id, build, size, built, at,
+// ids }, as the site keeps it (size: every part's together; ids: Android's).
 //
-// The app fetches the file from the release itself (the site can't: no CORS), in one stream that a
-// stopped download carries on from (an HTTP Range from what came), into the app's own folder. Online
-// the map is OpenFreeMap's weekly one as ever; the pack is drawn only with no connection:
+// The app fetches each part from the release itself (the site can't: no CORS), in one stream that
+// a stopped download carries on from (an HTTP Range from what came), into a file of its own in the
+// app's folder. Online the map is OpenFreeMap's weekly one as ever; the basemap is drawn only with
+// no connection:
 //   - Android: MapLibre reads the file itself (pmtiles://file://), from a copy of the light or dark
 //     style whose OpenFreeMap source points at it (styleFor). The style's sprites and label fonts
 //     come from a tiny offline region of each style (zoom 0 over Singapore), as Singapore's
@@ -34,29 +37,53 @@ import 'web/map_prefetch.dart';
 import 'web/map_server.dart';
 import 'web/tile_cache.dart';
 
-/// What uwuMaps' release says of the pack now: its build, when, and its base file's size and parts.
+/// One part of the pack (the basemap, "base", or another archive): its size, and its files on the
+/// release, in order (one, until it passes 1 GiB).
+typedef MapPackArchive = ({String name, int size, List<({String name, int size})> files});
+
+/// What uwuMaps' release says of the pack now: its build, when, and its parts.
 class MapPackInfo {
-  const MapPackInfo({required this.build, required this.built, required this.size, required this.files});
+  const MapPackInfo({required this.build, required this.built, required this.archives});
   final String build;
   final String? built;
-  final int size;
 
-  /// The base file's parts on the release, in order (one, until it passes 1 GiB).
-  final List<({String name, int size})> files;
+  /// Every part of the pack, the basemap first, then the rest as the manifest lists them.
+  final List<MapPackArchive> archives;
 
-  /// From the release's `<id>.json`; throws a FormatException if it isn't a pack's manifest.
+  /// Every part's size together: what the download comes to.
+  int get size => archives.fold(0, (a, x) => a + x.size);
+
+  /// The basemap: the vector tiles the map draws.
+  MapPackArchive get base => archives.first;
+
+  static final _archiveName = RegExp(r'^[a-z]{1,16}$');
+
+  /// From the release's `<id>.json`; throws a FormatException if it isn't a pack's manifest. Another
+  /// part that isn't as it should be is left out; the basemap has to be. In step with archivesOf in
+  /// the site's api/mappack.js.
   static MapPackInfo parse(Object? json) {
     final m = json is Map ? json : const {};
     final build = '${m['build']}';
-    final base = (m['archives'] as Map?)?['base'];
-    if (!RegExp(r'^\d{1,20}$').hasMatch(build) || base is! Map || base['size'] is! num || base['files'] is! List) throw const FormatException('not a pack manifest');
+    final archives = m['archives'];
+    if (!RegExp(r'^\d{1,20}$').hasMatch(build) || archives is! Map) throw const FormatException('not a pack manifest');
+    final base = _archive('base', archives['base']);
+    if (base == null) throw const FormatException('the pack\'s basemap isn\'t there, or its parts don\'t add up');
+    return MapPackInfo(build: build, built: m['built'] is String ? m['built'] as String : null, archives: [
+      base,
+      for (final MapEntry(:key, :value) in archives.entries)
+        if (key != 'base' && key is String && _archiveName.hasMatch(key)) ?_archive(key, value),
+    ]);
+  }
+
+  static MapPackArchive? _archive(String name, Object? a) {
+    if (a is! Map || a['size'] is! num || a['files'] is! List) return null;
     final files = [
-      for (final f in base['files'] as List)
+      for (final f in a['files'] as List)
         if (f is Map && f['name'] is String && f['size'] is num && RegExp(r'^[\w.-]+$').hasMatch(f['name'] as String)) (name: f['name'] as String, size: (f['size'] as num).toInt()),
     ];
-    final size = (base['size'] as num).toInt();
-    if (files.isEmpty || files.fold<int>(0, (a, f) => a + f.size) != size) throw const FormatException('the pack\'s parts don\'t add up');
-    return MapPackInfo(build: build, built: m['built'] is String ? m['built'] as String : null, size: size, files: files);
+    final size = (a['size'] as num).toInt();
+    if (size <= 0 || files.isEmpty || files.fold<int>(0, (t, f) => t + f.size) != size) return null;
+    return (name: name, size: size, files: files);
   }
 }
 
@@ -91,6 +118,9 @@ class MapPack {
 
   static String _join(Directory d, String name) => '${d.path}${Platform.pathSeparator}$name';
   static String fileName(String build) => '$id-$build.pmtiles';
+
+  /// The file a part of the pack is kept in: the basemap's is [fileName], which the map reads.
+  static String archiveFile(String build, String archive) => archive == 'base' ? fileName(build) : '$id-$build.$archive';
 
   /// The release's manifest of the pack now.
   static Future<MapPackInfo> catalogue({http.Client? client}) async {
@@ -269,12 +299,23 @@ class MapPackDownload {
   Future<bool> _run(MapPackInfo info, void Function(int got, int size)? onProgress) async {
     final dir = await MapPack.folder();
     await dir.create(recursive: true);
-    final whole = File(MapPack._join(dir, MapPack.fileName(info.build)));
-    final part = File('${whole.path}.part');
-    if (!(await whole.exists() && await whole.length() == info.size)) {
-      if (!await _fetch(info, part, onProgress)) return false;
-      await part.rename(whole.path);
+    // Each part into a file of its own, the basemap first, carrying on from what came of each.
+    var before = 0, fileNo = 0;
+    final fileCount = info.archives.fold<int>(0, (a, x) => a + x.files.length);
+    final kept = <String>{};
+    for (final archive in info.archives) {
+      final done = File(MapPack._join(dir, MapPack.archiveFile(info.build, archive.name)));
+      kept.add(done.path);
+      if (!(await done.exists() && await done.length() == archive.size)) {
+        final part = File('${done.path}.part');
+        if (!await _fetch(archive, part, (got) => onProgress?.call(before + got, info.size), fileNo, fileCount)) return false;
+        await part.rename(done.path);
+      }
+      before += archive.size;
+      fileNo += archive.files.length;
     }
+    onProgress?.call(info.size, info.size);
+    final whole = File(MapPack._join(dir, MapPack.fileName(info.build)));
     // A file that isn't a pack (a captive Wi-Fi page saved as one) isn't kept.
     try {
       await (await Pmtiles.open(whole)).close();
@@ -292,7 +333,7 @@ class MapPackDownload {
     }
     if (SgMap.inWebView) await _desktopExtras(dir);
     // The build before's file and regions, and any other build's part, once this one's in.
-    final keep = {whole.path, MapPack._join(dir, 'style-light.json'), MapPack._join(dir, 'style-dark.json'), MapPack._join(dir, 'extras')};
+    final keep = {...kept, MapPack._join(dir, 'style-light.json'), MapPack._join(dir, 'style-dark.json'), MapPack._join(dir, 'extras')};
     for (final e in await dir.list().toList()) {
       if (!keep.contains(e.path)) await e.delete(recursive: true).catchError((_) => e);
     }
@@ -304,19 +345,21 @@ class MapPackDownload {
     return true;
   }
 
-  /// Fetches the base file into [part], from what's already in it. False if cancelled.
-  Future<bool> _fetch(MapPackInfo info, File part, void Function(int got, int size)? onProgress) async {
+  /// Fetches one part of the pack, [archive], into [part], from what's already in it, calling
+  /// [onProgress] with its bytes in. Its files are [fileNo] on of the pack's [fileCount], for the
+  /// words when one doesn't come. False if cancelled.
+  Future<bool> _fetch(MapPackArchive archive, File part, void Function(int got) onProgress, int fileNo, int fileCount) async {
     var have = await part.exists() ? await part.length() : 0;
-    if (have > info.size) {
+    if (have > archive.size) {
       await part.delete();
       have = 0;
     }
     final out = await part.open(mode: FileMode.append);
     var shown = DateTime.fromMillisecondsSinceEpoch(0);
-    onProgress?.call(have, info.size);
+    onProgress(have);
     try {
       var start = 0;
-      for (final f in info.files) {
+      for (final (i, f) in archive.files.indexed) {
         final end = start + f.size;
         if (have < end) {
           final from = have - start;
@@ -345,16 +388,16 @@ class MapPackDownload {
             final now = DateTime.now();
             if (now.difference(shown).inMilliseconds > 200) {
               shown = now;
-              onProgress?.call(have, info.size);
+              onProgress(have);
             }
             if (have >= end) break;
           }
           if (_cancelled) return false;
-          if (have < end) throw MapPackException(tr('mapSave.failed', "Couldn't save the map: {why}", {'why': tr('mapSave.pieceFailed', "part {n} of {total} didn't come", {'n': info.files.indexOf(f) + 1, 'total': info.files.length})}));
+          if (have < end) throw MapPackException(tr('mapSave.failed', "Couldn't save the map: {why}", {'why': tr('mapSave.pieceFailed', "part {n} of {total} didn't come", {'n': fileNo + i + 1, 'total': fileCount})}));
         }
         start = end;
       }
-      onProgress?.call(have, info.size);
+      onProgress(have);
       return true;
     } on http.ClientException {
       if (_cancelled) return false;

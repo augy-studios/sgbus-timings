@@ -233,9 +233,9 @@ offline**. It offers two maps, so pick one:
 - **Just Singapore**: OpenFreeMap's map of Singapore. It says how many map tiles
   that is and roughly how big; tap **Download the Singapore map**, best on
   Wi-Fi.
-- **Malaysia, Singapore and Brunei**: the whole of all three in one file, from
+- **Malaysia, Singapore and Brunei**: the whole of all three, from
   [uwuMaps](https://github.com/augy-studios/uwuMaps), rebuilt each month. It's
-  much bigger (about 230 MB), so download it on Wi-Fi with **Download Malaysia,
+  much bigger (about 540 MB), so download it on Wi-Fi with **Download Malaysia,
   Singapore and Brunei**. It comes in pieces: tap **Stop** and what came is
   kept, and downloading again carries on from there. Once it's saved, Explorer and
 the [live map](live-map.md) show Singapore's streets with no connection, on a

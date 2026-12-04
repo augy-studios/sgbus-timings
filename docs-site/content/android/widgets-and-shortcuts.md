@@ -43,6 +43,24 @@ only works with the phone's language set to English (United States), as Google a
 Your favourite stops are shortcuts too, so the Assistant knows them by name. Like the app's other
 shortcuts, they're given to Google Play services on your phone. See [Privacy](../help/privacy.md).
 
+Gemini often answers by itself instead of opening the app, and may say it has no live bus times.
+Name the app, as above: "…on SG Bus". If it still answers by itself, ask Google Assistant, or tap the
+microphone in the app's search box.
+
+## Ask Gemini
+
+On Android 16 and later, Gemini can also ask the app and answer you without opening it:
+
+| Ask | Gemini is told |
+|---|---|
+| "When's the next 22 at Bedok Int?" | The stop's next buses, live, and how full each is |
+| "When's the next train at Tampines?" | Each platform's next trains, from the timetable |
+| "Is the MRT running normally?" | Any train disruption, and LTA's messages about it |
+| "When's my usual bus coming?" | Your favourite stops, then the buses at one of them |
+
+Gemini can only ask once Google has added SG Bus Timings to its connected apps. Until then, use
+the phrases under Ask by voice. What Gemini is told goes to Google: see [Privacy](../help/privacy.md).
+
 ## SimplyGo and MyICA
 
 The **SimplyGo** button in the Edge Tray opens the SimplyGo app itself, on its own as if from its icon, so its NFC works as usual. It opens the store page only if the app isn't

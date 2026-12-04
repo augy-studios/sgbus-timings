@@ -4,7 +4,9 @@
 //
 // LucideIcon(name) draws one; PlaceIcon.of(picked, fallback) is the icon picked, or a Material
 // icon where none is (a place's pin, a list's star), as the site's Places.iconOf. The path reader
-// knows SVG's M L H V C S Q T A Z, upper and lower case, which is all Lucide uses.
+// knows SVG's M L H V C S Q T A Z, upper and lower case, which is all Lucide uses. Most are
+// strokes on a 24 grid; the Pixel animals (placeIconFilled) are filled on a 32 grid, each path
+// on its own with the even-odd rule, as the site draws them.
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -49,17 +51,35 @@ class _LucidePainter extends CustomPainter {
   final Color color;
 
   static final _cache = <String, Path>{};
+  static final _parts = <String, List<Path>>{};
 
   static Path pathOf(String name) => _cache.putIfAbsent(name, () {
         final out = Path();
-        for (final d in placeIconPaths[name] ?? const <String>[]) {
-          out.addPath(SvgPath.parse(d), Offset.zero);
+        for (final p in partsOf(name)) {
+          out.addPath(p, Offset.zero);
         }
         return out;
       });
 
+  /// Each of its paths on its own: a filled icon's are filled one by one, so where two meet the
+  /// even-odd rule doesn't cut a hole.
+  static List<Path> partsOf(String name) => _parts.putIfAbsent(name,
+      () => [for (final d in placeIconPaths[name] ?? const <String>[]) SvgPath.parse(d)..fillType = PathFillType.evenOdd]);
+
   @override
   void paint(Canvas canvas, Size size) {
+    if (placeIconFilled.contains(name)) {
+      canvas.save();
+      canvas.scale(size.width / 32);
+      // Clipped to the grid, as the site's <svg> is: the coral and the sponge run off it.
+      canvas.clipRect(const Rect.fromLTWH(0, 0, 32, 32));
+      final fill = Paint()..color = color;
+      for (final p in partsOf(name)) {
+        canvas.drawPath(p, fill);
+      }
+      canvas.restore();
+      return;
+    }
     final scale = size.width / 24;
     canvas.save();
     canvas.scale(scale);
@@ -201,9 +221,12 @@ class SvgPath {
     return path;
   }
 
-  /// For tests: whether every icon's data reads to a drawing inside the 24 grid, measured along
-  /// the lines drawn (a path's own bounds take in curves' control points, outside them).
+  /// For tests: whether every icon's data reads to a drawing inside its grid (24, or 32 for a
+  /// filled one, which may run a little off it, clipped), measured along the lines drawn (a path's
+  /// own bounds take in curves' control points, outside them).
   static bool allInGrid() => placeIconPaths.keys.every((n) {
+        final grid = placeIconFilled.contains(n) ? 32 : 24;
+        final over = placeIconFilled.contains(n) ? 4.5 : 0.5;
         var minX = double.infinity, minY = double.infinity, maxX = -double.infinity, maxY = -double.infinity;
         for (final m in _LucidePainter.pathOf(n).computeMetrics()) {
           for (var d = 0.0; d <= m.length; d += 0.25) {
@@ -214,6 +237,6 @@ class SvgPath {
             maxY = math.max(maxY, p.dy);
           }
         }
-        return minX >= -0.5 && minY >= -0.5 && maxX <= 24.5 && maxY <= 24.5 && math.max(maxX - minX, maxY - minY) > 4;
+        return minX >= -0.5 && minY >= -0.5 && maxX <= grid + over && maxY <= grid + over && math.max(maxX - minX, maxY - minY) > 4;
       });
 }

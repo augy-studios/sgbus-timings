@@ -141,6 +141,23 @@ Future<void> _ready(WidgetTester t, [Map<String, String> extra = const {}]) asyn
 }
 
 /// A sheet over a page: [open] with the app's context, once the page is up.
+// The icon picker for Mum, with [current] picked, on its [tab]. The harness draws the sheet where
+// finders count it offstage: the tabs' row is scrolled along until the chip is built, and it's
+// chosen as a tap would.
+Future<void> Function(WidgetTester) _iconTab(String current, String tab) => (t) async {
+      await _sheet((c) => pickIcon(c, title: 'Mum', current: current))(t);
+      final chip = find.byKey(ValueKey('cat:$tab'), skipOffstage: false);
+      final row = t.state<ScrollableState>(find.ancestor(of: find.byKey(const ValueKey('cat:all'), skipOffstage: false), matching: find.byType(Scrollable, skipOffstage: false)).first);
+      while (chip.evaluate().isEmpty && row.position.pixels < row.position.maxScrollExtent) {
+        row.position.jumpTo(row.position.pixels + 100);
+        await t.pump();
+      }
+      t.widget<ChoiceChip>(chip).onSelected!(true);
+      await settle(t);
+      await Scrollable.ensureVisible(t.element(chip), alignment: 0.5);
+      await settle(t);
+    };
+
 Future<void> Function(WidgetTester) _sheet(void Function(BuildContext c) open) => (t) async {
       open(AppNav.context!);
       await settle(t);
@@ -443,6 +460,26 @@ void main() {
     await shot(t, 'bug-shake', () => onPage('glance', const GlancePage()), withNav: true, then: _sheet((c) => showDialog<void>(context: c, builder: (_) => const ShakeBugWindow())));
     await shot(t, 'waze', () => onPage('nav', const NavPage()), withNav: true, then: _sheet((c) => askWaze(c, lat: 1.357338, lng: 103.988565, place: 'Changi Airport')));
     await shot(t, 'icon-pick', () => onPage('places', const PlacesPage()), withNav: true, then: _sheet((c) => pickIcon(c, title: 'Gym', current: 'dumbbell')));
+    // The same picker on its Pets and farm tab, the first of the animals', its Pixel animals and
+    // its Pixel plants, and a search for "fish".
+    await shot(t, 'icon-pick-animals', () => onPage('places', const PlacesPage()), withNav: true, then: _iconTab('cat', 'pets'));
+    await shot(t, 'icon-pick-pixel', () => onPage('places', const PlacesPage()), withNav: true, then: _iconTab('wi-rooster', 'pixel'));
+    await shot(t, 'icon-pick-plants', () => onPage('places', const PlacesPage()), withNav: true, then: _iconTab('wi-big-tree', 'pixplants'));
+    await shot(t, 'icon-pick-search', () => onPage('places', const PlacesPage()), withNav: true, then: (t) async {
+      await _sheet((c) => pickIcon(c, title: 'Mum', current: 'cat'))(t);
+      await t.enterText(find.byKey(const ValueKey('icon:search'), skipOffstage: false), 'fish');
+      await settle(t);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await settle(t);
+    });
+    // Moving a place: held and dragged, or its menu's Move up and Move down.
+    Store.I.put(Places.key, '[{"id":"gym","name":"Gym","label":"Our Tampines Hub","lat":1.353134,"lng":103.940408,"icon":"dumbbell"},'
+        '{"id":"mum","name":"Mum","label":"Blk 512 Bedok North","lat":1.3331,"lng":103.9302,"icon":"cat"},'
+        '{"id":"cafe","name":"Cafe","label":"Bedok Point","lat":1.3245,"lng":103.9305,"icon":"coffee"}]');
+    await shot(t, 'places-move', () => onPage('places', const PlacesPage()), withNav: true, then: (t) async {
+      await t.tap(find.byTooltip('More for Mum'));
+      await settle(t);
+    });
     await shot(t, 'settings-spoken', () => const SettingsGroup(group: 'trips'));
     // Your colours in Theme, scrolled to its hue slider and four intensities.
     Store.I.put('sgbus_colours_unlocked', '1');

@@ -12,13 +12,11 @@
  *   cancel()  stops waiting
  *
  * Event: "reading", a card's been found and is being read, for the page to say to keep holding
- * it until it's done (2.2.0); not sent for a tapped card that opens the app.
+ * it until it's done (2.2.0).
  *
- * Event: "tapped", a card held to the phone while it wasn't waiting for one, which Android
- * offers to this app (AndroidManifest.xml's TECH_DISCOVERED, res/xml/nfc_tech.xml), even with
- * the app closed: the card's read at once, before it's taken away, and the page gets what
- * read() would have answered, or { error, message, raw } (2.0.8). Kept until the page is
- * listening, as on a tap that opens the app it's still loading.
+ * A card is read only while read() waits for one. From 2.0.8 to December 2026 Android also
+ * opened the app for any smart card held to the phone ("tapped"), closed or not, which took
+ * Touch 'n Go and bank cards from the apps they were meant for: that's gone.
  *
  * The purse's layout (from FareBot and Metrodroid, which read the same cards):
  *   0 CEPAS version, 1 purse status (bit 0: purse enabled, bit 1: auto top-up on),
@@ -46,13 +44,10 @@
 package org.uwuapps.sgbus;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.nfc.NfcAdapter;
 import android.nfc.Tag;
 import android.nfc.tech.IsoDep;
 import android.os.Bundle;
-
-import androidx.core.content.IntentCompat;
 
 import org.uwuapps.sgbus.bridge.JSArray;
 import org.uwuapps.sgbus.bridge.JSObject;
@@ -62,7 +57,6 @@ import org.uwuapps.sgbus.bridge.PluginMethod;
 import org.uwuapps.sgbus.bridge.AppPlugin;
 
 import java.io.IOException;
-import java.lang.ref.WeakReference;
 import java.util.Arrays;
 
 @AppPlugin(name = "Card")
@@ -80,10 +74,6 @@ public class CardPlugin extends Plugin {
 
     private PluginCall mWaiting;
 
-    private static WeakReference<CardPlugin> sPlugin = new WeakReference<>(null);
-    // A tapped card's read, waiting for the plugin to load.
-    private static JSObject sTapped;
-
     // What reading a card came to: the card, or why not.
     private static final class Read {
         JSObject card;
@@ -98,51 +88,6 @@ public class CardPlugin extends Plugin {
             r.data = data;
             return r;
         }
-    }
-
-    @Override
-    public void load() {
-        sPlugin = new WeakReference<>(this);
-        JSObject tapped;
-        synchronized (CardPlugin.class) {
-            tapped = sTapped;
-            sTapped = null;
-        }
-        if (tapped != null) notifyListeners("tapped", tapped, true);
-    }
-
-    // A card Android gave the app (MainActivity), read off the main thread while it's still
-    // there. Says whether the intent was one.
-    static boolean tapped(Intent intent) {
-        // Opened again from recents with the intent it was first opened with: that card's long gone.
-        if (intent == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false;
-        String action = intent.getAction();
-        if (!NfcAdapter.ACTION_TECH_DISCOVERED.equals(action) && !NfcAdapter.ACTION_TAG_DISCOVERED.equals(action)) return false;
-        Tag tag = IntentCompat.getParcelableExtra(intent, NfcAdapter.EXTRA_TAG, Tag.class);
-        if (tag == null) return false;
-        CardPlugin loaded = sPlugin.get();
-        if (loaded != null) loaded.notifyListeners("reading", new JSObject());
-        new Thread(() -> {
-            Read r = readCard(tag);
-            JSObject out;
-            if (r.card != null) {
-                out = r.card;
-            } else {
-                out = new JSObject();
-                out.put("error", r.code);
-                out.put("message", r.message);
-                if (r.data != null && r.data.has("raw")) out.put("raw", r.data.getString("raw"));
-            }
-            CardPlugin plugin = sPlugin.get();
-            if (plugin != null) {
-                plugin.notifyListeners("tapped", out, true);
-            } else {
-                synchronized (CardPlugin.class) {
-                    sTapped = out;
-                }
-            }
-        }, "card-tapped").start();
-        return true;
     }
 
     @PluginMethod

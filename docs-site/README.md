@@ -76,13 +76,13 @@ lifts and its choice) is always still: the crowds, forecast and lifts are made u
 are the live site's usual weekday (`/api/trains-all`). The app's `explorer-outram` is the same, from
 `flutter/test/fixtures/` (`crowd`, `crowd-forecast`, `lifts`, `trains-outram`).
 
-3 December 2026's groups (`places-icons`, `alerts-tabs`, `stop-directions`, `waze`, `spoken`,
+3 December 2026's groups (`places-icons`, with its Pets and farm, Pixel animals and Pixel plants tabs and a search, `alerts-tabs`, `stop-directions`, `waze`, `spoken`,
 `shake`, `share-tip`) are always still. `recap` (Your trips' stats, the year in a video's window on
 its last page and that page as shared) runs on the page's own clock, as the video is recorded as
 it plays: about 25 seconds. `search-tabs`, `terminal-picks` and `stats-image` (the picture Save
 as image downloads) are still too; `trip-wait` (waiting at the stop, the bus's next times) stands
 in for the page's location, clock and the bus's times, as `last-call` does. The app's are in
-`guide_test.dart`'s `guide: december` (with `trips-stats-image`), `guide: search tabs` (with
+`guide_test.dart`'s `guide: december` (with `trips-stats-image`, `icon-pick-animals`, `icon-pick-pixel`, `icon-pick-plants`, `icon-pick-search` and `places-move`), `guide: search tabs` (with
 `terminal-picks`) and `guide: last call and direct buses` (`trip-waiting`, `trip-timings`).
 
 `STILL=1` takes any group still instead: the page's clock stopped on a Friday morning

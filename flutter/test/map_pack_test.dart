@@ -1,6 +1,6 @@
-// The bigger offline map in the app (features/map/map_pack.dart): uwuMaps' manifest read, a
-// download from a pretend release that's stopped partway, kept, and carried on with only the rest
-// fetched, the styles drawing from the file (pmtiles://file://), the desktop server's fallback
+// The bigger offline map in the app (features/map/map_pack.dart): uwuMaps' manifest read, every
+// part of the pack (the basemap, buildings, routing data) downloaded from a pretend release, stopped
+// partway, kept, and carried on with only the rest fetched, the styles drawing from the file (pmtiles://file://), the desktop server's fallback
 // answering a tile from it, and Remove taking it all away.
 import 'dart:async';
 import 'dart:convert';
@@ -57,6 +57,11 @@ void main() {
   const size = 300000;
   final file = tinyPack(tile, size);
   const build = '47024976063';
+  // The pack's other parts: Overture's buildings (two files on the release) and uwuMaps' routing data.
+  final buildings = Uint8List.fromList(List.generate(45000, (i) => i % 251));
+  final route = Uint8List.fromList(List.generate(12345, (i) => i % 7));
+  final files = {'malaysia-$build.base.000': file, 'malaysia-$build.buildings.000': buildings.sublist(0, 30000), 'malaysia-$build.buildings.001': buildings.sublist(30000), 'malaysia-$build.route.000': route};
+  final total = size + buildings.length + route.length;
   final manifest = {
     'id': 'malaysia',
     'build': build,
@@ -68,24 +73,39 @@ void main() {
           {'name': 'malaysia-$build.base.000', 'size': size},
         ],
       },
+      'buildings': {
+        'size': buildings.length,
+        'files': [
+          {'name': 'malaysia-$build.buildings.000', 'size': 30000},
+          {'name': 'malaysia-$build.buildings.001', 'size': buildings.length - 30000},
+        ],
+      },
+      'route': {
+        'size': route.length,
+        'files': [
+          {'name': 'malaysia-$build.route.000', 'size': route.length},
+        ],
+      },
     },
   };
 
   late Directory dir;
-  var fetched = 0; // bytes of the file sent
-  final ranges = <String?>[];
+  var fetched = 0; // bytes of the files sent
+  final ranges = <String, String?>{}; // each file's last Range asked for
 
-  // The release: the manifest, the file in chunks of 10,000 (honouring Range), and the styles.
+  // The release: the manifest, the files in chunks of 10,000 (honouring Range), and the styles.
   MockClient release() => MockClient.streaming((req, _) async {
         final url = req.url.toString();
         if (url == '${MapPack.release}/malaysia.json') return http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(manifest))), 200);
-        if (url == '${MapPack.release}/malaysia-$build.base.000') {
+        final name = url.startsWith('${MapPack.release}/') ? url.substring(MapPack.release.length + 1) : null;
+        final body = files[name];
+        if (body != null) {
           final range = req.headers['Range'];
-          ranges.add(range);
+          ranges[name!] = range;
           final from = range == null ? 0 : int.parse(RegExp(r'bytes=(\d+)-').firstMatch(range)![1]!);
           Stream<List<int>> chunks() async* {
-            for (var at = from; at < size; at += 10000) {
-              final piece = file.sublist(at, at + 10000 > size ? size : at + 10000);
+            for (var at = from; at < body.length; at += 10000) {
+              final piece = body.sublist(at, at + 10000 > body.length ? body.length : at + 10000);
               fetched += piece.length;
               yield piece;
               await Future<void>.delayed(Duration.zero);
@@ -110,13 +130,21 @@ void main() {
     if (await dir.exists()) await dir.delete(recursive: true);
   });
 
-  test('the manifest: its build, size and parts; not one that doesn\'t add up', () {
+  test('the manifest: its build, every part and their size; not one that doesn\'t add up', () {
     final info = MapPackInfo.parse(manifest);
     expect(info.build, build);
-    expect(info.size, size);
-    expect(info.files.single.name, 'malaysia-$build.base.000');
+    expect(info.size, total);
+    expect(info.archives.map((a) => a.name), ['base', 'buildings', 'route']);
+    expect(info.base.size, size);
+    expect(info.base.files.single.name, 'malaysia-$build.base.000');
+    expect(info.archives[1].files.map((f) => f.name), ['malaysia-$build.buildings.000', 'malaysia-$build.buildings.001']);
+    // The basemap first, whatever order the manifest lists them in.
+    expect(MapPackInfo.parse({...manifest, 'archives': {'route': (manifest['archives'] as Map)['route'], 'base': (manifest['archives'] as Map)['base']}}).archives.map((a) => a.name), ['base', 'route']);
     expect(() => MapPackInfo.parse({'build': 'x'}), throwsFormatException);
     expect(() => MapPackInfo.parse({...manifest, 'archives': {'base': {'size': 5, 'files': [{'name': 'a', 'size': 4}]}}}), throwsFormatException);
+    // Another part that doesn't add up is left out; the basemap is still there.
+    final odd = MapPackInfo.parse({...manifest, 'archives': {'base': (manifest['archives'] as Map)['base'], 'search': {'size': 5, 'files': [{'name': 'a', 'size': 4}]}}});
+    expect(odd.archives.map((a) => a.name), ['base']);
   });
 
   test('the style draws its vector tiles from the file, the rest as it was', () {
@@ -138,17 +166,35 @@ void main() {
     final kept = await part.length();
     expect(kept, inInclusiveRange(10000, size - 1));
 
-    // Again: from where it was.
+    expect(await File('${dir.path}/malaysia-$build.buildings.part').exists(), isFalse, reason: 'the basemap comes first');
+
+    // Again: from where it was, then every other part.
     fetched = 0;
     expect(LiveMap.edges.minZoom, 9, reason: 'not saved: Singapore\'s edges');
     final bumps = MapPack.changed.value;
-    await MapPack.download(using: MapPackDownload(newClient: release, regions: false));
+    final seen = <int>[];
+    final again = MapPackDownload(newClient: release, regions: false);
+    final watch = MapPack.progress;
+    void note() {
+      final p = watch.value;
+      if (p != null && !p.starting) seen.add(p.got);
+    }
+
+    watch.addListener(note);
+    await MapPack.download(using: again);
+    watch.removeListener(note);
     expect(MapPack.message, isEmpty);
-    expect(ranges.last, 'bytes=$kept-');
-    expect(fetched, size - kept);
+    expect(ranges['malaysia-$build.base.000'], 'bytes=$kept-');
+    expect(ranges['malaysia-$build.buildings.001'], isNull);
+    expect(fetched, total - kept);
+    // The progress counts every part, up to the whole.
+    expect(seen.last, total);
+    expect(seen, orderedEquals([...seen]..sort()));
     expect(MapPack.saved, isTrue);
     expect(MapPack.meta['build'], build);
-    expect(MapPack.meta['size'], size);
+    expect(MapPack.meta['size'], total);
+    expect(await File('${dir.path}/malaysia-$build.buildings').readAsBytes(), buildings);
+    expect(await File('${dir.path}/malaysia-$build.route').readAsBytes(), route);
     // The live map's edges widen to the pack's, and it's told.
     expect(MapPack.changed.value, bumps + 1);
     expect(LiveMap.edges.minZoom, 4);

@@ -2,8 +2,9 @@
 // back of the phone. Only in the Android app (2.0.0 and later) on a phone with NFC, which the
 // app reads the card with (CardPlugin.java, through js/app-bridge.js); a web page can't. The
 // tray's card button shows only there, and the app's Card value shortcut opens it (#card).
-// From 2.0.8, holding a card to the phone without either opens it too: Android offers the app
-// for the card, even closed, and it's read straight away (CardPlugin's "tapped").
+// From 2.0.8 to December 2026, holding a card to the phone without either opened it too
+// (CardPlugin's "tapped", still listened for from those versions). It opened for Touch 'n Go and
+// bank cards as well, over their own apps, so the app now reads a card only while this is open.
 //
 // The value is read straight off the card. Cards on SimplyGo's account-based ticketing keep
 // their value in the SimplyGo account instead, so the card's own figure can be out of date or

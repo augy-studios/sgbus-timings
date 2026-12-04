@@ -102,7 +102,10 @@ and desktop widgets, NFC card value, picture-in-picture, the tray and more.
   network.
 - The shuttle buses' operators, and Causeway Link's timetables.
 - **[Lucide](https://lucide.dev/)** (ISC licence) and **[Tabler Icons](https://tabler.io/icons)**
-  (MIT): the icons a place or list can wear.
+  (MIT): the icons a place or list can wear. The animals also come from
+  **[IconOven](https://iconoven.com/icons)** (MIT), **[Lucide Lab](https://github.com/lucide-icons/lucide-lab)**
+  (ISC) and **[UIX Icons](https://github.com/mdrakibshekh/uix-icons)** (MIT), and the
+  Pixel animals from **[Wildicons](https://wildicons.fun/)** by Alejandro (MIT).
 
 Behind the website: [Vercel](https://vercel.com/) for hosting and its functions,
 [Upstash Redis](https://upstash.com/) for service alerts and rate limits,

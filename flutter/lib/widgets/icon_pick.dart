@@ -3,7 +3,8 @@
 // on the desktop.
 //
 // pickIcon(context, title:, current:, fallback:) answers the name picked ("utensils"), '' for
-// Default, or null when it's closed unpicked.
+// Default, or null when it's closed unpicked. Its search box finds icons as the site's does
+// (iconSearch).
 import 'package:material_ui/material_ui.dart';
 
 import '../data/place_icons_data.dart';
@@ -21,6 +22,13 @@ String iconCategoryLabel(String id) => switch (id) {
       'study' => tr('icons.cat.study', 'School and work'),
       'fun' => tr('icons.cat.fun', 'Sport and fun'),
       'outdoors' => tr('icons.cat.outdoors', 'Outdoors and pets'),
+      'pets' => tr('icons.cat.pets', 'Pets and farm'),
+      'wild' => tr('icons.cat.wild', 'Wild animals'),
+      'birds' => tr('icons.cat.birds', 'Birds'),
+      'sea' => tr('icons.cat.sea', 'Sea life'),
+      'bugs' => tr('icons.cat.bugs', 'Bugs and reptiles'),
+      'pixel' => tr('icons.cat.pixel', 'Pixel animals'),
+      'pixplants' => tr('icons.cat.pixplants', 'Pixel plants'),
       'love' => tr('icons.cat.love', 'Love and dates'),
       'worship' => tr('icons.cat.worship', 'Places of worship'),
       'travel' => tr('icons.cat.travel', 'Travel'),
@@ -28,8 +36,43 @@ String iconCategoryLabel(String id) => switch (id) {
       _ => id,
     };
 
-/// An icon's name read out, from its Lucide or Tabler name: "tb-building-church" is "church".
-String _spoken(String name) => name.replaceFirst(RegExp(r'^tb-'), '').replaceFirst(RegExp(r'^building-(?=.)'), '').replaceAll(RegExp(r'-\d+$'), '').replaceAll('-', ' ');
+/// An icon's name read out, from its set's name for it: "tb-building-church" is "church",
+/// "lb-cow-head" is "cow". In step with js/icon-pick.js's iconName.
+String _spoken(String name) => name
+    .replaceFirst(RegExp(r'^(tb|ov|lb|ux|wi)-'), '')
+    .replaceFirst(RegExp(r'^(building|pest)-(?=.)'), '')
+    .replaceAll(RegExp(r'-(\d+|head|face|animal)$'), '')
+    .replaceAll('-', ' ');
+
+/// The icons a search finds, each once: every word typed is in its name, starts one of its tags,
+/// or is in the name of a tab it's in. Sorted by how the first word matched, then in the tabs'
+/// order: a word of its name starting with it ("fish"), a tag ("pet" for a dog), inside its name
+/// ("goldfish"), then only a tab's name. In step with js/icon-pick.js's search.
+List<String> iconSearch(String query) {
+  final words = query.toLowerCase().trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return const [];
+  final cats = [for (final (id, names) in placeIconCategories) (iconCategoryLabel(id).toLowerCase(), names)];
+  final seen = <String>{};
+  final ranks = [<String>[], <String>[], <String>[], <String>[]];
+  for (final (_, names) in cats) {
+    for (final name in names) {
+      if (!seen.add(name)) continue;
+      final spoken = _spoken(name).toLowerCase();
+      final tags = ' ${placeIconTags[name] ?? ''}';
+      final tabs = [for (final (label, list) in cats) if (list.contains(name)) label].join(' | ');
+      int how(String w) {
+        if (' $spoken'.contains(' $w')) return 0;
+        if (tags.contains(' $w')) return 1;
+        if (spoken.contains(w)) return 2;
+        return tabs.contains(w) ? 3 : -1;
+      }
+
+      if (words.any((w) => how(w) < 0)) continue;
+      ranks[how(words.first)].add(name);
+    }
+  }
+  return [for (final r in ranks) ...r];
+}
 
 Future<String?> pickIcon(BuildContext context, {String? title, String? current, IconData fallback = Icons.place_outlined}) =>
     AppSheet.show<String>(
@@ -50,6 +93,7 @@ class _IconPick extends StatefulWidget {
 
 class _IconPickState extends State<_IconPick> {
   String _cat = 'all';
+  String _query = '';
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +117,21 @@ class _IconPickState extends State<_IconPick> {
       );
     }
 
+    Widget head(String words) => Padding(
+          padding: const EdgeInsets.fromLTRB(2, 10, 0, 6),
+          child: Text(words, style: TextStyle(color: sg.muted, fontWeight: FontWeight.w700, fontSize: 13)),
+        );
+    Widget grid(List<String> names) => GridView.extent(
+          maxCrossAxisExtent: 56,
+          mainAxisSpacing: 6,
+          crossAxisSpacing: 6,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [for (final n in names) tile(n)],
+        );
+    final searching = _query.trim().isNotEmpty;
+    final found = searching ? iconSearch(_query) : const <String>[];
+
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.8,
       child: Padding(
@@ -80,16 +139,30 @@ class _IconPickState extends State<_IconPick> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 40,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              for (final (id, label) in cats)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(key: ValueKey('cat:$id'), label: Text(label), selected: _cat == id, onSelected: (_) => setState(() => _cat = id)),
-                ),
-            ]),
+          TextField(
+            key: const ValueKey('icon:search'),
+            onChanged: (v) => setState(() => _query = v),
+            textInputAction: TextInputAction.search,
+            autocorrect: false,
+            decoration: InputDecoration(
+              isDense: true,
+              prefixIcon: const Icon(Icons.search),
+              hintText: tr('icons.search', 'Search icons'),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
           ),
+          const SizedBox(height: 8),
+          if (!searching)
+            SizedBox(
+              height: 40,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (final (id, label) in cats)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(key: ValueKey('cat:$id'), label: Text(label), selected: _cat == id, onSelected: (_) => setState(() => _cat = id)),
+                  ),
+              ]),
+            ),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
@@ -104,20 +177,16 @@ class _IconPickState extends State<_IconPick> {
           const SizedBox(height: 4),
           Expanded(
             child: ListView(children: [
-              for (final (id, names) in shown) ...[
+              if (searching && found.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(2, 10, 0, 6),
-                  child: Text(iconCategoryLabel(id), style: TextStyle(color: sg.muted, fontWeight: FontWeight.w700, fontSize: 13)),
-                ),
-                GridView.extent(
-                  maxCrossAxisExtent: 56,
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [for (final n in names) tile(n)],
-                ),
-              ],
+                  padding: const EdgeInsets.fromLTRB(2, 12, 2, 0),
+                  child: Text(tr('icons.none', 'No icon matches that. Try another word, such as a food or an animal.'), style: TextStyle(color: sg.muted)),
+                )
+              else if (searching) ...[
+                head(tr('icons.results', 'Results')),
+                grid(found),
+              ] else
+                for (final (id, names) in shown) ...[head(iconCategoryLabel(id)), grid(names)],
             ]),
           ),
         ]),
