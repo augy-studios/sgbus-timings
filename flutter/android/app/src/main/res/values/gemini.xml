@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Ask Gemini (xml/gemini_app.xml): English, as Gemini's connected apps are; not for translating. -->
-<resources>
-    <string name="gemini_description" translatable="false">Bus arrival times at any stop in Singapore, the next MRT and LRT trains, whether the train lines are running, and your favourite stops.</string>
-    <string name="gemini_instructions" translatable="false">SG Bus Timings is for public transport in Singapore. For when a bus is coming, call getBusArrivals with the stop as the user said it (a name, a landmark or a five-digit code) and any bus numbers they named; its times are live from LTA. For "my stop" or "my usual bus", call getFavouriteStops first, then getBusArrivals with one of its codes. For the next train at a station, call getTrainTimes: its times are LTA\'s timetable, so say they are scheduled, not live. For whether the MRT is running or delayed, call getTrainServiceStatus. Give times in minutes, with 0 as arriving now. Offer the result\'s link to open the app.</string>
-</resources>
