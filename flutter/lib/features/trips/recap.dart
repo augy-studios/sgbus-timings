@@ -11,18 +11,19 @@
 // The song: assets/recap/song.m4a, from Recap.songStartMs (0:56.1, the hit that opens its middle
 // part), then on to its end and round again from its start, not cut to the scenes, named
 // in a pill at the top with five bars that move to it (song-bars.txt, RecapBars), the site's own
-// files. Once the video's made, the window plays it back with the whole song from its start (Augy,
-// 4 December 2026: the video saved keeps it from Recap.songStartMs), and the last page stays
-// while the song plays on, looping (SgBusPlugin.recapPlay), and can be shared as a picture.
+// files. The story on screen plays the whole song from its start (Augy, 4 December 2026: the video
+// saved keeps it from Recap.songStartMs), looping (SgBusPlugin.recapPlay).
 //
-// The window is a story, full screen on black (Augy, 3 December 2026): tap the right of it for the
-// next scene and the left for the one before, hold to pause, swipe down or ✕ to close; Share video
-// and Share this page below it. The video made is kept (RecapMaker.keptKey) with the numbers and
-// colours it was made from, and the window opens straight onto it, played back from those, until
-// Make it again, which makes it afresh from Your trips as they are.
+// The window is a story, full screen on black, as Spotify Wrapped's (4 December 2026): it plays as
+// it opens, no video made first, each page on its own and staying Recap.holdMs to be read before the
+// next comes on, the end page staying while the song plays on (Recap.storyAt). Tap the right of it
+// for the next page and the left for the one before, hold to pause, swipe down or ✕ to close. Share
+// this page shares the one showing as a picture; Save as video is a thing apart: made then, kept
+// (RecapMaker.keptKey) with the numbers and colours it was made from, and sent to the share sheet,
+// or the one kept, if it was made from the same.
 //
 // Offered in Your trips' stats, for the year (the one before, in January, until a trip this year),
-// and once each December (RecapNudge, offerKey), as ShareTip's window is. Android only
+// and once a year from each November (RecapNudge, offerKey), as ShareTip's window is. Android only
 // (Native.has('recapvideo')).
 import 'dart:async';
 import 'dart:convert';
@@ -32,6 +33,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -203,6 +205,12 @@ class RecapLook {
 
   final Color brand, onBrand, bg, ink, muted, bar;
   final String? font;
+
+  /// The page's background [ms] into the video: the brand's on the first and last pages.
+  Color backgroundAt(double ms) {
+    final id = Recap.sceneAt(ms).id;
+    return id == 'intro' || id == 'end' ? brand : bg;
+  }
   final List<String>? fallback;
 
   /// As kept with the video made in it (RecapMaker.keep), and read back by [fromJson].
@@ -300,6 +308,23 @@ class Recap {
     return i == scenes.length - 1 ? durationMs : starts[i] + scenes[i].$2 * stepMs - 1;
   }
 
+  /// The story on screen, as Spotify Wrapped's: each page plays, then stays [holdMs] more to be read
+  /// before the next comes on by itself; the end page stays. Where each page starts in story time.
+  static const holdMs = 2500.0;
+  static final List<double> storyStarts = [
+    for (var i = 0, at = 0.0; i < scenes.length; at += scenes[i].$2 * stepMs + holdMs, i++) at,
+  ];
+
+  /// Story time [t] (from 0, as the song plays from its start): the page, the moment of the video it
+  /// shows, and how far through the page, for the bar along the top. The site's storyAt.
+  static ({int i, double v, double share}) storyAt(double t) {
+    final i = storyStarts.lastIndexWhere((at) => t >= at).clamp(0, scenes.length - 1);
+    final len = scenes[i].$2 * stepMs;
+    final within = t - storyStarts[i];
+    if (i == scenes.length - 1) return (i: i, v: starts[i] + within, share: (within / len).clamp(0.0, 1.0));
+    return (i: i, v: starts[i] + math.min(within, len - 1), share: (within / (len + holdMs)).clamp(0.0, 1.0));
+  }
+
   static ({String id, double p, double step}) sceneAt(double ms) {
     var at = 0.0;
     for (final (id, steps) in scenes) {
@@ -381,9 +406,13 @@ Color _hex(String? s, Color fallback) {
 /// the song, for its bars), in 1080 by 1920
 /// points: in step with the site's Recap.frame. [music]: the song's playing, so the pill's drawn;
 /// [still]: the last page alone, as shared, without the pill or the bar along the top.
+/// [story]: on screen, Recap.storyAt and its time: the song, the bubbles and the bar along the top
+/// by the story's own time, as its pages stay on after playing.
 void paintRecap(Canvas c, double ms, RecapData d, RecapLook l,
-    {bool music = false, bool still = false, RecapWords words = const RecapWords.shown(), int songFrom = Recap.songStartMs}) {
+    {bool music = false, bool still = false, RecapWords words = const RecapWords.shown(), int songFrom = Recap.songStartMs, ({double t, int i, double share})? story}) {
   final s = Recap.sceneAt(ms);
+  final song = story?.t ?? ms + songFrom;
+  final drift = story?.t ?? ms;
   const w = Recap.width, h = Recap.height;
   const pad = 96.0;
   const inner = w - pad * 2;
@@ -416,13 +445,13 @@ void paintRecap(Canvas c, double ms, RecapData d, RecapLook l,
 
   c.drawRect(const Rect.fromLTWH(0, 0, w, h), Paint()..color = bg);
   // Bubbles drifting up, swelling with the song's low notes.
-  final kick = music ? RecapBars.at(ms + songFrom, 0) : 0.0;
+  final kick = music ? RecapBars.at(song, 0) : 0.0;
   final bubble = brandScene ? l.onBrand : l.brand;
   for (var i = 0; i < 9; i++) {
     final seed = (i * 7919) % 97;
     final x = ((seed * 37) % 100) / 100 * w;
     final speed = 0.04 + (seed % 5) * 0.012;
-    final y = h + 200 - ((ms * speed + seed * 53) % (h + 400));
+    final y = h + 200 - ((drift * speed + seed * 53) % (h + 400));
     final r = 40 + (seed % 7) * 22 + kick * 10;
     c.drawCircle(Offset(x, y), r, Paint()..color = bubble.withValues(alpha: 0.08 + (seed % 3) * 0.03));
   }
@@ -432,7 +461,7 @@ void paintRecap(Canvas c, double ms, RecapData d, RecapLook l,
   switch (s.id) {
     case 'intro':
       text('SG Bus Timings', w / 2, 700, 48, FontWeight.w600, ink, align: TextAlign.center);
-      final k = _pop(s.step / 0.8) * (1 + 0.04 * (music ? RecapBars.at(ms + songFrom, 0) : 0));
+      final k = _pop(s.step / 0.8) * (1 + 0.04 * (music ? RecapBars.at(song, 0) : 0));
       c.save();
       c.translate(w / 2, 980);
       c.scale(k, k);
@@ -566,7 +595,7 @@ void paintRecap(Canvas c, double ms, RecapData d, RecapLook l,
     const py = 112.0, ph = 76.0;
     c.drawRRect(rr(px, py, pw, ph, ph / 2), Paint()..color = ink.withValues(alpha: 0.12));
     for (var i = 0; i < 5; i++) {
-      final bh = 8 + RecapBars.at(ms + songFrom, i) * 40;
+      final bh = 8 + RecapBars.at(song, i) * 40;
       c.drawRRect(rr(px + 40 + i * 16, py + (ph - bh) / 2, 10, bh, 5), Paint()..color = ink);
     }
     final shown = TextPainter(
@@ -584,10 +613,10 @@ void paintRecap(Canvas c, double ms, RecapData d, RecapLook l,
   final part = (inner - gap * (Recap.scenes.length - 1)) / Recap.scenes.length;
   var x = pad;
   var at = 0.0;
-  for (final (_, steps) in Recap.scenes) {
+  for (final (k, (_, steps)) in Recap.scenes.indexed) {
     final len = steps * Recap.stepMs;
     c.drawRRect(rr(x, 72, part, 10, 5), Paint()..color = (brandScene ? l.onBrand : l.ink).withValues(alpha: 0.2));
-    final done = _clamp((ms - at) / len);
+    final done = story == null ? _clamp((ms - at) / len) : (k < story.i ? 1.0 : k > story.i ? 0.0 : story.share);
     if (done > 0) c.drawRRect(rr(x, 72, part * done, 10, 5), Paint()..color = brandScene ? l.onBrand : l.brand);
     x += part + gap;
     at += len;
@@ -692,16 +721,18 @@ class RecapMaker {
       for (var i = 0; i < frames; i++) {
         if (_cancelled) return null;
         final ms = i * 1000 / fps;
-        final rec = ui.PictureRecorder();
-        final c = Canvas(rec, Rect.fromLTWH(0, 0, outWidth.toDouble(), outHeight.toDouble()));
-        c.scale(outWidth / Recap.width);
-        paintRecap(c, ms, d, look, music: music, words: said);
-        final picture = rec.endRecording();
-        final image = await picture.toImage(outWidth, outHeight);
-        picture.dispose();
-        final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-        image.dispose();
-        await raw.writeAsBytes(bytes!.buffer.asUint8List(), flush: true);
+        ui.Picture draw() {
+          final rec = ui.PictureRecorder();
+          final c = Canvas(rec, Rect.fromLTWH(0, 0, outWidth.toDouble(), outHeight.toDouble()));
+          c.scale(outWidth / Recap.width);
+          paintRecap(c, ms, d, look, music: music, words: said);
+          return rec.endRecording();
+        }
+
+        // A frame the GPU wouldn't give back as drawn, after every try, goes in as it came.
+        final got = await pixels(draw, outWidth, outHeight, look.backgroundAt(ms), ui.ImageByteFormat.rawRgba);
+        if (got.bytes == null) throw StateError('no frame');
+        await raw.writeAsBytes(got.bytes!.buffer.asUint8List(), flush: true);
         await Native.call('SgBus', 'recapFrame', {'path': raw.path, 'index': i});
         onFrame?.call(ms);
       }
@@ -714,13 +745,78 @@ class RecapMaker {
 
   /// The page [ms] is on (the last, by default), all of it shown and still, as a 1080 by 1920 PNG,
   /// in the words of the one sharing it ([words], RecapWords.sharing's by default).
+  ///
+  /// Read back as plain pixels and checked, as StatsCard's is: on some Android phones the GPU hands
+  /// back memory it used before in place of the picture, which went out as a page of coloured noise
+  /// (4 December 2026). Made into a PNG here (package:image). Throws a StateError if it couldn't be
+  /// drawn as it is.
   static Future<Uint8List> page(RecapData d, RecapLook look, {double? ms, RecapWords? words}) async {
-    final rec = ui.PictureRecorder();
-    paintRecap(Canvas(rec, const Rect.fromLTWH(0, 0, Recap.width, Recap.height)), Recap.stillAt(ms ?? Recap.durationMs), d, look, still: true, words: words ?? RecapWords.sharing());
-    final image = await rec.endRecording().toImage(Recap.width.toInt(), Recap.height.toInt());
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    return bytes!.buffer.asUint8List();
+    final at = Recap.stillAt(ms ?? Recap.durationMs);
+    ui.Picture draw() {
+      final rec = ui.PictureRecorder();
+      paintRecap(Canvas(rec, const Rect.fromLTWH(0, 0, Recap.width, Recap.height)), at, d, look, still: true, words: words ?? RecapWords.sharing());
+      return rec.endRecording();
+    }
+
+    const w = 1080, h = 1920;
+    final got = await pixels(draw, w, h, look.backgroundAt(at), ui.ImageByteFormat.rawStraightRgba);
+    if (!got.drawn || got.bytes == null) throw StateError('the page didn\'t draw');
+    final raw = got.bytes!;
+    final out = img.Image.fromBytes(width: w, height: h, bytes: raw.buffer, bytesOffset: raw.offsetInBytes, numChannels: 4, order: img.ChannelOrder.rgba);
+    return img.encodePng(out, level: 6);
+  }
+
+  // Tries at reading a picture back before taking what came.
+  static const _tries = 4;
+
+  /// [draw]'s picture as [w] by [h] pixels in [format], drawn again (up to [_tries] times, once the
+  /// GPU's settled) while it doesn't look drawn ([looksDrawn], with [bg] its background): the last
+  /// pixels got, and whether they looked drawn.
+  @visibleForTesting
+  static Future<({ByteData? bytes, bool drawn})> pixels(ui.Picture Function() draw, int w, int h, Color bg, ui.ImageByteFormat format) async {
+    ByteData? last;
+    for (var i = 0; i < _tries; i++) {
+      final picture = draw();
+      final image = await picture.toImage(w, h);
+      picture.dispose();
+      try {
+        last = await image.toByteData(format: format);
+      } finally {
+        image.dispose();
+      }
+      if (last != null && last.lengthInBytes == w * h * 4 && looksDrawn(last, w, h, bg)) return (bytes: last, drawn: true);
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+    }
+    return (bytes: last != null && last.lengthInBytes == w * h * 4 ? last : null, drawn: false);
+  }
+
+  /// Whether RGBA pixels [raw], [w] by [h], show the page's background [bg] where it's sure to be:
+  /// along the edges, 4 px in, every 40 px, at least half of them (bubbles cross a few). A
+  /// background that isn't opaque isn't checked.
+  @visibleForTesting
+  static bool looksDrawn(ByteData raw, int w, int h, Color bg) {
+    if (bg.a < 1) return true;
+    int ch(double v) => (v * 255).round();
+    final want = [ch(bg.r), ch(bg.g), ch(bg.b)];
+    var n = 0, hits = 0;
+    void at(int x, int y) {
+      n++;
+      final o = (y * w + x) * 4;
+      for (var k = 0; k < 3; k++) {
+        if ((raw.getUint8(o + k) - want[k]).abs() > 10) return;
+      }
+      hits++;
+    }
+
+    for (var x = 4; x < w - 4; x += 40) {
+      at(x, 4);
+      at(x, h - 5);
+    }
+    for (var y = 4; y < h - 4; y += 40) {
+      at(4, y);
+      at(w - 5, y);
+    }
+    return hits * 2 >= n;
   }
 
   /// The page [ms] is on, through Android's share sheet, as Spotify Wrapped's cards are shared.
@@ -729,7 +825,7 @@ class RecapMaker {
     await Native.call('SgBus', 'shareImage', {
       'data': base64Encode(png),
       'name': 'sgbus-${d.year}.png',
-      'title': tr('recap.title', 'Your {year} in a video', {'year': d.year}),
+      'title': tr('recap.storyTitle', 'Your {year} story', {'year': d.year}),
       'text': tr('recap.shareText', 'My {year} on SG Bus Timings: sgbus.uwuapps.org', {'year': d.year}),
     });
   }
@@ -741,15 +837,17 @@ class RecapMaker {
       });
 }
 
-/// The video as a story, full screen: the frames as they're made, the first time, and how far
-/// it's got; then, and straight away once it's kept, played back with the song, the last page
-/// staying while the song plays on, looping. Tap right or left for the next or last scene, hold to
-/// pause, pull down or ✕ to close. Share video, Share this page (the one showing), Make it again.
+/// Your year as a story, full screen, as Spotify Wrapped's (4 December 2026): it plays as it
+/// opens, with the song from its start, each page on its own and staying Recap.holdMs to be read
+/// before the next comes on, the end page staying while the song plays on, looping. Tap right or
+/// left for the next or last page, hold to pause, pull down or ✕ to close. Share this page shares
+/// the one showing; Save as video is a thing apart, made then and sent to the share sheet, or the
+/// one kept, if it was made from the same numbers and look.
 class RecapWindow extends StatefulWidget {
   const RecapWindow({super.key, required this.year});
   final int year;
 
-  /// Whether this app can make one: Android's encoder.
+  /// Whether this app can show it: the song's player and the encoder, Android's.
   static bool get can => Native.has('recapvideo');
 
   /// Opens it full screen, on black, as a story.
@@ -772,14 +870,15 @@ class RecapWindow extends StatefulWidget {
 
 class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStateMixin {
   late RecapData _data;
-  RecapLook? _look; // the kept video's, or the one it's being made in; else the app's now
+  RecapLook? _look; // the app's look as the window opened
   late final Ticker _ticker = createTicker(_tick);
-  double _ms = 0; // where the story is
+  double _t = 0; // where the story is, in story time (Recap.storyAt)
   double _base = 0; // where it was when the ticker last started
-  String? _file;
+  String? _file; // the video, once made (or kept from before, made the same)
   bool _failed = false;
   bool _making = false;
-  bool _playing = false; // played back (with the song, if there is one): taps and holds work
+  double _made = 0; // how far the video's got, 0 to 1
+  bool _playing = false; // playing (with the song, if there is one): taps and holds work
   bool _music = false;
   bool _paused = false;
   double _drag = 0; // pulled down this far, to close
@@ -790,31 +889,21 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
   void initState() {
     super.initState();
     _data = RecapData.of(_trips(), widget.year);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
-  }
-
-  // Straight onto the video kept from before, played back as it was made; else it's made.
-  Future<void> _open() async {
-    final kept = await RecapMaker.kept(widget.year);
-    if (!mounted) return;
-    if (kept == null) return _make();
-    setState(() {
-      _data = kept.data;
-      _look = kept.look;
-      _file = kept.name;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _look = RecapLook.of(context));
+      unawaited(_play());
     });
-    unawaited(_play());
   }
 
-  // Played back from [from] ms, with the whole song from its start (the video saved has it from
-  // Recap.songStartMs), [from] into it; the last page stays while it plays on, looping, until the
-  // window closes.
+  // Played from story time [from], with the song from its start, [from] into it, looping, until
+  // the window closes.
   Future<void> _play({double from = 0}) async {
-    if (!mounted || _file == null) return;
+    if (!mounted) return;
     if (_ticker.isActive) _ticker.stop();
     final path = await RecapMaker.song();
     final bars = await RecapBars.load();
-    if (!mounted || _file == null) return;
+    if (!mounted) return;
     var music = false;
     if (path != null && bars != null) {
       try {
@@ -824,7 +913,7 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
         // Silent, then.
       }
     }
-    if (!mounted || _file == null) {
+    if (!mounted) {
       if (music) Native.call('SgBus', 'recapStop').catchError((_) => null);
       return;
     }
@@ -833,12 +922,12 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
       _playing = true;
       _music = music;
       _paused = false;
-      _ms = from;
+      _t = from;
     });
     _ticker.start();
   }
 
-  void _tick(Duration t) => setState(() => _ms = _base + t.inMicroseconds / 1000);
+  void _tick(Duration t) => setState(() => _t = _base + t.inMicroseconds / 1000);
 
   // Held: it stops where it is, the song too.
   void _pause() {
@@ -849,24 +938,24 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
   }
 
   void _resume() {
-    if (_paused) unawaited(_play(from: _ms));
+    if (_paused && !_making) unawaited(_play(from: _t));
   }
 
-  // A tap: the next scene ([by] 1), or back ([by] -1) to the start of this one, or the one before
+  // A tap: the next page ([by] 1), or back ([by] -1) to the start of this one, or the one before
   // if this one's only just begun.
   void _skip(int by) {
-    if (!_playing) return;
-    final i = Recap.indexAt(_ms);
+    if (!_playing || _making) return;
+    final i = Recap.storyAt(_t).i;
     final last = Recap.scenes.length - 1;
     if (by > 0) {
-      if (i < last) unawaited(_play(from: Recap.starts[i + 1]));
+      if (i < last) unawaited(_play(from: Recap.storyStarts[i + 1]));
       return;
     }
-    final back = i > 0 && _ms - Recap.starts[i] < 1000 ? i - 1 : i;
-    unawaited(_play(from: Recap.starts[back]));
+    final back = i > 0 && _t - Recap.storyStarts[i] < 1000 ? i - 1 : i;
+    unawaited(_play(from: Recap.storyStarts[back]));
   }
 
-  // Stops the song and the page drawn to it; [closing], from dispose, without a rebuild.
+  // Stops the song and the story; [closing], from dispose, without a rebuild.
   void _stop({bool closing = false}) {
     if (_ticker.isActive) _ticker.stop();
     if (_playing && _music) Native.call('SgBus', 'recapStop').catchError((_) => null);
@@ -875,32 +964,57 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
     _paused = false;
   }
 
-  // Made afresh, from Your trips as they are and the app's look now, then kept.
-  Future<void> _make() async {
+  static String _same(RecapData d, RecapLook l) => jsonEncode({'data': d.toJson(), 'look': l.toJson()});
+
+  // Save as video: the one kept, if it was made from the same numbers and look; else made now, the
+  // story held meanwhile (the frames are drawn here), then kept. Either way, to the share sheet.
+  Future<void> _video() async {
+    final look = _look;
+    if (_making || look == null) return;
+    final kept = await RecapMaker.kept(widget.year);
     if (!mounted) return;
-    _stop();
+    if (kept != null && _same(kept.data, kept.look) == _same(_data, look)) {
+      setState(() => _file = kept.name);
+      return _shareVideo();
+    }
+    _pause();
     RecapMaker.forget(widget.year);
-    final look = RecapLook.of(context);
     setState(() {
-      _data = RecapData.of(_trips(), widget.year);
-      _look = look;
       _making = true;
       _failed = false;
       _file = null;
-      _ms = 0;
+      _made = 0;
     });
     try {
       final file = await RecapMaker.make(_data, look, onFrame: (ms) {
-        if (mounted) setState(() => _ms = ms);
+        if (mounted) setState(() => _made = (ms / Recap.durationMs).clamp(0.0, 1.0));
       });
       if (file != null) RecapMaker.keep(file, _data, look);
-      if (mounted) setState(() => _file = file);
-      if (file != null) unawaited(_play());
+      if (!mounted) return;
+      setState(() {
+        _file = file;
+        _making = false;
+      });
+      if (file != null) await _shareVideo();
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     } finally {
-      if (mounted) setState(() => _making = false);
+      if (mounted) {
+        setState(() => _making = false);
+        _resume();
+      }
     }
+  }
+
+  Future<void> _shareVideo() async {
+    final f = _file;
+    if (f == null) return;
+    await RecapMaker.share(f, widget.year).catchError((_) => AppNav.say(tr('recap.failed', "Couldn't make the video. Please try again.")));
+  }
+
+  void _cancelVideo() {
+    if (!_making) return;
+    RecapMaker.cancel();
   }
 
   @override
@@ -914,20 +1028,21 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     final look = _look ?? RecapLook.of(context);
-    final p = (_ms / Recap.durationMs).clamp(0, 1);
+    final st = Recap.storyAt(_t);
     final status = _failed
         ? tr('recap.failed', "Couldn't make the video. Please try again.")
-        : _file != null
-            ? tr('recap.ready', 'Your video is ready.')
-            : tr('recap.making', 'Making your video… {p}%', {'p': (p * 100).round()});
+        : _making
+            ? tr('recap.making', 'Making your video… {p}%', {'p': (_made * 100).round()})
+            : _file != null
+                ? tr('recap.ready', 'Your video is ready.')
+                : '';
     const white = Colors.white;
     final light = TextButton.styleFrom(foregroundColor: white);
-    // Where the story is drawn at, and whether that page is on the brand's colour (the ✕ follows).
-    final at = _playing || _file == null ? _ms : Recap.durationMs;
-    final scene = Recap.sceneAt(at).id;
+    // Whether the page showing is on the brand's colour (the ✕ follows).
+    final scene = Recap.scenes[st.i].$1;
     final brandScene = scene == 'intro' || scene == 'end';
 
-    // The story: tap its right for the next scene, its left for the one before; hold to pause;
+    // The story: tap its right for the next page, its left for the one before; hold to pause;
     // pull it down to close.
     final story = LayoutBuilder(
       builder: (context, box) => GestureDetector(
@@ -948,7 +1063,7 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
           child: CustomPaint(
             key: const ValueKey('recap.preview'),
             size: Size.infinite,
-            painter: _RecapPainter(at, _data, look, music: _playing && _music),
+            painter: _RecapPainter(_t, _data, look, music: _playing && _music),
           ),
         ),
       ),
@@ -967,7 +1082,7 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
                   child: AspectRatio(
                     aspectRatio: Recap.width / Recap.height,
                     child: Stack(fit: StackFit.expand, children: [
-                      Semantics(label: tr('recap.title', 'Your {year} in a video', {'year': widget.year}), child: story),
+                      Semantics(label: tr('recap.storyTitle', 'Your {year} story', {'year': widget.year}), child: story),
                       Positioned(
                         top: 28,
                         right: 4,
@@ -987,16 +1102,15 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(status, key: const ValueKey('recap.status'), textAlign: TextAlign.center, style: const TextStyle(color: white, fontWeight: FontWeight.w600)),
+                if (status.isNotEmpty) Text(status, key: const ValueKey('recap.status'), textAlign: TextAlign.center, style: const TextStyle(color: white, fontWeight: FontWeight.w600)),
                 if (_making) ...[
                   const SizedBox(height: 8),
-                  LinearProgressIndicator(value: p.toDouble(), color: white, backgroundColor: white.withValues(alpha: 0.2)),
+                  LinearProgressIndicator(value: _made, color: white, backgroundColor: white.withValues(alpha: 0.2)),
                 ],
                 const SizedBox(height: 4),
                 Text(tr('recap.note', 'Made on this device from Your trips. Nothing leaves it unless you share it.'), textAlign: TextAlign.center, style: TextStyle(color: white.withValues(alpha: 0.7), fontSize: 12)),
                 const SizedBox(height: 8),
                 Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
-                  if (!_making && (_failed || _file != null)) TextButton(key: const ValueKey('recap.again'), style: light, onPressed: _make, child: Text(tr('recap.again', 'Make it again'))),
                   if (!_making && Native.has('shareimage'))
                     TextButton(
                       key: const ValueKey('recap.sharePage'),
@@ -1004,17 +1118,27 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
                       onPressed: () {
                         // The page showing, held still while it's shared.
                         _pause();
-                        RecapMaker.sharePage(_data, look, ms: at).catchError((_) => AppNav.say(tr('history.imageFailed', 'Couldn’t make the picture. Please try again.')));
+                        RecapMaker.sharePage(_data, look, ms: st.v).catchError((_) => AppNav.say(tr('history.imageFailed', 'Couldn’t make the picture. Please try again.')));
                       },
                       child: Text(tr('recap.sharePage', 'Share this page')),
                     ),
-                  if (_file != null)
+                  if (_making)
+                    TextButton(key: const ValueKey('recap.cancel'), style: light, onPressed: _cancelVideo, child: Text(tr('common.cancel', 'Cancel')))
+                  else if (_file != null)
                     FilledButton.icon(
                       key: const ValueKey('recap.share'),
                       style: FilledButton.styleFrom(backgroundColor: white, foregroundColor: Colors.black),
                       icon: const Icon(Icons.share_outlined),
                       label: Text(tr('recap.share', 'Share video')),
-                      onPressed: () => RecapMaker.share(_file!, widget.year).catchError((_) => AppNav.say(tr('recap.failed', "Couldn't make the video. Please try again."))),
+                      onPressed: _shareVideo,
+                    )
+                  else
+                    FilledButton.icon(
+                      key: const ValueKey('recap.video'),
+                      style: FilledButton.styleFrom(backgroundColor: white, foregroundColor: Colors.black),
+                      icon: const Icon(Icons.movie_outlined),
+                      label: Text(tr('recap.saveAs', 'Save as video')),
+                      onPressed: _video,
                     ),
                 ]),
               ]),
@@ -1027,25 +1151,28 @@ class _RecapWindowState extends State<RecapWindow> with SingleTickerProviderStat
 }
 
 class _RecapPainter extends CustomPainter {
-  _RecapPainter(this.ms, this.data, this.look, {this.music = false});
-  final double ms;
+  _RecapPainter(this.t, this.data, this.look, {this.music = false});
+  final double t;
   final RecapData data;
   final RecapLook look;
   final bool music;
 
-  // The story plays the song from its start (the video, from Recap.songStartMs): its bars too.
+  // [t] is story time (Recap.storyAt): the story plays the song from its start (the video, from
+  // Recap.songStartMs), its bars too, and each page stays on after it's played.
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / Recap.width);
-    paintRecap(canvas, ms, data, look, music: music, songFrom: 0);
+    final st = Recap.storyAt(t);
+    paintRecap(canvas, st.v, data, look, music: music, songFrom: 0, story: (t: t, i: st.i, share: st.share));
   }
 
   @override
-  bool shouldRepaint(_RecapPainter old) => old.ms != ms || old.data != data || old.music != music;
+  bool shouldRepaint(_RecapPainter old) => old.t != t || old.data != data || old.music != music;
 }
 
-/// Once each December, a window offering the year's video (the site's js/recap.js), for a year of
-/// at least [minTrips] trips, never over anything else, as ShareTip's is.
+/// Once a year from each November, a window offering the year's story (the site's js/recap.js), for
+/// a year of at least [minTrips] trips, never over anything else, as ShareTip's is: 2027's in
+/// November 2027, and so on, every year (4 December 2026).
 class RecapNudge {
   RecapNudge._();
   static const offerKey = 'sgbus_recap_offer';
@@ -1054,10 +1181,10 @@ class RecapNudge {
   static const tryMs = 3000;
   static bool offeredNow = false;
 
-  /// December's year, if it's December and the year's full enough.
+  /// The year, in its November or December, if it's full enough.
   static int? get year {
     final now = DateTime.fromMillisecondsSinceEpoch(When.nowMs() + 8 * 3600 * 1000, isUtc: true);
-    if (now.month != 12) return null;
+    if (now.month < 11) return null;
     final trips = Store.I.list(Trip.tripsKey).whereType<Map>().where((t) => DateTime.fromMillisecondsSinceEpoch(((t['startedAt'] as num?) ?? 0).toInt() + 8 * 3600 * 1000, isUtc: true).year == now.year);
     return trips.length >= minTrips ? now.year : null;
   }
@@ -1095,9 +1222,9 @@ class RecapNudgeWindow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(tr('recap.title', 'Your {year} in a video', {'year': year})),
-        content: Text(tr('recap.nudge',
-            'Your year on the buses and trains, as an 18-second video made from Your trips: your totals, Trip Mix, your most-ridden bus and line, and more. Ready for your stories.')),
+        title: Text(tr('recap.storyTitle', 'Your {year} story', {'year': year})),
+        content: Text(tr('recap.storyNudge',
+            'Your year on the buses and trains, as a story made from Your trips: your totals, Trip Mix, your most-ridden bus and line, and more. Watch it, share a page, or save it as a video.')),
         actions: [
           TextButton(key: const ValueKey('recapNudge.close'), onPressed: () => Navigator.pop(context), child: Text(tr('donate.close', 'Close'))),
           FilledButton(
@@ -1107,7 +1234,7 @@ class RecapNudgeWindow extends StatelessWidget {
               AppNav.page.value = 'trips';
               Timer(const Duration(milliseconds: 300), () => RecapWindow.open(year));
             },
-            child: Text(tr('recap.go', 'Make my video')),
+            child: Text(tr('recap.watch', 'Watch my story')),
           ),
         ],
       );

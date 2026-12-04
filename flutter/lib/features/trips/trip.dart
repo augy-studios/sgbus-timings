@@ -16,8 +16,16 @@
 // trip does moves it there, backwards if need be (_realign), and no fix moves you further than a bus
 // or train could have gone (_reach). With no good fix on the leg for a minute the clock moves you on
 // (_clockPos), no further than a fresh fix shows (_seenCap), and while you wait for a bus at the first
-// stop it holds until that bus is due (_holdForBus). A ride across the Causeway is followed in parts,
-// getting off at each checkpoint (acrossTheCauseway).
+// stop it holds until that bus is due (_holdForBus). With no location, or only approximate location
+// (all the Google Play app has), a bus ride is followed by your bus's own position on LTA's arrivals,
+// as the server does (_followBus, api/_push/trip.js's whereNow), and I'm here on the timeline says
+// where you are (imHere). A ride across the Causeway is followed in parts, getting off at each
+// checkpoint (acrossTheCauseway).
+//
+// Change here (trip_change.dart) is a stop on the way: every way on from there to the trip's end is
+// kept (ways), the one picked shown, and until you're on one the trip follows whichever you take:
+// a fix down another way's first ride, or on approximate location the bus of one that leaves your
+// stop with you (_wayAhead, _onSeen). The timeline lists them to pick by hand (takeWay).
 //
 // Trips come from Navigate (tripFromNav) and the route planner, and end as you arrive or with End
 // trip; each is kept for Your trips under sgbus_trips, as the site keeps them.
@@ -255,6 +263,19 @@ class Trip extends ChangeNotifier {
   // With no good fix on the leg for this long, it goes by the clock.
   static const fixStaleMs = 60000;
   static const _holdCheckMs = 30000;
+  // Following your bus on LTA's arrivals (_followBus): how often it's looked up; how far, in stops,
+  // a bus may be from where yours should be and still be taken for it (MATCH_STOPS in
+  // api/_push/trip.js); and, waiting at the stop, how lately a bus must have left it to have
+  // taken you (no earlier than the part began, or I'm here put you there), and how far past the
+  // stop it must be to have left. With an approximate fix, a bus
+  // further from it than its accuracy and this isn't yours.
+  static const _busEveryMs = 30000;
+  static const _matchStops = 2.0;
+  static const _busLeftMs = 90000;
+  static const _busLeftStops = 0.2;
+  static const _busRoughSlackM = 1000.0;
+  // How long "On the 228?" stays asked: no answer by then is yes.
+  static const _askForMs = 3 * 60000;
   // The fastest a bus or a train goes, for how far you could have got, with room for the GPS.
   static const _maxKmh = {'bus': 80.0, 'train': 100.0};
   static const _reachSlackM = 400.0;
@@ -329,6 +350,151 @@ class Trip extends ChangeNotifier {
   int realignedAt = 0;
   /// Location refused: the clock's all there is.
   bool noLocation = false;
+  /// Only fixes too rough to follow you by (over roughFixM) with no good one lately: approximate
+  /// location, all the Google Play app has, or precise turned off for the app. The clock's all there
+  /// is, as with none, till a good fix comes; I'm here on the timeline says where you are (imHere).
+  bool roughOnly = false;
+
+  /// The clock's all the trip has: location refused, or only rough fixes.
+  bool get clockOnly => noLocation || roughOnly;
+
+  /// No good fix for fixStaleMs: the trip's going by the clock, and the timeline offers I'm here.
+  bool get byClock => lastFixAt == 0 || When.nowMs() - lastFixAt > fixStaleMs;
+
+  /// The bus followed on LTA's arrivals while the location can't follow you (_followBus): where it
+  /// was along the leg, and when.
+  ({double pos, int t, String? service})? busTrack;
+
+  /// A bus taken as boarded on a guess, LTA's or the clock's, with no location to see you get on:
+  /// the part asked about, and when. "On the 228?" on the trip's bar and its notification, till
+  /// answered or _askForMs, no answer meaning yes (onBoardYes, notThisOne).
+  int? boardAsk;
+  int boardAskAt = 0;
+
+  /// Asking whether you got on the bus that's just left (boardAsk).
+  bool get asking => active && boardAsk == leg && When.nowMs() - boardAskAt <= _askForMs;
+
+  /// Change here's ways on (trip_change.dart): every way from its stop to the trip's end. From
+  /// legs[waysFrom] on, legs is ways[way]. Till you're on one, the trip follows whichever you take.
+  List<List<TripLeg>>? ways;
+  int waysFrom = -1;
+  int way = 0;
+
+  /// A way's first bus or train ride, or null for a way that's all walking.
+  static TripLeg? firstRideOf(List<TripLeg> w) => w.where((l) => l.ride).firstOrNull;
+
+  /// Change here's ways are still yours to pick from: you're on the way to the first ride of the way
+  /// the trip has, or waiting for it, not on board.
+  bool get waysOpen {
+    final ws = ways;
+    if (!active || ws == null || ws.length < 2 || way >= ws.length || leg < waysFrom) return false;
+    final first = ws[way].indexWhere((l) => l.ride);
+    if (first == -1) return leg == waysFrom;
+    final at = waysFrom + first;
+    return leg < at || (leg == at && !boarded);
+  }
+
+  /// Another of Change here's ways, picked on the timeline: the trip from its start.
+  void takeWay(int w) {
+    if (!waysOpen || w == way) return;
+    _takeWay(w, onBoard: false);
+    _changed();
+  }
+
+  /// The trip as way [w] of Change here's from where they start: at its first ride, not yet on board
+  /// with [onBoard] (the caller boards it), or from its start. The trip as it was is kept for Undo.
+  void _takeWay(int w, {required bool onBoard, String? note}) {
+    final ws = ways;
+    if (ws == null || w < 0 || w >= ws.length || w == way) return;
+    _before = _snapshot();
+    // Off the ride cut short at the change, though the trip never saw you get to its end.
+    if (leg < waysFrom) {
+      _judge(leg);
+      final t = times[leg];
+      if (current?.ride == true) times[leg] = (boardAt: t?.boardAt, offAt: When.nowMs());
+    }
+    legs = [...legs.take(waysFrom), ...ws[w]];
+    seen = [...seen.take(waysFrom), ...List<Map<String, dynamic>?>.filled(ws[w].length, null)];
+    way = w;
+    final first = ws[w].indexWhere((l) => l.ride);
+    leg = waysFrom + (onBoard && first != -1 ? first : 0);
+    pos = 0;
+    boarded = false;
+    _resetLeg();
+    _fetchRoads();
+    alerted.removeWhere((i) => i >= waysFrom);
+    nowAlerted.removeWhere((i) => i >= waysFrom);
+    times.removeWhere((i, _) => i >= waysFrom);
+    _left.removeWhere((i, _) => i >= waysFrom);
+    if (past >= waysFrom) past = -1;
+    switchedNote = note;
+  }
+
+  /// Another of Change here's ways that a good fix has you on: down its first ride and past its first
+  /// stop, as _rideAhead has it, and not on the first ride of the way the trip has as well (two buses
+  /// along the same road). Its index and how far along, or null.
+  ({int way, double along})? _wayAhead(List<double> p) {
+    final ws = ways;
+    final l = current;
+    if (ws == null || l == null || _pace == 'walking') return null;
+    // Or still on the ride cut short at the change, the fix no longer on it.
+    final offTheRide = active && ws.length > 1 && leg == waysFrom - 1 && l.ride && _along(l, p, pos.floor()) == null;
+    if (!waysOpen && !offTheRide) return null;
+    final mine = firstRideOf(ws[way]);
+    if (mine != null && (alongLeg(mine.points, p, 0) ?? -1) >= moveStops) return null;
+    for (var w = 0; w < ws.length; w++) {
+      if (w == way) continue;
+      final r = firstRideOf(ws[w]);
+      if (r == null || r.points.length < 2 || metresAB(p, r.points.first) < leftStopM) continue;
+      final along = alongLeg(r.points, p, 0);
+      if (along == null || along < moveStops || _headingAlong(r, p) != 1) continue;
+      return (way: w, along: along);
+    }
+    return null;
+  }
+
+  Map<String, Object?> _snapshot() => {
+        'legs': legs, 'leg': leg, 'pos': pos, 'boarded': boarded, 'alerted': alerted.toList(), 'nowAlerted': nowAlerted.toList(), 'past': past,
+        'seen': List.of(seen), 'ways': ways, 'waysFrom': waysFrom, 'way': way,
+      };
+
+  /// The bus "On the 228?" names: the one that left, which may be one that also goes straight there.
+  String? boardAskBus;
+
+  void _askBoard(TripLeg l, {String? service}) {
+    if (l.kind != 'bus' || !clockOnly) return;
+    boardAsk = leg;
+    boardAskAt = When.nowMs();
+    boardAskBus = service != null && service.toUpperCase() != (l.service ?? '').toUpperCase() ? service : null;
+  }
+
+  /// Yes to "On the 228?": on it, as the trip has you.
+  void onBoardYes() {
+    if (boardAsk == null) return;
+    boardAsk = null;
+    _changed();
+  }
+
+  /// Not this one, to "On the 228?": back to waiting at the stop, for a bus that leaves after now.
+  void notThisOne() {
+    if (!asking) return;
+    boardAsk = null;
+    imHere(leg, 0);
+  }
+
+  /// I'm here on the timeline: straight away with no location or only approximate location; with
+  /// precise location, only after fixStaleMs with no good fix, and not at a trip's start before
+  /// the first, so it doesn't flash up and go.
+  bool get offerHere {
+    if (!active) return false;
+    if (clockOnly) return true;
+    final now = When.nowMs();
+    return lastFixAt == 0 ? now - startedAt > fixStaleMs : now - lastFixAt > fixStaleMs;
+  }
+
+  /// Following your bus on LTA's arrivals lately, for the trip's note.
+  bool get followingBus => busTrack != null && When.nowMs() - busTrack!.t <= 2 * _busEveryMs + 15000;
+  int _busAt = 0;
   /// Where the clock goes on from: the last place it was sure of, and when.
   ({double pos, int t})? anchor;
   /// A fresh good fix, for how far the clock can go.
@@ -356,6 +522,7 @@ class Trip extends ChangeNotifier {
 
   NativeListener? _loc;
   NativeListener? _end;
+  NativeListener? _notOn;
   StreamSubscription<Fix>? _watch;
   Timer? _tick;
 
@@ -397,6 +564,14 @@ class Trip extends ChangeNotifier {
     this.via = via;
     paceAsked = false;
     _paceFixes.clear();
+    lastFixAt = 0;
+    roughOnly = false;
+    busTrack = null;
+    _busAt = 0;
+    boardAsk = null;
+    ways = null;
+    waysFrom = -1;
+    way = 0;
     startedAt = legStartedAt = When.nowMs();
     _save();
     await _follow();
@@ -412,6 +587,7 @@ class Trip extends ChangeNotifier {
     if (Native.has('trip')) {
       _loc?.cancel();
       _end?.cancel();
+      _notOn?.cancel();
       _loc = Native.on('Trip', 'location', (d) {
         if (d['lat'] is num && d['lng'] is num) {
           paceState = d['pace'] as String?;
@@ -420,6 +596,8 @@ class Trip extends ChangeNotifier {
         }
       });
       _end = Native.on('Trip', 'end', (_) => stop(record: true));
+      // Not this one, on the notification's "On the 228?".
+      _notOn = Native.on('Trip', 'notOn', (_) => notThisOne());
       try {
         final note = _note();
         _noteSaid = jsonEncode(note);
@@ -449,6 +627,7 @@ class Trip extends ChangeNotifier {
     _tick?.cancel();
     _loc?.cancel();
     _end?.cancel();
+    _notOn?.cancel();
     await _watch?.cancel();
     if (Native.has('trip')) await Native.call('Trip', 'stop').catchError((_) => null);
     id = null;
@@ -485,6 +664,11 @@ class Trip extends ChangeNotifier {
     paceAsked = s['paceAsked'] == true;
     onLegAt = (s['onLegAt'] as num?)?.toInt() ?? 0;
     realignedAt = (s['realignedAt'] as num?)?.toInt() ?? 0;
+    final ws = s['ways'];
+    ways = ws is List ? [for (final w in ws) if (w is List) [for (final l in w) TripLeg.from(l as Map)]] : null;
+    waysFrom = (s['waysFrom'] as num?)?.toInt() ?? -1;
+    way = (s['way'] as num?)?.toInt() ?? 0;
+    if (ways != null && (ways!.length < 2 || waysFrom < 0 || way >= ways!.length)) ways = null;
     final a = s['anchor'];
     anchor = a is Map && a['pos'] is num && a['t'] is num ? (pos: (a['pos'] as num).toDouble(), t: (a['t'] as num).toInt()) : null;
     await _follow();
@@ -496,6 +680,9 @@ class Trip extends ChangeNotifier {
         'boarded': boarded, 'startedAt': startedAt, 'legStartedAt': legStartedAt, 'alerted': alerted.toList(),
         'nowAlerted': nowAlerted.toList(), 'past': past, 'endAlerted': endAlerted,
         'seen': seen, 'via': via, 'paceAsked': paceAsked, 'onLegAt': onLegAt, 'realignedAt': realignedAt,
+        if (ways != null) 'ways': [for (final w in ways!) [for (final l in w) l.toJson()]],
+        if (ways != null) 'waysFrom': waysFrom,
+        if (ways != null) 'way': way,
         if (anchor != null) 'anchor': {'pos': anchor!.pos, 't': anchor!.t},
       });
 
@@ -548,7 +735,14 @@ class Trip extends ChangeNotifier {
     if (!active) return;
     final acc = f.accuracy ?? 0;
     here = f;
-    if (acc > roughFixM) return;
+    if (acc > roughFixM) {
+      // Nothing better lately: the clock takes over, as with no location.
+      if (!roughOnly && byClock) {
+        roughOnly = true;
+        _changed();
+      }
+      return;
+    }
     var cur = current;
     if (cur == null) return;
     final p = [f.lat, f.lng];
@@ -565,6 +759,12 @@ class Trip extends ChangeNotifier {
         }
         cur = current!;
         _boardedNow(_along(cur, p, 0) ?? 0, cur);
+      } else if (_wayAhead(p) case final w?) {
+        // On another of Change here's ways: the trip takes it, on board, with Undo.
+        final r = firstRideOf(ways![w.way])!;
+        _takeWay(w.way, onBoard: true, note: tr('trip.tookWay', 'On {ride} now: the trip follows that way.', {'ride': _rideName(r)}));
+        cur = current!;
+        _boardedNow(w.along, cur);
       }
     }
     final l = cur;
@@ -575,7 +775,9 @@ class Trip extends ChangeNotifier {
     if (!good) return;
     if (_backAtStop(p, acc, l, f)) return;
     lastFixAt = now;
-    noLocation = false;
+    noLocation = roughOnly = false;
+    busTrack = null;
+    boardAsk = null;
     // Alerted well before the stop, by the server about another bus: it can go off again.
     if (alerted.contains(leg) && _wellShort()) {
       alerted.remove(leg);
@@ -645,7 +847,7 @@ class Trip extends ChangeNotifier {
     if (acc > goodFixM) return;
     final now = When.nowMs();
     lastFixAt = now;
-    noLocation = false;
+    noLocation = roughOnly = false;
     if (!identical(_nearLeg, l)) {
       _nearLeg = l;
       _nearEnd = double.infinity;
@@ -663,8 +865,8 @@ class Trip extends ChangeNotifier {
 
   /// Whether this leg is under way for sure: a bus once the fixes have shown you moving along its
   /// route. A train goes by the clock from the start, as GPS gives out underground, and so does any
-  /// leg with location off.
-  bool _underWay(TripLeg l) => boarded || l.kind != 'bus' || noLocation;
+  /// leg with location off or only rough.
+  bool _underWay(TripLeg l) => boarded || l.kind != 'bus' || clockOnly;
 
   bool get _stale => When.nowMs() - onLegAt > fixStaleMs;
 
@@ -742,7 +944,7 @@ class Trip extends ChangeNotifier {
     anchor = (pos: pos, t: now);
     realignedAt = now;
     if (good) lastFixAt = onLegAt = now;
-    noLocation = false;
+    noLocation = roughOnly = false;
     // Back at the first stop: you're waiting for the bus, not on it.
     if (best == 0) {
       boarded = false;
@@ -768,7 +970,7 @@ class Trip extends ChangeNotifier {
   /// Only in the first part of the ride, so a route that comes back near where it began isn't sent
   /// back. Says whether it moved you.
   bool _backAtStop(List<double> p, double acc, TripLeg l, Fix f) {
-    if (l.kind != 'bus' || !boarded || noLocation) return false;
+    if (l.kind != 'bus' || !boarded || clockOnly) return false;
     final last = l.points.length - 1;
     final believed = _target(l);
     if (believed < 1 || believed > math.max(2.0, last * 0.6)) return false;
@@ -784,6 +986,7 @@ class Trip extends ChangeNotifier {
     boarded = false;
     _moves = [];
     realignedAt = lastFixAt = onLegAt = now;
+    roughOnly = false;
     times.remove(leg);
     if (alerted.remove(leg)) _alertText = null;
     nowAlerted.remove(leg);
@@ -957,6 +1160,141 @@ class Trip extends ChangeNotifier {
     } catch (_) {
       // No timing to go by: the clock carries on.
     }
+  }
+
+  /// With no location, or only approximate location, your bus followed by its own position: LTA's
+  /// arrivals at the stop you get off at say where each bus heading there is, yours and the ones
+  /// that also go straight there, and while you wait for the first ride of Change here's ways, each
+  /// way's first bus from your stop too (_busCandidates). Waiting at the first stop, the furthest of
+  /// those that have just left it took you, on whichever way it is; on board, it's the one nearest
+  /// where you should be by now; then that bus, wherever it goes, back as well as on. An approximate
+  /// fix rules out a bus well outside it. Without a bus LTA tracks, the clock goes on. In step with
+  /// whereNow in api/_push/trip.js.
+  Future<void> _followBus(TripLeg l) async {
+    if (!clockOnly || l.kind != 'bus' || l.service == null || l.alight == null || l.points.length < 2) return;
+    final now = When.nowMs();
+    if (now - _busAt < _busEveryMs) return;
+    _busAt = now;
+    final asked = id;
+    final cands = _busCandidates(l);
+    try {
+      final at = <String, Arrivals>{};
+      for (final c in cands) {
+        at[c.ride.alight!] ??= await Arrivals.fetch(c.ride.alight!);
+      }
+      if (id != asked || !identical(current, l) || !clockOnly) return;
+      _onSeen([
+        for (final c in cands)
+          for (final s in at[c.ride.alight!]!.services)
+            if (c.services.contains(s.serviceNo.toUpperCase()))
+              for (final b in s.buses)
+                if (b != null && !b.rough && b.lat != null && b.lng != null) (way: c.way, service: s.serviceNo, at: [b.lat!, b.lng!]),
+      ]);
+    } catch (_) {
+      // No arrivals: the clock carries on.
+    }
+  }
+
+  /// The buses that may be yours on bus leg [l]: its own and those that also go straight there, or
+  /// only the one followed; and while Change here's ways are open and you wait for the first ride,
+  /// each way's first bus from the same stop, with theirs. `way` null is the way the trip has.
+  List<({int? way, TripLeg ride, Set<String> services})> _busCandidates(TripLeg l) {
+    Set<String> of(TripLeg r) => {r.service!.toUpperCase(), for (final no in directBusesOf(r)) no.toUpperCase()};
+    final track = busTrack;
+    if (track != null && track.service != null) return [(way: null, ride: l, services: {track.service!.toUpperCase()})];
+    final out = <({int? way, TripLeg ride, Set<String> services})>[(way: null, ride: l, services: of(l))];
+    final ws = ways;
+    if (ws != null && waysOpen && !boarded) {
+      for (var w = 0; w < ws.length; w++) {
+        if (w == way) continue;
+        final r = firstRideOf(ws[w]);
+        if (r != null && r.kind == 'bus' && r.service != null && r.alight != null && r.board == l.board && r.points.length >= 2) {
+          out.add((way: w, ride: r, services: of(r)));
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Where LTA has buses of the ride you're on (lat, lng), for tests: [service] (the leg's own if
+  /// not given) on way [way] of Change here's (null for the way the trip has).
+  @visibleForTesting
+  void onBuses(List<List<double>> buses, {String? service, int? way}) =>
+      _onSeen([for (final b in buses) (way: way, service: service ?? current?.service ?? '', at: b)]);
+
+  void _onSeen(List<({int? way, String service, List<double> at})> buses) {
+    var l = current;
+    if (l == null || l.kind != 'bus' || !clockOnly) return;
+    final now = When.nowMs();
+    final fix = here;
+    TripLeg? rideOf(int? w) => w == null || w == way ? l : (ways != null && w < ways!.length ? firstRideOf(ways![w]) : null);
+    final seen = <({int? way, String service, double p})>[];
+    for (final b in buses) {
+      if (fix != null && fix.accuracy != null && metresAB([fix.lat, fix.lng], b.at) > fix.accuracy! + _busRoughSlackM) continue;
+      final r = rideOf(b.way);
+      final p = r == null ? null : alongLeg(r.points, b.at, 0);
+      if (p != null) seen.add((way: b.way == way ? null : b.way, service: b.service, p: p));
+    }
+    double? closest(Iterable<double> list, double expect) {
+      double? best;
+      for (final p in list) {
+        if ((p - expect).abs() <= _matchStops && (best == null || (p - expect).abs() < (best - expect).abs())) best = p;
+      }
+      return best;
+    }
+
+    final last = l.points.length - 1;
+    final perStop = math.max(0.3, l.minutes / math.max(1, last));
+    double stopsSince(int t) => math.max(0, now - t) / 60000 / perStop;
+    final mine = seen.where((x) => x.way == null);
+    final track = busTrack;
+    double? pick;
+    var service = track?.service;
+    if (track != null) {
+      pick = closest(mine.where((x) => track.service == null || x.service.toUpperCase() == track.service!.toUpperCase()).map((x) => x.p).where((p) => p >= track.pos - 0.3),
+          track.pos + stopsSince(track.t));
+      // Gone from the arrivals once nearly at the stop: it's there.
+      if (pick == null && track.pos >= last - 1.5) pick = last.toDouble();
+    } else if (boarded || pos >= 0.5) {
+      final from = anchor?.pos ?? pos;
+      final near = mine.where((x) => x.p >= from - 0.5).toList();
+      pick = closest(near.map((x) => x.p), pos);
+      service = near.where((x) => x.p == pick).firstOrNull?.service;
+    } else {
+      final since = stopsSince(math.max(legStartedAt, now - _busLeftMs)) + _busLeftStops + 0.05;
+      final left = seen.where((x) => x.p >= _busLeftStops && x.p <= since).toList();
+      if (left.isNotEmpty) {
+        final took = left.reduce((a, b) => b.p > a.p ? b : a);
+        // On another of Change here's ways: the trip takes it, on board.
+        if (took.way != null) {
+          _takeWay(took.way!, onBoard: true);
+          l = current!;
+        }
+        pick = took.p;
+        service = took.service;
+      }
+    }
+    if (pick == null) return;
+    final was = pos;
+    final end = (l.points.length - 1);
+    pos = math.min(end.toDouble(), pick);
+    if (!boarded) {
+      _boardedNow(pos, l);
+      _askBoard(l, service: service);
+    }
+    anchor = (pos: pos, t: now);
+    busTrack = (pos: pos, t: now, service: service);
+    // Your bus, not the clock, has left the stop before the last: the last call can go.
+    if (pos >= end - nowStops + pastShare) past = leg;
+    // Moved back before the alert's stop: it can go off again.
+    if (pos < was) {
+      if (pos.floor() < end - alertStops && alerted.remove(leg)) _alertText = null;
+      if (pos.floor() < end - nowStops) {
+        nowAlerted.remove(leg);
+        _unpast(leg);
+      }
+    }
+    _check();
   }
 
   /// Which way you've gone along a leg lately: 1 down it, -1 back up it towards its start, 0 for
@@ -1138,6 +1476,7 @@ class Trip extends ChangeNotifier {
   void _onTick() {
     final l = current;
     if (l == null || !_stale || !_underWay(l)) return;
+    _followBus(l);
     _holdForBus(l);
     final guess = _clockPos(l);
     if (guess == null) return;
@@ -1149,14 +1488,15 @@ class Trip extends ChangeNotifier {
     if (l.ride && !boarded && guess > 0) {
       boarded = true;
       times[leg] = (boardAt: When.nowMs(), offAt: null);
+      _askBoard(l);
     }
     _check();
   }
 
   /// The alert, and on to the next part when this one's done: at the end of a walk, off a ride with a
   /// walk next, or from one train line to the next, where underground nothing but the clock can say
-  /// you've changed. Otherwise a ride waits for a fix near the next one's first stop. At the last stop
-  /// of the last part, the trip's done.
+  /// you've changed, or with no location or only approximate location. Otherwise a ride waits for a
+  /// fix near the next one's first stop. At the last stop of the last part, the trip's done.
   void _check() {
     if (_checkAlert()) {
       _spoke = (leg: leg, at: pos.floor());
@@ -1168,7 +1508,8 @@ class Trip extends ChangeNotifier {
     if (l == null) return;
     if (stopsLeft() == 0) {
       final after = leg + 1 < legs.length ? legs[leg + 1] : null;
-      if (after == null || !l.ride || !after.ride || (l.kind == 'train' && after.kind == 'train')) return _next();
+      // With no location, or only approximate location, no fix will come to say you've changed.
+      if (after == null || !l.ride || !after.ride || (l.kind == 'train' && after.kind == 'train') || clockOnly) return _next();
     }
     _changed();
   }
@@ -1365,6 +1706,8 @@ class Trip extends ChangeNotifier {
   /// What goes with the part you're on, at a change of part.
   void _resetLeg() {
     anchor = null;
+    busTrack = null;
+    _busAt = 0;
     _moves = [];
     _nearLeg = null;
     _nearEnd = double.infinity;
@@ -1415,12 +1758,58 @@ class Trip extends ChangeNotifier {
     _changed();
   }
 
+  /// I'm here, from the timeline: you're at ride [j]'s [k]th stop, where the location can't say so
+  /// (approximate only, as the Google Play app has it; weak; or a trip started on the way). The parts
+  /// before it are taken as done. Past a ride's first stop you're on board, and the clock goes on
+  /// from there; at its first stop you're waiting for it. A good fix later moves you as ever.
+  void imHere(int j, int k) {
+    if (!active || j < leg || j >= legs.length || !legs[j].ride) return;
+    final last = legs[j].points.length - 1;
+    if (k < 0 || k > last || (j == legs.length - 1 && k == last)) return;
+    movedAt = When.nowMs();
+    while (leg < j) {
+      _next();
+      if (!active) return;
+    }
+    final l = current!;
+    final now = When.nowMs();
+    pos = k.toDouble();
+    _moves = [];
+    busTrack = null;
+    _busAt = 0;
+    boardAsk = null;
+    if (k == 0) {
+      boarded = false;
+      times.remove(leg);
+      // Waiting at the stop: the clock goes on once your bus is due (_holdForBus).
+      anchor = null;
+      legStartedAt = now;
+    } else {
+      _boardedNow(pos, l);
+    }
+    // Before the alert's stop again: it can go off again.
+    if (k < last - alertStops && alerted.remove(leg)) _alertText = null;
+    if (k < last - nowStops) {
+      nowAlerted.remove(leg);
+      _unpast(leg);
+    }
+    realignedAt = now;
+    // The clock goes on from here straight away, not after a fix's minute.
+    onLegAt = now - fixStaleMs - 1;
+    _spoke = (leg: leg, at: k);
+    _check();
+  }
+
   /// Another way from here on, in place of the rest of this one: the trip as it was is kept
   /// for Undo.
   void replan(List<TripLeg> next, {String? note}) {
     if (!active || next.isEmpty) return;
-    _before = {'legs': legs, 'leg': leg, 'pos': pos, 'boarded': boarded, 'alerted': alerted.toList(), 'nowAlerted': nowAlerted.toList(), 'past': past, 'seen': List.of(seen)};
+    _before = _snapshot();
     next = acrossTheCauseway(next);
+    // Change here's ways are for the trip they were found for.
+    ways = null;
+    waysFrom = -1;
+    way = 0;
     legs = [...legs.take(leg), ...next];
     seen = [...seen.take(leg), ...List<Map<String, dynamic>?>.filled(next.length, null)];
     pos = 0;
@@ -1436,14 +1825,20 @@ class Trip extends ChangeNotifier {
   }
 
   /// Another way on from leg `j`'s `k`th stop (Change here), the ride cut short there; or with
-  /// `k` null, from leg `j` as it starts. The trip as it was is kept for Undo.
-  void replanAt(int j, int? k, List<TripLeg> next, {String? note}) {
+  /// `k` null, from leg `j` as it starts. The trip as it was is kept for Undo. With [ways], every
+  /// way on from there, [next] being ways[`pick`]: kept, and followed whichever you take.
+  void replanAt(int j, int? k, List<TripLeg> next, {String? note, List<List<TripLeg>>? ways, int pick = 0}) {
     if (!active || next.isEmpty || j < leg || j >= legs.length) return;
     final cut = k != null && k > 0 && (j > leg || k > pos) ? legs[j].cutAt(k) : null;
-    if (cut == null && j == leg) return replan(next, note: note);
-    _before = {'legs': legs, 'leg': leg, 'pos': pos, 'boarded': boarded, 'alerted': alerted.toList(), 'nowAlerted': nowAlerted.toList(), 'past': past, 'seen': List.of(seen)};
+    if (cut == null && j == leg) {
+      replan(next, note: note);
+      _keepWays(ways, leg, pick);
+      return;
+    }
+    _before = _snapshot();
     next = acrossTheCauseway(next);
     legs = [...legs.take(j), ?cut, ...next];
+    _keepWays(ways, j + (cut != null ? 1 : 0), pick);
     _fetchRoads();
     seen = [...seen.take(j), if (cut != null) j < seen.length ? seen[j] : null, ...List<Map<String, dynamic>?>.filled(next.length, null)];
     alerted.removeWhere((i) => i >= j);
@@ -1453,9 +1848,20 @@ class Trip extends ChangeNotifier {
     _changed();
   }
 
+  void _keepWays(List<List<TripLeg>>? all, int from, int pick) {
+    final ws = all == null || all.length < 2 ? null : [for (var w = 0; w < all.length; w++) w == pick ? legs.sublist(from) : acrossTheCauseway(all[w])];
+    ways = ws;
+    waysFrom = ws == null ? -1 : from;
+    way = ws == null ? 0 : pick;
+    if (ws != null) _changed();
+  }
+
   void undo() {
     final b = _before;
     if (!active || b == null) return;
+    ways = (b['ways'] as List?)?.cast<List<TripLeg>>();
+    waysFrom = (b['waysFrom'] as int?) ?? -1;
+    way = (b['way'] as int?) ?? 0;
     legs = (b['legs'] as List).cast<TripLeg>();
     leg = b['leg'] as int;
     pos = b['pos'] as double;
@@ -1506,15 +1912,26 @@ class Trip extends ChangeNotifier {
   Map<String, Object?> _note() {
     final l = current;
     if (l == null) return {'title': title, 'text': _barText()};
+    final ask = asking;
     return {
       'title': title,
-      'text': _barText(),
+      'text': ask ? askText() : _barText(),
+      // "On the 228?": the notification's Not this one button, its label (TripService).
+      'ask': ask ? tr('trip.notThisOne', 'Not this one') : '',
       'icon': l.kind,
       'color': TripProgress.colourOf(l),
       'sub': l.ride ? _rideName(l) : '',
       'chip': TripProgress.chip(leg: l, boarded: !waiting, stopsLeft: stopsLeft(), minutesLeft: minutesLeft(), last: leg == legs.length - 1),
       'progress': jsonEncode(TripProgress.progress(legs, leg, pos, alertStops: alertStops, alerts: enabled, alerted: alerted)),
     };
+  }
+
+  /// "On the 228?", while asking (boardAsk).
+  String askText() {
+    final l = current;
+    final stop = l == null || l.names.isEmpty ? '' : l.names.first;
+    final ride = boardAskBus != null ? tr('trip.bus', 'Bus {no}', {'no': boardAskBus}) : l == null ? '' : _rideName(l);
+    return tr('trip.onBoardAsk', 'On {ride}? It just left {stop}. If you aren\'t on it, tap Not this one.', {'ride': ride, 'stop': stop});
   }
 
   String _barText() {

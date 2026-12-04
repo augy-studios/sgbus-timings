@@ -112,6 +112,7 @@ ok('gone, stopped, arrived', json.loads(public_data(moved, 1, NOW, gone=True))['
 calls = []
 links = {}       # eta id -> {kind, data, updatedAt}, or missing for a 404
 next_message = [100]
+refuse = []      # Telegram methods to refuse once each
 
 def handler(request: httpx.Request) -> httpx.Response:
     url = request.url
@@ -119,6 +120,9 @@ def handler(request: httpx.Request) -> httpx.Response:
     calls.append((request.method, url.host, url.path, dict(url.params), body, request.headers.get('authorization')))
     if url.host == 'api.telegram.org':
         method = url.path.rsplit('/', 1)[1]
+        if method in refuse:
+            refuse.remove(method)
+            return httpx.Response(400, json={'ok': False, 'error_code': 400, 'description': 'Bad Request: refused'})
         if method in ('sendWidget', 'sendSharedWidget'):
             next_message[0] += 1
             wid = body.get('widget_id') or f"w{len(calls)}"
@@ -276,6 +280,18 @@ console.log(JSON.stringify({ leg: m.leg, pos: m.pos, live: live(m, now), me: lin
     answer = await bot_trips.follow(WEB, 'webtrip001')
     made = tg('sendWidget')
     ok('a web share gets a shared widget of its own', answer.sent and len(made) == 2 and made[1][4]['is_shared'] and 'chat_data' not in made[1][4])
+    # Telegram refuses a web share's widget once: the next tap sends it afresh, not an empty one.
+    links['webtrip002'] = {'kind': 'eta', 'updatedAt': NOW, 'data': web_eta}
+    refuse.append('sendWidget')
+    try:
+        await bot_trips.follow(WEB, 'webtrip002')
+        refused = False
+    except bot_trips.bot_api.BotApiError:
+        refused = True
+    shared_before = len(tg('sendSharedWidget'))
+    again = await bot_trips.follow(WEB, 'webtrip002')
+    ok('a refused widget is sent afresh on the next tap', refused and again.sent and tg('sendWidget')[-1][4]['is_shared']
+       and len(tg('sendSharedWidget')) == shared_before and bot_trips.get_trip('webtrip002')['widget_id'])
     ok('a link that\'s gone says so', (await bot_trips.follow(WEB, 'nosuchlink')).text.startswith('This trip link has expired'))
     links['place00001'] = {'kind': 'place', 'data': {}, 'updatedAt': NOW}
     ok('a link that isn\'t a trip says so', (await bot_trips.follow(WEB, 'place00001')).text.startswith("That isn't a live trip"))

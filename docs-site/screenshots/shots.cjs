@@ -2650,9 +2650,17 @@ async function drawConsole(browser, shots) {
       await page.screenshot({ path: OUT + 'trips-stats.png', clip: { x: card.x, y: top.y - 16, width: card.width, height: end.y + end.height + 16 - (top.y - 16) } });
       console.log('wrote trips-stats.png', Math.round(card.width), Math.round(end.y + end.height + 32 - top.y));
     }
+    // The story at a phone's height, upright at 9:16.
+    await page.setViewportSize({ width: 420, height: 860 });
     await page.click('#tripsBody [data-recap]');
-    await page.waitForFunction(() => !document.getElementById('recapShare').hidden, null, { timeout: 60000 }).catch(() => console.log('no video'));
-    // On the last page, the song playing on: the pill's bars at a lively moment.
+    // The story, as it plays from the tap: on to its last page by tapping its right, then the
+    // song playing on, the pill's bars at a lively moment.
+    await page.waitForFunction(() => window.Recap.story() > 300, null, { timeout: 20000 }).catch(() => console.log('no story'));
+    for (let i = 0; i < 5; i++) {
+      const b = await page.locator('#recapCanvas').boundingBox();
+      await page.mouse.click(b.x + b.width * 0.9, b.y + b.height / 2);
+      await page.waitForTimeout(150);
+    }
     await page.waitForTimeout(3000);
     await blur(page);
     await el(page, '#recapModal .modal', 'recap-window.png');

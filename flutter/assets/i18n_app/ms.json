@@ -224,5 +224,6 @@
   "recap.december": "Disember",
   "places.moveHold": "Alihkan {place}. Seret ini, atau tekan lama baris ini dan seret.",
   "places.moveUp": "Alih ke atas",
-  "places.moveDown": "Alih ke bawah"
+  "places.moveDown": "Alih ke bawah",
+  "trip.busWhen": "{bus} {when}"
 }

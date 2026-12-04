@@ -2,6 +2,11 @@
 // each a column of its stops, with a blue dot where you are, gliding between stops like a progress
 // bar as your location moves it, the line behind it filled in and the page keeping up as you pass
 // each stop. Only the part you're on has the dot. A bus stop's name opens its timings for the bus.
+// With approximate location (as the Google Play app has) or none, or a minute with no good fix, each
+// stop of a ride has I'm here, which puts you there (Trip.offerHere, Trip.imHere). After a Change
+// here, till you're on one of its ways, they're listed where they begin: the trip follows whichever
+// you take, and a tap shows another (Trip.takeWay).
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -42,12 +47,23 @@ class _TripTimelineState extends State<TripTimeline> with SingleTickerProviderSt
   Duration? _lastFrame;
   int _leg = -1;
   int? _stopInView;
+  bool _offerHere = false;
+  // The trip's parts as last drawn: another of Change here's ways taken changes them, not the part.
+  List<TripLeg> _legs = const [];
+  // Change here's ways listed: till you're on one of them.
+  bool _waysOpen = false;
+  // A minute with no fix makes I'm here due with nothing else changing: looked at again.
+  Timer? _recheck;
 
   @override
   void initState() {
     super.initState();
     Trip.I.addListener(_moved);
     _leg = Trip.I.leg;
+    _legs = Trip.I.legs;
+    _waysOpen = Trip.I.waysOpen;
+    _offerHere = Trip.I.offerHere;
+    _recheck = Timer.periodic(const Duration(seconds: 15), (_) => _moved());
     _shown.value = Trip.I.pos;
     WidgetsBinding.instance.addPostFrameCallback((_) => _keepInView(jump: true));
   }
@@ -55,6 +71,7 @@ class _TripTimelineState extends State<TripTimeline> with SingleTickerProviderSt
   @override
   void dispose() {
     Trip.I.removeListener(_moved);
+    _recheck?.cancel();
     _ticker.dispose();
     _shown.dispose();
     super.dispose();
@@ -64,8 +81,14 @@ class _TripTimelineState extends State<TripTimeline> with SingleTickerProviderSt
     if (!mounted) return;
     final t = Trip.I;
     if (!t.active) return;
-    if (t.leg != _leg) {
+    if (t.offerHere != _offerHere || t.waysOpen != _waysOpen) {
+      _offerHere = t.offerHere;
+      _waysOpen = t.waysOpen;
+      setState(() {});
+    }
+    if (t.leg != _leg || !identical(t.legs, _legs)) {
       _leg = t.leg;
+      _legs = t.legs;
       _shown.value = t.pos;
       _stopKeys.clear();
       _stopInView = null;
@@ -106,8 +129,11 @@ class _TripTimelineState extends State<TripTimeline> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final t = Trip.I;
+    final ws = t.ways;
+    final waysAt = ws != null && (t.waysOpen || t.leg < t.waysFrom) ? math.max(t.leg, t.waysFrom) : -1;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (var k = t.leg; k < t.legs.length; k++)
+      for (var k = t.leg; k < t.legs.length; k++) ...[
+        if (k == waysAt) _WaysCard(ways: ws!, way: t.way, onPick: t.takeWay),
         _LegColumn(
           key: ValueKey('$k/${t.legs[k].points.length}/${t.legs[k].to}'),
           index: k,
@@ -116,14 +142,61 @@ class _TripTimelineState extends State<TripTimeline> with SingleTickerProviderSt
           shown: k == t.leg ? _shown : null,
           keys: k == t.leg ? _stopKeys : null,
           changing: widget.changing,
+          offerHere: _offerHere,
           onChangeAt: widget.onChangeAt,
         ),
+      ],
     ]);
   }
 }
 
+/// Change here's ways on, where they begin: the one the trip shows ticked, each with its rides and
+/// time; a tap shows another.
+class _WaysCard extends StatelessWidget {
+  const _WaysCard({required this.ways, required this.way, required this.onPick});
+  final List<List<TripLeg>> ways;
+  final int way;
+  final void Function(int) onPick;
+
+  static String rides(List<TripLeg> w) {
+    final r = [for (final l in w) if (l.ride) l.label];
+    return r.isEmpty ? tr('trip.walkRest', 'Walk the rest of the way') : r.join(' → ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sg = context.sg;
+    final first = ways[way].isNotEmpty && ways[way].first.names.isNotEmpty ? ways[way].first.names.first : '';
+    return Card(
+      key: const ValueKey('ways'),
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr('trip.waysOn', 'Ways on from {stop}', {'stop': first}), style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(tr('trip.waysAny', 'The trip follows whichever you take. Tap one to show it.'), style: TextStyle(color: sg.muted, fontSize: 13)),
+          for (var w = 0; w < ways.length; w++)
+            InkWell(
+              key: ValueKey('way:$w'),
+              onTap: w == way ? null : () => onPick(w),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Row(children: [
+                  Icon(w == way ? Icons.check_circle : Icons.radio_button_unchecked, size: 20, color: w == way ? sg.brandInk : sg.muted),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(rides(ways[w]), style: TextStyle(fontWeight: w == way ? FontWeight.w700 : null))),
+                  Text(tr('trip.wayMin', '~{m} min', {'m': ways[w].fold<double>(0, (m, l) => m + l.minutes + l.wait).round()}), style: TextStyle(color: sg.muted)),
+                ]),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
 class _LegColumn extends StatefulWidget {
-  const _LegColumn({super.key, required this.index, required this.leg, required this.last, required this.shown, required this.keys, required this.changing, required this.onChangeAt});
+  const _LegColumn({super.key, required this.index, required this.leg, required this.last, required this.shown, required this.keys, required this.changing, required this.offerHere, required this.onChangeAt});
   final int index;
   final TripLeg leg;
   final bool last;
@@ -132,6 +205,9 @@ class _LegColumn extends StatefulWidget {
   final ValueNotifier<double>? shown;
   final Map<int, GlobalKey>? keys;
   final bool changing;
+
+  /// I'm here by each stop of a ride, but where the dot is (Trip.offerHere).
+  final bool offerHere;
   final void Function(int leg, int stop) onChangeAt;
 
   @override
@@ -259,6 +335,7 @@ class _LegColumnState extends State<_LegColumn> {
     final end = l.points.length - 1;
     final code = l.codes != null && i < l.codes!.length ? l.codes![i] : null;
     final canChange = widget.changing && l.ride && i > 0 && (widget.shown == null || i > trip.pos) && !(i == end && widget.last);
+    final canHere = !widget.changing && widget.offerHere && l.ride && i != passed && !(i == end && widget.last);
     final past = i < passed;
     final at = i == passed;
     widget.keys?[i] = _rows[i];
@@ -286,8 +363,17 @@ class _LegColumnState extends State<_LegColumn> {
                     message: tr('trip.changeHereTitle', 'Get off here and go on another way'),
                     child: OutlinedButton(onPressed: () => widget.onChangeAt(widget.index, i), child: Text(tr('trip.changeHere', 'Change here'))),
                   )
-                else
-                  ?_tag(i, sg),
+                else ...[
+                  if (canHere)
+                    TextButton(
+                      key: ValueKey('imHere:${widget.index}/$i'),
+                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
+                      onPressed: () => Trip.I.imHere(widget.index, i),
+                      child: Text(tr('trip.imHere', "I'm here"), semanticsLabel: tr('trip.imHereAt', "I'm at {stop}", {'stop': _name(i)})),
+                    ),
+                  // The alert's tag gives way to I'm here; the end's stays.
+                  if (!canHere || i == end) ?_tag(i, sg),
+                ],
               ]),
             ),
           ),

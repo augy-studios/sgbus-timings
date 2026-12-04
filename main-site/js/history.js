@@ -359,7 +359,7 @@
   function recapButton(trips) {
     const year = window.Recap?.year(trips);
     if (!year) return '';
-    return `<button type="button" class="btn recapBtn" data-recap>${ico('li:film')} ${escapeHtml(I18n.t('recap.title', 'Your {year} in a video', { year }))}</button>`;
+    return `<button type="button" class="btn recapBtn" data-recap>${ico('li:film')} ${escapeHtml(I18n.t('recap.storyTitle', 'Your {year} story', { year }))}</button>`;
   }
 
   function stats(trips) {

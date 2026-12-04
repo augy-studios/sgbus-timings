@@ -224,5 +224,6 @@
   "recap.december": "டிசம்பர்",
   "places.moveHold": "{place} ஐ நகர்த்தவும். இதை இழுக்கவும், அல்லது வரிசையை அழுத்திப் பிடித்து இழுக்கவும்.",
   "places.moveUp": "மேலே நகர்த்து",
-  "places.moveDown": "கீழே நகர்த்து"
+  "places.moveDown": "கீழே நகர்த்து",
+  "trip.busWhen": "{bus} {when}"
 }

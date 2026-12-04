@@ -290,13 +290,14 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `ride-check-test.cjs`: only rides really taken do the every-line feat
 - `shuttle-ends-test.cjs`: an ending shuttle's notice on Navigate's ways and a trip's timeline, and Discontinued in Bus timings, before and after its last day
 - `shake-bug-test.cjs`: a violent shake asks Report a bug? first, a firm one on a stop's timings still refreshes them, and Shake to report a bug's switch
-- `recap-test.cjs`: Your year in a video (`js/recap.js`): the year's numbers, every scene, the video recorded with the song from Your trips' button, the song playing on over the last page, that page shared as a PNG, and December's window (about 40 seconds)
+- `recap-test.cjs`: Your year's story (`js/recap.js`): the year's numbers, every scene, the story playing from Your trips' button with the song, page by page (on by itself, tapped, held), the page showing shared as a PNG, Save as video recorded with the song apart from it, and the window each November (about a minute)
 - `share-tip-test.cjs`: the reminder to share your trip stats, once, and Bring me there's tour to Share my stats (`SHOTS=<folder>` saves screenshots)
 - `desktop-map-pointer-test.cjs`: the desktop app's map page: a hand over the stops, shuttle stops, stations and dots a click opens, as on the website's map
 - `guide-jxl-test.cjs`: the guide's JPEG XL screenshots: each current, lossless, in a `<picture>` with the PNG as the fallback, and shown in Chromium with JPEG XL and without it; builds `docs-site/dist`
 - `team-run-test.cjs`: team runs, on three phones
 - `train-handoff-test.cjs`: trains on a trip, and the stop on the way
 - `trains-test.cjs`: train times from a station search, a disruption's changes, offline at a station never opened, and the last train and last three marked on the window, the map's station card and a Navigate ride (`SHOTS=<folder>` saves screenshots)
+- `trip-approximate-test.cjs`: a trip on approximate location: your bus followed by LTA, "On Bus 14?", I'm here, and Change here's ways followed whichever you take
 - `trip-board-times-test.cjs`: your bus's next three times on the trip bar while you wait, and Timings on each bus part of the timeline (`SHOT=<file.png>` saves the bar)
 - `trip-widget-test.cjs`: the bot's live trip widget and Follow in Telegram; needs the bot's packages (`telegram-bot/requirements.txt`)
 

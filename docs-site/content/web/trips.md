@@ -64,7 +64,7 @@ plan too.
 ## Stats
 
 <figure>
-<img src="/screenshots/web/trips-stats.png" alt="Stats: 14 trips and 15 rides since 5 Oct 2026, about 9 hours on the move. Trip Mix: walking 2 hours 17%, waiting 1 hour 12%, riding 6 hours 71%. Trip Modes: MRT 11 rides 73%, SBS Transit 4 rides 27%. Then Share my stats, Save as image and Your 2026 in a video." width="342" height="683" loading="lazy">
+<img src="/screenshots/web/trips-stats.png" alt="Stats: 14 trips and 15 rides since 5 Oct 2026, about 9 hours on the move. Trip Mix: walking 2 hours 17%, waiting 1 hour 12%, riding 6 hours 71%. Trip Modes: MRT 11 rides 73%, SBS Transit 4 rides 27%. Then Share my stats, Save as image and Your 2026 story." width="342" height="683" loading="lazy">
 <figcaption>Your stats, over every trip kept.</figcaption>
 </figure>
 
@@ -96,11 +96,11 @@ Your trips at **Share my stats**, whose button on the tour makes the picture.
 <figcaption>Once, after your first trip.</figcaption>
 </figure>
 
-## Your year in a video
+## Your year's story
 
-**Your 2026 in a video**, under Share my stats, makes an 18-second video of your
-year, upright for stories, to a song. A pill at the top names it, Dazzling by
-Kei Morimoto, with bars that move to the music:
+**Your 2026 story**, under Share my stats, plays your year as a story, page by
+page, upright and full screen, to a song. A pill at the top names it, Dazzling
+by Kei Morimoto, with bars that move to the music:
 
 1. **Your 2026**.
 2. **You took**: your trips, rides and time on the move, counting up.
@@ -111,34 +111,40 @@ Kei Morimoto, with bars that move to the music:
 6. **That's your 2026**: the year on one page, with uwu.
 
 <figure>
-<img src="/screenshots/web/recap-window.png" alt="Your 2026 as a story, full screen: bars for its six scenes at the top, a pill with Dazzling by Kei Morimoto and the close button, then the last page, That's your 2026, with Trips 14, On the move 9 hours, Most-ridden bus 69, Most-ridden line EW, Busiest month October and Longest trip 1 hour, and uwu. Under it, Your video is ready, then Make it again, Share this page, Save video and Share video." width="420" height="1600" loading="lazy">
+<img src="/screenshots/web/recap-window.png" alt="Your 2026 story, full screen: bars for its six pages at the top, all filled, a pill with Dazzling by Kei Morimoto and the close button, then the last page, That&#39;s your 2026, with Trips 14, On the move 9 hours, Most-ridden bus 69, Most-ridden line EW, Busiest month October and Longest trip 1 hour, and uwu. Under it, Share this page and Save as video." width="420" height="860" loading="lazy">
 <figcaption>The last page stays while the song plays on.</figcaption>
 </figure>
 
-It opens full screen, as a story, and plays as it's made, which takes 18
-seconds, with the whole song from its start. Then the last page stays while the
-song plays on, starting again each time it ends, until you close the window.
-Once it's made, tap the right of the story for the next scene and the left for
-the one before, and hold it to pause.
+It plays as soon as it opens, with the song from its start: nothing is made
+first. Each page plays, then stays a moment to be read, and the next comes on
+by itself, as the bars along the top fill. The last page stays while the song
+plays on, starting again each time it ends, until you close the window. Tap the
+right of the story for the next page and the left for the one before, and hold
+it to pause.
 
 **Share this page** shares the page showing as a picture, as you'd share a card
-of a year in review. **Share video** opens your phone's share sheet, and
-**Save video** saves it. What you share speaks as you: **My 2026**, **I took**,
+of a year in review. What you share speaks as you: **My 2026**, **I took**,
 **That's my 2026**, or with your name from Settings, **Augy's 2026** and
-**Augy's tops**. The video you share starts from the middle of the song.
+**Augy's tops**.
 
 <figure>
 <img src="/screenshots/web/recap-page.png" alt="The last page as shared: SG Bus Timings, That's my 2026, six tiles of the year's numbers, uwu, See you on the next bus, and sgbus.uwuapps.org." width="360" height="640" loading="lazy">
 <figcaption>Share this page: the year on one page, for your stories.</figcaption>
 </figure>
 
-It's made on your device from
-Your trips: nothing is sent anywhere unless you share it. It needs a browser
-that can make videos, such as Chrome, Edge or Safari.
+**Save as video** is a thing apart: it makes an 18-second video of the story,
+which takes 18 seconds while the story plays on, and starts from the middle of
+the song. Then **Share video** opens your phone's share sheet, and **Save
+video** saves it. It needs a browser that can make videos, such as Chrome, Edge
+or Safari.
+
+It's all made on your device from Your trips: nothing is sent anywhere unless
+you share it.
 
 It's for this year's trips. In January, until your first trip of the new year,
-it's last year's. Each December, once you've taken three trips that year, a
-window offers it once: **Make my video** opens Your trips and makes it.
+it's last year's. Every November, once you've taken three trips that year, a
+window offers that year's story once: **Watch my story** opens Your trips and
+plays it.
 
 ## Where they're kept
 

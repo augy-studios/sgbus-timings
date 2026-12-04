@@ -192,10 +192,30 @@ trip back up, as long as it was still going in the last 3 hours.
   doesn't count.
 - **In the wrong place?** If the trip has you somewhere you aren't, it notices from your location and moves back. An
   alert that went off too early goes off again at the right stop.
+- **Approximate location only**, as the app from Google Play has, or none: it's too rough to tell one stop from the next,
+  so on a bus the trip follows your bus itself, by where LTA has it, and says **Following your bus by its live
+  position.** Waiting at the stop, the bus that leaves it next took you; then it's that bus, wherever it goes. Where LTA
+  isn't tracking it, and on a train, the trip says **Location approximate: going by the clock.** and goes by how long
+  each ride should take.
+- **On the 228?** When the trip takes you as on a bus without your location to see it, it buzzes and asks, on the trip
+  and its notification. Tap **Not this one** if you let that bus go, and it waits for the next. No answer means yes.
+- **I'm here**: with approximate location or none, or after a minute with no good location, each stop of a bus or
+  train ride has **I'm here** beside it.
+  Tap it by the stop you're at, and the trip puts you there: on board past a ride's first stop, or waiting at it. The
+  clock goes on from there. It's how to start a trip once you're already on the bus, too.
 
 A ride across the Causeway is followed in three parts: to Woodlands Checkpoint, across to the Johor Bahru checkpoint, and
 on, or the other way round. The alert tells you to get off at each for immigration, and the time to clear counts as the wait
 before you get on again: see [Immigration time](settings.md#navigate).
+
+## Change here
+
+To change to another bus or train partway, open the trip, tap **Change my way** at the top of its timeline, then
+**Change here** by the stop you'll get off at. It lists the ways on from there, quickest first: tap the one you mean to
+take. That stop becomes a stop on your trip, and every way on from it is kept, so the trip follows whichever you end up
+taking: by your location, or on approximate location, by the bus that leaves the stop with you. Until you're on one,
+they're listed on the timeline where they begin, and a tap on another shows it instead. While you wait, the trip gives
+the next bus of each, and of the buses that also go straight there.
 
 ## Waiting for the bus
 

@@ -224,5 +224,6 @@
   "recap.december": "十二月",
   "places.moveHold": "移动{place}。拖动这里，或按住这一行再拖动。",
   "places.moveUp": "上移",
-  "places.moveDown": "下移"
+  "places.moveDown": "下移",
+  "trip.busWhen": "{bus} {when}"
 }

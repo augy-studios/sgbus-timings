@@ -1422,6 +1422,8 @@
         <div class="tripDrawer"><div><div id="tripTimeline" class="tripTimeline"></div></div></div>
         <!-- Last bus soon, for a ride still to board, and another way for one lost (js/trip.js) -->
         <div id="tripWarn" class="tripWarn" role="alert" hidden></div>
+        <!-- "On the 228?": a bus taken as boarded with no location to see it, asked about (js/trip.js) -->
+        <div id="tripAsk" class="tripAsk" role="status" hidden></div>
         <!-- Your bus's next times while you wait for it: tapped, the stop's timings (js/trip.js) -->
         <button id="tripMine" class="tripMine" type="button" hidden></button>
         <!-- Traffic on a bus still ahead, and why: tapped, its road on the live map (js/trip.js) -->
@@ -1595,21 +1597,25 @@
         </div>
     </div>
 
-    <!-- Your year in a video, and once each December, the window offering it: js/recap.js -->
+    <!-- Your year as a story, and once a year from each November, the window offering it: js/recap.js -->
     <div id="recapModal" class="modal-backdrop hidden">
         <div class="modal glass recapModal" role="dialog" aria-modal="true" aria-labelledby="recapTitle" aria-describedby="recapStatus">
-            <div class="modal-head">
-                <h2 id="recapTitle"></h2>
-                <button class="icon-btn small" type="button" data-close-modal="recapModal" data-i18n-aria-label="donate.close" aria-label="Close">
-                    <span data-icon="close"></span>
-                </button>
+            <div class="recapStage">
+                <div class="recapFrame">
+                    <div class="modal-head">
+                        <h2 id="recapTitle"></h2>
+                        <button class="icon-btn small" type="button" data-close-modal="recapModal" data-i18n-aria-label="donate.close" aria-label="Close">
+                            <span data-icon="close"></span>
+                        </button>
+                    </div>
+                    <canvas id="recapCanvas" class="recapCanvas" width="1080" height="1920" aria-hidden="true"></canvas>
+                </div>
             </div>
-            <canvas id="recapCanvas" class="recapCanvas" width="1080" height="1920" aria-hidden="true"></canvas>
             <p id="recapStatus" class="mode-note recapStatus" role="status" aria-live="polite"></p>
             <p class="estimateNote" data-i18n="recap.note">Made on this device from Your trips. Nothing leaves it unless you share it.</p>
             <div class="tripActions">
-                <button id="recapAgain" class="iconBtn" type="button" data-i18n="recap.again" hidden>Make it again</button>
-                <button id="recapSharePage" class="iconBtn" type="button" data-i18n="recap.sharePage" hidden>Share this page</button>
+                <button id="recapSharePage" class="iconBtn" type="button" data-i18n="recap.sharePage">Share this page</button>
+                <button id="recapMake" class="iconBtn" type="button" data-i18n="recap.saveAs" hidden>Save as video</button>
                 <button id="recapSave" class="iconBtn" type="button" data-i18n="recap.save" hidden>Save video</button>
                 <button id="recapShare" class="btn" type="button" data-i18n="recap.share" hidden>Share video</button>
             </div>
@@ -1624,10 +1630,10 @@
                     <span data-icon="close"></span>
                 </button>
             </div>
-            <p id="recapNudgeText" class="mode-note donateText" data-i18n="recap.nudge">Your year on the buses and trains, as an 18-second video made from Your trips: your totals, Trip Mix, your most-ridden bus and line, and more. Ready for your stories.</p>
+            <p id="recapNudgeText" class="mode-note donateText" data-i18n="recap.storyNudge">Your year on the buses and trains, as a story made from Your trips: your totals, Trip Mix, your most-ridden bus and line, and more. Watch it, share a page, or save it as a video.</p>
             <div class="tripActions">
                 <button id="recapNudgeClose" class="iconBtn" type="button" data-i18n="donate.close">Close</button>
-                <button id="recapNudgeGo" class="btn" type="button" data-i18n="recap.go">Make my video</button>
+                <button id="recapNudgeGo" class="btn" type="button" data-i18n="recap.watch">Watch my story</button>
             </div>
         </div>
     </div>

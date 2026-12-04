@@ -96,7 +96,16 @@
 // ahead on a ride (hidden otherwise, so a stray tap on the timeline changes nothing). One plans
 // the way on from there to where the trip ends, for getting off somewhere else and changing to
 // another bus or train. The bar lists the ways, quickest first; the one picked becomes the trip
-// from that stop (replan), the ride cut short there.
+// from that stop (replan), the ride cut short there. That stop is then like a stop on the way:
+// every way on from it is kept (trip.ways), and till you're on one the trip follows whichever you
+// take, by location or LTA's buses (wayAhead, onSeen); the timeline lists them to pick by hand
+// (takeWay). In step with flutter/lib/features/trips/trip.dart.
+//
+// Approximate location (precise location off, or the Google Play app) or none: fixes over
+// ROUGH_FIX_M can't follow a ride, so on a bus the trip follows your bus itself on LTA's
+// arrivals (followBus), or else the clock. A bus taken as boarded on a guess is asked about,
+// "On Bus 228?" (askBoard), and I'm here by each stop on the timeline says where you are
+// (imHere): with no location or approximate only, or after a minute with no good fix.
 //
 // Back to Navigate, beside Change my way, opens the Navigate screen the trip was started from,
 // `origin`: { kind: "nav", from, to, via, when, way } for Bus and train (js/nav.js, `way` its
@@ -208,6 +217,20 @@
   // With no good fix for this long, go by the clock instead.
   const FIX_STALE_MS = 60 * 1000;
   const TICK_MS = 15 * 1000;
+  // Following your bus on LTA's arrivals while the location can't follow you (followBus): how
+  // often it's looked up; how far, in stops, a bus may be from where yours should be and still
+  // be taken for it (MATCH_STOPS in api/_push/trip.js); and, waiting at the stop, how lately a
+  // bus must have left it to have taken you (no earlier than the part began, or I'm here put you
+  // there), and how far past the stop it must be to have left. With an approximate fix, a bus
+  // further from it than its accuracy and BUS_ROUGH_SLACK_M isn't yours. In step with the app's
+  // trip.dart.
+  const BUS_EVERY_MS = 30 * 1000;
+  const MATCH_STOPS = 2;
+  const BUS_LEFT_MS = 90 * 1000;
+  const BUS_LEFT_STOPS = 0.2;
+  const BUS_ROUGH_SLACK_M = 1000;
+  // How long "On the 228?" stays asked (askBoard): no answer by then is yes.
+  const ASK_FOR_MS = 3 * 60 * 1000;
   // "OFF" in Morse code (--- ..-. ..-.), buzz and pause in turn, with a 120 ms dot: a dash is
   // three dots, the gap inside a letter one dot, and between letters three. Keep sw.js in step.
   const VIBRATION = [
@@ -263,6 +286,9 @@
   let shownStop = null;
   let geo = null; // the current leg's column, measured (see measure)
   let passedUpTo = null;
+  let busAt = 0; // when followBus last looked
+  let lastHere = null; // the last fix, of any accuracy, as { lat, lng, accuracy }
+  let builtHere = null; // whether the timeline was drawn with I'm here, and the ways open
 
   const enabled = () => {
     try {
@@ -640,6 +666,8 @@
         onFix({ coords: { latitude: f.lat, longitude: f.lng, accuracy: f.accuracy } });
       }),
       AppBridge.on("Trip", "end", () => stop()),
+      // Not this one, on the notification's "On the 228?" (TripService.java).
+      AppBridge.on("Trip", "notOn", () => notThisOne()),
     ];
     nativeText = statusText();
     AppBridge.call("Trip", "start", { title: trip.title, text: nativeText, ...nativeLook() }).catch((err) => {
@@ -777,7 +805,18 @@
 
   function onFix(pos) {
     const accuracy = pos.coords.accuracy;
-    if (!trip || accuracy > ROUGH_FIX_M) return;
+    if (!trip) return;
+    lastHere = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy };
+    if (accuracy > ROUGH_FIX_M) {
+      // Nothing better lately: approximate location, as Android gives an app or a browser with
+      // precise location off. The clock takes over, as with none, and LTA follows your bus.
+      if (!trip.roughOnly && goingByClock()) {
+        trip.roughOnly = true;
+        save();
+        render();
+      }
+      return;
+    }
     const here = [pos.coords.latitude, pos.coords.longitude];
     let leg = trip.legs[trip.leg];
     if (accuracy <= GOOD_FIX_M) trip.me = { lat: here[0], lng: here[1], accuracy: Math.round(accuracy), t: Date.now() };
@@ -788,6 +827,14 @@
       while (trip.leg < ahead) nextLeg(false, "fix");
       leg = trip.legs[trip.leg];
       boardedNow(alongLeg(here, leg, 0) ?? 0);
+    } else if (accuracy <= GOOD_FIX_M) {
+      // On another of Change here's ways: the trip takes it, on board, with Undo.
+      const w = wayAhead(here, leg);
+      if (w) {
+        takeWay(w.way, { onBoard: true, note: { title: I18n.t("trip.tookWay", "On {ride} now: the trip follows that way.", { ride: rideName(firstRide(trip.ways[w.way])) }), reason: "", now: "" } });
+        leg = trip.legs[trip.leg];
+        boardedNow(w.along);
+      }
     }
     // What's seen of this ride, for whether it was really taken (js/rides.js).
     window.RideCheck?.see(trip, trip.leg, here, accuracy);
@@ -797,6 +844,9 @@
     if (backAtStop(here, accuracy, leg)) return;
     trip.lastFixAt = Date.now();
     trip.noLocation = false;
+    trip.roughOnly = false;
+    trip.busTrack = null;
+    trip.boardAsk = null;
     // Alerted well before the stop, by the server about another bus: it can go off again.
     if (trip.alerted[trip.leg] && wellShort()) overrule();
 
@@ -861,6 +911,7 @@
     const now = Date.now();
     trip.lastFixAt = now;
     trip.noLocation = false;
+    trip.roughOnly = false;
     const start = leg.points[0];
     const end = leg.points[leg.points.length - 1];
     const left = metres(here, end);
@@ -881,10 +932,16 @@
   // along its route (noteMove); until then the trip keeps you at the first stop and the clock
   // doesn't run, so waiting for the bus never counts as riding it. A train leg goes by the
   // clock from the start, as GPS gives out underground, and so does any leg with location
-  // turned off, where the clock is all there is.
+  // turned off or only approximate, where the clock (and LTA's buses, followBus) is all there is.
   function underWay(leg) {
-    return Boolean(trip.boarded) || leg.kind !== "bus" || trip.noLocation;
+    return Boolean(trip.boarded) || leg.kind !== "bus" || clockOnly();
   }
+
+  // The clock's all the trip has: location refused, or only fixes too rough to follow you by
+  // (approximate location) with no good one lately. A good fix takes over again.
+  const clockOnly = () => Boolean(trip.noLocation || trip.roughOnly);
+  // No good fix for FIX_STALE_MS: going by the clock.
+  const goingByClock = () => !trip.lastFixAt || Date.now() - trip.lastFixAt > FIX_STALE_MS;
 
   // Whether there's another ride after this leg, to change to.
   const ridesAfter = () => trip.legs.slice(trip.leg + 1).some((l) => !isWalk(l));
@@ -936,7 +993,7 @@
   // On board for sure, `along` the leg now. Boarded about as long ago as riding this far along
   // takes, by the leg's own time per stop, though not before the last fix in `moves` that still
   // had you at the stop.
-  function boardedNow(along, moves = []) {
+  function boardedNow(along, moves = [], guess = false) {
     const now = Date.now();
     const leg = trip.legs[trip.leg];
     trip.boarded = true;
@@ -949,7 +1006,10 @@
       const perStopMs = ((leg.minutes || 0) / Math.max(1, leg.points.length - 1)) * 60000;
       const waiting = moves.filter((x) => x.along < 0.25).map((x) => x.t);
       const board = Math.max(now - along * perStopMs, ...waiting, t.start || 0);
-      Object.assign(t, { board: Math.min(now, board), gps: true });
+      // `gps` only when the fixes saw it: not LTA's bus or I'm here (guess).
+      t.board = Math.min(now, board);
+      if (guess) delete t.gps;
+      else t.gps = true;
     }
     sync();
     record();
@@ -1015,6 +1075,7 @@
     trip.realignedAt = now;
     if (accuracy <= GOOD_FIX_M) trip.lastFixAt = trip.onLegAt = now;
     trip.noLocation = false;
+    trip.roughOnly = false;
     // Back at the first stop: you're waiting for the bus, not on it.
     if (best === 0) {
       trip.boarded = false;
@@ -1045,7 +1106,7 @@
   // the ride, so a route that comes back near where it began isn't sent back. Says whether it
   // moved you.
   function backAtStop(here, accuracy, leg) {
-    if (leg.kind !== "bus" || !trip.boarded || trip.noLocation) return false;
+    if (leg.kind !== "bus" || !trip.boarded || clockOnly()) return false;
     const last = leg.points.length - 1;
     const believed = target();
     if (believed < 1 || believed > Math.max(2, last * 0.6)) return false;
@@ -1127,8 +1188,19 @@
     if (!trip) return;
     const leg = trip.legs[trip.leg];
     if (stale() && underWay(leg)) {
+      followBus(leg);
       holdForBus(leg);
       const guess = clockPos(leg);
+      // Past the wait for a bus by the clock, with no location to see you get on: taken as on
+      // it, and asked about.
+      if (guess != null && guess > 0 && leg.kind === "bus" && clockOnly() && !trip.boarded) {
+        trip.boarded = true;
+        const t = trip.times[trip.leg];
+        if (t) t.board = Date.now();
+        askBoard(leg);
+        record();
+        sync();
+      }
       if (guess != null) {
         trip.at = Math.max(trip.at, Math.floor(guess));
         // Underground, the clock's all a train has: past the station before the last once it's
@@ -1168,6 +1240,318 @@
       save();
       render();
     } catch {}
+  }
+
+  // ---------- approximate location: your bus by LTA, I'm here and "On the 228?" ----------
+
+  // With no location, or only approximate location, your bus followed by its own position:
+  // LTA's arrivals at the stop you get off at say where each bus heading there is, yours and the
+  // ones that also go straight there (directBuses), and while you wait for the first ride of
+  // Change here's ways, each way's first bus from your stop too (busCandidates). Waiting at the
+  // first stop, the furthest of those that have just left it took you, on whichever way it is; on
+  // board, it's the one nearest where you should be by now; then that bus, wherever it goes, back
+  // as well as on. An approximate fix rules out a bus well outside it. Without a bus LTA tracks,
+  // the clock goes on. In step with the app's trip.dart (_followBus) and whereNow in
+  // api/_push/trip.js.
+  async function followBus(leg) {
+    if (!clockOnly() || leg.kind !== "bus" || !leg.service || !leg.alight || leg.points.length < 2) return;
+    if (Date.now() - busAt < BUS_EVERY_MS) return;
+    busAt = Date.now();
+    const asked = trip;
+    const cands = busCandidates(leg);
+    try {
+      const at = {};
+      for (const c of cands) {
+        if (at[c.ride.alight]) continue;
+        const res = await fetch(`/api/bus-arrivals?stop=${encodeURIComponent(c.ride.alight)}`, { cache: "no-store" });
+        at[c.ride.alight] = res.ok ? (await res.json()).services || [] : [];
+      }
+      if (trip !== asked || trip.legs[trip.leg] !== leg || !clockOnly()) return;
+      const buses = [];
+      for (const c of cands) {
+        for (const s of at[c.ride.alight]) {
+          if (!c.services.has(String(s.serviceNo).toUpperCase())) continue;
+          for (const b of [s.next, s.next2, s.next3]) {
+            if (b && !b.rough && b.lat != null && b.lng != null) buses.push({ way: c.way, service: s.serviceNo, at: [b.lat, b.lng] });
+          }
+        }
+      }
+      onSeen(buses);
+    } catch {}
+  }
+
+  // The buses that may be yours on bus leg `leg`: its own and those that also go straight there,
+  // or only the one followed; and while Change here's ways are open and you wait for the first
+  // ride, each way's first bus from the same stop, with theirs. `way` null is the way the trip has.
+  function busCandidates(leg) {
+    const of = (r) => new Set([r.service, ...directBuses(r)].map((no) => String(no).toUpperCase()));
+    const track = trip.busTrack;
+    if (track?.service) return [{ way: null, ride: leg, services: new Set([String(track.service).toUpperCase()]) }];
+    const out = [{ way: null, ride: leg, services: of(leg) }];
+    if (waysOpen() && !trip.boarded) {
+      trip.ways.forEach((w, i) => {
+        if (i === trip.way) return;
+        const r = firstRide(w);
+        if (r?.kind === "bus" && r.service && r.alight && r.board === leg.board && r.points.length >= 2) out.push({ way: i, ride: r, services: of(r) });
+      });
+    }
+    return out;
+  }
+
+  // Where LTA has buses, as [{ way, service, at: [lat, lng] }]: where you are on the bus leg
+  // you're on, as followBus says.
+  function onSeen(buses) {
+    let leg = trip?.legs[trip.leg];
+    if (!leg || leg.kind !== "bus" || !clockOnly()) return;
+    const now = Date.now();
+    const rideOf = (w) => (w == null || w === trip.way ? leg : trip.ways?.[w] ? firstRide(trip.ways[w]) : null);
+    const seen = [];
+    for (const b of buses) {
+      if (lastHere && metres([lastHere.lat, lastHere.lng], b.at) > lastHere.accuracy + BUS_ROUGH_SLACK_M) continue;
+      const r = rideOf(b.way);
+      const p = r ? alongLeg(b.at, r, 0) : null;
+      if (p != null) seen.push({ way: b.way === trip.way ? null : b.way, service: b.service, p });
+    }
+    const closest = (list, expect) => {
+      let best = null;
+      for (const p of list) if (Math.abs(p - expect) <= MATCH_STOPS && (best == null || Math.abs(p - expect) < Math.abs(best - expect))) best = p;
+      return best;
+    };
+    const last = leg.points.length - 1;
+    const perStop = Math.max(0.3, (leg.minutes || 0) / Math.max(1, last));
+    const stopsSince = (t) => Math.max(0, now - t) / 60000 / perStop;
+    const mine = seen.filter((x) => x.way == null);
+    const track = trip.busTrack;
+    const believed = target();
+    let pick = null;
+    let service = track?.service ?? null;
+    if (track) {
+      const same = mine.filter((x) => !track.service || String(x.service).toUpperCase() === String(track.service).toUpperCase());
+      pick = closest(same.map((x) => x.p).filter((p) => p >= track.pos - 0.3), track.pos + stopsSince(track.t));
+      // Gone from the arrivals once nearly at the stop: it's there.
+      if (pick == null && track.pos >= last - 1.5) pick = last;
+    } else if (trip.boarded || believed >= 0.5) {
+      const from = trip.anchor?.pos ?? believed;
+      const near = mine.filter((x) => x.p >= from - 0.5);
+      pick = closest(near.map((x) => x.p), believed);
+      service = near.find((x) => x.p === pick)?.service ?? null;
+    } else {
+      const since = stopsSince(Math.max(trip.legStartedAt, now - BUS_LEFT_MS)) + BUS_LEFT_STOPS + 0.05;
+      const left = seen.filter((x) => x.p >= BUS_LEFT_STOPS && x.p <= since);
+      if (left.length) {
+        const took = left.reduce((a, b) => (b.p > a.p ? b : a));
+        // On another of Change here's ways: the trip takes it, on board.
+        if (took.way != null) {
+          takeWay(took.way, { onBoard: true });
+          leg = trip.legs[trip.leg];
+        }
+        pick = took.p;
+        service = took.service;
+      }
+    }
+    if (pick == null) return;
+    const end = leg.points.length - 1;
+    const was = target();
+    const pos = Math.min(end, pick);
+    trip.pos = pos;
+    trip.at = Math.floor(pos + 0.001);
+    if (!trip.boarded) {
+      boardedNow(pos, [], true);
+      askBoard(leg, service);
+    }
+    trip.anchor = { pos, t: now };
+    trip.busTrack = { pos, t: now, service };
+    // Your bus, not the clock, has left the stop before the last: the last call can go.
+    if (pos >= end - NOW_STOPS + PAST_SHARE) trip.past = trip.leg;
+    // Moved back before the alert's stop: it can go off again.
+    if (pos < was) {
+      if (trip.at < end - ALERT_STOPS && trip.alerted[trip.leg]) {
+        trip.alerted[trip.leg] = false;
+        trip.alertText = null;
+      }
+      if (trip.at < end - NOW_STOPS) {
+        nowAlerted()[trip.leg] = false;
+        unpast(trip.leg);
+      }
+      shown = null;
+    }
+    save();
+    check();
+  }
+
+  // Following your bus on LTA's arrivals lately, for the bar's note.
+  const followingBus = () => Boolean(trip?.busTrack) && Date.now() - trip.busTrack.t <= 2 * BUS_EVERY_MS + 15 * 1000;
+
+  // A bus taken as boarded on a guess, LTA's or the clock's, with no location to see you get on:
+  // "On the 228?" on the bar, till answered or ASK_FOR_MS, no answer meaning yes (Yes, I'm on it;
+  // Not this one). `bus` is the one that left, when it's one that also goes straight there.
+  function askBoard(leg, service = null) {
+    if (leg.kind !== "bus" || !clockOnly()) return;
+    trip.boardAsk = { leg: trip.leg, at: Date.now(), bus: service && String(service).toUpperCase() !== String(leg.service || "").toUpperCase() ? service : null };
+    if (navigator.vibrate) navigator.vibrate(BOARD_VIBRATION);
+    save();
+  }
+
+  const asking = () => Boolean(trip?.boardAsk) && trip.boardAsk.leg === trip.leg && Date.now() - trip.boardAsk.at <= ASK_FOR_MS;
+
+  // "On the 228? It just left Blk 123. If you aren't on it, tap Not this one."
+  function askText() {
+    const leg = trip.legs[trip.leg];
+    const ride = trip.boardAsk?.bus ? I18n.t("trip.bus", "Bus {no}", { no: trip.boardAsk.bus }) : rideName(leg);
+    return I18n.t("trip.onBoardAsk", "On {ride}? It just left {stop}. If you aren't on it, tap Not this one.", { ride, stop: stopName(leg, 0) });
+  }
+
+  // Yes to "On the 228?": on it, as the trip has you.
+  function onBoardYes() {
+    if (!trip?.boardAsk) return;
+    trip.boardAsk = null;
+    save();
+    render();
+  }
+
+  // Not this one: back to waiting at the stop, for a bus that leaves after now.
+  function notThisOne() {
+    if (!trip || !asking()) return;
+    trip.boardAsk = null;
+    imHere(trip.leg, 0);
+  }
+
+  // I'm here on the timeline: straight away with no location or only approximate location; with
+  // precise location, only after FIX_STALE_MS with no good fix, and not at a trip's start before
+  // the first, so it doesn't flash up and go. In step with the app's Trip.offerHere.
+  function offerHere() {
+    if (!trip) return false;
+    if (clockOnly()) return true;
+    const now = Date.now();
+    return trip.lastFixAt ? now - trip.lastFixAt > FIX_STALE_MS : now - trip.startedAt > FIX_STALE_MS;
+  }
+
+  // I'm here, from the timeline: you're at ride j's kth stop, where the location can't say so
+  // (approximate only, weak, or a trip started on the way). The parts before it are taken as
+  // done. Past a ride's first stop you're on board, and the clock goes on from there; at its
+  // first stop you're waiting for it. A good fix later moves you as ever.
+  function imHere(j, k) {
+    if (!trip || j < trip.leg || j >= trip.legs.length || isWalk(trip.legs[j])) return;
+    const last = trip.legs[j].points.length - 1;
+    if (k < 0 || k > last || (j === trip.legs.length - 1 && k === last)) return;
+    while (trip.leg < j) nextLeg(true);
+    handMoved();
+    const leg = trip.legs[trip.leg];
+    const now = Date.now();
+    Object.assign(trip, { at: k, pos: k, moves: [], busTrack: null, boardAsk: null });
+    busAt = 0;
+    const t = trip.times[trip.leg] || (trip.times[trip.leg] = { start: now });
+    if (k === 0) {
+      // Waiting at the stop: the clock goes on once your bus is due (holdForBus).
+      Object.assign(trip, { boarded: false, anchor: null, legStartedAt: now });
+      delete t.board;
+      delete t.gps;
+    } else {
+      boardedNow(k, [], true);
+    }
+    // Before the alert's stop again: it can go off again.
+    if (k < last - ALERT_STOPS && trip.alerted[trip.leg]) {
+      trip.alerted[trip.leg] = false;
+      trip.alertText = null;
+    }
+    if (k < last - NOW_STOPS) {
+      nowAlerted()[trip.leg] = false;
+      unpast(trip.leg);
+    }
+    trip.realignedAt = now;
+    // The clock goes on from here straight away, not after a fix's minute.
+    trip.onLegAt = now - FIX_STALE_MS - 1;
+    shown = null;
+    save();
+    sync();
+    record();
+    check();
+    render();
+  }
+
+  // ---------- Change here's ways ----------
+
+  // A way's first bus or train ride, or undefined for a way that's all walking.
+  const firstRide = (w) => w?.find((l) => !isWalk(l));
+
+  // Change here's ways (takeChange): every way from its stop to the trip's end, in `trip.ways`;
+  // from leg `waysFrom` on, the trip's legs are ways[way]. They're still yours to pick from while
+  // you're on the way to the first ride of the way the trip has, or waiting for it, not on board.
+  function waysOpen() {
+    const ws = trip?.ways;
+    if (!ws || ws.length < 2 || !(trip.way < ws.length) || trip.leg < trip.waysFrom) return false;
+    const first = ws[trip.way].findIndex((l) => !isWalk(l));
+    if (first === -1) return trip.leg === trip.waysFrom;
+    const at = trip.waysFrom + first;
+    return trip.leg < at || (trip.leg === at && !trip.boarded);
+  }
+
+  // The trip as way w of Change here's from where they start: at its first ride with `onBoard`
+  // (the caller boards it, taken by location or LTA's bus), or from its start (picked on the
+  // timeline). With `note`, the bar says so, with Undo. In step with the app's Trip._takeWay.
+  function takeWay(w, { onBoard = false, note = null } = {}) {
+    const ws = trip?.ways;
+    if (!ws || w < 0 || w >= ws.length || w === trip.way) return;
+    const undo = note ? JSON.stringify(Object.fromEntries(SNAPSHOT.map((x) => [x, trip[x] ?? null]))) : null;
+    const from = trip.waysFrom;
+    const now = Date.now();
+    // Off the ride cut short at the change, though the trip never saw you get to its end.
+    if (trip.leg < from) endLegTime();
+    const legs = ws[w];
+    const pad = (xs, blank) => [...(xs || []).slice(0, from), ...legs.map(blank)];
+    trip.alerted = pad(trip.alerted, () => false);
+    trip.nowAlerted = pad(nowAlerted(), () => false);
+    trip.readied = pad(trip.readied, () => false);
+    trip.lastWarned = pad(trip.lastWarned, () => false);
+    trip.roads = pad(trip.roads, () => null);
+    trip.times = pad(trip.times, () => ({}));
+    if (trip.left) trip.left.length = Math.min(trip.left.length, from);
+    trip.legs = [...trip.legs.slice(0, from), ...legs];
+    trip.way = w;
+    const first = legs.findIndex((l) => !isWalk(l));
+    trip.leg = from + (onBoard && first !== -1 ? first : 0);
+    trip.times[trip.leg] = { start: now };
+    Object.assign(trip, { at: 0, pos: 0, anchor: null, boarded: false, moves: [], legStartedAt: now, busTrack: null, boardAsk: null });
+    if (trip.past != null && trip.past >= from) trip.past = null;
+    trip.switched = note ? { ...note, at: now, undo } : null;
+    shown = null;
+    afterChange();
+  }
+
+  // Another of Change here's ways that a good fix has you on: down its first ride and past its
+  // first stop, as rideAhead has it, and not on the first ride of the way the trip has as well
+  // (two buses along the same road). Its index and how far along, or null.
+  function wayAhead(here, leg) {
+    const ws = trip.ways;
+    if (!ws || ws.length < 2 || Motion.state() === "walking") return null;
+    // Or still on the ride cut short at the change, the fix no longer on it.
+    const offTheRide = trip.leg === trip.waysFrom - 1 && !isWalk(leg) && alongLeg(here, leg, trip.at) == null;
+    if (!waysOpen() && !offTheRide) return null;
+    const mine = firstRide(ws[trip.way]);
+    if (mine && (alongLeg(here, mine, 0) ?? -1) >= MOVE_STOPS) return null;
+    for (let w = 0; w < ws.length; w++) {
+      if (w === trip.way) continue;
+      const r = firstRide(ws[w]);
+      if (!r || r.points.length < 2 || metres(here, r.points[0]) < LEFT_STOP_M) continue;
+      const along = alongLeg(here, r, 0);
+      if (along == null || along < MOVE_STOPS || headingAlong(r, here) !== 1) continue;
+      return { way: w, along };
+    }
+    return null;
+  }
+
+  // While Change here's ways are open and you wait for a bus leg's bus, the other ways' first
+  // buses from the same stop, and theirs: upper case, without the leg's own or its direct buses.
+  function waysBuses(leg) {
+    if (!waysOpen() || leg.kind !== "bus") return [];
+    const skip = new Set([leg.service, ...directBuses(leg)].map((no) => String(no).toUpperCase()));
+    const out = new Set();
+    for (const w of trip.ways) {
+      const r = firstRide(w);
+      if (r?.kind !== "bus" || !r.service || r.board !== leg.board) continue;
+      for (const no of [r.service, ...directBuses(r)]) if (!skip.has(String(no).toUpperCase())) out.add(String(no).toUpperCase());
+    }
+    return [...out];
   }
 
   // Where a point is along a leg, as a stop index with a fraction: 3.4 is 40% of the way
@@ -1271,7 +1655,7 @@
     const leg = trip.legs[legAt];
     try {
       // Every bus at the stop, with the other direct buses (directBuses) wanted too.
-      const also = directBuses(leg);
+      const also = [...directBuses(leg), ...waysBuses(leg)];
       const only = also.length ? "" : `&service=${encodeURIComponent(leg.service)}`;
       const res = await fetch(`/api/bus-arrivals?stop=${encodeURIComponent(leg.board)}${only}`, { cache: "no-store" });
       if (!res.ok) return;
@@ -1580,7 +1964,7 @@
   // ---------- switched by itself ----------
 
   // What a trip is, for putting it back as it was (Undo).
-  const SNAPSHOT = ["legs", "alerted", "nowAlerted", "past", "readied", "lastWarned", "roads", "times", "left", "leg", "at", "pos", "anchor", "boarded", "moves", "legStartedAt"];
+  const SNAPSHOT = ["legs", "alerted", "nowAlerted", "past", "readied", "lastWarned", "roads", "times", "left", "leg", "at", "pos", "anchor", "boarded", "moves", "legStartedAt", "ways", "waysFrom", "way", "busTrack", "boardAsk"];
 
   function autoSwitch(words) {
     const reason = words.map((w) => w.text).join(" ");
@@ -1607,8 +1991,10 @@
   // The trip from leg j's stop k on, as `legs`: that leg cut short there, then them. With k null,
   // `legs` from leg j on instead, j being the leg you're on: you're at the start of the first.
   // The server's told it was by hand, so its copy gives way (api/push/trips/[id].js). With `note`
-  // ({ title, reason, now, key? }), the bar says so, with Undo back to the trip as it was.
-  function replan(j, k, legs, note = null) {
+  // ({ title, reason, now, key? }), the bar says so, with Undo back to the trip as it was. With
+  // `ways` (Change here), every way on from there, `legs` being ways[pick]: kept, and followed
+  // whichever you take (waysOpen); any other change leaves them.
+  function replan(j, k, legs, note = null, { ways = null, pick = 0 } = {}) {
     const undo = note ? JSON.stringify(Object.fromEntries(SNAPSHOT.map((x) => [x, trip[x] ?? null]))) : null;
     const cutLeg = k == null ? null : trip.legs[j];
     let cut = [];
@@ -1637,6 +2023,10 @@
     trip.times = pad(trip.times, true, () => ({}));
     if (trip.left) trip.left.length = Math.min(trip.left.length, j);
     trip.legs = [...trip.legs.slice(0, j), ...cut, ...legs];
+    const keep = ways?.length >= 2;
+    trip.ways = keep ? ways.map((w, i) => (i === pick ? trip.legs.slice(n) : w)) : null;
+    trip.waysFrom = keep ? n : -1;
+    trip.way = keep ? pick : 0;
     if (!cut.length) {
       // On the first of the new legs, from its start.
       trip.times[j] = { start: Date.now() };
@@ -2028,12 +2418,22 @@
     render();
   }
 
+  // A way picked: the trip from that stop, like a stop on the way, with every other way on from
+  // it kept, so the trip follows whichever you take (waysOpen, takeWay). In step with the app's
+  // trip_change.dart.
   function takeChange(i) {
     const o = changing?.ways?.[i];
     if (!o || typeof tripFromNav !== "function") return;
-    const next = tripFromNav(o, changing.to, changing.from);
-    if (!next.legs.length) return;
-    replan(changing.j, changing.k, withRest(next.legs, changing), { title: I18n.t("trip.changedAt", "Changed at {stop}.", { stop: changing.from.label }), reason: "", now: `${firstStep(o)}.` });
+    const all = [];
+    let pick = -1;
+    changing.ways.forEach((way, w) => {
+      const legs = tripFromNav(way, changing.to, changing.from).legs;
+      if (!legs.length) return;
+      if (w === i) pick = all.length;
+      all.push(withRest(legs, changing));
+    });
+    if (pick === -1) return;
+    replan(changing.j, changing.k, all[pick], { title: I18n.t("trip.changedAt", "Changed at {stop}.", { stop: changing.from.label }), reason: "", now: `${firstStep(o)}.` }, { ways: all, pick });
   }
 
   function renderChange() {
@@ -2046,7 +2446,7 @@
     const body = changing.ways == null
       ? `<p>${esc(I18n.t("trip.findingOn", "Finding the ways on from there…"))}</p>`
       : changing.ways.length
-        ? changing.ways.map((o, i) => `<button type="button" class="tripChangeWay" data-trip-change="${i}">` +
+        ? (changing.ways.length > 1 ? `<p>${esc(I18n.t("trip.changeAny", "Pick one to go on with. The trip follows whichever of these you take."))}</p>` : "") + changing.ways.map((o, i) => `<button type="button" class="tripChangeWay" data-trip-change="${i}">` +
           `<b>${esc(o.walkOnly ? I18n.t("trip.walkRest", "Walk the rest of the way") : ridesText(o))}</b><span>~${o.minutes} min${esc(byClock(o))}. ${esc(firstStep(o))}.</span></button>`).join("")
         : `<p>${esc(changing.failed ? I18n.t("trip.changeFailed", "Couldn't find the ways on just now.") : I18n.t("trip.changeNone", "No other way on by bus or train is running from there now."))}</p>`;
     box.innerHTML = head + body +
@@ -2136,6 +2536,8 @@
     trip.anchor = null;
     trip.boarded = false;
     trip.moves = [];
+    trip.busTrack = null;
+    busAt = 0;
     trip.alertText = null;
     trip.boardText = null;
     trip.legStartedAt = Date.now();
@@ -2174,6 +2576,8 @@
     }
     if (trip.left) trip.left.length = trip.leg;
     trip.moves = [];
+    trip.busTrack = null;
+    busAt = 0;
     trip.onLegAt = 0;
     delete trip.nearEnd;
     trip.alertText = null;
@@ -2269,7 +2673,8 @@
     // At the end of a walk, or off a ride with a walk next: on to the next leg. And from one
     // train line to the next at an interchange, where underground nothing but the clock can say
     // you've changed: otherwise the first line's ride ran on through the change and the next.
-    if (left === 0 && next && (isWalk(leg) || isWalk(next) || (leg.kind === "train" && next.kind === "train"))) {
+    // And with no location, or only approximate location, where no fix will come to say so.
+    if (left === 0 && next && (isWalk(leg) || isWalk(next) || (leg.kind === "train" && next.kind === "train") || clockOnly())) {
       nextLeg();
       render();
       return;
@@ -2880,23 +3285,30 @@
 
   // The direct buses for the bar while you wait at the stop, soonest first, each with its
   // time while the last check is fresh: "Also direct: 51 in 3 min, 63".
+  // While Change here's ways are open, the other ways' buses from the stop after it, the same way
+  // (waysBuses): "Also 229 in 4 min, 25 arriving", as the app's TripWatch.mineText says them.
   function alsoText(leg) {
     const also = directBuses(leg);
-    if (!also.length) return "";
+    const others = waysBuses(leg);
+    if (!also.length && !others.length) return "";
     const heard = alsoHeard?.leg === trip.leg && Date.now() - alsoHeard.at < 2 * BOARD_CHECK_MS ? alsoHeard : null;
     const left = (no) => {
       const eta = heard?.etas[no];
       return eta == null ? null : eta - (Date.now() - heard.at);
     };
-    const buses = also
+    const timed = (list) => list
       .map((no) => ({ no, ms: left(no) }))
       .filter(({ ms }) => ms == null || ms > BOARD_GONE_MS)
       .sort((a, b) => (a.ms ?? Infinity) - (b.ms ?? Infinity));
-    if (!buses.length) return "";
     const one = ({ no, ms }) => (ms == null ? no
       : ms <= 60 * 1000 ? I18n.t("nav.alternate_buses.arriving", "{busList} arriving", { busList: no })
       : I18n.t("nav.alternate_buses.in_minutes", "{busList} in {busTime} min", { busList: no, busTime: Math.round(ms / 60000) }));
-    return `${I18n.t("nav.alternate_buses", "Also direct:")} ${buses.map(one).join(", ")}`;
+    const direct = timed(also);
+    const ways = timed(others);
+    return [
+      direct.length ? `${I18n.t("nav.alternate_buses", "Also direct:")} ${direct.map(one).join(", ")}` : "",
+      ways.length ? I18n.t("trip.alsoTimes", "Also {buses}", { buses: ways.map(one).join(", ") }) : "",
+    ].filter(Boolean).join(". ");
   }
 
   // The route list, for the stops' codes on the timeline and the direct buses; asked for
@@ -3035,9 +3447,25 @@
       $("#tripSay").textContent = status;
     }
     // The app's notification says the same, when it's changed.
-    if (nativeSubs && status !== nativeText) {
-      nativeText = status;
-      AppBridge.call("Trip", "update", { title: trip.title, text: status, ...nativeLook() }).catch(() => {});
+    // While asking "On the 228?", it says that instead, with a Not this one button.
+    const ask = asking();
+    const native = ask ? askText() : status;
+    if (nativeSubs && native !== nativeText) {
+      nativeText = native;
+      AppBridge.call("Trip", "update", { title: trip.title, text: native, ask: ask ? I18n.t("trip.notThisOne", "Not this one") : "", ...nativeLook() }).catch(() => {});
+    }
+    // "On the 228?": Yes, I'm on it, or Not this one, which has you waiting at the stop again.
+    $("#tripAsk").hidden = !ask;
+    if (ask) {
+      const text = askText();
+      if ($("#tripAsk").dataset.text !== text) {
+        $("#tripAsk").dataset.text = text;
+        $("#tripAsk").innerHTML = `<p>${window.icon("bus")}<span>${esc(text)}</span></p>` +
+          `<div class="tripAnother"><button type="button" class="btn tripGo" data-trip-ask="yes">${esc(I18n.t("trip.yesOnIt", "Yes, I'm on it"))}</button>` +
+          `<button type="button" class="iconBtn" data-trip-ask="no">${esc(I18n.t("trip.notThisOne", "Not this one"))}</button></div>`;
+      }
+    } else {
+      delete $("#tripAsk").dataset.text;
     }
     needRoutes();
     const notes = [];
@@ -3047,7 +3475,9 @@
       if (also) notes.push(`${also}.`);
     }
     if (!enabled()) notes.push(I18n.t("trip.alertOff", "Get Off Alert is off in Settings."));
-    if (trip.noLocation) notes.push(I18n.t("trip.noLocation", "No location: going by the clock."));
+    if (followingBus()) notes.push(I18n.t("trip.followingBus", "Following your bus by its live position."));
+    else if (trip.roughOnly && !trip.noLocation) notes.push(I18n.t("trip.roughLocation", "Location approximate: going by the clock. Tap I'm here by the stop you're at."));
+    else if (trip.noLocation) notes.push(I18n.t("trip.noLocation", "No location: going by the clock."));
     else if (Date.now() - trip.lastFixAt > FIX_STALE_MS && trip.lastFixAt) notes.push(I18n.t("trip.weakLocation", "Location weak: going by the clock."));
     $("#tripNote").textContent = notes.join(" ");
     $("#tripNote").hidden = !notes.length;
@@ -3065,7 +3495,7 @@
     // The trip changed, by itself (autoSwitch) or by you: what, why, what's next, and Undo.
     const sw = trip.switched;
     if (sw) {
-      $("#tripWarn").innerHTML = `<p class="tripSwitched">${window.icon("alert")}<span><b>${esc(sw.title || I18n.t("trip.switched", "Switched to another way."))}</b>${sw.reason ? ` ${esc(sw.reason)}` : ""} ${esc(I18n.t("trip.now", "Now: {now}", { now: sw.now }))}</span></p>` +
+      $("#tripWarn").innerHTML = `<p class="tripSwitched">${window.icon("alert")}<span><b>${esc(sw.title || I18n.t("trip.switched", "Switched to another way."))}</b>${sw.reason ? ` ${esc(sw.reason)}` : ""}${sw.now ? ` ${esc(I18n.t("trip.now", "Now: {now}", { now: sw.now }))}` : ""}</span></p>` +
         `<div class="tripAnother"><button type="button" class="iconBtn" data-trip-switched="undo">${esc(I18n.t("trip.undo", "Undo"))}</button>` +
         `<button type="button" class="iconBtn" data-trip-switched="ok">${esc(I18n.t("trip.ok", "OK"))}</button></div>` + $("#tripWarn").innerHTML;
     }
@@ -3102,9 +3532,13 @@
     window.hydrateIcons($("#tripBar"));
     $("#tripBar").classList.remove("hidden");
     document.body.classList.add("on-trip");
-    if (expanded && builtLeg !== trip.leg) buildTimeline();
+    if (expanded && (builtLeg !== trip.leg || builtHere !== hereKey())) buildTimeline();
     else kick();
   }
+
+  // What the timeline's I'm here buttons and ways card were drawn for, to draw it again when it
+  // changes: whether they're on, the stop you're at (which has none), and the way shown.
+  const hereKey = () => `${offerHere()}/${offerHere() ? Math.floor(target()) : ""}/${waysOpen()}/${trip.way ?? 0}`;
 
   // ---------- the strip ----------
 
@@ -3195,11 +3629,18 @@
     // shuttle bus service ends on 31 Dec 2026." From its legs' `shuttle` (js/nav.js,
     // tripFromNav; js/campus.js, endsNotice), so a trip saved and resumed says it too.
     const ending = (window.Campus?.endsNotice?.(trip.legs) || []).map((t) => `<p class="tlEnds">${window.icon("alert")}<span>${esc(t)}</span></p>`).join("");
+    // I'm here by each stop of a ride but where the dot is (offerHere, imHere); Change here's ways
+    // on, before the part they start at, to pick from by hand (waysCard).
+    const here = !choosingChange && offerHere();
+    const passed = Math.floor(target());
+    const ws = trip.ways;
+    const waysAt = ws && (waysOpen() || trip.leg < trip.waysFrom) ? Math.max(trip.leg, trip.waysFrom) : -1;
     box.innerHTML = ending + mode + trip.legs
       .slice(trip.leg)
       .map((leg, k) => {
         const last = leg.points.length - 1;
         const final = trip.leg + k === trip.legs.length - 1;
+        const canHere = (i) => here && !isWalk(leg) && !(k === 0 && i === passed) && !(final && i === last);
         const alertAt = last - ALERT_STOPS;
         const codes = stopCodes(leg);
         const also = directBuses(leg);
@@ -3213,7 +3654,7 @@
           .map((_, i) => {
             const tag = i === last
               ? `<span class="tlTag">${window.icon("flag")} ${esc(isWalk(leg) ? (final ? I18n.t("trip.tag.arrive", "Arrive") : I18n.t("trip.tag.board", "Board")) : final ? I18n.t("trip.tag.getOff", "Get off") : I18n.t("trip.tag.change", "Change"))}</span>`
-              : i === alertAt && alertAt > 0 && enabled()
+              : i === alertAt && alertAt > 0 && enabled() && !canHere(i)
                 ? `<span class="tlTag">${window.icon("bell")} ${esc(I18n.t("trip.tag.alert", "Alert"))}</span>`
                 : "";
             // A bus stop with its code: a button to its timings for this bus, and the other direct
@@ -3228,10 +3669,12 @@
             // Change my way's been tapped.
             const ahead = choosingChange && !isWalk(leg) && i > 0 && (k > 0 || i > Math.floor(target()));
             const change = ahead ? `<button type="button" class="tlChange" data-tl-change="${trip.leg + k},${i}" title="${esc(I18n.t("trip.changeHereTitle", "Get off here and go on another way"))}">${esc(I18n.t("trip.changeHere", "Change here"))}</button>` : "";
-            return `<li class="tlStop${i === last ? " end" : ""}"><span class="tlNode"></span>${name}${tag}${change}</li>`;
+            const imHere = canHere(i) ? `<button type="button" class="tlChange tlHere" data-tl-here="${trip.leg + k},${i}" aria-label="${esc(I18n.t("trip.imHereAt", "I'm at {stop}", { stop: stopName(leg, i) }))}">${esc(I18n.t("trip.imHere", "I'm here"))}</button>` : "";
+            return `<li class="tlStop${i === last ? " end" : ""}"><span class="tlNode"></span>${name}${tag}${change}${imHere}</li>`;
           })
           .join("");
         return (
+          (trip.leg + k === waysAt ? waysCard() : "") +
           `<section class="tlLeg${k === 0 ? " current" : ""}">` +
           `<p class="tlHead">${window.icon(legIcon(leg))} ${esc(leg.label)}${loopChip(leg)} <span>${esc(I18n.t("trip.legTo", "to {to}", { to: leg.to }))}</span>${timings}</p>` +
           (also.length ? `<p class="tlAlso">${esc(I18n.t("nav.alternate_buses", "Also direct:"))} ${also.map(esc).join(", ")}</p>` : "") +
@@ -3242,11 +3685,31 @@
       })
       .join("");
     builtLeg = trip.leg;
+    builtHere = hereKey();
     shown = null;
     shownStop = null;
     geo = null;
     passedUpTo = null;
     kick();
+  }
+
+  // Change here's ways on, on the timeline: each way's rides and minutes, the one the trip shows
+  // ticked; tapped while still open, the trip shows that one (takeWay). In step with the app's
+  // _WaysCard (trip_timeline.dart).
+  function waysCard() {
+    const ws = trip.ways;
+    const open = waysOpen();
+    const from = stopName(ws[trip.way][0], 0);
+    const rides = (w) => {
+      const r = w.filter((l) => !isWalk(l)).map((l) => l.label);
+      return r.length ? r.join(" → ") : I18n.t("trip.walkRest", "Walk the rest of the way");
+    };
+    const mins = (w) => Math.round(w.reduce((m, l) => m + (l.minutes || 0) + (l.wait || 0), 0));
+    return `<section class="tlWays"><p class="tlWaysHead"><b>${esc(I18n.t("trip.waysOn", "Ways on from {stop}", { stop: from }))}</b>` +
+      `<span>${esc(I18n.t("trip.waysAny", "The trip follows whichever you take. Tap one to show it."))}</span></p>` +
+      ws.map((w, i) => `<button type="button" class="tlWay${i === trip.way ? " on" : ""}" data-tl-way="${i}" aria-pressed="${i === trip.way}"${i === trip.way || !open ? " disabled" : ""}>` +
+        `${window.icon(i === trip.way ? "check" : "route")}<b>${esc(rides(w))}</b><span>${esc(I18n.t("trip.wayMin", "~{m} min", { m: mins(w) }))}</span></button>`).join("") +
+      `</section>`;
   }
 
   // Where the dot should be: the last fix's place along the leg, or, without a recent good
@@ -3423,6 +3886,17 @@
         setExpanded(false);
         return openTripOrigin(trip.origin);
       }
+      const here = e.target.closest("[data-tl-here]");
+      if (here) {
+        const [j, k] = here.dataset.tlHere.split(",").map(Number);
+        return imHere(j, k);
+      }
+      const way = e.target.closest("[data-tl-way]");
+      if (way) {
+        if (!waysOpen()) return;
+        takeWay(Number(way.dataset.tlWay));
+        return render();
+      }
       const change = e.target.closest("[data-tl-change]");
       if (change) {
         choosingChange = false;
@@ -3467,6 +3941,11 @@
         save();
         render();
       }
+    });
+    $("#tripAsk").addEventListener("click", (e) => {
+      const what = e.target.closest("[data-trip-ask]")?.dataset.tripAsk;
+      if (what === "yes") onBoardYes();
+      else if (what === "no") notThisOne();
     });
     $("#tripMine").addEventListener("click", () => {
       const go = $("#tripMine").dataset;

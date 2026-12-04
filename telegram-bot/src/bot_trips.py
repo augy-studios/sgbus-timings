@@ -379,6 +379,12 @@ async def follow(chat_id: int, eta_id: str) -> FollowAnswer:
     row = get_trip(eta_id)
     if row and row["status"] != "live":
         return FollowAnswer(False, "That trip's over now.")
+    # A web share whose widget never got sent (Telegram refused it): sent afresh, not as a shared
+    # widget with no id, which fails every time after.
+    if row and not row["widget_id"] and not row["owner_chat"]:
+        with db:
+            db.execute("DELETE FROM trip_widgets WHERE eta_id = ? AND widget_id IS NULL AND owner_chat IS NULL", (eta_id,))
+        row = None
     if not row:
         link = await read_link(eta_id)
         if not link:
@@ -396,10 +402,16 @@ async def follow(chat_id: int, eta_id: str) -> FollowAnswer:
             )
         row = get_trip(eta_id)
         updated = link.get("updatedAt") or now
-        msg = await bot_api.send_widget(
-            chat_id, widget_html(), public_data=public_data(eta, 1, updated), caption=caption(eta, own=False),
-            buttons=follower_buttons(eta_id),
-        )
+        try:
+            msg = await bot_api.send_widget(
+                chat_id, widget_html(), public_data=public_data(eta, 1, updated), caption=caption(eta, own=False),
+                buttons=follower_buttons(eta_id),
+            )
+        except bot_api.BotApiError:
+            # Not kept with no widget, so the next tap tries again.
+            with db:
+                db.execute("DELETE FROM trip_widgets WHERE eta_id = ? AND widget_id IS NULL AND owner_chat IS NULL", (eta_id,))
+            raise
         with db:
             db.execute("UPDATE trip_widgets SET widget_id = ?, state = ?, rev = 1, code_ver = ? WHERE eta_id = ?",
                        (msg["widget"]["id"], _state(eta, row, updated), code_version("trip_widget.html"), eta_id))

@@ -67,6 +67,9 @@ public class TripService extends Service {
     static final String ACTION_START = "org.uwuapps.sgbus.trip.START";
     static final String ACTION_UPDATE = "org.uwuapps.sgbus.trip.UPDATE";
     static final String ACTION_END = "org.uwuapps.sgbus.trip.END"; // the notification's End button
+    // Its Not this one button, while the page asks "On the 228?": a bus taken as boarded on
+    // a guess, with no location to see you get on (lib/features/trips/trip.dart, boardAsk).
+    static final String ACTION_NOT_ON = "org.uwuapps.sgbus.trip.NOT_ON";
     static final String EXTRA_TITLE = "title";
     static final String EXTRA_TEXT = "text";
     // How the notification looks for the part of the trip you're on (2.2.7, help desk #6):
@@ -77,6 +80,8 @@ public class TripService extends Service {
     // The status bar chip's few words, and the bar as JSON (lib/features/trips/trip_progress.dart).
     static final String EXTRA_CHIP = "chip";
     static final String EXTRA_PROGRESS = "progress";
+    // The Not this one button's label, in the app's language; empty for no button.
+    static final String EXTRA_ASK = "ask";
 
     private static final int NOTIFICATION_ID = 7001;
     // What you're on, moving along the bar: dark on its colours, as the icons themselves are white.
@@ -106,6 +111,7 @@ public class TripService extends Service {
     private String mSub = null;
     private String mChip = null;
     private JSONObject mProgress = null;
+    private String mAsk = null;
 
     private final LocationCallback mCallback = new LocationCallback() {
         @Override
@@ -131,21 +137,21 @@ public class TripService extends Service {
         return sPace;
     }
 
-    static void start(Context context, String title, String text, String icon, String color, String sub, String chip, String progress) {
+    static void start(Context context, String title, String text, String icon, String color, String sub, String chip, String progress, String ask) {
         Intent intent = new Intent(context, TripService.class).setAction(sRunning ? ACTION_UPDATE : ACTION_START)
                 .putExtra(EXTRA_TITLE, title).putExtra(EXTRA_TEXT, text)
                 .putExtra(EXTRA_ICON, icon).putExtra(EXTRA_COLOR, color).putExtra(EXTRA_SUB, sub)
-                .putExtra(EXTRA_CHIP, chip).putExtra(EXTRA_PROGRESS, progress);
+                .putExtra(EXTRA_CHIP, chip).putExtra(EXTRA_PROGRESS, progress).putExtra(EXTRA_ASK, ask);
         if (sRunning) context.startService(intent);
         else ContextCompat.startForegroundService(context, intent);
     }
 
-    static void update(Context context, String title, String text, String icon, String color, String sub, String chip, String progress) {
+    static void update(Context context, String title, String text, String icon, String color, String sub, String chip, String progress, String ask) {
         if (!sRunning) return;
         context.startService(new Intent(context, TripService.class).setAction(ACTION_UPDATE)
                 .putExtra(EXTRA_TITLE, title).putExtra(EXTRA_TEXT, text)
                 .putExtra(EXTRA_ICON, icon).putExtra(EXTRA_COLOR, color).putExtra(EXTRA_SUB, sub)
-                .putExtra(EXTRA_CHIP, chip).putExtra(EXTRA_PROGRESS, progress));
+                .putExtra(EXTRA_CHIP, chip).putExtra(EXTRA_PROGRESS, progress).putExtra(EXTRA_ASK, ask));
     }
 
     static void stop(Context context) {
@@ -160,12 +166,21 @@ public class TripService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (ACTION_NOT_ON.equals(action)) {
+            // The page answers with an update that takes the button away. A tap left over from a
+            // trip that's over has no service to keep.
+            if (sRunning) TripPlugin.onNotOn();
+            else stopSelf();
+            return START_NOT_STICKY;
+        }
         if (intent != null) {
             if (intent.getStringExtra(EXTRA_TITLE) != null) mTitle = intent.getStringExtra(EXTRA_TITLE);
             if (intent.getStringExtra(EXTRA_TEXT) != null) mText = intent.getStringExtra(EXTRA_TEXT);
             if (intent.getStringExtra(EXTRA_ICON) != null) mIcon = intent.getStringExtra(EXTRA_ICON);
             if (intent.getStringExtra(EXTRA_SUB) != null) mSub = intent.getStringExtra(EXTRA_SUB);
             if (intent.getStringExtra(EXTRA_CHIP) != null) mChip = intent.getStringExtra(EXTRA_CHIP);
+            // An older page never sends it, and has no button.
+            if (intent.getStringExtra(EXTRA_ASK) != null) mAsk = intent.getStringExtra(EXTRA_ASK);
             String progress = intent.getStringExtra(EXTRA_PROGRESS);
             if (progress != null) {
                 try {
@@ -258,6 +273,15 @@ public class TripService extends Service {
         }
     }
 
+    private boolean asking() {
+        return mAsk != null && !mAsk.isEmpty();
+    }
+
+    private PendingIntent notOn() {
+        return PendingIntent.getService(this, 3, new Intent(this, TripService.class).setAction(ACTION_NOT_ON),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
     private PendingIntent dismissed() {
         return PendingIntent.getBroadcast(this, 2, new Intent(this, Dismissed.class),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -269,6 +293,7 @@ public class TripService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) return liveUpdate(end);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, Notifications.TRIP);
+        if (asking()) builder.addAction(0, mAsk, notOn());
         if (mProgress != null && mProgress.has("at")) builder.setProgress(barLength(), mProgress.optInt("at"), false);
         // Tinted the line's colour where Android tints a notification's icon and name.
         if (mColor != null) builder.setColor(mColor);
@@ -302,6 +327,7 @@ public class TripService extends Service {
                 .setContentIntent(Notifications.open(this, null, NOTIFICATION_ID))
                 .setDeleteIntent(dismissed())
                 .addAction(new Notification.Action.Builder((Icon) null, "End trip", end).build());
+        if (asking()) builder.addAction(new Notification.Action.Builder((Icon) null, mAsk, notOn()).build());
         if (mColor != null) builder.setColor(mColor);
         if (mSub != null && !mSub.isEmpty()) builder.setSubText(mSub);
         if (mChip != null && !mChip.isEmpty()) builder.setShortCriticalText(mChip);

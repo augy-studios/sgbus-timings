@@ -1,23 +1,28 @@
-// Your year in a video on the website (js/recap.js): the year's numbers from Your trips, every
-// scene drawn, the video recorded with the song, the song playing on over the last page, that
-// page shared as a picture, its button in Your trips, and the December window.
+// Your year's story on the website (js/recap.js): the year's numbers from Your trips, every
+// scene drawn, the story playing as it opens with the song, page by page as Spotify Wrapped's,
+// a page shared as a picture, Save as video on its own, its button in Your trips, and the window
+// each November.
 //
 //   node scripts/recap-test.cjs
 //
-// Needs Playwright as scripts/trip-board-times-test.cjs does. Takes about 40 seconds: the video
-// is recorded as it plays.
+// Needs Playwright as scripts/trip-board-times-test.cjs does. Takes about a minute: the story plays
+// and the video is recorded in real time.
 //
 // What it checks:
 //   1. The numbers: only the year's trips; totals, Trip Mix, modes, the most-ridden bus and line,
 //      the busiest month and the longest trip. In January, last year's until a trip this year.
 //   2. The scenes: six, 18.2 seconds in all, each drawn without error, in its order; the last page
 //      as shared, without the bar along the top. The words: to you on screen; shared, by the name
-//      set in Settings, else "My", and "I took"; the moment shared of each page.
-//   3. Your trips: the button, for the year; tapped, the video is made with the song in it, from
-//      SONG_START_MS (with ffmpeg, matched against the song), and offered to share; the song plays on until the window's closed; Share this page saves a PNG.
-//      The story: full screen; tapped on its left it goes back a scene, on its right on a scene;
-//      Share this page shares the page showing, and holds it still.
-//   4. December: the window, once a year, over nothing else; Make my video opens it.
+//      set in Settings, else "My", and "I took"; the moment shared of each page. The story's
+//      pages: each plays, then stays HOLD_MS to be read; the end page stays.
+//   3. Your trips: the button, for the year; tapped, the story plays at once with the song,
+//      looping, no video made; full screen; on to the next page by itself; tapped on its right on a
+//      page, on its left back; held, paused; Share this page shares the page showing as a 1080 by
+//      1920 PNG, and holds it still. Save as video, a thing apart: made with the song in it, from
+//      SONG_START_MS (with ffmpeg, matched against the song), then offered to share or save. Closed,
+//      the song stops.
+//   4. Each November: the window, once a year, over nothing else, and the next year's in its
+//      November; not in October; Watch my story opens the story.
 //   5. No errors.
 const path = require('path');
 const fs = require('fs');
@@ -184,10 +189,17 @@ const TRIPS = [
     ok('2. shared, with no name: my and I', said.mine === "My 2026 | I took | My tops | That's my 2026", said.mine);
     ok('2. shared, with a name: theirs in the titles', said.named === "Augy's 2026 | I took | Augy's tops | That's my 2026", said.named);
     ok('2. the moment shared of a page: its last; the end page still', said.stills[0] === said.starts[1] - 1 && said.stills[1] === said.starts[3] - 1 && said.stills[2] === 18200, JSON.stringify(said));
+    const story = await page.evaluate(() => ({
+      starts: Recap.STORY_STARTS,
+      a: Recap.storyAt(1000), held: Recap.storyAt(4000), next: Recap.storyAt(5200), end: Recap.storyAt(60000),
+    }));
+    ok('2. the story\'s pages: each plays, then stays to be read', story.starts.join() === '0,5100,10850,16600,21700,28100'
+      && story.a.i === 0 && story.a.v === 1000 && story.held.i === 0 && story.held.v === 2599 && story.next.i === 1 && story.next.v === 2700, JSON.stringify(story));
+    ok('2. the end page stays, moving to the song', story.end.i === 5 && story.end.v === 15600 + 60000 - 28100 && story.end.share === 1, JSON.stringify(story.end));
     await context.close();
   }
 
-  // ---- 3: Your trips' button, and the video made ----
+  // ---- 3: Your trips' button, the story, and Save as video ----
   {
     const now = new Date();
     const y = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', year: 'numeric' }).format(now));
@@ -195,11 +207,54 @@ const TRIPS = [
     const { context, page } = await open({ trips: mine, offered: String(y) });
     await page.evaluate(() => { document.querySelectorAll('.modal-backdrop:not(.hidden):not(.docked)').forEach((m) => window.closeModal(m.id)); TripHistory.open(); });
     const label = await page.evaluate(() => document.querySelector('#tripsBody [data-recap]')?.textContent.trim());
-    ok('3. Your trips has the button, for the year', label === `Your ${y} in a video`, label);
+    ok('3. Your trips has the button, for the year', label === `Your ${y} story`, label);
     await page.evaluate(() => document.querySelector('#tripsBody [data-recap]').click());
     await page.waitForTimeout(1500);
-    const making = await page.evaluate(() => ({ open: !document.getElementById('recapModal').classList.contains('hidden'), title: document.getElementById('recapTitle').textContent, status: document.getElementById('recapStatus').textContent }));
-    ok('3. tapped: the window, making it', making.open && making.title === `Your ${y} in a video` && /^Making your video… \d+%$/.test(making.status), JSON.stringify(making));
+    const playing = await page.evaluate(() => ({
+      open: !document.getElementById('recapModal').classList.contains('hidden'), title: document.getElementById('recapTitle').textContent,
+      status: document.getElementById('recapStatus').textContent, make: !document.getElementById('recapMake').hidden, share: !document.getElementById('recapShare').hidden,
+      story: Recap.story(), page: Recap.storyAt(Recap.story()).i, playing: Recap.playing(), looping: Recap.looping(),
+    }));
+    ok('3. tapped: the story plays at once, no video made', playing.open && playing.title === `Your ${y} story` && playing.status === '' && playing.story > 500 && playing.page === 0, JSON.stringify(playing));
+    ok('3. with the song, looping', playing.playing && playing.looping, JSON.stringify(playing));
+    ok('3. Save as video offered, a thing apart', playing.make && !playing.share, JSON.stringify(playing));
+    const fit = await page.evaluate(() => { const b = document.getElementById('recapCanvas').getBoundingClientRect(); return { h: b.height, w: b.width, vh: innerHeight }; });
+    ok('3. the story: full screen, upright', fit.h > fit.vh * 0.6 && Math.abs(fit.w / fit.h - 9 / 16) < 0.02, JSON.stringify(fit));
+    await page.waitForFunction(() => Recap.storyAt(Recap.story()).i === 1, null, { timeout: 8000 }).catch(() => {});
+    ok('3. on to the next page by itself', await page.evaluate(() => Recap.storyAt(Recap.story()).i === 1));
+    const tap = async (side) => {
+      const b = await page.evaluate(() => { const r = document.getElementById('recapCanvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+      await page.mouse.click(b.x + b.w * (side === 'left' ? 0.1 : 0.9), b.y + b.h / 2);
+      await page.waitForTimeout(120);
+      return page.evaluate(() => Recap.storyAt(Recap.story()).i);
+    };
+    const on = await tap('right');
+    const back = await tap('left');
+    const again = await tap('right');
+    ok('3. tapped on its right, on a page; on its left, just begun, back one', on === 2 && back === 1 && again === 2, `${on} ${back} ${again}`);
+    {
+      const b = await page.evaluate(() => { const r = document.getElementById('recapCanvas').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      await page.mouse.move(b.x, b.y);
+      await page.mouse.down();
+      await page.waitForTimeout(600);
+      const held = await page.evaluate(() => ({ paused: Recap.paused(), t: Recap.story() }));
+      await page.waitForTimeout(400);
+      const still = await page.evaluate(() => Recap.story());
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+      ok('3. held: paused where it is; let go, on again', held.paused && still === held.t && !(await page.evaluate(() => Recap.paused())), JSON.stringify(held));
+    }
+    const [picture] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('#recapSharePage')]);
+    const pic = picture ? fs.readFileSync(await picture.path()) : Buffer.alloc(0);
+    ok('3. Share this page: the page showing as a 1080 by 1920 PNG', picture?.suggestedFilename() === `sgbus-${y}.png` && pic.slice(1, 4).toString() === 'PNG' && pic.readUInt32BE(16) === 1080 && pic.readUInt32BE(20) === 1920, `${picture?.suggestedFilename()} ${pic.length}`);
+    ok('3. and held still while it\'s shared', await page.evaluate(() => Recap.paused()));
+    await tap('right');
+
+    // Save as video: made from a canvas unseen while the story plays on.
+    await page.click('#recapMake');
+    await page.waitForTimeout(1200);
+    const making = await page.evaluate(() => ({ status: document.getElementById('recapStatus').textContent, make: !document.getElementById('recapMake').hidden, playing: Recap.playing() && !Recap.paused() }));
+    ok('3. Save as video: making it, the story playing on', /^Making your video… \d+%$/.test(making.status) && !making.make && making.playing, JSON.stringify(making));
     await page.waitForFunction(() => !document.getElementById('recapShare').hidden || /Couldn/.test(document.getElementById('recapStatus').textContent), null, { timeout: 30000 }).catch(() => {});
     const ready = await page.evaluate(() => ({ status: document.getElementById('recapStatus').textContent, share: !document.getElementById('recapShare').hidden, save: !document.getElementById('recapSave').hidden }));
     ok('3. made, and offered to share or save', ready.status === 'Your video is ready.' && ready.share && ready.save, JSON.stringify(ready));
@@ -215,48 +270,27 @@ const TRIPS = [
       const at = songAt(await download.path());
       ok('3. the song from the middle (SONG_START_MS), not its start', start > 0 && at != null && Math.abs(at - start) <= 250, `${at} ms, not ${start}`);
     }
-    ok('3. the song plays on over the last page', await page.evaluate(() => Recap.playing()));
-    ok('3. and loops when it ends', await page.evaluate(() => Recap.looping()));
-    const [picture] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('#recapSharePage')]);
-    const pic = picture ? fs.readFileSync(await picture.path()) : Buffer.alloc(0);
-    ok('3. Share this page: the last page as a PNG', picture?.suggestedFilename() === `sgbus-${y}.png` && pic.slice(1, 4).toString() === 'PNG' && pic.readUInt32BE(16) === 1080 && pic.readUInt32BE(20) === 1920, `${picture?.suggestedFilename()} ${pic.length}`);
-    ok('3. and held still while it\'s shared', await page.evaluate(() => Recap.paused()));
-    const fit = await page.evaluate(() => { const b = document.getElementById('recapCanvas').getBoundingClientRect(); return { h: b.height, w: b.width, vh: innerHeight }; });
-    ok('3. the story: full screen, upright', fit.h > fit.vh * 0.6 && Math.abs(fit.w / fit.h - 9 / 16) < 0.02, JSON.stringify(fit));
-    // Tapped: its left, back a scene (twice: to the start of the end page, then the tops); its right, on one.
-    const tap = async (side) => {
-      const b = await page.evaluate(() => { const r = document.getElementById('recapCanvas').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
-      await page.mouse.click(b.x + b.w * (side === 'left' ? 0.1 : 0.9), b.y + b.h / 2);
-      await page.waitForTimeout(120);
-      return page.evaluate(() => Recap.indexAt(Recap.at()));
-    };
-    await tap('left');
-    const back = await tap('left');
-    const on = await tap('right');
-    ok('3. tapped on its left, back a scene; on its right, on one', back === 4 && on === 5, `${back} then ${on}`);
-    await tap('left');
-    const at = await tap('left');
-    const [mid] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('#recapSharePage')]);
-    ok('3. Share this page: the page showing, mid-story', at === 3 && mid?.suggestedFilename() === `sgbus-${y}.png` && (await page.evaluate(() => Recap.paused())), `${at} ${mid?.suggestedFilename()}`);
     await page.evaluate(() => window.closeModal('recapModal'));
     ok('3. closed: the song stops', await page.evaluate(() => !Recap.playing()));
     await context.close();
   }
 
-  // ---- 4: December's window ----
-  {
-    const { context, page } = await open({ fixed: '2026-12-03T10:00:00+08:00' });
+  // ---- 4: the window each November ----
+  for (const [fixed, trips, y] of [['2026-11-03T10:00:00+08:00', TRIPS, 2026], ['2027-11-10T10:00:00+08:00', TRIPS.map((t) => ({ ...t, id: `${t.id}7`, startedAt: t.startedAt + 365 * 86400e3 })), 2027]]) {
+    const { context, page } = await open({ fixed, trips, offered: String(y - 1) });
     await page.evaluate(() => document.querySelectorAll('.modal-backdrop:not(.hidden):not(.docked)').forEach((m) => window.closeModal(m.id)));
     await page.waitForFunction(() => !document.getElementById('recapNudgeModal').classList.contains('hidden'), null, { timeout: 15000 }).catch(() => {});
-    const shown = await page.evaluate(() => ({ open: !document.getElementById('recapNudgeModal').classList.contains('hidden'), title: document.getElementById('recapNudgeTitle').textContent, kept: localStorage.getItem('sgbus_recap_offer') }));
-    ok('4. in December: the window, for the year, kept as offered', shown.open && shown.title === 'Your 2026 in a video' && shown.kept === '2026', JSON.stringify(shown));
-    await page.click('#recapNudgeGo');
-    await page.waitForTimeout(1200);
-    const going = await page.evaluate(() => ({ nudge: document.getElementById('recapNudgeModal').classList.contains('hidden'), recap: !document.getElementById('recapModal').classList.contains('hidden') }));
-    ok('4. Make my video opens it', going.nudge && going.recap, JSON.stringify(going));
+    const shown = await page.evaluate(() => ({ open: !document.getElementById('recapNudgeModal').classList.contains('hidden'), title: document.getElementById('recapNudgeTitle').textContent, go: document.getElementById('recapNudgeGo').textContent.trim(), kept: localStorage.getItem('sgbus_recap_offer') }));
+    ok(`4. in November ${y}: the window, for the year, kept as offered`, shown.open && shown.title === `Your ${y} story` && shown.go === 'Watch my story' && shown.kept === String(y), JSON.stringify(shown));
+    if (y === 2026) {
+      await page.click('#recapNudgeGo');
+      await page.waitForTimeout(1500);
+      const going = await page.evaluate(() => ({ nudge: document.getElementById('recapNudgeModal').classList.contains('hidden'), recap: !document.getElementById('recapModal').classList.contains('hidden'), story: Recap.story(), status: document.getElementById('recapStatus').textContent }));
+      ok('4. Watch my story opens the story, playing', going.nudge && going.recap && going.story > 300 && going.status === '', JSON.stringify(going));
+    }
     await context.close();
   }
-  for (const [fixed, offered, name] of [['2026-12-03T10:00:00+08:00', '2026', 'once a year'], ['2026-11-03T10:00:00+08:00', null, 'not before December']]) {
+  for (const [fixed, offered, name] of [['2026-12-03T10:00:00+08:00', '2026', 'once a year'], ['2026-10-30T10:00:00+08:00', null, 'not before November']]) {
     const { context, page } = await open({ fixed, offered });
     await page.waitForTimeout(9000);
     ok(`4. ${name}`, await page.evaluate(() => document.getElementById('recapNudgeModal').classList.contains('hidden')));

@@ -224,5 +224,6 @@
   "recap.december": "December",
   "places.moveHold": "Move {place}. Drag this, or hold the row and drag.",
   "places.moveUp": "Move up",
-  "places.moveDown": "Move down"
+  "places.moveDown": "Move down",
+  "trip.busWhen": "{bus} {when}"
 }

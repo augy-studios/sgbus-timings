@@ -279,6 +279,30 @@ you're still at the interchange, it notices from your location and moves back
 to where you are. An alert that went off too early goes off again at the right
 stop.
 
+### Approximate location, or none
+
+With only approximate location (precise location turned off for your browser)
+or none, the site can't tell one stop from the next. On a bus, it follows your
+bus itself, by where LTA has it, and says **Following your bus by its live
+position.** While you wait at the stop, the bus that leaves it next took you;
+then it's that bus, wherever it goes. Where LTA isn't tracking the bus, and on a
+train, the bar says **Location approximate: going by the clock.** and the trip
+goes by how long each ride should take.
+
+When the trip takes you as on a bus without your location to see it, the phone
+buzzes and the bar asks **On Bus 228?** Tap **Not this one** if you let that bus
+go, and the trip waits for the next. **Yes, I'm on it**, or no answer within
+3 minutes, means yes.
+
+### I'm here
+
+With approximate location or none, or after a minute with no good location,
+each stop of a bus or train ride on the timeline has **I'm here** beside it. Tap
+it by the stop you're at, and the trip puts you there: on the bus or train past
+a ride's first stop, or waiting at it. The clock goes on from there, and a good
+location later puts it right as ever. It's how to start a trip once you're
+already on the bus, too.
+
 ### Last bus soon
 
 <figure>
@@ -367,10 +391,18 @@ every stop still ahead, so a stray tap on the timeline changes nothing;
 lists the ways on from there to where you're going, quickest first, each with
 what to do first. **Cancel** keeps the trip as it was.
 
-Tap one and the trip changes from there: the ride you're on ends at that stop,
-the Get Off Alert goes off before it, and the new rides follow. The bar says
-what changed, with **Undo** to put the trip back as it was, if it was a slip,
-and **OK** to put the note away.
+Tap the one you mean to take and the trip changes from there: the ride you're
+on ends at that stop, the Get Off Alert goes off before it, and the new rides
+follow. The bar says what changed, with **Undo** to put the trip back as it
+was, if it was a slip, and **OK** to put the note away.
+
+That stop becomes a stop on your trip, and every way on from it is kept, so
+you're not tied to the one you tapped. The trip follows whichever you end up
+taking: by your location, or with approximate location, by the bus that leaves
+the stop with you. Until you're on one, the timeline lists them where they
+begin, the one it shows ticked; once you're at that stop, tap another to show
+it instead. While you wait there, the bar gives the next bus of each way, and of
+the buses that also go straight there.
 
 ### Back to Navigate
 

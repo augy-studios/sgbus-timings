@@ -7,6 +7,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -182,7 +183,7 @@ void main() {
     expect(_calls['recapShare']!.single, containsPair('name', 'sgbus-2026.mp4'));
   }, timeout: const Timeout(Duration(minutes: 3)));
 
-  testWidgets('the window: made, then played back with the song; closed, the song stops', (t) async {
+  testWidgets('the window: the story plays as it opens, with the song, no video made; closed, the song stops', (t) async {
     _phone();
     Store.memory({});
     Store.I.putJson(Trip.tripsKey, _trips);
@@ -193,23 +194,61 @@ void main() {
     await t.pumpWidget(MaterialApp(navigatorKey: AppNav.navigatorKey, theme: AppLook.I.theme(Brightness.light), home: const Scaffold(body: SizedBox())));
     unawaited(RecapWindow.open(2026));
     await t.pump();
-    // The frames are drawn in the test's own time, so it's moved on while they're drawn.
-    final until = DateTime.now().add(const Duration(minutes: 2));
+    final until = DateTime.now().add(const Duration(seconds: 20));
     while (_calls['recapPlay'] == null && DateTime.now().isBefore(until)) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
       await t.pump(const Duration(milliseconds: 1));
     }
-    expect(_calls['recapFinish'], hasLength(1));
+    expect(_calls['recapStart'], isNull, reason: 'no video made to watch it');
     expect(_calls['recapPlay']!.single!['path'], endsWith('recap-song.m4a'));
     expect(_calls['recapPlay']!.single!['startMs'], 0, reason: 'the story plays the whole song, from its start');
-    await t.pump(const Duration(seconds: 20));
+    expect(find.textContaining('Making your video'), findsNothing);
+    await t.pump(const Duration(seconds: 2));
     expect(find.byKey(const ValueKey('recap.sharePage')), findsOneWidget);
-    expect(find.byKey(const ValueKey('recap.share')), findsOneWidget);
+    expect(find.byKey(const ValueKey('recap.video')), findsOneWidget, reason: 'Save as video, a thing apart');
+    expect(find.text('Save as video'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('recap.close')));
     await t.pumpAndSettle();
     expect(_calls['recapStop'], isNotNull, reason: 'the song stopped with the window');
     expect(find.byKey(const ValueKey('recap.preview')), findsNothing);
-  }, timeout: const Timeout(Duration(minutes: 3)));
+  }, timeout: const Timeout(Duration(minutes: 1)));
+
+  test('the story\'s pages: each plays, then stays to be read, the end page staying', () {
+    expect(Recap.storyStarts, [0, 5100, 10850, 16600, 21700, 28100]);
+    var st = Recap.storyAt(1000);
+    expect((st.i, st.v), (0, 1000.0));
+    st = Recap.storyAt(4000);
+    expect((st.i, st.v), (0, 2599.0), reason: 'the intro played, and held');
+    expect(st.share, closeTo(4000 / 5100, 1e-9));
+    st = Recap.storyAt(5200);
+    expect((st.i, st.v), (1, 2700.0), reason: 'the next page by itself');
+    st = Recap.storyAt(60000);
+    expect(st.i, 5);
+    expect(st.v, 15600 + 60000 - 28100, reason: 'the end page stays, moving to the song');
+    expect(st.share, 1);
+  });
+
+  test('a page read back as something else isn\'t sent: noise fails the check, the page passes', () async {
+    final d = RecapData.of(_trips, 2026);
+    const w = 108, h = 192;
+    final noise = ByteData(w * h * 4);
+    var x = 12345;
+    for (var i = 0; i < noise.lengthInBytes; i++) {
+      x = (x * 1103515245 + 12345) & 0x7fffffff;
+      noise.setUint8(i, x >> 16 & 0xff);
+    }
+    expect(RecapMaker.looksDrawn(noise, w, h, _look.brand), isFalse);
+    ui.Picture draw() {
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec);
+      c.scale(w / Recap.width);
+      paintRecap(c, Recap.durationMs, d, _look, still: true);
+      return rec.endRecording();
+    }
+
+    final got = await RecapMaker.pixels(draw, w, h, _look.backgroundAt(Recap.durationMs), ui.ImageByteFormat.rawStraightRgba);
+    expect(got.drawn, isTrue);
+  });
 
   test('the words: to you on screen; shared, by name in the titles, else my, and I', () {
     Store.memory({});
@@ -240,7 +279,7 @@ void main() {
     expect([look.brand, look.onBrand, look.bg, look.ink, look.muted, look.bar], [_look.brand, _look.onBrand, _look.bg, _look.ink, _look.muted, _look.bar]);
   });
 
-  testWidgets('the story: kept, opened straight onto it; tapped and held; the page showing shared; made again', (t) async {
+  testWidgets('the story: tapped and held; the page showing shared; Save as video, kept or made', (t) async {
     _phone();
     Store.memory({});
     Store.I.putJson(Trip.tripsKey, _trips);
@@ -248,29 +287,10 @@ void main() {
     t.view.physicalSize = const Size(420, 900);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    // A video made before, still in the encoder's folder.
-    final dir = (await t.runAsync(RecapMaker.folder))!;
-    final kept = File('${dir.path}/shared/sgbus-2026.mp4')..createSync(recursive: true);
-    addTearDown(() => kept.existsSync() ? kept.deleteSync() : null);
-    final d = RecapData.of(_trips, 2026);
-    RecapMaker.keep('sgbus-2026.mp4', d, _look);
     await t.runAsync(() => RecapBars.load());
     await t.pumpWidget(MaterialApp(navigatorKey: AppNav.navigatorKey, theme: AppLook.I.theme(Brightness.light), home: const Scaffold(body: SizedBox())));
     unawaited(RecapWindow.open(2026));
     await t.pump();
-    final until = DateTime.now().add(const Duration(seconds: 20));
-    while (_calls['recapPlay'] == null && DateTime.now().isBefore(until)) {
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
-      await t.pump(const Duration(milliseconds: 1));
-    }
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pump(const Duration(milliseconds: 16));
-    expect(_calls['recapStart'], isNull, reason: 'not made again');
-    expect(_calls['recapPlay']!.single!['startMs'], 0);
-    expect(find.byKey(const ValueKey('recap.share')), findsOneWidget);
-
-    // Tapped on its right: on to the next scene, the song from there.
-    final story = t.getRect(find.byKey(const ValueKey('recap.preview')));
     Future<void> settleCalls(String method, int n) async {
       final until = DateTime.now().add(const Duration(seconds: 10));
       while ((_calls[method]?.length ?? 0) < n && DateTime.now().isBefore(until)) {
@@ -279,9 +299,14 @@ void main() {
       }
     }
 
+    await settleCalls('recapPlay', 1);
+    await t.pump(const Duration(milliseconds: 16));
+
+    // Tapped on its right: on to the next page, the song from there.
+    final story = t.getRect(find.byKey(const ValueKey('recap.preview')));
     await t.tapAt(Offset(story.right - 20, story.center.dy));
     await settleCalls('recapPlay', 2);
-    expect(_calls['recapPlay']![1]!['startMs'], Recap.starts[1].round());
+    expect(_calls['recapPlay']![1]!['startMs'], Recap.storyStarts[1].round());
     // On its left, just begun: back to the first.
     await t.tapAt(Offset(story.left + 20, story.center.dy));
     await settleCalls('recapPlay', 3);
@@ -299,23 +324,49 @@ void main() {
     await settleCalls('shareImage', 1);
     expect(_calls['shareImage']!.single!['name'], 'sgbus-2026.png');
 
-    // Make it again: forgotten, and made afresh.
-    await t.tap(find.byKey(const ValueKey('recap.again')));
+    // Save as video, with one kept from the same numbers and look: shared as it is.
+    final dir = (await t.runAsync(RecapMaker.folder))!;
+    final kept = File('${dir.path}/shared/sgbus-2026.mp4')..createSync(recursive: true);
+    addTearDown(() => kept.existsSync() ? kept.deleteSync() : null);
+    final look = RecapLook.of(t.element(find.byKey(const ValueKey('recap.preview'))));
+    RecapMaker.keep('sgbus-2026.mp4', RecapData.of(_trips, 2026), look);
+    await t.tap(find.byKey(const ValueKey('recap.video')));
+    await settleCalls('recapShare', 1);
+    expect(_calls['recapStart'], isNull, reason: 'the one kept, not made again');
+    expect(_calls['recapShare']!.single, containsPair('name', 'sgbus-2026.mp4'));
+    await t.pump();
+    expect(find.byKey(const ValueKey('recap.share')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('recap.close')));
+    await t.pumpAndSettle();
+
+    // Kept from other numbers: made afresh, with how far it's got, and Cancel.
+    RecapMaker.keep('sgbus-2026.mp4', RecapData.of(_trips.take(1).toList(), 2026), look);
+    unawaited(RecapWindow.open(2026));
+    await t.pump();
+    await settleCalls('recapPlay', 5);
+    await t.tap(find.byKey(const ValueKey('recap.video')));
     await settleCalls('recapStart', 1);
     expect(_calls['recapStart'], hasLength(1));
+    await t.pump();
+    expect(find.textContaining('Making your video'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('recap.cancel')));
+    await settleCalls('recapCancel', 1);
+    expect(_calls['recapCancel'], isNotNull);
     await t.tap(find.byKey(const ValueKey('recap.close')));
     await t.pump();
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await t.pump(const Duration(milliseconds: 300));
   }, timeout: const Timeout(Duration(minutes: 2)));
 
-  group('December', () {
-    test('once a year, for a year of three trips or more, with Your trips on', () {
+  group('each November', () {
+    test('once a year from November, for a year of three trips or more, with Your trips on', () {
       _phone();
       Store.memory({});
       Store.I.putJson(Trip.tripsKey, _trips);
-      When.now = () => DateTime.parse('2026-11-20T10:00:00+08:00');
-      expect(RecapNudge.due, isFalse, reason: 'not December');
+      When.now = () => DateTime.parse('2026-10-31T10:00:00+08:00');
+      expect(RecapNudge.due, isFalse, reason: 'not yet November');
+      When.now = () => DateTime.parse('2026-11-01T10:00:00+08:00');
+      expect(RecapNudge.due, isTrue, reason: 'from November');
       When.now = () => DateTime.parse('2026-12-03T10:00:00+08:00');
       expect(RecapNudge.year, 2026);
       expect(RecapNudge.due, isTrue);
@@ -330,7 +381,20 @@ void main() {
       expect(RecapNudge.due, isFalse, reason: 'no encoder');
     });
 
-    testWidgets('the window: Make my video opens Your trips and the video', (t) async {
+    test('and the next year in its November, and so on', () {
+      _phone();
+      Store.memory({});
+      final later = [
+        for (final t in _trips) {...t, 'startedAt': DateTime.fromMillisecondsSinceEpoch((t['startedAt'] as num).toInt()).add(const Duration(days: 365)).millisecondsSinceEpoch},
+      ];
+      Store.I.putJson(Trip.tripsKey, [..._trips, ...later]);
+      Store.I.put(RecapNudge.offerKey, '2026');
+      When.now = () => DateTime.parse('2027-11-10T10:00:00+08:00');
+      expect(RecapNudge.year, 2027);
+      expect(RecapNudge.due, isTrue);
+    });
+
+    testWidgets('the window: Watch my story opens Your trips and the story', (t) async {
       _phone();
       Store.memory({});
       Store.I.putJson(Trip.tripsKey, _trips);
@@ -341,21 +405,21 @@ void main() {
       await t.pumpWidget(MaterialApp(navigatorKey: AppNav.navigatorKey, theme: AppLook.I.theme(Brightness.light), home: const Scaffold(body: SizedBox())));
       expect(RecapNudge.show(), isTrue);
       await t.pumpAndSettle();
-      expect(find.text('Your 2026 in a video'), findsOneWidget);
+      expect(find.text('Your 2026 story'), findsOneWidget);
       expect(Store.I.get(RecapNudge.offerKey), '2026');
       await t.tap(find.byKey(const ValueKey('recapNudge.go')));
       await t.pump(const Duration(milliseconds: 400));
       expect(AppNav.page.value, 'trips');
       await t.pump();
-      expect(find.byKey(const ValueKey('recap.status')), findsOneWidget);
-      expect(find.textContaining('Making your video'), findsOneWidget);
-      // Closed partway: the encoder's told to stop.
+      expect(find.byKey(const ValueKey('recap.preview')), findsOneWidget);
+      expect(find.textContaining('Making your video'), findsNothing, reason: 'the story, no video made');
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await t.pump();
+      expect(_calls['recapPlay'], isNotNull);
       await t.tap(find.byKey(const ValueKey('recap.close')));
       await t.pump();
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
       await t.pump();
-      expect(_calls['recapCancel'], isNotNull);
     });
   });
 }

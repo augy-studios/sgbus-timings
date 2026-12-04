@@ -78,6 +78,9 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
   int? _boardEta;
   // Your bus's next three times at the stop as last heard, for mineText: when, and for which part.
   List<int> _boardEtas = const [];
+  // The other buses you could take from that stop, as last heard: those that also go straight
+  // there, and while Change here's ways are open, each way's first bus from it. Each one's next.
+  Map<String, int> _alsoEtas = const {};
   int _boardHeardAt = 0, _boardHeardLeg = -1;
   final Map<int, ({String kind, String text})> _lastHeard = {};
   final Set<int> _lastWarned = {};
@@ -94,8 +97,19 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   int _lastLeg = -1;
+  // When "On the 228?" was last buzzed for (Trip.boardAskAt).
+  int _askBuzzed = 0;
   void _changed() {
     final t = Trip.I;
+    // "On the 228?": a buzz as it's asked; the trip's notification says it, with Not this one.
+    if (t.asking && _askBuzzed != t.boardAskAt) {
+      _askBuzzed = t.boardAskAt;
+      if (Native.has('trip')) {
+        Native.call('Trip', 'buzz', {'what': 'board'}).catchError((_) => null);
+      } else {
+        HapticFeedback.heavyImpact();
+      }
+    }
     if (!t.active) {
       if (_tripId != null) _unsync();
       _tick?.cancel();
@@ -118,6 +132,7 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
       boardText = null;
       _boardEta = null;
       _boardEtas = const [];
+      _alsoEtas = const {};
       _sync();
     }
     notifyListeners();
@@ -127,6 +142,7 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     _boardAt = _lastAt = _trafficAt = _fasterAt = _syncedAt = 0;
     _boardEta = null;
     _boardEtas = const [];
+    _alsoEtas = const {};
     _boardHeardLeg = -1;
     _lastHeard.clear();
     _lastWarned.clear();
@@ -171,12 +187,17 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     final leg = t.current!;
     final at = t.leg;
     try {
-      final a = await Arrivals.fetch(leg.board!, leg.service);
+      final also = alsoAt(t, leg);
+      final a = await Arrivals.fetch(leg.board!, also.isEmpty ? leg.service : null);
       final svc = a.services.where((s) => s.serviceNo.toUpperCase() == leg.service!.toUpperCase()).firstOrNull;
       final eta = svc?.next?.etaMs;
       _boardEta = eta;
       if (Trip.I.leg == at) {
         _boardEtas = [for (final b in svc?.buses ?? const <Bus?>[]) ?b?.etaMs];
+        _alsoEtas = {
+          for (final s in a.services)
+            if (also.contains(s.serviceNo.toUpperCase()) && s.next?.etaMs != null) s.serviceNo: s.next!.etaMs!,
+        };
         _boardHeardAt = When.nowMs();
         _boardHeardLeg = at;
       }
@@ -191,6 +212,26 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
         _sync();
       }
     } catch (_) {}
+  }
+
+  /// The other buses you could take from bus leg [leg]'s first stop: those that also go straight to
+  /// where it ends, and while Change here's ways are open, each way's first bus from the same stop
+  /// and theirs. Upper case, without the leg's own.
+  static Set<String> alsoAt(Trip t, TripLeg leg) {
+    final own = (leg.service ?? '').toUpperCase();
+    final out = {for (final no in Trip.directBuses(leg)) no.toUpperCase()};
+    final ws = t.ways;
+    if (ws != null && t.waysOpen) {
+      for (final w in ws) {
+        final r = Trip.firstRideOf(w);
+        if (r == null || r.kind != 'bus' || r.service == null || r.board != leg.board) continue;
+        out.add(r.service!.toUpperCase());
+        for (final no in Trip.directBuses(r)) {
+          out.add(no.toUpperCase());
+        }
+      }
+    }
+    return out..remove(own);
   }
 
   /// Your bus's next three times at the stop, while you wait for it and the last check is fresh
@@ -208,7 +249,14 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     ];
     if (times.isEmpty) return null;
     final where = leg.names.isNotEmpty ? leg.names.first : Stops.nameOf(leg.board!);
-    return tr('trip.yourBusTimes', '{ride} at {stop}: {times}', {'ride': leg.label, 'stop': where, 'times': times.join(', ')});
+    final mine = tr('trip.yourBusTimes', '{ride} at {stop}: {times}', {'ride': leg.label, 'stop': where, 'times': times.join(', ')});
+    // The others you could take from there, soonest first: "Also 229 in 4 min, 25 arriving".
+    String when(int eta) => eta <= 60000 ? tr('trip.arriving', 'arriving') : tr('trip.inMin', '{min} min', {'min': (eta / 60000).round()});
+    final also = [
+      for (final e in (_alsoEtas.entries.map((e) => MapEntry(e.key, e.value - age)).where((e) => e.value > _boardGone).toList()..sort((a, b) => a.value.compareTo(b.value))))
+        tr('trip.busWhen', '{bus} {when}', {'bus': e.key, 'when': when(e.value)}),
+    ];
+    return also.isEmpty ? mine : '$mine. ${tr('trip.alsoTimes', 'Also {buses}', {'buses': also.join(', ')})}';
   }
 
   void _notify(String title, String body, String channel) {
@@ -877,6 +925,10 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     final t = Trip.I;
     if (!t.active) return const [];
     final out = <TripNote>[];
+    // "On the 228?", first of all, as it needs an answer: no answer is yes.
+    if (t.asking) {
+      out.add(TripNote(t.askText(), tone: 'warn', action: tr('trip.yesOnIt', "Yes, I'm on it"), onAction: t.onBoardYes, second: tr('trip.notThisOne', 'Not this one'), onSecond: t.notThisOne));
+    }
     // Your bus's next times while you wait for it, first, so the bar's one note says it; its
     // stop's timings on a tap or Timings.
     final mine = mineText();
@@ -889,7 +941,13 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     final current = t.current;
     if (current != null && current.ride) {
       final age = When.nowMs() - t.lastFixAt;
-      if (t.lastFixAt == 0 || age > 120000) {
+      if (t.followingBus) {
+        // No good fix, but your bus is on LTA's arrivals (Trip._followBus).
+        out.add(TripNote(tr('trip.followingBus', 'Following your bus by its live position.'), tone: 'info'));
+      } else if (t.roughOnly) {
+        // Approximate location (all the Google Play app has): too rough to follow a ride by.
+        out.add(TripNote(tr('trip.roughLocation', "Location approximate: going by the clock. Tap I'm here by the stop you're at."), tone: 'info'));
+      } else if (t.lastFixAt == 0 || age > 120000) {
         out.add(TripNote(tr('trip.noLocation', 'No location: going by the clock.'), tone: 'info'));
       } else if (age > 60000 || (t.here?.accuracy ?? 0) > 500) {
         out.add(TripNote(tr('trip.weakLocation', 'Location weak: going by the clock.'), tone: 'info'));

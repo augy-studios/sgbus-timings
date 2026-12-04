@@ -2815,6 +2815,13 @@ p.shuttleEnds { margin: 2px 0 8px; font-weight: 600; }
     background: var(--brand-fill); color: var(--on-brand);
 }
 .tripSwitched svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
+/* "On the 228?": Yes, I'm on it and Not this one. */
+.tripAsk { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 0; font-size: 0.8125rem; }
+.tripAsk > p {
+    display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 8px 10px; border-radius: 10px; line-height: 1.35; font-weight: 600;
+    border: 1px solid color-mix(in srgb, var(--trip-dot) 45%, transparent); background: color-mix(in srgb, var(--trip-dot) 12%, transparent);
+}
+.tripAsk > p svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
 /* Your bus's next times while you wait, tapped for the stop's timings. */
 .tripMine {
     display: flex; align-items: flex-start; gap: 6px; margin: 10px 12px 0; padding: 8px 10px; border-radius: 10px;
@@ -2858,6 +2865,23 @@ p.shuttleEnds { margin: 2px 0 8px; font-weight: 600; }
     border: 1px solid var(--surface-border); background: none; color: var(--muted-strong); cursor: pointer;
 }
 .tlTag ~ .tlChange { margin-left: 0; }
+.tlChange ~ .tlHere { margin-left: 0; }
+/* Change here's ways on, before the part they start at: the one the trip shows ticked. */
+.tlWays { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--surface-border); background: var(--surface); font-size: 0.8125rem; }
+.tlWaysHead { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.tlWaysHead span { font-size: 0.75rem; color: var(--muted-strong); }
+.tlWay {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; border-radius: 10px; text-align: left;
+    font: inherit; color: inherit; border: 1px solid transparent; background: none; cursor: pointer;
+}
+.tlWay svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--muted-strong); }
+.tlWay b { flex: 1; font-weight: 500; }
+.tlWay span { color: var(--muted-strong); white-space: nowrap; }
+.tlWay.on b { font-weight: 700; }
+.tlWay.on svg { color: var(--trip-dot); }
+.tlWay:disabled { cursor: default; }
+.tlWay:not(:disabled):hover { border-color: var(--surface-border); background: var(--brand-fill); color: var(--on-brand); }
+.tlWay:not(:disabled):hover svg, .tlWay:not(:disabled):hover span { color: inherit; }
 /* Change my way and Back to Navigate, at the top of the timeline; while choosing, what to do and
    Cancel. They wrap onto two lines rather than squeeze, with big text. */
 .tlChangeMode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 0.8125rem; }
@@ -2886,6 +2910,7 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
 :root[data-keyboard] .tripBar .tripWarn,
 :root[data-keyboard] .tripBar .tripTraffic,
 :root[data-keyboard] .tripBar .tripMine,
+:root[data-keyboard] .tripBar .tripAsk,
 :root[data-keyboard] .tripBar .tripFaster,
 :root[data-keyboard] .tripBar .tripChange,
 :root[data-keyboard] .tripBar .tripNote,
@@ -3350,8 +3375,13 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
     background: color-mix(in srgb, var(--ink) 14%, transparent);
 }
 .etaHere { color: var(--trip-dot); font-weight: 700; }
+/* Its full height in the window, which scrolls, not squeezed into a sliver that scrolls itself; and
+   the ride's name kept on one line, where it is to go on next to it. */
+.etaTimeline { flex-shrink: 0; }
+.etaTimeline .tlHead { flex-wrap: wrap; }
 .etaButtons { display: flex; flex-wrap: wrap; gap: 8px; }
-.etaButtons .btn { flex: 1 1 auto; justify-content: center; }
+/* Follow in Telegram is a link: centred and not underlined, as the buttons beside it are. */
+.etaButtons .btn { flex: 1 1 auto; justify-content: center; text-align: center; text-decoration: none; }
 
 /* ---- card value (js/card.js) ---- */
 .cardRead { text-align: center; padding: 8px 0; }
@@ -4771,8 +4801,9 @@ body.coins-hidden #coinsBtn { display: none !important; }
 .mcFollow .ico svg { width: 16px; height: 16px; }
 .mcFollow select { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--surface-border); background: var(--surface-strong); color: var(--ink); font: inherit; }
 
-/* Your year in a video (js/recap.js): a story, full screen on black, the video as big as fits,
-   upright; tap its sides for the scenes, hold to pause. Its button in Your trips. */
+/* Your year's story (js/recap.js): full screen on black, as big as fits and always upright at 9:16
+   (sized from the stage, as aspect-ratio gives way when height and width both bind); tap its sides
+   for the pages, hold to pause. Its button in Your trips. */
 #recapModal { padding: 0; background: #000; align-items: stretch; }
 #recapModal .modal.recapModal {
     position: relative;
@@ -4790,18 +4821,16 @@ body.coins-hidden #coinsBtn { display: none !important; }
     gap: 6px;
     padding: max(8px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
 }
+.recapStage { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; }
+.recapFrame { position: relative; width: min(100cqw, 100cqh * 9 / 16); aspect-ratio: 9 / 16; }
 /* The title's for screen readers; the ✕ sits over the story, under its bar along the top. */
-#recapModal .modal-head { position: absolute; z-index: 2; top: calc(max(8px, env(safe-area-inset-top)) + 3.2%); right: 18px; }
+#recapModal .modal-head { position: absolute; z-index: 2; top: 4.2%; right: 3%; margin: 0; padding: 0; }
 #recapModal .modal-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #recapModal .modal-head .icon-btn { color: #fff; background: rgba(0, 0, 0, 0.35); }
 .recapCanvas {
     display: block;
-    flex: 1 1 0;
-    min-height: 0;
-    width: auto;
-    max-width: 100%;
-    aspect-ratio: 9 / 16;
-    align-self: center;
+    width: 100%;
+    height: 100%;
     border-radius: 16px;
     background: #111;
     cursor: pointer;

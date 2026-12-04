@@ -445,13 +445,10 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('recap_shots');
     addTearDown(() => dir.deleteSync(recursive: true));
     RecapMaker.folder = () async => dir;
-    var finished = Completer<void>();
+    var played = Completer<void>();
     List<int>? shared;
     Native.fake([..._features, 'trip', 'recapvideo', 'shareimage'], (plugin, method, options) async {
-      if (method == 'recapFinish') {
-        if (!finished.isCompleted) finished.complete();
-        return {'name': 'sgbus-2026.mp4', 'size': 2345678};
-      }
+      if (method == 'recapPlay' && !played.isCompleted) played.complete();
       if (method == 'shareImage') shared = base64Decode('${options?['data'] ?? ''}');
       if (method.startsWith('recap') || method == 'shareImage') return <String, dynamic>{};
       return _answer(plugin, method, options);
@@ -489,24 +486,18 @@ void main() {
       await settle(t);
     });
     if (want('recap')) {
-      finished = Completer<void>();
+      played = Completer<void>();
       await shot(t, 'recap', () => onPage('trips', const TripsPage()), withNav: true, then: (t) async {
         unawaited(RecapWindow.open(2026));
         await t.pump();
-        // Every frame drawn and handed to the (faked) encoder, then played back with the song:
-        // 21 seconds on, the last page, the pill's bars moving.
-        // The frames are drawn in the test's own time, so it's moved on while they're drawn.
-        final until = DateTime.now().add(const Duration(minutes: 8));
-        while (!finished.isCompleted && DateTime.now().isBefore(until)) {
+        // The story, playing as it opens with the song: on to its last page, the pill's bars moving.
+        final until = DateTime.now().add(const Duration(seconds: 30));
+        while (!played.isCompleted && DateTime.now().isBefore(until)) {
           await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
           await t.pump(const Duration(milliseconds: 1));
         }
-        expect(finished.isCompleted, isTrue, reason: 'the video made');
-        for (var i = 0; i < 6; i++) {
-          await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-          await t.pump();
-        }
-        await t.pump(const Duration(seconds: 21));
+        expect(played.isCompleted, isTrue, reason: 'the story playing');
+        await t.pump(Duration(milliseconds: Recap.storyStarts.last.round() + 3000));
         await t.pump(const Duration(milliseconds: 16));
       });
     }

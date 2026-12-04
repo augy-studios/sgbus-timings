@@ -1,6 +1,6 @@
 # SG Bus Timings - Patch Notes
 
-**Latest update: 4 December 2026**
+**Latest update: 5 December 2026**
 **Live at: https://sgbus.uwuapps.org**
 **Guide: https://guide.sgbus.uwuapps.org**
 **Telegram bot: https://t.me/sgbus_app**
@@ -8,6 +8,30 @@
 Newest first. Each update covers the web app and the Telegram bot.
 
 ---
+
+## 5 December 2026: Your year's story, and trips on approximate location (2.10.4)
+
+### Website and Android app 2.10.4
+
+- **Your year's story, straight away** - **Your 2026 story** plays page by page as soon as it opens, with the song from its start: nothing is made first. Each page stays a moment to be read, then the next comes on by itself as the bars along the top fill.
+- **Save as video** - A button of its own: it makes the 18-second video to share or save while the story plays on.
+- **Every November** - Once you've taken three trips that year, a window offers the year's story once: **Watch my story**.
+- **Trips on approximate location** - With only approximate location, or none, a trip on a bus follows your bus by where LTA has it, and says **Following your bus by its live position.** Where LTA isn't tracking it, and on a train, it goes by the clock.
+- **On Bus 228?** - When the trip takes you as on a bus it couldn't see you board, it buzzes and asks. **Not this one** waits for the next; no answer means yes.
+- **I'm here** - Beside each stop of a ride, with approximate location or none, or after a minute with no good location. Tap it by the stop you're at, and the trip puts you there. It's how to start a trip once you're already on the bus, too.
+- **Change here keeps every way on** - The stop you change at becomes a stop on your trip, and the trip follows whichever way you end up taking. While you wait there, it gives the next bus of each, and of the buses that also go straight there.
+
+### Android app 2.10.4
+
+- **Not this one on the notification** - The trip's notification asks "On the 228?" too, with its own button.
+
+### Telegram bot
+
+- **Follow in Telegram** - A shared trip that Telegram once refused to send now sends on the next tap, rather than failing every time after.
+
+### Desktop app, Wear OS and command line 2.10.4
+
+- No changes of their own: numbered 2.10.4 to stay in step.
 
 ## 4 December 2026: Over 700 icons, and your year as a story (2.10.3)
 

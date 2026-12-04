@@ -8,7 +8,9 @@
  *                            "all the time", which Android 11 and later ask on a settings page
  *                            of their own; the trip works without it. Rejects "permission" if
  *                            location is refused.
- *   update({ title, text })  the notification's text, as the trip goes on
+ *   update({ title, text })  the notification's text, as the trip goes on. Both also take `ask`,
+ *                            a label for a Not this one button while the page asks "On the
+ *                            228?"; empty takes it away
  *   alert({ title, body, quiet, kind })   the Get Off Alert, as a notification over the lock screen;
  *                            `quiet`, its sound in earphones only (2.1.0); `kind` "now", its
  *                            last call, buzzing "NOW", or "end", the trip's end, buzzing "END"
@@ -23,7 +25,8 @@
  *   liveUpdates()            opens the app's Live Updates setting (Android 16), or failing that
  *                            its notification settings
  *
- * Events: "location" { lat, lng, accuracy, heading, speed, time, pace, kmh } for each fix, and
+ * Events: "notOn" when Not this one is tapped, "location" { lat, lng, accuracy, heading,
+ * speed, time, pace, kmh } for each fix, and
  * "end" when the notification's End trip is tapped. `pace` is "walking", "riding" or "still" by
  * your average speed over the last few seconds, `kmh` (Pace, 2.0.8); both are left out with
  * nothing recent to go by.
@@ -160,7 +163,7 @@ public class TripPlugin extends Plugin {
         }
         TripService.start(getContext(), call.getString("title", "On a trip"), call.getString("text", ""),
                 call.getString("icon"), call.getString("color"), call.getString("sub"),
-                call.getString("chip"), call.getString("progress"));
+                call.getString("chip"), call.getString("progress"), call.getString("ask"));
         call.resolve(status());
     }
 
@@ -168,7 +171,7 @@ public class TripPlugin extends Plugin {
     public void update(PluginCall call) {
         TripService.update(getContext(), call.getString("title", "On a trip"), call.getString("text", ""),
                 call.getString("icon"), call.getString("color"), call.getString("sub"),
-                call.getString("chip"), call.getString("progress"));
+                call.getString("chip"), call.getString("progress"), call.getString("ask"));
         call.resolve();
     }
 
@@ -294,6 +297,12 @@ public class TripPlugin extends Plugin {
     static void onFix(Location l) {
         TripPlugin plugin = sPlugin.get();
         if (plugin != null) plugin.notifyListeners("location", fix(l));
+    }
+
+    // Not this one, on the notification's "On the 228?".
+    static void onNotOn() {
+        TripPlugin plugin = sPlugin.get();
+        if (plugin != null) plugin.notifyListeners("notOn", new JSObject());
     }
 
     static void onEnd() {

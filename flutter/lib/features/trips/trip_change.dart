@@ -3,8 +3,9 @@
 // Change here: Change my way, at the top of the timeline, puts a Change here by every stop still
 // ahead on a ride (hidden otherwise, so a stray tap on the timeline changes nothing). One plans
 // the way on from there to where the trip ends, for getting off somewhere else and changing to
-// another bus or train: the ways, quickest first, and the one picked becomes the trip from that
-// stop, the ride cut short there.
+// another bus or train: the ways, quickest first. It's a stop on the way: the ride is cut short
+// there, the one picked is the trip's way on, and every other is kept too, so the trip follows
+// whichever you take (Trip.ways), and the timeline lists them to pick another.
 //
 // Are you walking?: on a walk, a pace no walk keeps up (Trip's _watchPace) asks once a trip. I'm
 // cycling or I'm driving says to ride safely, and offers each bus or train ride still ahead: one
@@ -127,6 +128,10 @@ class TripChange {
               final sg = context.sg;
               return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text(tr('trip.changeAt', 'Change at {stop}', {'stop': from.label}), style: Theme.of(context).textTheme.titleLarge),
+                if (list != null && list.length > 1) ...[
+                  const SizedBox(height: 4),
+                  Text(tr('trip.changeAny', 'Pick one to go on with. The trip follows whichever of these you take.'), style: TextStyle(color: sg.muted)),
+                ],
                 const SizedBox(height: 8),
                 if (list == null)
                   Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(tr('trip.findingOn', 'Finding the ways on from there…')))
@@ -148,7 +153,16 @@ class TripChange {
                           if (!identical(Trip.I.legs, legsAsked) || j < Trip.I.leg) return;
                           final made = tripFromNav(o, from, to);
                           if (made == null) return;
-                          Trip.I.replanAt(j, k, made.legs, note: '${tr('trip.changedAt', 'Changed at {stop}.', {'stop': from.label})} ${firstStep(o)}.');
+                          // Every way on, kept, the one picked first among them.
+                          final all = <List<TripLeg>>[];
+                          var pick = 0;
+                          for (final w in list) {
+                            final m = identical(w, o) ? made : tripFromNav(w, from, to);
+                            if (m == null) continue;
+                            if (identical(w, o)) pick = all.length;
+                            all.add(m.legs);
+                          }
+                          Trip.I.replanAt(j, k, made.legs, note: '${tr('trip.changedAt', 'Changed at {stop}.', {'stop': from.label})} ${firstStep(o)}.', ways: all, pick: pick);
                         },
                       ),
                     ),
