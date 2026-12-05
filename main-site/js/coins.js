@@ -1,5 +1,7 @@
 // uwuCoins (Augy, 1 November 2026): coins for every trip taken with the Get Off Alert to the end,
-// with a ride on it shown to be real (js/rides.js), and for each feat (js/eggs.js); spent on the
+// or ended by hand once off at its last ride's stop (Augy, 5 December 2026; js/trip.js,
+// offLastRide), with a ride on it shown to be real (js/rides.js), and for each feat
+// (js/eggs.js); spent on the
 // wheel in Settings' Help and extras, where every spin wins something: an Easter egg not found
 // yet, with what it unlocks, or coins.
 //
@@ -176,7 +178,7 @@
   // The trips already given their coins, by the log (which keeps only its last LOG_MAX).
   const tripsPaid = () => new Set(read().log.map((e) => e.trip).filter(Boolean));
 
-  // A trip arrived at (js/trip.js): its coins, once.
+  // A trip arrived at, or ended once off at its last stop (js/trip.js): its coins, once.
   function tripDone(trip) {
     if (!trip?.tripId || read().log.some((e) => e.trip === trip.tripId)) return;
     const got = forTrip(trip);

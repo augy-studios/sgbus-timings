@@ -693,6 +693,8 @@
   function stop(clear = true) {
     if (clear && trip) {
       endLegTime();
+      // Ended by hand once off at the last ride's stop: that's arriving, coins and all.
+      if (!trip.arrived && offLastRide()) arriveByHand();
       record();
     }
     if (watchId != null) navigator.geolocation.clearWatch(watchId);
@@ -2704,6 +2706,24 @@
       return;
     }
     soon();
+  }
+
+  // Whether you've got off at the last ride's stop: the trip's on that ride or past it, and the
+  // location saw you reach its end (js/rides.js, END_M). A ride skipped through with Next never
+  // was. In step with the app's offLastRide (features/trips/trip.dart); the bot's _arrived
+  // (bot_trips.py) pays for it too.
+  function offLastRide() {
+    const last = trip.legs.findLastIndex((l) => l.kind === "bus" || l.kind === "train");
+    return last !== -1 && trip.leg >= last && trip.seen?.[last]?.endAt != null;
+  }
+
+  // End trip tapped once you'd got off at the last stop (offLastRide): the trip counts as got
+  // there, as if you'd walked the rest. Your trips keeps it as arrived, and it earns its coins
+  // and feats. No "END" in Morse code: you ended it yourself.
+  function arriveByHand() {
+    trip.arrived = true;
+    try { window.Coins?.tripDone(trip); } catch (err) { console.warn("couldn't count the coins:", err); }
+    try { window.Eggs?.tripDone(trip); } catch (err) { console.warn("couldn't look for feats:", err); }
   }
 
   // The bar and the saved trip brought up to date, at most every REDRAW_MS: fixes come many

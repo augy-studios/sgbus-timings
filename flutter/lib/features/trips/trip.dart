@@ -622,6 +622,12 @@ class Trip extends ChangeNotifier {
       _rewards();
       // After the last ride's judged, so its coins count.
       _endAlert();
+    } else if (offLastRide) {
+      // Ended by hand once off at the last ride's stop: that's arriving, as if you'd walked the
+      // rest. Your trips keeps it as arrived, and it earns its coins and feats, but no "END" in
+      // Morse code: you ended it yourself.
+      arrived = true;
+      _rewards();
     }
     if (record) _record();
     _tick?.cancel();
@@ -696,6 +702,15 @@ class Trip extends ChangeNotifier {
   void _judge(int i) {
     if (i < 0 || i >= legs.length || !legs[i].ride || id == null) return;
     RideCheck.done(legs[i].toJson(), _seenOf(i), id!);
+  }
+
+  /// Whether you've got off at the last ride's stop: the trip's on that ride or past it, and the
+  /// location saw you reach its end (RideCheck's endAt). A ride skipped through with Next never
+  /// was. In step with the site's offLastRide (js/trip.js); the bot's _arrived (bot_trips.py)
+  /// pays for it too.
+  bool get offLastRide {
+    final last = legs.lastIndexWhere((l) => l.ride);
+    return last != -1 && leg >= last && last < seen.length && seen[last]?['endAt'] != null;
   }
 
   void _rewards() {

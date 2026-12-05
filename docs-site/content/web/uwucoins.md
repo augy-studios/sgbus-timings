@@ -16,8 +16,9 @@ something.
 
 A trip earns coins once you've arrived, if the app saw you really take at least
 one of its rides: your phone where the ride starts and where it ends, taking
-about as long as the ride does. The more there is to the trip, the more it's
-worth:
+about as long as the ride does. Tapping **End trip** after you've got off at the
+last stop counts as arriving too, so you needn't walk the rest with the trip
+on. The more there is to the trip, the more it's worth:
 
 - 5 for getting there
 - 1 for every 2 km you ride, up to 30
