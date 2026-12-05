@@ -16,6 +16,7 @@ Newest first. Each update covers the web app and the Telegram bot.
 - **A story for every year** - Your trips' stats has a button for each year you took trips in. Every year before this one has its story, the whole year to 31 December, and this year's comes from December.
 - **Every December** - The window offering the year's story once now comes in December, not November, once you've taken three trips that year.
 - **Hex code in Your colours** - Under the Hue slider in Theme, once an Easter egg has unlocked Your colours. Type the exact colour, like #2f5fd0 or the short #25d, with or without the #. It's used as soon as the code is whole.
+- **Simple (Lite) keeps more** - On the first open, Simple (Lite) now keeps Service alerts and Explorer on, as well as Bus timings, Favourites, Navigate and Places. Glance, Your trips and the other extra Edge Tray buttons stay off. This only changes the first open, not a set-up you already have.
 
 ### Android and desktop apps 2.10.5
 

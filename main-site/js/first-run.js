@@ -3,10 +3,11 @@
 // index.html: minimal, standard, full). Asked once, in a window before the welcome (js/tour.js),
 // so the welcome then shows only what's on.
 //
-// - Minimal turns off Glance, Service alerts and Your trips (js/main-screen.js, setShown) and
-//   every optional Edge Tray button (script.js, setTrayExtra): the same switches as Settings,
-//   Edge Tray buttons, so Settings shows them and js/sync.js syncs them. Bus timings, Favourites,
-//   Navigate and Places stay. Coin pop-ups off (js/coins.js, setPops).
+// - Minimal turns off Glance and Your trips (js/main-screen.js, setShown) and every optional Edge
+//   Tray button but Explorer (script.js, setTrayExtra): the same switches as Settings, Edge Tray
+//   buttons, so Settings shows them and js/sync.js syncs them. Bus timings, Favourites, Navigate,
+//   Places, Service alerts and Explorer stay (MINIMAL_KEEP, Augy, 5 December 2026). Coin pop-ups
+//   off (js/coins.js, setPops). In step with tour.dart's _askFirstRun.
 // - Standard (Augy, 2 November 2026) is Full less the Edge Tray's uwuCoins, Buy Augy a Coffee,
 //   Receive nearby, Telegram bot and Card value buttons (STANDARD_OFF), with coin pop-ups off.
 // - Full changes nothing. The window put away without Start (Back, a tap around it, Esc) is Full.
@@ -39,11 +40,14 @@
     try { localStorage.setItem(KEY, 'done'); } catch { /* asked again next time */ }
   }
 
-  // Minimal: the pages that can be off, then the tray's optional buttons, all of them, the
-  // Android app's included.
+  // Minimal: the pages that can be off, then the tray's optional buttons, the Android app's
+  // included, all but what Simple keeps: Service alerts and Explorer.
+  const MINIMAL_KEEP = ['alerts', 'explorer'];
   function minimal() {
-    for (const id of MainScreen.CAN_HIDE) MainScreen.setShown(id, false);
-    document.querySelectorAll('#trayExtrasPick [data-tray-show]').forEach((btn) => window.setTrayExtra(btn.dataset.trayShow, false));
+    for (const id of MainScreen.CAN_HIDE) if (!MINIMAL_KEEP.includes(id)) MainScreen.setShown(id, false);
+    document.querySelectorAll('#trayExtrasPick [data-tray-show]').forEach((btn) => {
+      if (!MINIMAL_KEEP.includes(btn.dataset.trayShow)) window.setTrayExtra(btn.dataset.trayShow, false);
+    });
     window.Coins?.setPops(false);
   }
 

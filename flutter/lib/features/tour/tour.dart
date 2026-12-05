@@ -225,11 +225,14 @@ class Tours {
     if (context == null) return;
     final pick = await showDialog<String>(context: context, builder: (_) => const _FirstRun());
     if (pick == 'minimal') {
+      // All but what Simple keeps: Service alerts and Explorer (Augy, 5 December 2026). In step
+      // with js/first-run.js's MINIMAL_KEEP.
+      const keep = {'alerts', 'explorer'};
       for (final id in Pages.canHide) {
-        Pages.setOn(id, false);
+        if (!keep.contains(id)) Pages.setOn(id, false);
       }
       for (final e in EdgeTray.extras) {
-        EdgeTray.setExtra(e.id, false);
+        if (!keep.contains(e.id)) EdgeTray.setExtra(e.id, false);
       }
       Coins.pops = false;
     } else if (pick == 'standard') {
@@ -272,7 +275,7 @@ class _FirstRunState extends State<_FirstRun> {
           onChanged: (v) => setState(() => _pick = v ?? _pick),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(tr('html.start_with_how_much', 'Start with everything, most of it, or just the essentials?')),
-            option('minimal', tr('html.minimal', 'Simple (Lite)'), tr('html.just_bus_timings_favourites_navigate', 'Just Bus timings, Favourites, Navigate and Places. The rest is switched off.')),
+            option('minimal', tr('html.minimal', 'Simple (Lite)'), tr('html.just_bus_timings_favourites_navigate', 'Just Bus timings, Favourites, Navigate, Places, Service alerts and Explorer. The rest is switched off.')),
             option('standard', tr('html.standard', 'Normal'),
                 tr('html.standard_what', 'Everything but a few extras: no uwuCoins, Buy Augy a Coffee, Receive nearby, Telegram bot or Card value buttons in the Edge Tray.')),
             option('full', tr('html.full_2', 'Advanced Super App'), tr('html.everything_on_glance_service_alerts', 'Everything on: Glance, Service alerts, Your trips and every Edge Tray button too.')),

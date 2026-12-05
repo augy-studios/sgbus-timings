@@ -38,6 +38,9 @@ Your favourites and settings stay when you update.
 ### Your colours
 - **Hex code**: under the Hue slider in Theme, once an Easter egg has unlocked Your colours. Type the exact colour, like #2f5fd0 or the short #25d, with or without the #. It's used as soon as the code is whole.
 
+### Website, Android and desktop apps
+- **Simple (Lite) keeps more**: on the first open, Simple (Lite) now keeps Service alerts and Explorer on, as well as Bus timings, Favourites, Navigate and Places. Glance, Your trips and the other extra Edge Tray buttons stay off. This only changes the first open, not a set-up you already have.
+
 ### Android and desktop apps
 - **The app's icon**: beside the greeting at the top of Glance and Bus timings, as the website has it.
 

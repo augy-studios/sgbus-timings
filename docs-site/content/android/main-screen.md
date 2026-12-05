@@ -16,8 +16,8 @@ buttons down the side.
 
 The first time the app opens, it asks how much to start with:
 
-- **Simple (Lite)**: just Bus timings, Favourites, Navigate and Places. The rest is
-  switched off.
+- **Simple (Lite)**: just Bus timings, Favourites, Navigate, Places, Service alerts and
+  [Explorer](explorer.md). The rest is switched off.
 - **Normal**: everything but a few extras. The Edge Tray has no uwuCoins, Buy
   Augy a Coffee, Receive nearby, Telegram bot or Card value buttons.
 - **Advanced Super App**: everything on: Glance, Service alerts, Your trips and every Edge Tray

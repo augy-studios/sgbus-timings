@@ -13,6 +13,7 @@ Play shows a tag here as one it doesn't know, change it to the one Play lists fo
 • The year's story is offered in December, after three trips that year
 • Your colours: type a hex code under the Hue slider
 • The app's icon beside the greeting
+• Simple (Lite) on the first open keeps Service alerts and Explorer too
 </en-GB>
 <zh-CN>
 • 再次支持精确位置（仅在使用应用时）
@@ -22,15 +23,17 @@ Play shows a tag here as one it doesn't know, change it to the one Play lists fo
 • 年度故事改在十二月提供，当年乘车满三次后
 • 你的颜色：可在色调滑块下输入十六进制色码
 • 问候语旁显示应用图标
+• 首次打开时，简单（轻量版）也保留服务通告和探索
 </zh-CN>
 <ms>
 • Lokasi tepat semula, semasa anda menggunakan apl
-• Lokasi anggaran berfungsi semula, dengan butang untuk menukar kepada tepat
-• Dengan lokasi anggaran, perjalanan masih mengikut bas anda, dengan Saya di sini
+• Lokasi anggaran berfungsi semula, dengan butang untuk tukar kepada tepat
+• Dengan lokasi anggaran, perjalanan masih ikut bas anda, dengan Saya di sini
 • Cerita tahun anda untuk setiap tahun anda membuat perjalanan
 • Cerita tahun ditawarkan pada Disember, selepas tiga perjalanan
 • Warna anda: taip kod heks di bawah gelangsar Rona
 • Ikon apl di sebelah ucapan
+• Ringkas (Ringan) kali pertama turut kekalkan Amaran perkhidmatan dan Penjelajah
 </ms>
 <ta-IN>
 • துல்லியமான இருப்பிடம் மீண்டும், ஆப்ஸைப் பயன்படுத்தும்போது
@@ -40,5 +43,6 @@ Play shows a tag here as one it doesn't know, change it to the one Play lists fo
 • ஆண்டுக் கதை டிசம்பரில், மூன்று பயணங்களுக்குப் பிறகு
 • உங்கள் வண்ணங்கள்: சாயலின் கீழ் ஹெக்ஸ் குறியீடு
 • வாழ்த்தின் அருகே ஆப்ஸ் ஐகான்
+• முதல் திறப்பில் எளிமை (லைட்) சேவை எச்சரிக்கைகளையும் ஆராய்வையும் வைத்திருக்கும்
 </ta-IN>
 ```

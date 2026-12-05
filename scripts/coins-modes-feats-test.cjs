@@ -123,7 +123,7 @@ const toasts = (page) => page.evaluate(() => document.querySelectorAll('.coinToa
     await page.waitForFunction(() => !document.getElementById('firstRunModal').classList.contains('hidden'), null, { timeout: 10000 });
     if (pick === 'standard') {
       const names = await page.$$eval('#firstRunForm .firstRunName', (els) => els.map((e) => e.textContent.trim()));
-      ok('3. Minimal, Standard and Full', names.join() === 'Minimal,Standard,Full', names.join());
+      ok('3. Simple (Lite), Normal and Advanced Super App', names.join() === 'Simple (Lite),Normal,Advanced Super App', names.join());
     }
     await page.click(`#firstRunForm label:has(input[value="${pick}"])`);
     await page.click('#firstRunForm .firstRunGo');
@@ -134,7 +134,7 @@ const toasts = (page) => page.evaluate(() => document.querySelectorAll('.coinToa
       return {
         pops: Coins.pops(),
         coins: shown(extra('coins')), coffee: shown(extra('coffee')), telegram: shown(extra('telegram')), explorer: shown(extra('explorer')),
-        pages: MainScreen.CAN_HIDE.map((id) => MainScreen.shown?.(id) ?? null),
+        pages: MainScreen.CAN_HIDE.map((id) => !MainScreen.hidden().includes(id)),
       };
     });
     if (pick === 'standard') {
@@ -143,7 +143,10 @@ const toasts = (page) => page.evaluate(() => document.querySelectorAll('.coinToa
       ok('3. Standard: Explorer stays', state.explorer, JSON.stringify(state));
       ok('3. Standard: Glance, Service alerts and Your trips stay', !state.pages.includes(false), JSON.stringify(state.pages));
     } else {
-      ok('3. Minimal: coin pop-ups off too', state.pops === false && !state.explorer, JSON.stringify(state));
+      ok('3. Minimal: coin pop-ups off too', state.pops === false, JSON.stringify(state));
+      // Simple keeps Service alerts and Explorer (Augy, 5 December 2026).
+      ok('3. Minimal: Explorer stays, the other extras off', state.explorer && !state.coins && !state.coffee && !state.telegram, JSON.stringify(state));
+      ok('3. Minimal: Service alerts stays, Glance and Your trips off', JSON.stringify(state.pages) === JSON.stringify([false, true, false]), JSON.stringify(state.pages));
     }
     ok(`6. no page errors (${pick})`, errors.length === 0, errors.join(' | '));
     await context.close();
