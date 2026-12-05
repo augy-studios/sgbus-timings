@@ -25,7 +25,7 @@
 // Rides on trips from before these checks (27 October 2026) are kept from Your trips, once
 // (addPast, js/retrofit.js).
 //
-// Window.RideCheck = { see(trip, i, here, accuracy), done(trip, i), verdict(leg, seen),
+// Window.RideCheck = { see(trip, i, here, accuracy), done(trip, i), verdict(leg, seen), soFar(leg, seen),
 // record(), addPast(trips), unlocked(), progress(), LINES }. The console's simulateRide('12')
 // counts a ride for a look (below). Plain script: exports go on window.
 (function () {
@@ -72,9 +72,25 @@
     if (seen.startAt != null && seen.endAt == null && metres(here, leg.points[last]) <= END_M && t > seen.startAt) seen.endAt = t;
     if (seen.startAt != null && seen.endAt == null) {
       for (let k = 1; k < last; k++) {
-        if (!seen.along.includes(k) && metres(here, leg.points[k]) <= ALONG_M) seen.along.push(k);
+        if (seen.along.includes(k) || metres(here, leg.points[k]) > ALONG_M) continue;
+        // When the furthest yet was reached, for soFar's speed.
+        if (!seen.along.length || k > Math.max(...seen.along)) seen.farAt = t;
+        seen.along.push(k);
       }
     }
+  }
+
+  // How far along ride `leg` you'd got, by what was `seen` of it before it ended: the furthest
+  // stop the location saw you near once seen at its start, or 0 for none, or if getting there
+  // was faster than a bus or a train goes (MAX_KMH, along the route, by farAt). For a trip ended
+  // part-way (js/coins.js, forPart). In step with the app's RideCheck.soFar and the bot's so_far.
+  function soFar(leg, seen) {
+    if (!isRide(leg) || seen?.startAt == null || !seen.along?.length) return 0;
+    const k = Math.min(leg.points.length - 1, Math.max(...seen.along));
+    let m = 0;
+    for (let i = 1; i <= k; i++) m += metres(leg.points[i - 1], leg.points[i]);
+    const ms = (seen.farAt ?? Date.now()) - seen.startAt;
+    return ms > 0 && m / 1000 / (ms / 3600000) <= MAX_KMH[leg.kind] ? k : 0;
   }
 
   // Whether ride `leg` was really taken, by what was `seen` of it: { ok, why }.
@@ -270,5 +286,5 @@
     return `ridden: ${rides.map((r) => (r.kind === 'lines' ? `${r.key} Line` : `bus ${r.key}`)).join(', ')}. ${p.done.length} of ${LINES.length} lines ridden.`;
   };
 
-  window.RideCheck = { see, done, verdict, record, addPast, unlocked, progress, LINES };
+  window.RideCheck = { see, done, verdict, soFar, record, addPast, unlocked, progress, LINES };
 })();

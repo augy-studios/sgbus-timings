@@ -29,7 +29,7 @@ import httpx
 from .config import config
 from .db import db
 from .http_client import shared_client
-from .rides import is_ride, line_of, metres
+from .rides import is_ride, line_of, metres, so_far
 
 FINISH = 5
 KM_PER_COIN = 2
@@ -92,7 +92,8 @@ def for_part(legs: list, seen: list, leg: int) -> "dict | None":
     """A trip ended before getting there (Augy, 5 December 2026): its rides so far, {n, parts}
     with no finish, or None for none. Each ride judged real counts in full; the ride they're on
     (`leg`), if it isn't, by its distance alone, to the furthest stop they were seen near on it
-    (`along`) once seen at its start. In step with js/coins.js's forPart and the app's."""
+    once seen at its start, unless they got there faster than it goes (rides.so_far). In step
+    with js/coins.js's forPart and the app's."""
     def seen_of(i):
         return seen[i] if 0 <= i < len(seen) else None
 
@@ -103,8 +104,8 @@ def for_part(legs: list, seen: list, leg: int) -> "dict | None":
     rides = [l for i, l in enumerate(legs) if is_ride(l) and (seen_of(i) or {}).get("ok")]
     m = sum(up_to(l, len(l["points"]) - 1) for l in rides)
     s = seen_of(leg) or {}
-    if 0 <= leg < len(legs) and is_ride(legs[leg]) and not s.get("ok") and s.get("startAt") is not None and s.get("along"):
-        m += up_to(legs[leg], max(s["along"]))
+    if 0 <= leg < len(legs) and is_ride(legs[leg]) and not s.get("ok"):
+        m += up_to(legs[leg], so_far(legs[leg], s))
     lines = {line_of(l) for l in rides if l["kind"] == "train"} - {""}
     train_ops = {"SBS" if l in SBS_LINES else "SMRT" for l in lines}
     bus_ops = {_bus_operator(l.get("service") or "") for l in rides if l["kind"] == "bus"} - {""}

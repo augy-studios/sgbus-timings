@@ -250,6 +250,7 @@
   "coins.how": "Every spin wins something: an Easter egg you haven’t found, with a secret or a colour preset, or more coins. Coins come from trips taken with the Get Off Alert to the end: more for longer trips, changes, and each bus and train operator and line you ride with. Each feat gives 100 more.",
   "coins.ikeaDue": "The egg slice wins the IKEA shuttle’s colours first.",
   "coins.log.aTrip": "A trip",
+  "coins.log.early": "Ended before getting there",
   "coins.log.egg": "Won on the wheel: {name}",
   "coins.log.eggLink": "From an Easter egg link",
   "coins.log.eggNote": "An Easter egg",

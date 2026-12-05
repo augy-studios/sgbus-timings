@@ -14,7 +14,7 @@ Newest first. Each update covers the web app and the Telegram bot.
 ### Website, and the Android and desktop apps in their next version
 
 - **End trip counts once you're off** - Tap End trip after you've got off at the last stop, and the trip counts as arrived. It earns all its uwuCoins and its feats, and Your trips keeps it as arrived. Before, End trip lost them, even on the walk from the last stop.
-- **A trip ended early still pays** - End a trip before the last stop, or start another while it's on, and it earns for what you've ridden so far: every ride you really took in full, and the ride you're on by the distance your location saw you cover. There's nothing for getting there, and no trip feats. A ride skipped with Next earns nothing.
+- **A trip ended early still pays** - End a trip before the last stop, or start another while it's on, and it earns for what you've ridden so far: every ride you really took in full, and the ride you're on by the distance your location saw you cover, if it was no faster than a bus or a train goes. There's nothing for getting there, and no trip feats. A ride skipped with Next earns nothing. uwuCoins History says "Ended before getting there" beside such a trip.
 
 ### Telegram bot
 

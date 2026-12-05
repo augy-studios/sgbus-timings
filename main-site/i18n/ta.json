@@ -788,6 +788,7 @@
   "coins.history.more": "மேலும் காட்டு",
   "coins.log.trip": "பயணம்: {name}",
   "coins.log.aTrip": "ஒரு பயணம்",
+  "coins.log.early": "சென்றடைவதற்கு முன் முடிந்தது",
   "coins.log.feat": "சாதனை: {name}",
   "coins.log.pastTrip": "uwuCoins-க்கு முந்தைய பயணத்திலிருந்து",
   "coins.log.past": "uwuCoins-க்கு முந்தைய பயணங்கள்",

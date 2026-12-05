@@ -155,8 +155,9 @@
   // A trip ended before getting there (Augy, 5 December 2026; js/trip.js): the rides so far, as
   // { n, parts } with no finish, or null for none. Each ride judged real (js/rides.js) counts in
   // full. The ride you're on, if it isn't, counts by its distance alone, to the furthest stop
-  // the location saw you near on it (seen.along) once you were seen at its start. In step with
-  // the app's Coins.forPart (data/rewards.dart) and the bot's for_part (coins.py).
+  // the location saw you near on it once you were seen at its start, unless you got there
+  // faster than it goes (RideCheck.soFar). In step with the app's Coins.forPart
+  // (data/rewards.dart) and the bot's for_part (coins.py).
   function forPart(trip) {
     const legs = trip?.legs || [];
     const seen = trip?.seen || [];
@@ -165,7 +166,7 @@
     let m = rides.reduce((sum, l) => sum + upTo(l, l.points.length - 1), 0);
     const on = legs[trip?.leg];
     const s = seen[trip?.leg];
-    if (isRide(on) && !s?.ok && s?.startAt != null && s.along?.length) m += upTo(on, Math.min(on.points.length - 1, Math.max(...s.along)));
+    if (isRide(on) && !s?.ok) m += upTo(on, window.RideCheck?.soFar(on, s) || 0);
     const lines = new Set(rides.filter((l) => l.kind === 'train').map(lineOf).filter(Boolean));
     const trainOps = new Set([...lines].map((l) => (SBS_LINES.includes(l) ? 'SBS' : 'SMRT')));
     const busOps = new Set(rides.filter((l) => l.kind === 'bus').map(busOperator).filter(Boolean));
@@ -354,7 +355,9 @@
     switch (e.why) {
       case 'trip': {
         const name = tripName(e);
-        return { what: name ? tr('coins.log.trip', 'Trip: {name}', { name }) : tr('coins.log.aTrip', 'A trip'), more: partsWords(e.parts) };
+        // A trip ended part-way (tripPart) says so first.
+        const more = [e.early && tr('coins.log.early', 'Ended before getting there'), partsWords(e.parts)].filter(Boolean).join(' · ');
+        return { what: name ? tr('coins.log.trip', 'Trip: {name}', { name }) : tr('coins.log.aTrip', 'A trip'), more };
       }
       case 'feat':
         return {

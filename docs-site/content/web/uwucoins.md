@@ -35,10 +35,12 @@ earns for what you've ridden so far, with nothing for getting there:
 - each ride the app saw you really take, in full: its distance, changes,
   operators and lines
 - the ride you're on, by its distance alone: as far as the last stop your
-  location saw you pass, once it saw you at the ride's start
+  location saw you pass, once it saw you at the ride's start, and only if you
+  got there no faster than a bus or a train goes
 
 A ride skipped with **Next** earns nothing, and nor does a trip with no
-location. Trip feats need you to get there.
+location. Trip feats need you to get there. In History, such a trip says
+**Ended before getting there**.
 
 Some trips are feats, worth 100 more, once each: see
 [Achievements](#achievements). A coin floats up from the bottom of the screen as they come in, and the coin

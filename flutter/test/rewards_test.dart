@@ -53,6 +53,15 @@ void main() {
     expect(got?.parts, {'km': 2, 'changes': 0, 'busOps': 0, 'trainOps': 4, 'lines': 2});
     expect(got?.n, 8);
     expect(Coins.forPart([train, bus], [null, null], 1), isNull, reason: 'nothing ridden');
+    // The same bus stops, gone through at 20 seconds a kilometre: faster than a bus goes.
+    final fast = <String, dynamic>{'fixes': 0, 'startAt': null, 'endAt': null, 'along': <int>[]};
+    for (var k = 0; k <= 3; k++) {
+      now += 20000;
+      RideCheck.see(bus, fast, (bus['points'] as List)[k] as List<double>, 20);
+    }
+    expect(RideCheck.soFar(bus, fast), 0);
+    expect(RideCheck.soFar(bus, on), 3);
+    expect(Coins.forPart([bus], [fast], 0), isNull, reason: 'faster than a bus goes');
     Coins.tripPart('t2', [train, bus], [seen, on], 1);
     Coins.tripPart('t2', [train, bus], [seen, on], 1);
     expect(Coins.balance, 8, reason: 'once');

@@ -19,6 +19,8 @@
 //   5. On two train rides, ended part-way along the second: the first in full (its distance,
 //      line and operator), the second by its distance so far.
 //   6. A new trip started part-way along one pays the old one's rides so far, as End trip would.
+//   7. Part-way along a ride gone faster than a train goes, nothing.
+//   8. uwuCoins History says a trip ended early was.
 const path = require('path');
 const fs = require('fs');
 
@@ -223,6 +225,37 @@ function tripLegs(stops) {
     const s = await state(page);
     ok('a new trip pays the old one\'s rides so far', s.active && s.paid === 1 && s.balance === Math.floor(km(stops.slice(0, 3)) / 2), JSON.stringify(s));
     await page.evaluate(() => Trip.stop());
+    await context.close();
+  }
+
+  // ---- 7. part-way, faster than a train goes: nothing ----
+  {
+    const legs = tripLegs(stops);
+    const { context, page } = await setUp(stops[0].at);
+    await go(context, stops[0].at);
+    await page.evaluate((l) => Trip.start({ title: 'Test', legs: l }), legs);
+    await wait(page, 60 * 1000);
+    await go(context, stops[0].at);
+    await wait(page, 2000);
+    for (const k of [1, 2]) {
+      await wait(page, 15 * 1000);
+      await go(context, stops[k].at);
+      await wait(page, 2000);
+    }
+    await endTrip(page);
+    const s = await state(page);
+    ok('part-way, faster than a train goes: nothing', !s.active && s.balance === 0 && s.paid === 0, JSON.stringify(s));
+    await context.close();
+  }
+
+  // ---- 8. History says so ----
+  {
+    const legs = tripLegs(stops);
+    const { context, page } = await setUp(stops[0].at);
+    await ride(page, context, legs, 2);
+    await endTrip(page);
+    const words = await page.evaluate(() => Coins.entryWords(JSON.parse(localStorage.getItem('sgbus_coins')).log[0]));
+    ok('History: ended before getting there, then the distance', /^Ended before getting there · \d+ for the distance$/.test(words.more), JSON.stringify(words));
     await context.close();
   }
 

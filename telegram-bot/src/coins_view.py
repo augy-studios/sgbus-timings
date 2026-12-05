@@ -102,6 +102,8 @@ def history(chat_id: int) -> str:
         info = r["info"]
         if r["why"] == "trip" and info.get("name"):
             what = f"Trip: {info['name']}"
+        if r["why"] == "trip" and info.get("early"):
+            what += " (ended before getting there)"
         elif r["why"] == "feat":
             what = f"Feat: {feats.FEATS.get(info.get('feat'), ('', info.get('feat'), ''))[1]}" + (f" (team run {info['team']})" if info.get("team") else "")
         amount = f"+{r['n']}" if r["n"] > 0 else (f"−{-r['n']}" if r["n"] < 0 else "🥚")

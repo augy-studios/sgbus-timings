@@ -381,6 +381,17 @@ console.log(JSON.stringify({ leg: m.leg, pos: m.pos, live: live(m, now), me: lin
     ok('End trip off the bus, the train still to take: the bus\'s coins, kept as early',
        len(paid) == 1 and paid[0]['info'].get('early') is True and 'finish' not in paid[0]['info']['parts']
        and paid[0]['info']['parts']['km'] == int(bus_km // 2) > 0, (paid, bus_km))
+    # How far along: the furthest stop seen, unless faster than it goes.
+    bus = legs[1]
+    def seen_at(gap_ms):
+        t = 1_000_000
+        sl = [None, None]
+        for k in (0, 3, 6):
+            t += gap_ms if k else 0
+            rides.see(sl, [legs[0], bus], 1, bus['points'][k], 15, t)
+        return sl[1]
+    ok('so far: the furthest stop seen', rides.so_far(bus, seen_at(5 * 60000)) == 6)
+    ok('so far: none, faster than a bus goes', rides.so_far(bus, seen_at(20000)) == 0)
     await ride_and_end(PART, lambda train, legs: [train[0], train[3]])
     paid = [r for r in coins.log(PART, 10) if r['why'] == 'trip']
     want = int((bus_km + km(legs[2]['points'], 3)) // 2)

@@ -788,6 +788,7 @@
   "coins.history.more": "显示更多",
   "coins.log.trip": "行程：{name}",
   "coins.log.aTrip": "一次行程",
+  "coins.log.early": "在到达前结束",
   "coins.log.feat": "成就：{name}",
   "coins.log.pastTrip": "来自 uwuCoins 之前的行程",
   "coins.log.past": "uwuCoins 之前的行程",
