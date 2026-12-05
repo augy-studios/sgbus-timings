@@ -10,7 +10,7 @@
      (playBuild in lib/native/native_bridge.dart).
      Precise location (ACCESS_FINE_LOCATION) is kept, while the app is in use only: the trip's
      foreground service (TripService, type location) is declared in Play Console's foreground
-     service permissions, with its video (2.10.5). Should a build ever drop it again, the bridge
+     service permissions, with its video (2.10.5; flutter/PLAY-LOCATION.md). Should a build ever drop it again, the bridge
      counts precise as granted where it isn't declared (Bridge.applies), and Nearby isn't offered
      on Android 10 and 11, which need precise for it (OfflineSharePlugin.canNearby). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
