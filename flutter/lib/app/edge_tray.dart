@@ -88,8 +88,9 @@ class EdgeTray extends StatefulWidget {
   static String get guideUrl => Native.has('desktop') ? 'https://guide.sgbus.uwuapps.org/desktop/overview' : 'https://guide.sgbus.uwuapps.org/android/overview';
 
   /// The bridge feature each phone-only extra needs (native/native_bridge.dart's features): the
-  /// phone's own reminders, its card reader and Offline Sharing. Their [TrayExtra.when] asks it.
-  static const phoneFeature = {'nearstops': 'nearstops', 'routines': 'routines', 'card': 'card', 'receive': 'sharenearby'};
+  /// phone's own reminders, its card reader, Offline Sharing and Android's update check (the
+  /// desktop app updates itself). Their [TrayExtra.when] asks it.
+  static const phoneFeature = {'nearstops': 'nearstops', 'routines': 'routines', 'card': 'card', 'receive': 'sharenearby', 'update': 'checkupdate'};
 
   /// Whether Settings' Edge Tray buttons offers the extra [id] to turn on or off. On a phone,
   /// every one, as ever. In the desktop app, not SimplyGo (its app is a phone's) nor a phone-only

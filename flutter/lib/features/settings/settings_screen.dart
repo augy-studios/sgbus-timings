@@ -347,6 +347,8 @@ class _SettingsGroupState extends State<SettingsGroup> {
       'routines': tr('settings.routines', 'Routines'),
       'card': tr('settings.card_value', 'Card value'),
       'receive': tr('settings.receive_nearby', 'Receive nearby'),
+      // Only the app has it: Simple's first run used to leave it off with no way back on.
+      'update': tr('tray.appUpdate', 'Check for app updates'),
     };
     // On the desktop, not SimplyGo nor the phone's own extras: they never show there.
     final extras = {for (final e in names.entries) if (EdgeTray.offered(e.key)) e.key: e.value};

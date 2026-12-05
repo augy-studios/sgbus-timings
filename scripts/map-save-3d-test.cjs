@@ -103,7 +103,7 @@ const server = http.createServer((req, res) => {
       localStorage.clear();
       const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
       set('sgbus_test_seeded', '1');
-      set('sgbus_first_run', 'done');
+      set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1');
       set('sgbus_tour', 'done');
       set('sgbus_tours', ['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']);
       set('sgbus_start', 'timings');

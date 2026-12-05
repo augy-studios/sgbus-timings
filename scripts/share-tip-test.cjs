@@ -59,7 +59,7 @@ function ok(name, cond, extra = '') {
       navigator.canShare = () => true;
       navigator.share = async (data) => { window.__shared.push(data.files?.[0]?.name || 'text'); };
     }, {
-      sgbus_first_run: 'done', sgbus_tour: 'done', sgbus_start: 'timings', sgbus_hold_hint: '1',
+      sgbus_first_run: 'done', sgbus_first_run_again: '1', sgbus_tour: 'done', sgbus_start: 'timings', sgbus_hold_hint: '1',
       sgbus_tours: ['glance', 'timings', 'favs', 'nav', 'alerts', 'places', 'explorer'],
       sgbus_gta6_offer: '1', sgbus_ikea_offer: '1', sgbus_retrofit: { at: 0, trips: 0, coins: 0, feats: [] },
       ...storage,

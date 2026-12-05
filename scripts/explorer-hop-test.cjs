@@ -52,7 +52,7 @@ const station = (name) => { const s = RAIL.stations.find((x) => x.name.trim() ==
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     localStorage.clear();
-    for (const [k, v] of Object.entries({ sgbus_first_run: 'done', sgbus_tour: 'done', sgbus_tours: JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']), sgbus_retrofit: JSON.stringify({ at: 0, trips: 0, coins: 0, feats: [] }) })) localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries({ sgbus_first_run: 'done', sgbus_first_run_again: '1', sgbus_tour: 'done', sgbus_tours: JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']), sgbus_retrofit: JSON.stringify({ at: 0, trips: 0, coins: 0, feats: [] }) })) localStorage.setItem(k, v);
   });
   await context.route(`${ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url());

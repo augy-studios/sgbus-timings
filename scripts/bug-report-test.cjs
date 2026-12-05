@@ -340,7 +340,7 @@ async function form(handler) {
     sessionStorage.setItem('seeded', '1');
     localStorage.clear();
     const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
-    set('sgbus_first_run', 'done');
+    set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1');
     set('sgbus_tour', 'done');
     // The one-off windows (js/gta6.js, js/share-tip.js), already offered: they'd come up once the
     // page is quiet, over the form.

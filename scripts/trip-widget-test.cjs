@@ -272,7 +272,7 @@ window.__push = (data) => { TelegramWidget.publicData = data; (window.__handlers
       if (sessionStorage.getItem('seeded')) return;
       sessionStorage.setItem('seeded', '1');
       localStorage.clear();
-      localStorage.setItem('sgbus_first_run', 'done');
+      localStorage.setItem('sgbus_first_run', 'done'); localStorage.setItem('sgbus_first_run_again', '1');
       localStorage.setItem('sgbus_tour', 'done');
     });
     await web.route(`${ORIGIN}/**`, async (route) => {

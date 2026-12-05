@@ -120,7 +120,7 @@ async function packFile() {
   await context.addInitScript(() => {
     if (localStorage.getItem('sgbus_test_seeded')) return;
     localStorage.clear();
-    for (const [k, v] of Object.entries({ sgbus_test_seeded: '1', sgbus_first_run: 'done', sgbus_tour: 'done', sgbus_hold_hint: '1', sgbus_gta6_offer: '1', sgbus_ikea_offer: '1', sgbus_share_tip: '1', sgbus_start: 'timings',
+    for (const [k, v] of Object.entries({ sgbus_test_seeded: '1', sgbus_first_run: 'done', sgbus_first_run_again: '1', sgbus_tour: 'done', sgbus_hold_hint: '1', sgbus_gta6_offer: '1', sgbus_ikea_offer: '1', sgbus_share_tip: '1', sgbus_start: 'timings',
       sgbus_tours: JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']) })) localStorage.setItem(k, v);
   });
   // OpenFreeMap and anything else off this machine: not reached (the network can't give a tile).

@@ -79,7 +79,7 @@ const swVersion = (page) => page.evaluate(() => new Promise((resolve) => {
   await context.addInitScript(() => {
     if (!localStorage.getItem('seeded')) {
       localStorage.setItem('seeded', '1');
-      localStorage.setItem('sgbus_first_run', 'done');
+      localStorage.setItem('sgbus_first_run', 'done'); localStorage.setItem('sgbus_first_run_again', '1');
       localStorage.setItem('sgbus_tour', 'done');
       localStorage.setItem('sgbus_tours', JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']));
       localStorage.setItem('sgbus_retrofit', JSON.stringify({ at: 0, trips: 0, coins: 0, feats: [] }));
@@ -134,7 +134,7 @@ const swVersion = (page) => page.evaluate(() => new Promise((resolve) => {
   await ctx2.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
-    localStorage.setItem('sgbus_first_run', 'done');
+    localStorage.setItem('sgbus_first_run', 'done'); localStorage.setItem('sgbus_first_run_again', '1');
     localStorage.setItem('sgbus_tour', 'done');
     localStorage.setItem('sgbus_lang', 'ms');
     localStorage.setItem('sgbus_lang_words', JSON.stringify({ lang: 'ms', rev: 'old', words: { 'settings.on': 'LAMA' } }));

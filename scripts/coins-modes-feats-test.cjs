@@ -43,14 +43,18 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 let fails = 0;
 const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ` :: ${extra}` : ''}`); if (!cond) fails++; };
 
-async function site(browser, { fresh = false } = {}) {
+// `returning`: someone from before 2.10.6, asked or not, never asked again ("none"), or with a trip
+// in Your trips too ("trip").
+async function site(browser, { fresh = false, returning = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 400, height: 820 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
-  await context.addInitScript((fresh) => {
+  await context.addInitScript(([fresh, returning]) => {
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
       localStorage.clear();
       if (!fresh) {
         localStorage.setItem('sgbus_first_run', 'done');
+        if (!returning) localStorage.setItem('sgbus_first_run_again', '1');
+        if (returning === 'trip') localStorage.setItem('sgbus_trips', JSON.stringify([{ id: 't1', startedAt: Date.now() - 864e5, legs: [] }]));
         localStorage.setItem('sgbus_tour', 'done');
         localStorage.setItem('sgbus_tours', JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']));
         localStorage.setItem('sgbus_retrofit', JSON.stringify({ at: 0, trips: 0, coins: 0, feats: [] }));
@@ -58,7 +62,7 @@ async function site(browser, { fresh = false } = {}) {
       }
     }
     Object.defineProperty(navigator, 'geolocation', { value: { watchPosition: () => 1, clearWatch: () => {}, getCurrentPosition: () => {} } });
-  }, fresh);
+  }, [fresh, returning]);
   await context.route(`${ORIGIN}/**`, async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
@@ -144,11 +148,36 @@ const toasts = (page) => page.evaluate(() => document.querySelectorAll('.coinToa
       ok('3. Standard: Glance, Service alerts and Your trips stay', !state.pages.includes(false), JSON.stringify(state.pages));
     } else {
       ok('3. Minimal: coin pop-ups off too', state.pops === false, JSON.stringify(state));
-      // Simple keeps Service alerts and Explorer (Augy, 5 December 2026).
+      // Simple keeps Glance, Service alerts and Explorer (Augy, 5 December 2026).
       ok('3. Minimal: Explorer stays, the other extras off', state.explorer && !state.coins && !state.coffee && !state.telegram, JSON.stringify(state));
-      ok('3. Minimal: Service alerts stays, Glance and Your trips off', JSON.stringify(state.pages) === JSON.stringify([false, true, false]), JSON.stringify(state.pages));
+      ok('3. Minimal: Glance and Service alerts stay, Your trips off', JSON.stringify(state.pages) === JSON.stringify([true, true, false]), JSON.stringify(state.pages));
     }
     ok(`6. no page errors (${pick})`, errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+
+  // ---- 3. asked again from 2.10.6: only without a trip, and only once ----
+  {
+    const { context, page, errors } = await site(browser, { returning: 'none' });
+    await page.waitForFunction(() => !document.getElementById('firstRunModal').classList.contains('hidden'), null, { timeout: 10000 });
+    ok('3. again: no trip yet, asked once more', true);
+    ok('3. again: marked as asked', await page.evaluate(() => localStorage.getItem('sgbus_first_run_again') === '1'));
+    await page.click('#firstRunForm label:has(input[value="minimal"])');
+    await page.click('#firstRunForm .firstRunGo');
+    await page.waitForFunction(() => localStorage.getItem('sgbus_first_run') === 'done');
+    await page.reload();
+    await page.waitForFunction(() => window.MainScreen);
+    await page.waitForTimeout(2500);
+    ok('3. again: not a third time', await page.evaluate(() => document.getElementById('firstRunModal').classList.contains('hidden')));
+    ok('6. no page errors (again)', errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+  {
+    const { context, page, errors } = await site(browser, { returning: 'trip' });
+    await page.waitForTimeout(2500);
+    ok('3. again: with a trip taken, not asked', await page.evaluate(() => document.getElementById('firstRunModal').classList.contains('hidden') && localStorage.getItem('sgbus_first_run') === 'done'));
+    ok('3. again: and not later either', await page.evaluate(() => localStorage.getItem('sgbus_first_run_again') === '1'));
+    ok('6. no page errors (again, trip)', errors.length === 0, errors.join(' | '));
     await context.close();
   }
 

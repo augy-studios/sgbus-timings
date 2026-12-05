@@ -13,7 +13,7 @@ void main() {
   setUpAll(loadFonts);
 
   testWidgets('every language can be reached on a phone on its side', (t) async {
-    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done'}, lang: 'ms'));
+    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1'}, lang: 'ms'));
     const size = Size(800, 360);
     t.view.physicalSize = size * 3;
     t.view.devicePixelRatio = 3;

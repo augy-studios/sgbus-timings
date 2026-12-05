@@ -169,7 +169,7 @@ window.__chat = (d) => { TelegramWidget.chatData = d; (window.__h.chatDataChange
         sessionStorage.setItem('seeded', '1');
         localStorage.clear();
         for (const [k, v] of Object.entries(s)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
-      }, { sgbus_first_run: 'done', sgbus_tour: 'done', ...storage });
+      }, { sgbus_first_run: 'done', sgbus_first_run_again: '1', sgbus_tour: 'done', ...storage });
       await c.route(`${ORIGIN}/**`, async (route) => {
         const req = route.request();
         const url = new URL(req.url());

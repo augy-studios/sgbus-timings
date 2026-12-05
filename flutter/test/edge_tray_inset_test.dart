@@ -15,7 +15,7 @@ void main() {
     testWidgets('the Edge Tray keeps clear of an inset on the $name', (t) async {
       await t.runAsync(() => stillData(state: {
             'sgbus_tour': 'done',
-            'sgbus_first_run': 'done',
+            'sgbus_first_run': 'done', 'sgbus_first_run_again': '1',
             if (side == 'left') EdgeTray.sideKey: 'left',
           }));
       const size = Size(800, 360);

@@ -59,7 +59,7 @@ void main() {
   });
 
   testWidgets('an egg link opened: used up on the server, then its prize said', (t) async {
-    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done', Gta6.key: '{"at":1,"how":"set"}'}));
+    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1', Gta6.key: '{"at":1,"how":"set"}'}));
     final asked = <String>[];
     final real = Api.fake;
     Api.fake = (path) async {

@@ -10,7 +10,7 @@ import 'package:sgbus_timings/theme/theme.dart';
 
 import 'shots/harness.dart';
 
-const _state = {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_glance_near': '1'};
+const _state = {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1', 'sgbus_glance_near': '1'};
 const _zh = '无法获取您的位置';
 
 void main() {

@@ -10,7 +10,7 @@ import 'package:sgbus_timings/widgets/common.dart';
 
 import 'shots/harness.dart';
 
-const _state = {'sgbus_tour': 'done', 'sgbus_first_run': 'done'};
+const _state = {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1'};
 
 void _noWordBroken(WidgetTester t, {required int atLeast}) {
   final words = find.descendant(of: find.byWidgetPredicate((w) => w is SegmentedButton), matching: find.byType(RichText));

@@ -27,6 +27,7 @@ import '../../data/store.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
 import '../map/sg_map.dart';
+import '../trips/trip.dart';
 
 /// Marks a widget as what a tour's step lights up.
 class TourTarget extends StatefulWidget {
@@ -82,6 +83,8 @@ class Tours {
   static const key = 'sgbus_tour';
   static const pagesKey = 'sgbus_tours';
   static const firstRunKey = 'sgbus_first_run';
+  /// Set once the 2.10.6 question's been settled: asked again, or not to be.
+  static const againKey = 'sgbus_first_run_again';
   static bool _running = false;
   static bool get running => _running;
 
@@ -204,10 +207,16 @@ class Tours {
   }
 
   /// As the app opens, before anything's kept: whether this is someone new. Someone who's used
-  /// the app before, here or in the WebView app (its data migrated), is never asked.
+  /// the app before, here or in the WebView app (its data migrated), isn't asked, but for once:
+  /// on first opening 2.10.6, anyone who hasn't yet taken a trip (none in Your trips) is asked
+  /// again, Simple having changed (Augy, 5 December 2026). In step with js/first-run.js's AGAIN_KEY.
   static void decide() {
-    if (Store.I.get(firstRunKey) != null) return;
-    Store.I.put(firstRunKey, Store.I.keys.any((k) => k.startsWith('sgbus') && k != firstRunKey) ? 'done' : 'ask');
+    if (Store.I.get(firstRunKey) == null) {
+      Store.I.put(firstRunKey, Store.I.keys.any((k) => k.startsWith('sgbus') && k != firstRunKey) ? 'done' : 'ask');
+    }
+    if (Store.I.get(againKey) != null) return;
+    Store.I.put(againKey, '1');
+    if (Store.I.get(firstRunKey) == 'done' && Store.I.list(Trip.tripsKey).isEmpty) Store.I.put(firstRunKey, 'ask');
   }
 
   /// Once the first screen's up: first run's choice for someone new, then the welcome.
@@ -225,9 +234,10 @@ class Tours {
     if (context == null) return;
     final pick = await showDialog<String>(context: context, builder: (_) => const _FirstRun());
     if (pick == 'minimal') {
-      // All but what Simple keeps: Service alerts and Explorer (Augy, 5 December 2026). In step
-      // with js/first-run.js's MINIMAL_KEEP.
-      const keep = {'alerts', 'explorer'};
+      // All but what Simple keeps: Glance, Service alerts, Explorer and Check for app updates
+      // (Augy, 5 December 2026). In step with js/first-run.js's MINIMAL_KEEP, less `update`,
+      // which the site hasn't: it updates itself.
+      const keep = {'glance', 'alerts', 'explorer', 'update'};
       for (final id in Pages.canHide) {
         if (!keep.contains(id)) Pages.setOn(id, false);
       }
@@ -275,7 +285,7 @@ class _FirstRunState extends State<_FirstRun> {
           onChanged: (v) => setState(() => _pick = v ?? _pick),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(tr('html.start_with_how_much', 'Start with everything, most of it, or just the essentials?')),
-            option('minimal', tr('html.minimal', 'Simple (Lite)'), tr('html.just_bus_timings_favourites_navigate', 'Just Bus timings, Favourites, Navigate, Places, Service alerts and Explorer. The rest is switched off.')),
+            option('minimal', tr('html.minimal', 'Simple (Lite)'), tr('html.just_bus_timings_favourites_navigate', 'Just Glance, Bus timings, Favourites, Navigate, Places, Service alerts and Explorer. The rest is switched off.')),
             option('standard', tr('html.standard', 'Normal'),
                 tr('html.standard_what', 'Everything but a few extras: no uwuCoins, Buy Augy a Coffee, Receive nearby, Telegram bot or Card value buttons in the Edge Tray.')),
             option('full', tr('html.full_2', 'Advanced Super App'), tr('html.everything_on_glance_service_alerts', 'Everything on: Glance, Service alerts, Your trips and every Edge Tray button too.')),

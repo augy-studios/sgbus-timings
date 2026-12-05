@@ -42,7 +42,7 @@ async function site(browser, lang, coins) {
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
       localStorage.clear();
-      localStorage.setItem('sgbus_first_run', 'done');
+      localStorage.setItem('sgbus_first_run', 'done'); localStorage.setItem('sgbus_first_run_again', '1');
       localStorage.setItem('sgbus_tour', 'done');
       localStorage.setItem('sgbus_tours', JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']));
       localStorage.setItem('sgbus_retrofit', JSON.stringify({ at: 0, trips: 0, coins: 0, feats: [] }));

@@ -41,7 +41,7 @@ void main() {
 
   group('screens and the detail pane', () {
     setUp(() {
-      Store.memory({'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_start': 'timings'});
+      Store.memory({'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1', 'sgbus_start': 'timings'});
       AppNav.fromPane = false;
     });
 
@@ -208,7 +208,7 @@ void main() {
     late ViewHistory history;
 
     setUp(() {
-      Store.memory({'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_start': 'timings'});
+      Store.memory({'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1', 'sgbus_start': 'timings'});
       AppNav.fromPane = false;
       Native.fake(['desktop'], (_, _, _) async => <String, dynamic>{});
       history = ViewHistory()..pageShown('timings');

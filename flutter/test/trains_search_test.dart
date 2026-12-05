@@ -15,7 +15,7 @@ import 'package:sgbus_timings/theme/theme.dart';
 
 import 'shots/harness.dart';
 
-const _state = {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_start': 'timings'};
+const _state = {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1', 'sgbus_start': 'timings'};
 
 /// Searches for Bedok MRT and taps or clicks its Train times, slowly enough for frames between.
 Future<void> _searchAndPick(WidgetTester t, PointerDeviceKind kind) async {

@@ -26,7 +26,7 @@ void main() {
   tearDown(() => Native.fake(const [], null));
 
   Future<void> open(WidgetTester t, {required bool desktop}) async {
-    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_home': '{"label":"Home St","lat":1.3,"lng":103.77}', Places.key: _places}));
+    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1', 'sgbus_home': '{"label":"Home St","lat":1.3,"lng":103.77}', Places.key: _places}));
     Native.fake(desktop ? const ['desktop'] : const ['nearstops'], (plugin, method, options) async => <String, dynamic>{});
     t.view.physicalSize = const Size(412, 1000);
     t.view.devicePixelRatio = 1;
@@ -109,7 +109,7 @@ void main() {
   testWidgets('Favourites\' Reorder lists: its arrows, and a held row dragged', (t) async {
     await t.runAsync(() => stillData(state: {
           'sgbus_tour': 'done',
-          'sgbus_first_run': 'done',
+          'sgbus_first_run': 'done', 'sgbus_first_run_again': '1',
           'sgbus_favs_v2': '[{"code":"84009","name":"Bedok Int"}]',
           Favs.listsKey: '[{"id":"a","name":"A","items":[]},{"id":"b","name":"B","items":[]},{"id":"c","name":"C","items":[]}]',
         }));

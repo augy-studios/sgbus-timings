@@ -79,7 +79,7 @@ async function site(browser, { at, lang = 'en' }) {
     sessionStorage.setItem('seeded', '1');
     localStorage.clear();
     const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
-    set('sgbus_first_run', 'done');
+    set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1');
     set('sgbus_tour', 'done');
     set('sgbus_tours', ['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']);
     set('sgbus_retrofit', { at: 0, trips: 0, coins: 0, feats: [] });

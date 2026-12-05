@@ -9,6 +9,21 @@ Newest first. Each update covers the web app and the Telegram bot.
 
 ---
 
+## 5 December 2026: Simple (Lite) keeps Glance, and a second chance to pick (2.10.6)
+
+### Website, Android and desktop apps 2.10.6
+
+- **Simple (Lite) keeps Glance** - On the first open, Simple (Lite) now keeps Glance on too, as well as Bus timings, Favourites, Navigate, Places, Service alerts and Explorer.
+- **Asked once more** - If you haven't taken a trip yet, you're asked again how much to start with: Simple (Lite), Normal or Advanced Super App. It asks only once, and not at all once you've taken a trip.
+
+### Android app 2.10.6
+
+- **Check for app updates** - Simple (Lite) keeps the Edge Tray's download-arrow button on, and Settings, Edge Tray buttons, can now turn it back on if it was switched off.
+
+### Wear OS and command line 2.10.6
+
+- No changes of their own: numbered 2.10.6 to stay in step.
+
 ## 5 December 2026: A story for every year, hex colours and precise location on Google Play (2.10.5)
 
 ### Website, Android and desktop apps 2.10.5

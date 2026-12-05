@@ -14,7 +14,7 @@ import 'shots/harness.dart';
 const _state = {
   'sgbus_favs_v2': '[{"code":"84009","name":"Bedok Int"}]',
   'sgbus_tour': 'done',
-  'sgbus_first_run': 'done',
+  'sgbus_first_run': 'done', 'sgbus_first_run_again': '1',
 };
 
 void main() {

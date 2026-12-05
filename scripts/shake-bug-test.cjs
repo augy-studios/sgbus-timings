@@ -43,7 +43,7 @@ function ok(name, cond, extra = '') {
       localStorage.clear();
       for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
     }, {
-      sgbus_first_run: 'done', sgbus_tour: 'done', sgbus_hold_hint: '1', sgbus_start: 'timings',
+      sgbus_first_run: 'done', sgbus_first_run_again: '1', sgbus_tour: 'done', sgbus_hold_hint: '1', sgbus_start: 'timings',
       sgbus_tours: ['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer'],
       sgbus_gta6_offer: '1', sgbus_ikea_offer: '1', sgbus_share_tip: '1',
       ...storage,

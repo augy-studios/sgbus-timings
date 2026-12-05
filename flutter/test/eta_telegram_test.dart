@@ -37,7 +37,7 @@ void main() {
   });
 
   testWidgets('Follow in Telegram while the trip is live, in the site\'s words', (t) async {
-    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done'}));
+    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1'}));
     await show(t, eta());
     final button = find.byKey(const ValueKey('etaTelegram'));
     expect(button, findsOneWidget);
@@ -47,7 +47,7 @@ void main() {
   });
 
   testWidgets('none once they\'ve arrived', (t) async {
-    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done'}));
+    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1'}));
     await show(t, eta(ended: true));
     expect(find.byKey(const ValueKey('etaTelegram')), findsNothing);
     await t.pumpWidget(const SizedBox());

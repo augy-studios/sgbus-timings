@@ -112,7 +112,7 @@ async function site(browser, { state = {}, app = null, width = 400, height = 900
     sessionStorage.setItem('seeded', '1');
     localStorage.clear();
     const base = {
-      sgbus_first_run: 'done', sgbus_tour: 'done',
+      sgbus_first_run: 'done', sgbus_first_run_again: '1', sgbus_tour: 'done',
       sgbus_tours: JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']),
       sgbus_retrofit: JSON.stringify({ at: 0, trips: 0, coins: 0, feats: [] }),
     };

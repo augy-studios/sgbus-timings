@@ -129,7 +129,7 @@ async function navAnswer() {
       sessionStorage.setItem('seeded', '1');
       localStorage.clear();
       const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
-      set('sgbus_first_run', 'done');
+      set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1');
       set('sgbus_tour', 'done');
       // The event colours' one-off windows (js/gta6.js), already offered, so none covers the page.
       set('sgbus_gta6_offer', '1');

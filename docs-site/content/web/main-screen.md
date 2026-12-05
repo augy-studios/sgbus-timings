@@ -141,14 +141,14 @@ A link to a stop, a bus or a journey still opens that.
 ## Simple (Lite), Normal or Advanced Super App
 
 <figure>
-<img src="/screenshots/web/first-run-modes.png" alt="Welcome to SG Bus Timings: Start with everything, most of it, or just the essentials? Simple (Lite), just Bus timings, Favourites, Navigate, Places, Service alerts and Explorer; Normal, picked, everything but a few extras; Advanced Super App, everything on. Then Start." width="396" height="484" loading="lazy">
+<img src="/screenshots/web/first-run-modes.png" alt="Welcome to SG Bus Timings: Start with everything, most of it, or just the essentials? Simple (Lite), just Glance, Bus timings, Favourites, Navigate, Places, Service alerts and Explorer; Normal, picked, everything but a few extras; Advanced Super App, everything on. Then Start." width="396" height="484" loading="lazy">
 <figcaption>The first time the app opens.</figcaption>
 </figure>
 
 The first time the app opens, it asks how much to start with:
 
-- **Simple (Lite)**: just Bus timings, Favourites, Navigate, Places, Service alerts
-  and Explorer. Glance, Your trips and every other extra Edge Tray button are off,
+- **Simple (Lite)**: just Glance, Bus timings, Favourites, Navigate, Places, Service
+  alerts and Explorer. Your trips and every other extra Edge Tray button are off,
   and so are the coin pop-ups.
 - **Normal**: everything but a few extras. The Edge Tray has no uwuCoins, Buy
   Augy a Coffee, Receive nearby, Telegram bot or Card value buttons, and the

@@ -55,13 +55,20 @@ void main() {
 
     test('on the desktop, not SimplyGo nor the phone-only extras; the rest are', () {
       _desktop();
-      for (final id in ['simplygo', 'nearstops', 'routines', 'card', 'receive']) {
+      for (final id in ['simplygo', 'nearstops', 'routines', 'card', 'receive', 'update']) {
         expect(EdgeTray.offered(id), isFalse, reason: id);
       }
       for (final id in ['explorer', 'coins', 'telegram', 'coffee', 'guide']) {
         expect(EdgeTray.offered(id), isTrue, reason: id);
       }
     });
+  });
+
+  test("on a phone, Check for app updates is in Settings' Edge Tray buttons, to turn back on", () {
+    Native.fake(const ['checkupdate'], null);
+    expect(EdgeTray.offered('update'), isTrue);
+    EdgeTray.setExtra('update', false);
+    expect(EdgeTray.hidden(), contains('update'));
   });
 
   group("Explorer's tour", () {

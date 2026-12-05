@@ -34,7 +34,7 @@ void main() {
 
   group('the status bar, once', () {
     setUp(() {
-      Store.memory({'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_start': 'timings'});
+      Store.memory({'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1', 'sgbus_start': 'timings'});
       Native.available = false;
       Locate.fake = Fix(_a[0][0], _a[0][1]);
       AppNav.page.value = 'timings';

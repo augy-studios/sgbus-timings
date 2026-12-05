@@ -78,7 +78,7 @@ const trip = (startedAt, legs, { from = HOME, to = WORK, arrived = true, hours =
       sessionStorage.setItem('seeded', '1');
       localStorage.clear();
       for (const [k, v] of Object.entries(s)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
-    }, { sgbus_first_run: 'done', sgbus_tour: 'done', sgbus_share_tip: '1', ...storage });
+    }, { sgbus_first_run: 'done', sgbus_first_run_again: '1', sgbus_tour: 'done', sgbus_share_tip: '1', ...storage });
     await context.route(`${ORIGIN}/**`, async (route) => {
       const url = new URL(route.request().url());
       if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });

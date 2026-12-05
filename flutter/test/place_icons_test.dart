@@ -222,7 +222,7 @@ void main() {
   testWidgets('Bus timings: the dropdown stays open while it\'s scrolled, and has your places', (t) async {
     await t.runAsync(() => stillData(state: {
           'sgbus_tour': 'done',
-          'sgbus_first_run': 'done',
+          'sgbus_first_run': 'done', 'sgbus_first_run_again': '1',
           'sgbus_start': 'timings',
           Places.key: _places,
           'sgbus_favs_v2': '[{"code":"84009","name":"Bedok Int"},{"code":"84031","name":""},{"code":"84039","name":""},{"code":"84011","name":""},{"code":"84019","name":""}]',
@@ -258,7 +258,7 @@ void main() {
   });
 
   testWidgets('Bus timings: a tap outside, once the keyboard\'s away, closes the dropdown', (t) async {
-    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_start': 'timings', Places.key: _places}));
+    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1', 'sgbus_start': 'timings', Places.key: _places}));
     t.view.physicalSize = const Size(412, 892);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -275,7 +275,7 @@ void main() {
   });
 
   testWidgets('Service alerts: each tab shows only its part', (t) async {
-    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done'}));
+    await t.runAsync(() => stillData(state: {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1'}));
     t.view.physicalSize = const Size(412, 1600);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);

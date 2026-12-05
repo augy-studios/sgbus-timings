@@ -37,7 +37,7 @@ function ok(name, cond, extra = '') {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     localStorage.clear();
-    for (const [k, v] of Object.entries({ sgbus_first_run: 'done', sgbus_tour: 'done', sgbus_hold_hint: '1', sgbus_gta6_offer: '1', sgbus_ikea_offer: '1', sgbus_share_tip: '1',
+    for (const [k, v] of Object.entries({ sgbus_first_run: 'done', sgbus_first_run_again: '1', sgbus_tour: 'done', sgbus_hold_hint: '1', sgbus_gta6_offer: '1', sgbus_ikea_offer: '1', sgbus_share_tip: '1',
       sgbus_tours: JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer', 'terminal']) })) localStorage.setItem(k, v);
   });
   await context.route(`${ORIGIN}/**`, async (route) => {

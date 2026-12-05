@@ -29,7 +29,7 @@ void main() {
     for (final width in [360.0, 320.0]) {
       for (final material in [true, false]) {
         testWidgets('$lang at $width, ${material ? 'Material You' : 'UwU Apps'}', (t) async {
-          await t.runAsync(() => stillData(state: const {'sgbus_tour': 'done', 'sgbus_first_run': 'done'}, lang: lang));
+          await t.runAsync(() => stillData(state: const {'sgbus_tour': 'done', 'sgbus_first_run': 'done', 'sgbus_first_run_again': '1'}, lang: lang));
           AppLook.I.materialYou = material;
           t.view.physicalSize = Size(width, 800) * 3;
           t.view.devicePixelRatio = 3;

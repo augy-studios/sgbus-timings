@@ -96,7 +96,7 @@ const _sam = {
   'sgbus_fav_lists': '[{"id":"lwork","name":"Work","items":["stop:03218","bus:196"]}]',
   'sgbus_tour': 'done',
   'sgbus_tours': '["timings","favs","nav","alerts","trips","places","terminal","explorer"]',
-  'sgbus_first_run': 'done',
+  'sgbus_first_run': 'done', 'sgbus_first_run_again': '1',
   'sgbus_recents': '[{"kind":"stop","label":"Bedok Int","sub":"84009","code":"84009","at":1793320000000},{"kind":"bus","label":"Bus 196","code":"196","at":1793310000000}]',
 };
 
