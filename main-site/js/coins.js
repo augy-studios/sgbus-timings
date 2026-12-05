@@ -1,7 +1,12 @@
 // uwuCoins (Augy, 1 November 2026): coins for every trip taken with the Get Off Alert to the end,
-// with a ride on it shown to be real (js/rides.js), and for each feat (js/eggs.js); spent on the
+// or ended by hand once off at its last ride's stop (Augy, 5 December 2026; js/trip.js,
+// offLastRide), with a ride on it shown to be real (js/rides.js), and for each feat
+// (js/eggs.js); spent on the
 // wheel in Settings' Help and extras, where every spin wins something: an Easter egg not found
 // yet, with what it unlocks, or coins.
+//
+// A trip ended before that earns for its rides so far, with nothing for getting there (forPart,
+// Augy, 5 December 2026).
 //
 // A trip's coins (forTrip):
 //   FINISH                        for getting there
@@ -28,8 +33,8 @@
 //   wheel     coins won on the wheel                   egg, gta6, ikea  a prize won there: n 0, egg
 //   simulated from the console
 //
-// Window.Coins = { balance(), add(n, { why }, { quiet }), tripDone(trip), forTrip(trip),
-// forPast(trip), tripsPaid(), spin(), open(), shown(), pops(), setShown(on), setPops(on), syncId(),
+// Window.Coins = { balance(), add(n, { why }, { quiet }), tripDone(trip), tripPart(trip),
+// forTrip(trip), forPart(trip), forPast(trip), tripsPaid(), spin(), open(), shown(), pops(), setShown(on), setPops(on), syncId(),
 // syncList(), redeemEgg(id) }. syncId and syncList are for sync (js/sync.js), redeemEgg for the
 // Telegram bot's Easter egg links (js/share.js). Trips from before uwuCoins get theirs once, by
 // js/retrofit.js (forPast).
@@ -147,6 +152,35 @@
     return { n: Object.values(parts).reduce((a, b) => a + b, 0), parts };
   }
 
+  // A trip ended before getting there (Augy, 5 December 2026; js/trip.js): the rides so far, as
+  // { n, parts } with no finish, or null for none. Each ride judged real (js/rides.js) counts in
+  // full. The ride you're on, if it isn't, counts by its distance alone, to the furthest stop
+  // the location saw you near on it once you were seen at its start, unless you got there
+  // faster than it goes (RideCheck.soFar). In step with the app's Coins.forPart
+  // (data/rewards.dart) and the bot's for_part (coins.py).
+  function forPart(trip) {
+    const legs = trip?.legs || [];
+    const seen = trip?.seen || [];
+    const rides = legs.filter((l, i) => isRide(l) && seen[i]?.ok);
+    const upTo = (leg, k) => { let m = 0; for (let i = 1; i <= k; i++) m += metres(leg.points[i - 1], leg.points[i]); return m; };
+    let m = rides.reduce((sum, l) => sum + upTo(l, l.points.length - 1), 0);
+    const on = legs[trip?.leg];
+    const s = seen[trip?.leg];
+    if (isRide(on) && !s?.ok) m += upTo(on, window.RideCheck?.soFar(on, s) || 0);
+    const lines = new Set(rides.filter((l) => l.kind === 'train').map(lineOf).filter(Boolean));
+    const trainOps = new Set([...lines].map((l) => (SBS_LINES.includes(l) ? 'SBS' : 'SMRT')));
+    const busOps = new Set(rides.filter((l) => l.kind === 'bus').map(busOperator).filter(Boolean));
+    const parts = {
+      km: Math.min(KM_COINS_MAX, Math.floor(m / 1000 / KM_PER_COIN)),
+      changes: PER_CHANGE * Math.max(0, rides.length - 1),
+      busOps: PER_OPERATOR * busOps.size,
+      trainOps: PER_OPERATOR * trainOps.size,
+      lines: PER_LINE * lines.size,
+    };
+    const n = Object.values(parts).reduce((a, b) => a + b, 0);
+    return n > 0 ? { n, parts } : null;
+  }
+
   // A trip from before uwuCoins, as Your trips keeps it (js/history.js, js/retrofit.js): the
   // same sums, from what's kept. Its rides' kilometres aren't kept, so they're from the time
   // each took at PAST_KMH, about a bus's and a train's average speed here, stops and all
@@ -176,11 +210,19 @@
   // The trips already given their coins, by the log (which keeps only its last LOG_MAX).
   const tripsPaid = () => new Set(read().log.map((e) => e.trip).filter(Boolean));
 
-  // A trip arrived at (js/trip.js): its coins, once.
+  // A trip arrived at, or ended once off at its last stop (js/trip.js): its coins, once.
   function tripDone(trip) {
     if (!trip?.tripId || read().log.some((e) => e.trip === trip.tripId)) return;
     const got = forTrip(trip);
     if (got) add(got.n, { why: 'trip', trip: trip.tripId, ...(trip.title && { name: trip.title }), parts: got.parts });
+  }
+
+  // A trip ended before getting there (js/trip.js): its rides so far (forPart), once. Kept as
+  // `early`, and History shows it with no coins for getting there.
+  function tripPart(trip) {
+    if (!trip?.tripId || read().log.some((e) => e.trip === trip.tripId)) return;
+    const got = forPart(trip);
+    if (got) add(got.n, { why: 'trip', trip: trip.tripId, ...(trip.title && { name: trip.title }), parts: got.parts, early: true });
   }
 
   // ---------- the wheel ----------
@@ -313,7 +355,9 @@
     switch (e.why) {
       case 'trip': {
         const name = tripName(e);
-        return { what: name ? tr('coins.log.trip', 'Trip: {name}', { name }) : tr('coins.log.aTrip', 'A trip'), more: partsWords(e.parts) };
+        // A trip ended part-way (tripPart) says so first.
+        const more = [e.early && tr('coins.log.early', 'Ended before getting there'), partsWords(e.parts)].filter(Boolean).join(' · ');
+        return { what: name ? tr('coins.log.trip', 'Trip: {name}', { name }) : tr('coins.log.aTrip', 'A trip'), more };
       }
       case 'feat':
         return {
@@ -561,5 +605,5 @@
     return out;
   }
 
-  window.Coins = { balance, add, tripDone, forTrip, forPast, tripsPaid, spin, open, shown, pops, setShown, setPops, entryWords, syncId, syncList, redeemEgg, SPIN_COST };
+  window.Coins = { balance, add, tripDone, tripPart, forTrip, forPart, forPast, tripsPaid, spin, open, shown, pops, setShown, setPops, entryWords, syncId, syncList, redeemEgg, SPIN_COST };
 })();

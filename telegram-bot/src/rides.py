@@ -77,8 +77,26 @@ def see(seen: list, legs: list, i: int, here, accuracy=None, now: "int | None" =
         s["endAt"] = t
     if s["startAt"] is not None and s["endAt"] is None:
         for k in range(1, last):
-            if k not in s["along"] and metres(here, pts[k]) <= ALONG_M:
-                s["along"].append(k)
+            if k in s["along"] or metres(here, pts[k]) > ALONG_M:
+                continue
+            # When the furthest yet was reached, for so_far's speed.
+            if not s["along"] or k > max(s["along"]):
+                s["farAt"] = t
+            s["along"].append(k)
+
+
+def so_far(leg, s, now: "int | None" = None) -> int:
+    """How far along ride `leg` they'd got, by what was seen of it (`s`) before it ended: the
+    furthest stop they were seen near once seen at its start, or 0 for none, or if getting there
+    was faster than a bus or a train goes (MAX_KMH, along the route, by farAt). For a trip ended
+    part-way (coins.for_part). In step with js/rides.js's soFar and the app's."""
+    if not is_ride(leg) or not s or s.get("startAt") is None or not s.get("along"):
+        return 0
+    pts = leg["points"]
+    k = min(len(pts) - 1, max(s["along"]))
+    m = sum(metres(pts[i - 1], pts[i]) for i in range(1, k + 1))
+    ms = (s.get("farAt") or now or int(time.time() * 1000)) - s["startAt"]
+    return k if ms > 0 and m / 1000 / (ms / 3600000) <= MAX_KMH[leg["kind"]] else 0
 
 
 def verdict(leg, s) -> dict:

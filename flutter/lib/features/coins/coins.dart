@@ -405,6 +405,8 @@ class _CoinsScreenState extends State<CoinsScreen> with SingleTickerProviderStat
       return (
         what: name.isNotEmpty ? tr('coins.log.trip', 'Trip: {name}', {'name': name}) : tr('coins.log.aTrip', 'A trip'),
         more: [
+          // A trip ended part-way (Coins.tripPart) says so first.
+          if (e['early'] == true) tr('coins.log.early', 'Ended before getting there'),
           part('finish', tr('coins.part.finish', '{n} for getting there', {'n': n['finish']})),
           part('km', tr('coins.part.km', '{n} for the distance', {'n': n['km']})),
           part('changes', tr('coins.part.changes', '{n} for changes', {'n': n['changes']})),

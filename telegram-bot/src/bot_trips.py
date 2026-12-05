@@ -444,7 +444,8 @@ async def end_trip(eta_id: str, chat_id: int, client=None) -> bool:
     row = get_trip(eta_id)
     if not row or row["owner_chat"] != chat_id or row["status"] != "live":
         return False
-    # Ended by hand: its coins only if they'd got there (_settle).
+    # Ended by hand: all its coins if they'd got off at the last ride's stop, else the rides so
+    # far (_settle, _arrived, coins.for_part).
     if row["trip_json"]:
         with db:
             db.execute("UPDATE trip_widgets SET trip_json = ? WHERE eta_id = ?",
@@ -730,14 +731,13 @@ async def refresh(eta_id: str, client=None) -> "dict | None":
 
 # ---------- rides, feats and uwuCoins ----------
 
-def _arrived(trip: dict, eta: dict, seen: list) -> bool:
-    """Got there: the trip ran to its end, or was ended by hand once they were there (their
-    location by the end, or the last ride seen at its end)."""
+def _arrived(trip: dict, seen: list) -> bool:
+    """Got there: the trip ran to its end, or was ended by hand once off at the last ride's stop
+    (their location saw that ride reach its end, rides.END_M). A ride skipped with Next never
+    was. In step with the site's offLastRide (main-site/js/trip.js) and the app's (trip.dart);
+    seen is kept only for the part they're on and the one before, so a last ride seen at its end
+    means they'd got that far."""
     if not trip.get("endedByHand"):
-        return True
-    end = trip["legs"][-1]["points"][-1]
-    me = eta.get("me") or {}
-    if me.get("lat") is not None and rides.metres([me["lat"], me["lng"]], end) <= rides.END_M:
         return True
     last_ride = max((j for j, l in enumerate(trip["legs"]) if rides.is_ride(l)), default=None)
     return last_ride is not None and len(seen) > last_ride and bool(seen[last_ride]) and seen[last_ride].get("endAt") is not None
@@ -766,15 +766,21 @@ async def _settle(eta_id: str, eta: dict, finished: bool, over: bool, client=Non
     if over and not row["paid"]:
         with db:
             db.execute("UPDATE trip_widgets SET paid = 1 WHERE eta_id = ?", (eta_id,))
-        got = coins.for_trip(legs, seen) if finished and _arrived(trip, eta, seen) else None
+        arrived = finished and _arrived(trip, seen)
+        # Ended before getting there: the rides so far, with nothing for getting there, and no
+        # trip feats (coins.for_part).
+        got = (coins.for_trip(legs, seen) if arrived
+               else coins.for_part(legs, seen, int(eta.get("legIndex") or 0)) if finished else None)
         if got and not coins.paid_for(chat, eta_id):
             to = (eta.get("to") or {}).get("label") or ""
-            coins.add(chat, got["n"], "trip", {"trip": eta_id, "name": f"To {to}" if to else "", "parts": got["parts"]})
-            start, end = legs[0]["points"][0], legs[-1]["points"][-1]
-            via = trip.get("via")
-            away = bool(via) and rides.metres(start, via) >= feats.LOOP_AWAY_M
-            new_feats += feats.trip_done(chat, start, end, _now_ms() - row["created_at"], away)
-            teams.queue(chat, "trip", {"start": start, "end": end, "via": via, "startedAt": row["created_at"], "endedAt": _now_ms()})
+            coins.add(chat, got["n"], "trip", {"trip": eta_id, "name": f"To {to}" if to else "", "parts": got["parts"],
+                                               **({} if arrived else {"early": True})})
+            if arrived:
+                start, end = legs[0]["points"][0], legs[-1]["points"][-1]
+                via = trip.get("via")
+                away = bool(via) and rides.metres(start, via) >= feats.LOOP_AWAY_M
+                new_feats += feats.trip_done(chat, start, end, _now_ms() - row["created_at"], away)
+                teams.queue(chat, "trip", {"start": start, "end": end, "via": via, "startedAt": row["created_at"], "endedAt": _now_ms()})
             # The card counts the coins up, on the message of the person on the trip.
             for m in messages(eta_id):
                 if m["own"]:

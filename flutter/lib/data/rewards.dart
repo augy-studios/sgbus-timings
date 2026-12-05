@@ -83,10 +83,31 @@ class RideCheck {
     if (seen['startAt'] != null && seen['endAt'] == null) {
       final along = (seen['along'] as List? ?? []).cast<Object>().toList();
       for (var k = 1; k < last; k++) {
-        if (!along.contains(k) && metresAB(here, pts[k]) <= _alongM) along.add(k);
+        if (along.contains(k) || metresAB(here, pts[k]) > _alongM) continue;
+        // When the furthest yet was reached, for soFar's speed.
+        final far = along.whereType<num>().fold<num>(0, math.max);
+        if (along.isEmpty || k > far) seen['farAt'] = t;
+        along.add(k);
       }
       seen['along'] = along;
     }
+  }
+
+  /// How far along ride `leg` you'd got, by what was `seen` of it before it ended: the furthest
+  /// stop the location saw you near once seen at its start, or 0 for none, or if getting there was
+  /// faster than a bus or a train goes (along the route, by farAt). For a trip ended part-way
+  /// (Coins.forPart). In step with the site's RideCheck.soFar (js/rides.js) and the bot's so_far.
+  static int soFar(Map leg, Map? seen) {
+    final along = (seen?['along'] as List? ?? const []).whereType<num>().map((k) => k.toInt()).toList();
+    if (!isRide(leg) || seen?['startAt'] == null || along.isEmpty) return 0;
+    final pts = _pts(leg);
+    final k = math.min(pts.length - 1, along.reduce(math.max));
+    var m = 0.0;
+    for (var i = 1; i <= k; i++) {
+      m += metresAB(pts[i - 1], pts[i]);
+    }
+    final ms = ((seen!['farAt'] as num?) ?? When.nowMs()) - (seen['startAt'] as num);
+    return ms > 0 && m / 1000 / (ms / 3600000) <= _maxKmh[leg['kind']]! ? k : 0;
   }
 
   static ({bool ok, String why}) verdict(Map leg, Map? seen) {
@@ -553,6 +574,40 @@ class Coins {
     return _sum(rides, m / 1000, busOps);
   }
 
+  /// A trip ended before getting there (Augy, 5 December 2026): the rides so far, with no finish,
+  /// or null for none. Each ride judged real counts in full; the ride you're on (`leg`), if it
+  /// isn't, by its distance alone, to the furthest stop the location saw you near on it once you
+  /// were seen at its start, unless you got there faster than it goes (RideCheck.soFar). In step with the site's forPart (js/coins.js) and the
+  /// bot's for_part (coins.py).
+  static ({int n, Map<String, int> parts})? forPart(List<Map> legs, List<Map?> seen, int leg) {
+    Map? seenOf(int i) => i >= 0 && i < seen.length ? seen[i] : null;
+    double upTo(Map l, int k) {
+      final pts = RideCheck._pts(l);
+      var m = 0.0;
+      for (var i = 1; i <= k && i < pts.length; i++) {
+        m += metresAB(pts[i - 1], pts[i]);
+      }
+      return m;
+    }
+
+    final rides = [for (var i = 0; i < legs.length; i++) if (RideCheck.isRide(legs[i]) && seenOf(i)?['ok'] == true) legs[i]];
+    var m = rides.fold<double>(0, (sum, l) => sum + upTo(l, RideCheck._pts(l).length - 1));
+    final s = seenOf(leg);
+    if (leg >= 0 && leg < legs.length && RideCheck.isRide(legs[leg]) && s?['ok'] != true) m += upTo(legs[leg], RideCheck.soFar(legs[leg], s));
+    final lines = {for (final l in rides.where((l) => l['kind'] == 'train')) _lineOf(l)}..remove('');
+    final trainOps = {for (final l in lines) RideCheck.sbsLines.contains(l) ? 'SBS' : 'SMRT'};
+    final busOps = {for (final l in rides.where((l) => l['kind'] == 'bus')) _busOp('${l['service'] ?? l['route']}')}..remove('');
+    final parts = <String, int>{
+      'km': math.min<int>(_kmCoinsMax, (m / 1000 / _kmPerCoin).floor()),
+      'changes': _perChange * math.max<int>(0, rides.length - 1),
+      'busOps': _perOperator * busOps.length,
+      'trainOps': _perOperator * trainOps.length,
+      'lines': _perLine * lines.length,
+    };
+    final n = parts.values.fold(0, (a, b) => a + b);
+    return n > 0 ? (n: n, parts: parts) : null;
+  }
+
   /// A trip from before uwuCoins, as Your trips keeps it.
   static ({int n, Map<String, int> parts})? forPast(Map trip) {
     final rides = (trip['legs'] as List? ?? const []).whereType<Map>().where((l) => l['done'] == true && (l['kind'] == 'bus' || l['kind'] == 'train')).toList();
@@ -569,6 +624,13 @@ class Coins {
     if (tripsPaid().contains(tripId)) return;
     final got = forTrip(legs, seen);
     if (got != null) add(got.n, info: {'why': 'trip', 'trip': tripId, if (name != null && name.isNotEmpty) 'name': name, 'parts': got.parts});
+  }
+
+  /// A trip ended before getting there: its rides so far (forPart), once, kept as `early`.
+  static void tripPart(String tripId, List<Map> legs, List<Map?> seen, int leg, {String? name}) {
+    if (tripsPaid().contains(tripId)) return;
+    final got = forPart(legs, seen, leg);
+    if (got != null) add(got.n, info: {'why': 'trip', 'trip': tripId, if (name != null && name.isNotEmpty) 'name': name, 'parts': got.parts, 'early': true});
   }
 
   /// A prize that isn't coins, for History: nothing in or out, but it's what the spin bought.

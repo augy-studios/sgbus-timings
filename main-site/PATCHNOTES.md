@@ -1,6 +1,6 @@
 # SG Bus Timings - Patch Notes
 
-**Latest update: 5 December 2026**
+**Latest update: 6 December 2026**
 **Live at: https://sgbus.uwuapps.org**
 **Guide: https://guide.sgbus.uwuapps.org**
 **Telegram bot: https://t.me/sgbus_app**
@@ -8,6 +8,21 @@
 Newest first. Each update covers the web app and the Telegram bot.
 
 ---
+
+## 6 December 2026: End trip keeps your uwuCoins (2.10.7)
+
+### Website, Android and desktop apps 2.10.7
+
+- **End trip counts once you're off** - Tap End trip after you've got off at the last stop, and the trip counts as arrived. It earns all its uwuCoins and its feats, and Your trips keeps it as arrived. Before, End trip lost them, even on the walk from the last stop.
+- **A trip ended early still pays** - End a trip before the last stop, or start another while it's on, and it earns for what you've ridden so far: every ride you really took in full, and the ride you're on by the distance your location saw you cover, if it was no faster than a bus or a train goes. There's nothing for getting there, and no trip feats. A ride skipped with Next earns nothing. uwuCoins History says "Ended before getting there" beside such a trip.
+
+### Telegram bot
+
+- **🏁 End trip, the same way** - A trip ended by hand earns its uwuCoins once your location has seen you get off at the last stop, as on the website and in the app. Being near where you're going isn't enough on its own any more. Ended sooner, it earns for the rides so far, as on the website.
+
+### Wear OS and command line 2.10.7
+
+- No changes of their own: numbered 2.10.7 to stay in step.
 
 ## 5 December 2026: Simple (Lite) keeps Glance, and a second chance to pick (2.10.6)
 

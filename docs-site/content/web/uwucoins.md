@@ -16,8 +16,9 @@ something.
 
 A trip earns coins once you've arrived, if the app saw you really take at least
 one of its rides: your phone where the ride starts and where it ends, taking
-about as long as the ride does. The more there is to the trip, the more it's
-worth:
+about as long as the ride does. Tapping **End trip** after you've got off at the
+last stop counts as arriving too, so you needn't walk the rest with the trip
+on. The more there is to the trip, the more it's worth:
 
 - 5 for getting there
 - 1 for every 2 km you ride, up to 30
@@ -25,6 +26,21 @@ worth:
 - 4 for each bus operator you ride with (SBS Transit, SMRT, Tower Transit,
   Go-Ahead), and 4 for each train operator (SMRT and SBS Transit)
 - 2 for each MRT or LRT line
+
+### A trip ended early
+
+End a trip before the last stop, or start another while it's on, and it still
+earns for what you've ridden so far, with nothing for getting there:
+
+- each ride the app saw you really take, in full: its distance, changes,
+  operators and lines
+- the ride you're on, by its distance alone: as far as the last stop your
+  location saw you pass, once it saw you at the ride's start, and only if you
+  got there no faster than a bus or a train goes
+
+A ride skipped with **Next** earns nothing, and nor does a trip with no
+location. Trip feats need you to get there. In History, such a trip says
+**Ended before getting there**.
 
 Some trips are feats, worth 100 more, once each: see
 [Achievements](#achievements). A coin floats up from the bottom of the screen as they come in, and the coin

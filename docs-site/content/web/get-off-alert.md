@@ -231,7 +231,10 @@ first stop, or once you're on the next bus even if it never saw you reach the
 stop. **Next** moves it on by hand, and **Back** takes it back to the part
 before: where you'd got to on it, or its start if you'd finished it, with its
 alert ready to go off again. Your location then puts you where you really are.
-**End trip** stops it.
+**End trip** stops it. Once your location has seen you get off at the last
+stop, ending it counts as arriving: Your trips keeps it as arrived, and it
+earns its [uwuCoins](uwucoins.md). Ended sooner, it earns for the rides so far
+([A trip ended early](uwucoins.md#a-trip-ended-early)).
 
 ### Spoken stops
 

@@ -323,7 +323,7 @@ console.log(JSON.stringify({ leg: m.leg, pos: m.pos, live: live(m, now), me: lin
        and json.loads(tg('editSharedWidgetData')[-1][4]['public_data']).get('x') == 2)
 
     # ---------- a trip ridden for real: its uwuCoins ----------
-    from src import coins
+    from src import coins, rides
     from src.db import db
     RIDER = 77
     clock = [int(time.time() * 1000)]
@@ -355,6 +355,48 @@ console.log(JSON.stringify({ leg: m.leg, pos: m.pos, live: live(m, now), me: lin
     quit_id = await bot_trips.start_trip(QUITTER, 'Q', START, END, OPTION)
     await bot_trips.end_trip(quit_id, QUITTER, client)
     ok('a trip ended with no real ride: no coins', coins.balance(QUITTER) == 0)
+
+    # End trip by hand: all its coins once off at the last ride's stop (the train's, at Raffles
+    # Place); sooner, the rides so far, with nothing for getting there (coins.for_part).
+    async def ride_and_end(chat, more):
+        tid = await bot_trips.start_trip(chat, 'E', START, END, OPTION)
+        await asyncio.gather(*list(bot_trips._shaping))
+        legs = json.loads(bot_trips.get_trip(tid)['trip_json'])['legs']
+        bus, train = legs[1]['points'], legs[2]['points']
+        for k, p in enumerate([bus[0], bus[3], bus[6], bus[-1]] + more(train, legs)):
+            clock[0] += 5 * 60000 if k else 0
+            await bot_trips.apply_fix(bot_trips.get_trip(tid), *p, accuracy=15, client=client)
+        await bot_trips.end_trip(tid, chat, client)
+        return tid
+    OFF, SHORT, PART = 79, 80, 81
+    off_id = await ride_and_end(OFF, lambda train, legs: [train[0], train[3], train[-1]])
+    paid = [r for r in coins.log(OFF, 10) if r['why'] == 'trip']
+    ok('End trip off at the last ride\'s stop: the trip\'s uwuCoins', len(paid) == 1 and paid[0]['info']['trip'] == off_id, paid)
+    short_id = await ride_and_end(SHORT, lambda train, legs: [])
+    legs = json.loads(bot_trips.get_trip(short_id)['trip_json'])['legs']
+    def km(pts, k):
+        return sum(rides.metres(pts[i - 1], pts[i]) for i in range(1, k + 1)) / 1000
+    bus_km = km(legs[1]['points'], len(legs[1]['points']) - 1)
+    paid = [r for r in coins.log(SHORT, 10) if r['why'] == 'trip']
+    ok('End trip off the bus, the train still to take: the bus\'s coins, kept as early',
+       len(paid) == 1 and paid[0]['info'].get('early') is True and 'finish' not in paid[0]['info']['parts']
+       and paid[0]['info']['parts']['km'] == int(bus_km // 2) > 0, (paid, bus_km))
+    # How far along: the furthest stop seen, unless faster than it goes.
+    bus = legs[1]
+    def seen_at(gap_ms):
+        t = 1_000_000
+        sl = [None, None]
+        for k in (0, 3, 6):
+            t += gap_ms if k else 0
+            rides.see(sl, [legs[0], bus], 1, bus['points'][k], 15, t)
+        return sl[1]
+    ok('so far: the furthest stop seen', rides.so_far(bus, seen_at(5 * 60000)) == 6)
+    ok('so far: none, faster than a bus goes', rides.so_far(bus, seen_at(20000)) == 0)
+    await ride_and_end(PART, lambda train, legs: [train[0], train[3]])
+    paid = [r for r in coins.log(PART, 10) if r['why'] == 'trip']
+    want = int((bus_km + km(legs[2]['points'], 3)) // 2)
+    ok('End trip part-way along the train: the bus in full, the train so far',
+       len(paid) == 1 and paid[0]['info']['parts']['km'] == want and paid[0]['info']['parts']['lines'] == 0, (paid, want))
     bot_trips._now_ms = real_now
 
 asyncio.run(main())

@@ -35,6 +35,39 @@ void main() {
     expect(Coins.balance, 11, reason: 'a trip earns its coins once');
   });
 
+  test('a trip ended part-way: real rides in full, the one on by its stops seen, no finish', () {
+    final seen = <String, dynamic>{'fixes': 0, 'startAt': null, 'endAt': null, 'along': <int>[]};
+    RideCheck.see(train, seen, [1.3240, 103.9300], 20);
+    now += 4 * 60000;
+    RideCheck.see(train, seen, [1.3272, 103.9465], 20);
+    RideCheck.done(train, seen, 't2');
+    // Then a bus north from there, eight stops about 1 km apart, seen at its start and three on.
+    final bus = {'kind': 'bus', 'route': '14', 'minutes': 21, 'points': [for (var i = 0; i < 8; i++) [1.3272 + i * 0.009, 103.9465]]};
+    final on = <String, dynamic>{'fixes': 0, 'startAt': null, 'endAt': null, 'along': <int>[]};
+    for (var k = 0; k <= 3; k++) {
+      now += 3 * 60000;
+      RideCheck.see(bus, on, (bus['points'] as List)[k] as List<double>, 20);
+    }
+    final got = Coins.forPart([train, bus], [seen, on], 1);
+    // 4.9 km (two coins), the train's operator and line; no changes (one real ride), no finish.
+    expect(got?.parts, {'km': 2, 'changes': 0, 'busOps': 0, 'trainOps': 4, 'lines': 2});
+    expect(got?.n, 8);
+    expect(Coins.forPart([train, bus], [null, null], 1), isNull, reason: 'nothing ridden');
+    // The same bus stops, gone through at 20 seconds a kilometre: faster than a bus goes.
+    final fast = <String, dynamic>{'fixes': 0, 'startAt': null, 'endAt': null, 'along': <int>[]};
+    for (var k = 0; k <= 3; k++) {
+      now += 20000;
+      RideCheck.see(bus, fast, (bus['points'] as List)[k] as List<double>, 20);
+    }
+    expect(RideCheck.soFar(bus, fast), 0);
+    expect(RideCheck.soFar(bus, on), 3);
+    expect(Coins.forPart([bus], [fast], 0), isNull, reason: 'faster than a bus goes');
+    Coins.tripPart('t2', [train, bus], [seen, on], 1);
+    Coins.tripPart('t2', [train, bus], [seen, on], 1);
+    expect(Coins.balance, 8, reason: 'once');
+    expect(Coins.log.first['early'], isTrue);
+  });
+
   test('a ride too quick for its time, or never seen at the end, is not', () {
     final quick = <String, dynamic>{'fixes': 0, 'along': <int>[]};
     RideCheck.see(train, quick, [1.3240, 103.9300], 20);
