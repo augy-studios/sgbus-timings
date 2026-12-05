@@ -3,15 +3,17 @@
 For the app from Google Play, which asks for precise location while in use (from 2.10.5) and
 follows a trip with a foreground service of type location (`android/app/src/play/AndroidManifest.xml`).
 
-You may need two declarations in Play Console, and one video can cover both:
+There are two declarations in Play Console:
 
 - **Precise location:** Google's new declaration for apps that ask for precise location
-  (ACCESS_FINE_LOCATION). Its deadline is 27 January 2027. It isn't clear whether it asks for a
-  video; Play Console will show you.
+  (ACCESS_FINE_LOCATION), in **App content** > **Location permissions**. Its deadline is 27 January
+  2027. It asks no video: just the features ticked and the reason (below). Found so on 5 December
+  2026, for 2.10.5.
 - **Foreground service permissions:** for the trip's location service (TripService, type
-  `location`), which runs while a trip is followed. This one asks for a video link.
+  `location`), which runs while a trip is followed. If Play asks for a video here, record one as
+  below; if it doesn't, skip the recording.
 
-## Before you record
+## Before you record (only if Play asks for a video)
 
 - Install 2.10.5 from Play's internal testing track.
 - In Android's settings for the app, reset location to "Ask every time", so the permission prompt
@@ -34,7 +36,7 @@ ideally on a real bus ride.
 5. Unlock and show the trip's timeline, with your dot between stops. End the trip and show the
    notification going away.
 
-Upload it to YouTube as **Unlisted** and paste the link into each declaration.
+Upload it to YouTube as **Unlisted** and paste the link into the declaration that asks for it.
 
 ## The Location permissions form
 
