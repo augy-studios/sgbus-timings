@@ -2710,8 +2710,8 @@
 
   // Whether you've got off at the last ride's stop: the trip's on that ride or past it, and the
   // location saw you reach its end (js/rides.js, END_M). A ride skipped through with Next never
-  // was. In step with the app's offLastRide (features/trips/trip.dart); the bot's _arrived
-  // (bot_trips.py) pays for it too.
+  // was. In step with the app's offLastRide (features/trips/trip.dart) and the bot's _arrived
+  // (telegram-bot/src/bot_trips.py).
   function offLastRide() {
     const last = trip.legs.findLastIndex((l) => l.kind === "bus" || l.kind === "train");
     return last !== -1 && trip.leg >= last && trip.seen?.[last]?.endAt != null;

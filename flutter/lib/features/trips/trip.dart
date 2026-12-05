@@ -706,8 +706,8 @@ class Trip extends ChangeNotifier {
 
   /// Whether you've got off at the last ride's stop: the trip's on that ride or past it, and the
   /// location saw you reach its end (RideCheck's endAt). A ride skipped through with Next never
-  /// was. In step with the site's offLastRide (js/trip.js); the bot's _arrived (bot_trips.py)
-  /// pays for it too.
+  /// was. In step with the site's offLastRide (js/trip.js) and the bot's _arrived
+  /// (telegram-bot/src/bot_trips.py).
   bool get offLastRide {
     final last = legs.lastIndexWhere((l) => l.ride);
     return last != -1 && leg >= last && last < seen.length && seen[last]?['endAt'] != null;
