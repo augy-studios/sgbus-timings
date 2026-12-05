@@ -36,17 +36,60 @@ ideally on a real bus ride.
 
 Upload it to YouTube as **Unlisted** and paste the link into each declaration.
 
-## Text you can paste
+## The Location permissions form
 
-**Features that need precise location:**
-Stops near me, the live map, and the Get Off Alert, which follows a trip the user starts, stop by
-stop, and alerts them before their stop.
+In Play Console: **App content** > **Location permissions**.
 
-**Why approximate location or the location button isn't enough:**
-Approximate location is only accurate to 1–3 km, but bus stops are often 300–400 m apart, so the
-app couldn't tell which stop the user is at or alert them in time. The location button gives one
-location, but a trip needs location for its whole length. Location is used only while the app is
-open or a trip the user started is running, and never in the background otherwise.
+### User-facing features
+
+"Which user-facing features in your app require ACCESS_FINE_LOCATION?" Tick these six, and leave
+the rest unticked:
+
+| Box | Tick? | What in the app it is |
+|---|---|---|
+| **Search nearby** | Yes | Stops near me on Bus timings, Nearby on Glance, and Explorer's stops and stations round you |
+| **One-time location sharing** | Yes | Sharing a link to where you are |
+| **Location tagging by user** | Yes | Saving where you are as a place, in Places |
+| **Live tracking** | Yes | A trip and its Get Off Alert, following you stop by stop; Share my ETA; the live map following your dot |
+| **Automated location tagging** | No | Nothing is tagged with your location by itself |
+| **Personalisation** | No | Nothing is tailored to where you are beyond the features above |
+| **Navigation** | Yes | Navigate from where you are, and the live map's walk to the stop |
+| **Geofencing (area-specific actions)** | No | Timings near a stop is the only one, and it's in the GitHub app only, not on Play |
+| **Nearby devices** | Yes | Offline Sharing to phones nearby: on Android 10 and 11, Android needs precise location for its Bluetooth scan |
+| **Browser location access** | No | No web page in the app is given your location |
+| **Network diagnostics** | No | |
+| **Other** | No | Everything is covered above |
+
+Check before you submit: `_notOnPlay` in `lib/native/native_bridge.dart` still lists only
+`nearstops` and `onabus` (Timings near a stop and "On a bus?"), so Offline Sharing's nearby send
+(`sharenearby`) and Share my ETA are on Play. If either is ever taken out of the Play build,
+untick its box (Nearby devices, or Live tracking if Share my ETA was its only reason).
+
+### Precise location reason
+
+"Explain why ACCESS_COARSE_LOCATION is not sufficient and you still need ACCESS_FINE_LOCATION."
+Paste this (about 1,500 characters of the 4,000 allowed):
+
+```text
+SG Bus Timings is a Singapore bus and train app. Its main features depend on knowing which bus stop the user is at, and Singapore's bus stops are often only 200–400 m apart.
+
+Approximate location is only accurate to about 1–3 km. With it, "Stops near me" lists stops in the wrong neighbourhood, often in another town altogether, so the user can't find the stop they're standing at. The same goes for Nearby on the home screen and the map of stops round you.
+
+A trip the user starts follows them stop by stop and alerts them just before the stop where they get off (the Get Off Alert). With approximate location the app can't tell one stop from the next, so the alert would come at the wrong stop or too late. Navigate's plans from where you are, and the walk to the first stop, need the user's real position for the same reason, and so does saving where you are as a place.
+
+On Android 10 and 11, Offline Sharing finds phones nearby over Bluetooth, which Android only allows with precise location.
+
+Location is used only while the app is open or while a trip the user started is running, with an ongoing notification the whole time. The app never asks for background location on Google Play. If the user chooses approximate location, the app still works: where it lists stops near the user it says the location is approximate, with a button to change to precise.
+
+The app targets API 36, so the location button doesn't apply yet. It also couldn't replace precise location here: it gives one location, but a trip needs location for its whole length.
+```
+
+Check before you paste: the app's `targetSdkVersion` in `android/variables.gradle` is still 36. If
+it's 37 or higher, the last paragraph has to say why the location button isn't enough, not that
+it doesn't apply: "The location button gives a single location, but a trip needs a continuous
+position for its whole length, and Stops near me refreshes as the user walks."
+
+## Other text you can paste
 
 **Foreground service (location):**
 The user starts a trip, and it runs until they reach their stop or end it. The service shows an
