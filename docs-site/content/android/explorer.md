@@ -5,7 +5,9 @@ description: Every bus stop and MRT and LRT station on the Android app's map, wi
 
 **Explorer** is the [live map](live-map.md) with nothing to follow: every bus stop and every MRT and LRT
 station round you, each a dot you can tap. Open it with the compass button in the
-[Edge Tray](main-screen.md#the-edge-tray).
+[Edge Tray](main-screen.md#the-edge-tray). On approximate location, a note at the foot says
+where you are may be a few km off, with **Use precise location**: see
+[Approximate location](search.md#approximate-location).
 
 <figure>
 <img src="/screenshots/android/explorer.png" alt="Explorer round Bedok: the button with four arrows beside the side buttons, stops as white dots ringed in green, and Bedok station's card open, towards Pasir Ris, with doors 7 and 18 for the escalator to the exit, door 12 for the lift, and where the door number is on the platform door." width="412" height="892" loading="lazy">

@@ -225,5 +225,7 @@
   "places.moveHold": "Alihkan {place}. Seret ini, atau tekan lama baris ini dan seret.",
   "places.moveUp": "Alih ke atas",
   "places.moveDown": "Alih ke bawah",
-  "trip.busWhen": "{bus} {when}"
+  "trip.busWhen": "{bus} {when}",
+  "location.approximate": "Lokasi anda ialah anggaran, jadi mungkin tersasar beberapa km.",
+  "location.usePrecise": "Guna lokasi tepat"
 }

@@ -57,6 +57,7 @@ import 'package:sgbus_timings/native/native_bridge.dart';
 import 'package:sgbus_timings/theme/theme.dart';
 import 'package:sgbus_timings/widgets/icon_pick.dart';
 import 'package:sgbus_timings/widgets/waze.dart';
+import 'package:sgbus_timings/widgets/approximate_note.dart';
 
 import 'harness.dart';
 
@@ -485,6 +486,16 @@ void main() {
       await t.drag(find.byType(Scrollable).first, const Offset(0, -260));
       await settle(t);
     });
+    // Stops near me on approximate location: a few km off, with Use precise location.
+    if (want('near-approximate')) {
+      ApproximateNote.fake = true;
+      await shot(t, 'near-approximate', () => onPage('timings', const TimingsPage()), withNav: true, then: (t) async {
+        await t.scrollUntilVisible(find.byKey(const Key('location.usePrecise')), 300, scrollable: find.byType(Scrollable).first);
+        await t.drag(find.byType(Scrollable).first, const Offset(0, -120));
+        await settle(t);
+      });
+      ApproximateNote.fake = null;
+    }
     // A story for each year (RecapData.yearsFor): last year's, and in December this one's, each its
     // own button, on 5 December 2026 with three trips in November 2025.
     if (want('trips-stories')) {

@@ -1,4 +1,4 @@
-A story for every year you took trips in, from Your trips' stats; your colours from a hex code; the app's icon beside the greeting in the apps; and precise location again in the app from Google Play.
+A story for every year you took trips in, from Your trips' stats; your colours from a hex code; the app's icon beside the greeting in the apps; and precise location again in the app from Google Play, with approximate location working again.
 
 ## Download
 
@@ -44,3 +44,5 @@ Your favourites and settings stay when you update.
 ### Android app
 - **Precise location from Google Play**: the app from Google Play can use precise location again, while you use the app. Stops near me and the live map are exact, and a trip follows you stop by stop, as the app from GitHub does. Location "All the time" is still only in the app from GitHub.
 - **On approximate location**: if you turn precise off, a trip still follows your bus by where LTA has it, with **I'm here**.
+- **Approximate location works again**: Stops near me, Glance's Nearby, Explorer and Navigate's "here" find you on approximate location, rather than saying they couldn't get your location.
+- **Use precise location**: approximate location is a few km off on purpose, so Stops near me, Glance's Nearby and Explorer say so, with a button to change to precise.

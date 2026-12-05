@@ -22,6 +22,7 @@ import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/place_icon.dart';
+import '../../widgets/approximate_note.dart';
 import '../timings/greeting.dart';
 import '../timings/stop_screen.dart';
 import '../tour/tour.dart';
@@ -458,6 +459,8 @@ class _GlancePageState extends State<GlancePage> {
                   Text(Eta.clockTimes ? tr('glance.byClock', 'Clock times') : tr('glance.inMinutes', 'Times in minutes'), style: TextStyle(color: sg.muted, fontSize: 13)),
               ]),
             ),
+            // Nearby on approximate location: a few km off, with Use precise location.
+            if (src?.key == 'near') ApproximateNote(padding: const EdgeInsets.only(top: 6), onPrecise: () => _refresh(ask: true)),
             const SizedBox(height: 14),
             TourTarget(id: 'glance.hero', child: SgCard(padding: const EdgeInsets.all(18), child: _hero(src))),
             if (GlancePage.weather != null) Padding(padding: const EdgeInsets.only(top: 10), child: TourTarget(id: 'glance.weather', child: GlancePage.weather!(context))),

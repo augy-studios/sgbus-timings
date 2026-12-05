@@ -25,6 +25,8 @@ Newest first. Each update covers the web app and the Telegram bot.
 
 - **Precise location from Google Play** - The app from Google Play can use precise location again, while you use the app. Stops near me and the live map are exact, and a trip follows you stop by stop, as the app from GitHub does. Location "All the time" is still only in the app from GitHub.
 - **On approximate location** - If you turn precise off, a trip still follows your bus by where LTA has it, with **I'm here**.
+- **Approximate location works again** - Stops near me, Glance's Nearby, Explorer and Navigate's "here" find you on approximate location, rather than saying they couldn't get your location.
+- **Use precise location** - Approximate location is a few km off on purpose, so Stops near me, Glance's Nearby and Explorer say so, with a button to change to precise.
 
 ### Wear OS and command line 2.10.5
 

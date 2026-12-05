@@ -140,6 +140,6 @@ To see any of them again, open [Settings](settings.md), **Help and extras**,
 
 ## Your name and the greeting
 
-The greeting on Glance and Bus timings follows the time of day, with your name if
+The greeting on Glance and Bus timings, beside the app's icon, follows the time of day, with your name if
 you've set one, and wishes you a happy birthday on the day. Set both in
 [Settings](settings.md#you).

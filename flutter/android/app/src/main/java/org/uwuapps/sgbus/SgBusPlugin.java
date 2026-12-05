@@ -11,6 +11,9 @@
  *   location()               { on }: whether the phone's Location is on at all (2.2.0)
  *   turnOnLocation()         Play services' "Turn on location" dialog, or Android's Location
  *                            settings without it: { on, settings } (2.2.0)
+ *   precise()                with approximate location allowed, Android's own "Change to
+ *                            precise location?", or the app's page in Android's settings
+ *                            where it won't ask again: { precise, settings } (2.10.5)
  *   pip({ auto, ratio })     whether leaving the app now shrinks it into picture-in-picture,
  *                            and its shape as [width, height] (MainActivity); "pip" events
  *                            say { active } as it goes in and out. With parts: { prev, next,
@@ -461,6 +464,40 @@ public class SgBusPlugin extends Plugin {
         } catch (RuntimeException e) {
             openLocationSettings(call);
         }
+    }
+
+    // Precise location, asked for alone: on Android 12 and later, with approximate allowed,
+    // Android's own "Change to precise location?". Where it won't ask again (turned down twice),
+    // it answers at once without showing anything: then the app's page in Android's settings,
+    // where Use precise location is a switch, and { settings: true } for the page to look again
+    // when it's back (reported 5 December 2026: approximate puts you kilometres off).
+    @PluginMethod
+    public void precise(PluginCall call) {
+        String fine = android.Manifest.permission.ACCESS_FINE_LOCATION;
+        Context c = getContext();
+        boolean has = androidx.core.content.ContextCompat.checkSelfPermission(c, fine) == PackageManager.PERMISSION_GRANTED;
+        if (has || !declares(c, fine)) {
+            JSObject out = new JSObject();
+            out.put("precise", has);
+            out.put("settings", false);
+            call.resolve(out);
+            return;
+        }
+        long askedAt = android.os.SystemClock.elapsedRealtime();
+        getActivity().runOnUiThread(() -> getBridge().askFor(new String[]{fine}, ok -> {
+            boolean settings = !ok && android.os.SystemClock.elapsedRealtime() - askedAt < 500;
+            if (settings) {
+                try {
+                    getActivity().startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", c.getPackageName(), null)));
+                } catch (ActivityNotFoundException e) {
+                    settings = false;
+                }
+            }
+            JSObject out = new JSObject();
+            out.put("precise", ok);
+            out.put("settings", settings);
+            call.resolve(out);
+        }));
     }
 
     private void openLocationSettings(PluginCall call) {

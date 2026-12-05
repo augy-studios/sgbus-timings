@@ -294,6 +294,16 @@ public final class Bridge {
         return !applies(permission) || ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED;
     }
 
+    // Approximate location stands for location: asked for with precise, it's what the person chose
+    // (Android 12's Approximate), so precise isn't counted as refused or asked for again each time
+    // (reported 5 December 2026: every location feature failing on approximate).
+    private boolean met(String permission, String[] together) {
+        if (granted(permission)) return true;
+        if (!Manifest.permission.ACCESS_FINE_LOCATION.equals(permission)) return false;
+        for (String p : together) if (Manifest.permission.ACCESS_COARSE_LOCATION.equals(p)) return granted(p);
+        return false;
+    }
+
     private SharedPreferences asked() {
         return activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
@@ -302,7 +312,7 @@ public final class Bridge {
     public PermissionState permissionState(String... strings) {
         boolean denied = false, prompt = false, rationale = false;
         for (String p : strings) {
-            if (granted(p)) continue;
+            if (met(p, strings)) continue;
             if (activity.shouldShowRequestPermissionRationale(p)) rationale = true;
             else if (asked().getBoolean(p, false)) denied = true;
             else prompt = true;
@@ -313,7 +323,7 @@ public final class Bridge {
 
     void requestPermissions(Plugin plugin, String[] strings, PluginCall call, String callback) {
         List<String> wanted = new ArrayList<>();
-        for (String p : strings) if (!granted(p) && !wanted.contains(p)) wanted.add(p);
+        for (String p : strings) if (!met(p, strings) && !wanted.contains(p)) wanted.add(p);
         main.post(() -> {
             if (wanted.isEmpty()) invoke(plugin, callback, call, null);
             else ask(new PermissionAsk(wanted.toArray(new String[0]), plugin, call, callback, null));
@@ -324,7 +334,7 @@ public final class Bridge {
      * prompt for these, then whether they're all allowed. On the main thread. */
     public void askFor(String[] strings, java.util.function.Consumer<Boolean> then) {
         List<String> wanted = new ArrayList<>();
-        for (String p : strings) if (!granted(p)) wanted.add(p);
+        for (String p : strings) if (!met(p, strings)) wanted.add(p);
         if (wanted.isEmpty()) then.accept(true);
         else ask(new PermissionAsk(wanted.toArray(new String[0]), null, null, null, then));
     }
@@ -343,7 +353,7 @@ public final class Bridge {
             edit.apply();
             if (done.then() != null) {
                 boolean all = true;
-                for (String p : done.strings()) all &= granted(p);
+                for (String p : done.strings()) all &= met(p, done.strings());
                 done.then().accept(all);
             } else {
                 invoke(done.plugin(), done.callback(), done.call(), null);

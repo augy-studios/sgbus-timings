@@ -71,6 +71,7 @@ import '../../data/when.dart';
 import '../../i18n/i18n.dart';
 import '../../native/native_bridge.dart';
 import '../../theme/theme.dart';
+import '../../widgets/approximate_note.dart';
 import '../nav/doors.dart' show lineColour;
 import '../nav/nav_page.dart';
 import '../timings/stop_screen.dart';
@@ -428,6 +429,7 @@ class _LiveMapState extends State<LiveMap> {
   bool following = true;
   bool turning = false;
   bool _located = false; // location allowed, so MapLibre draws your dot (on Android)
+  bool _approximate = false; // approximate location only (ApproximateNote), in Explorer
   int _steering = 0; // camera moves of the app's own under way (_steer, _orbitStart)
   final _fingers = TwoFingerDrag();
   CameraPosition? _orbitGoal;
@@ -1070,6 +1072,16 @@ class _LiveMapState extends State<LiveMap> {
     setState(() {});
     _track();
     _watch = Locate.watch().listen(_onFix, onError: (_) {});
+    // Approximate location: said at the foot in Explorer, with Use precise location.
+    final rough = await ApproximateNote.applies();
+    if (mounted && rough != _approximate) setState(() => _approximate = rough);
+  }
+
+  // Precise allowed from the note: fixes from where you really are, a good one replacing the rough.
+  void _nowPrecise() {
+    setState(() => _approximate = false);
+    _watch?.cancel();
+    _watch = Locate.watch().listen(_onFix, onError: (_) {});
   }
 
   void _onFix(Fix f) {
@@ -1078,7 +1090,9 @@ class _LiveMapState extends State<LiveMap> {
       _goodFix = f;
       if (_estAt != null) _endEstimate();
     }
-    if ((f.accuracy ?? 0) > _roughM && here != null) return;
+    // A rough fix never replaces a good one, but does a rough one: on approximate location, every
+    // fix is rough, and the dot follows them.
+    if ((f.accuracy ?? 0) > _roughM && here != null && (here!.accuracy ?? 0) <= _roughM) return;
     final first = here == null;
     here = f;
     _noteSpeed(f);
@@ -2265,7 +2279,7 @@ class _LiveMapState extends State<LiveMap> {
             onHop: _hopTo,
           ),
         // How it's going, at the foot: the next turn, the trip's status, the traffic.
-        if (step.isNotEmpty || note.isNotEmpty || _estAt != null)
+        if (step.isNotEmpty || note.isNotEmpty || _estAt != null || (_approximate && mode == MapMode.explore))
           Positioned(
             left: 12,
             right: 12,
@@ -2280,6 +2294,7 @@ class _LiveMapState extends State<LiveMap> {
                   if (step.isNotEmpty) Text(step, style: Theme.of(context).textTheme.titleMedium),
                   if (_estAt != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('map.estimated', 'No GPS here, so this is an estimate.'), style: TextStyle(color: sg.muted))),
                   if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(note, style: TextStyle(color: sg.warn))),
+                  if (_approximate && mode == MapMode.explore) ApproximateNote(padding: EdgeInsets.zero, onPrecise: _nowPrecise),
                 ]),
               ),
             ),

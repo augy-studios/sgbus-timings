@@ -225,5 +225,7 @@
   "places.moveHold": "移动{place}。拖动这里，或按住这一行再拖动。",
   "places.moveUp": "上移",
   "places.moveDown": "下移",
-  "trip.busWhen": "{bus} {when}"
+  "trip.busWhen": "{bus} {when}",
+  "location.approximate": "您的位置是大致位置，可能偏差几公里。",
+  "location.usePrecise": "使用精确位置"
 }

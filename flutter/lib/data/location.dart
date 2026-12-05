@@ -1,6 +1,12 @@
 // Where the phone is, for Near me, Glance's Nearby, Navigate's "here" and the live map: Android's
 // own location permission and the phone's Location switch, with Play services' one-tap "Turn on
 // location" when it's off (SgBusPlugin.turnOnLocation), as the WebView app did (js/geo-retry.js).
+//
+// With approximate location only (Android 12 and later, if precise is turned off for the app),
+// Android coarsens and throttles fixes, so a high-accuracy one may never come in time: then it asks
+// for a balanced one, takes the phone's last known fix (as rough as any fresh one would be) and,
+// should none come, falls back to it, so Near me, Explorer and the rest still have somewhere to go
+// on (reported 5 December 2026: every location feature failing on approximate).
 import 'package:geolocator/geolocator.dart';
 
 import '../i18n/i18n.dart';
@@ -44,6 +50,57 @@ class Locate {
   /// The desktop on Linux, where the system may have no location service: finds it itself
   /// (desktop/location.dart), when the system's own can't.
   static Future<Fix> Function()? fallback;
+
+  /// How old the phone's last known fix may be to stand in: on approximate location, where a fresh
+  /// one is no nearer than an old one; and otherwise only when a fresh one doesn't come.
+  static const roughMaxAge = Duration(minutes: 15);
+  static const preciseMaxAge = Duration(minutes: 2);
+
+  /// Approximate location only: precise turned off for the app.
+  static Future<bool> approximate() async {
+    try {
+      return await Geolocator.getLocationAccuracy() == LocationAccuracyStatus.reduced;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Fix _keep(Position p) {
+    Store.I.put(askedKey, '1');
+    last = Fix(p.latitude, p.longitude, accuracy: p.accuracy, heading: p.heading, speed: p.speed);
+    lastAt = DateTime.now().millisecondsSinceEpoch;
+    return last!;
+  }
+
+  /// The phone's last known fix, if it's no older than [age].
+  static Future<Fix?> _lastKnown(Duration age) async {
+    try {
+      final p = await Geolocator.getLastKnownPosition();
+      if (p == null || DateTime.now().difference(p.timestamp) > age) return null;
+      return _keep(p);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The fix kept, dropped: precise has just been allowed, so the next is a fresh one.
+  static void forget() {
+    last = null;
+    lastAt = 0;
+  }
+
+  /// Precise location, asked for (SgBusPlugin.precise): Android's own "Change to precise
+  /// location?", or the app's page in its settings where it won't ask again. Whether it's
+  /// allowed now.
+  static Future<bool> askPrecise() async {
+    try {
+      final ok = (await Native.call('SgBus', 'precise'))?['precise'] == true;
+      if (ok) forget();
+      return ok;
+    } on NativeError {
+      return false;
+    }
+  }
 
   static Future<bool> allowed() async {
     if (fake != null || fakeError != null || fallback != null) return true;
@@ -92,27 +149,49 @@ class Locate {
       }
       if (!on) throw LocationError.noFix();
     }
+    final rough = await approximate();
+    if (rough) {
+      final known = await _lastKnown(roughMaxAge);
+      if (known != null) return known;
+    }
     try {
       final p = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)),
+        locationSettings: LocationSettings(accuracy: rough ? LocationAccuracy.medium : LocationAccuracy.high, timeLimit: const Duration(seconds: 15)),
       );
-      Store.I.put(askedKey, '1');
-      last = Fix(p.latitude, p.longitude, accuracy: p.accuracy, heading: p.heading, speed: p.speed);
-      lastAt = DateTime.now().millisecondsSinceEpoch;
-      return last!;
+      return _keep(p);
     } catch (_) {
+      final known = await _lastKnown(rough ? roughMaxAge : preciseMaxAge);
+      if (known != null) return known;
       throw LocationError.noFix();
     }
   }
 
-  /// Fixes as the phone moves, while the screen listens.
-  static Stream<Fix> watch() {
-    if (fake != null) return Stream.value(fake!);
+  /// Fixes as the phone moves, while the screen listens. On approximate location, the one it has
+  /// first, as the stream's may be a while coming, then a balanced stream with no distance filter,
+  /// as a coarse fix moves seldom.
+  static Stream<Fix> watch() async* {
+    if (fake != null) {
+      yield fake!;
+      return;
+    }
     if (fallback != null) {
       // Wi-Fi gives no stream: asked again every ten seconds while the screen listens.
-      return Stream<void>.periodic(const Duration(seconds: 10)).asyncMap((_) => here(ask: false, maxAge: const Duration(seconds: 4))).handleError((_) {});
+      yield* Stream<void>.periodic(const Duration(seconds: 10)).asyncMap((_) => here(ask: false, maxAge: const Duration(seconds: 4))).handleError((_) {});
+      return;
     }
-    return Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 5))
-        .map((p) => last = Fix(p.latitude, p.longitude, accuracy: p.accuracy, heading: p.heading, speed: p.speed));
+    final rough = await approximate();
+    if (rough) {
+      try {
+        yield await here(ask: false, maxAge: roughMaxAge);
+      } catch (_) {
+        // None yet: the stream's first.
+      }
+    }
+    yield* Geolocator.getPositionStream(
+      locationSettings: LocationSettings(accuracy: rough ? LocationAccuracy.medium : LocationAccuracy.high, distanceFilter: rough ? 0 : 5),
+    ).map((p) {
+      lastAt = DateTime.now().millisecondsSinceEpoch;
+      return last = Fix(p.latitude, p.longitude, accuracy: p.accuracy, heading: p.heading, speed: p.speed);
+    });
   }
 }

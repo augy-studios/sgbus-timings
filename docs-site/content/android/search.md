@@ -91,7 +91,7 @@ it stays open until you pick something or tap outside it.
 ## Stops near me
 
 <figure>
-<img src="/screenshots/android/timings.png" alt="Bus timings: Good Morning, Sam!, the search box, then Stops near me with a refresh button, and eight stops, nearest first, from Bedok Int at 33 m to Opp Blk 3 at 430 m, each with its road and code, favourites starred." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/timings.png" alt="Bus timings: the app's icon and Good Morning, Sam!, the search box, then Stops near me with a refresh button, and eight stops, nearest first, from Bedok Int at 33 m to Opp Blk 3 at 430 m, each with its road and code, favourites starred." width="412" height="892" loading="lazy">
 <figcaption>The stops round you, nearest first. Favourite stops are starred.</figcaption>
 </figure>
 
@@ -110,6 +110,25 @@ instead.
 Your location is only used on your phone to measure the distance to each stop. If
 nothing happens, see
 [Location does not work](../help/troubleshooting.md#location-does-not-work).
+
+### Approximate location
+
+If you chose **Approximate** when Android asked, or turned **Use precise location**
+off for the app, Android only gives the app a spot within a few kilometres of you, on
+purpose: at Bedok Reservoir, it may put you in Tampines. The stops listed are then
+near that spot, not near you. Under the list, a note says your location is
+approximate, with **Use precise location**: tap it, and Android asks whether to
+change to precise. If you've said no to that twice, Android won't ask again, so the
+button opens the app's page in Android's settings instead: tap **Permissions** >
+**Location** and turn on **Use precise location**. The list looks again by itself
+when you're back.
+
+<figure>
+<img src="/screenshots/android/near-approximate.png" alt="Stops near me, eight stops from Bedok Int at 33 m, then a note: Your location is approximate, so it may be a few km off, with Use precise location under it." width="412" height="892" loading="lazy">
+<figcaption>On approximate location, the note under Stops near me.</figcaption>
+</figure>
+
+Glance's **Nearby** and [Explorer](explorer.md) show the same note.
 
 ## Stops near an address
 

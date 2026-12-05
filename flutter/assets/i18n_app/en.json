@@ -225,5 +225,7 @@
   "places.moveHold": "Move {place}. Drag this, or hold the row and drag.",
   "places.moveUp": "Move up",
   "places.moveDown": "Move down",
-  "trip.busWhen": "{bus} {when}"
+  "trip.busWhen": "{bus} {when}",
+  "location.approximate": "Your location is approximate, so it may be a few km off.",
+  "location.usePrecise": "Use precise location"
 }

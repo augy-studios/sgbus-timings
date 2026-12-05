@@ -27,6 +27,7 @@ import '../../widgets/common.dart';
 import '../../widgets/recents_panel.dart';
 import '../../widgets/stop_rows.dart';
 import 'bus_screen.dart';
+import '../../widgets/approximate_note.dart';
 import 'greeting.dart';
 import 'stop_screen.dart';
 import '../tour/tour.dart';
@@ -361,7 +362,11 @@ class _TimingsPageState extends State<TimingsPage> {
                           FilledButton.icon(onPressed: () => _showNear(ask: true), icon: const Icon(Icons.my_location), label: Text(tr('common.tryAgain', 'Try again'))),
                         ])
                       : _near != null
-                          ? StopRows(stops: _near!, onPick: _openStop)
+                          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              StopRows(stops: _near!, onPick: _openStop),
+                              // Approximate location: a few km off, with Use precise location.
+                              ApproximateNote(onPrecise: () => _showNear(ask: true)),
+                            ])
                           : Column(children: [
                               Text(tr('timings.the_bus_stops_around_you', 'The bus stops around you, nearest first.'), style: TextStyle(color: sg.muted)),
                               const SizedBox(height: 10),

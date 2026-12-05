@@ -11,6 +11,7 @@ Android and desktop apps:
 
 Android app:
 - Precise location again from Google Play, while you use the app
+- Approximate location works again, with a button to change to precise
 - On approximate location, a trip still follows your bus, with I'm here
 
 Download the apps and view patch notes: github.com/augy-studios/sgbus-timings/releases/latest
