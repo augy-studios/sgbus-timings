@@ -1,7 +1,8 @@
 // End trip once you've got off at the last stop (features/trips/trip.dart, offLastRide): the trip
 // counts as got there, earning its uwuCoins (data/rewards.dart) and kept as arrived in Your trips,
-// as on the site (scripts/trip-end-by-hand-test.cjs). Ended before the last stop, or with the ride
-// skipped through with Next, it earns nothing.
+// as on the site (scripts/trip-end-by-hand-test.cjs). Ended sooner, it earns for the rides so far
+// (Coins.forPart): the ride you're on by the stops your location saw you pass. With the ride
+// skipped through with Next, nothing.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sgbus_timings/data/location.dart';
 import 'package:sgbus_timings/data/rewards.dart';
@@ -59,7 +60,30 @@ void main() {
     expect(_kept()?['arrived'], isTrue);
   });
 
-  test('ended before the last station: nothing, and kept as ended early', () async {
+  test('ended part-way along a bus ride: the distance so far, kept as early', () async {
+    // Eight stops about 1 km apart, north.
+    final pts = [for (var i = 0; i < 8; i++) [1.30 + i * 0.009, 103.80]];
+    Store.memory();
+    Native.available = false;
+    Locate.fake = Fix(pts[0][0], pts[0][1]);
+    _now = DateTime.utc(2026, 12, 5, 1);
+    When.now = () => _now;
+    await Trip.I.start(title: 'North', legs: [TripLeg(kind: 'bus', label: 'Bus 14', to: 'S7', points: pts, names: [for (var i = 0; i < 8; i++) 'S$i'], minutes: 21)]);
+    _at(pts[0]);
+    for (var k = 1; k <= 5; k++) {
+      _later(3 * 60);
+      _at(pts[k]);
+    }
+    await Trip.I.stop();
+    final e = Coins.log.firstWhere((e) => e['why'] == 'trip');
+    expect(e['early'], isTrue);
+    expect((e['parts'] as Map)['km'], 2, reason: 'about 5 km so far');
+    expect((e['parts'] as Map).containsKey('finish'), isFalse);
+    expect(Coins.balance, 2);
+    expect(_kept()?['arrived'], isFalse);
+  });
+
+  test('ended before the last station of a ride with no stops between: nothing, and kept as ended early', () async {
     await _start();
     _at(_bedok);
     _later(60);

@@ -29,7 +29,9 @@ The bot knows a ride was real from your location, the way the web app does:
 
 So **share your live location** on a trip, as the bot asks when it starts. A
 ride with no location earns nothing. **🏁 End trip** after you've got off at the
-last stop counts as arriving; ended before that, the trip earns nothing.
+last stop counts as arriving. Ended before that, the trip earns for what you've
+ridden so far, with nothing for getting there: each real ride in full, and the
+ride you're on by its distance, as far as the last stop you were seen passing.
 
 ## Spin the wheel
 

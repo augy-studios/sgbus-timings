@@ -1,6 +1,7 @@
-// Tests End trip once you've got off at the last stop (main-site/js/trip.js, offLastRide and
-// arriveByHand): the trip counts as got there, earning its uwuCoins (js/coins.js) and kept as
-// arrived in Your trips (js/history.js). The page runs in Chrome under Playwright, from this
+// Tests End trip (main-site/js/trip.js, settle): once you've got off at the last stop the trip
+// counts as got there (offLastRide, arriveByHand), earning its uwuCoins (js/coins.js) and kept as
+// arrived in Your trips (js/history.js); ended sooner, it earns for the rides so far, with
+// nothing for getting there (Coins.forPart). The page runs in Chrome under Playwright, from this
 // checkout, with the phone's location and the clock moved along by hand, as a trip would.
 //
 //   node scripts/trip-end-by-hand-test.cjs
@@ -11,8 +12,13 @@
 // What it checks, on a train ride and then a walk to the end:
 //   1. Off at the last station and on the walk, End trip earns the trip's coins, once, and Your
 //      trips keeps it as arrived.
-//   2. Ended a station before the last, it earns nothing and isn't kept as arrived.
+//   2. Ended a station before the last, it earns the distance ridden so far, kept as early, with
+//      nothing for getting there, the line or its operator; Your trips keeps it as ended early.
 //   3. The ride skipped through with Next to the walk, End trip earns nothing.
+//   4. Ended at the first station before moving, nothing.
+//   5. On two train rides, ended part-way along the second: the first in full (its distance,
+//      line and operator), the second by its distance so far.
+//   6. A new trip started part-way along one pays the old one's rides so far, as End trip would.
 const path = require('path');
 const fs = require('fs');
 
@@ -112,6 +118,15 @@ function tripLegs(stops) {
     arrived: TripHistory.list().at(-1)?.arrived ?? null,
   }));
 
+  const lastTrip = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sgbus_coins') || '{"log":[]}').log.find((e) => e.why === 'trip') || null);
+  const metres = ([lat1, lng1], [lat2, lng2]) => {
+    const rad = (d) => (d * Math.PI) / 180;
+    const h = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+    return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  };
+  // Kilometres along stations, stop to stop.
+  const km = (st) => st.slice(1).reduce((sum, s, i) => sum + metres(st[i].at, s.at), 0) / 1000;
+
   const stops = stretch('EW', 20, 4);
 
   // ---- 1. off at the last station, on the walk: End trip earns the coins ----
@@ -131,15 +146,18 @@ function tripLegs(stops) {
     await context.close();
   }
 
-  // ---- 2. ended a station before the last: nothing ----
+  // ---- 2. ended a station before the last: the distance so far ----
   {
     const legs = tripLegs(stops);
     const { context, page } = await setUp(stops[0].at);
     await ride(page, context, legs, 2);
     await endTrip(page);
     const s = await state(page);
+    const e = await lastTrip(page);
+    const want = Math.floor(km(stops.slice(0, 3)) / 2);
     ok('End trip a station early ends the trip', !s.active);
-    ok('it earns nothing', s.balance === 0 && s.paid === 0, JSON.stringify(s));
+    ok('it earns the distance ridden so far, once', want > 0 && s.paid === 1 && s.balance === want && e.parts.km === want, JSON.stringify({ s, e, want }));
+    ok('kept as early, nothing for getting there, the line or its operator', e.early === true && !e.parts.finish && !e.parts.lines && !e.parts.trainOps, JSON.stringify(e));
     ok('Your trips keeps it as ended early', s.arrived === false, JSON.stringify(s));
     await context.close();
   }
@@ -156,6 +174,55 @@ function tripLegs(stops) {
     await endTrip(page);
     const s = await state(page);
     ok('Next then End trip earns nothing', !s.active && s.balance === 0 && s.paid === 0, JSON.stringify(s));
+    await context.close();
+  }
+
+  // ---- 4. ended before moving: nothing ----
+  {
+    const legs = tripLegs(stops);
+    const { context, page } = await setUp(stops[0].at);
+    await page.evaluate((l) => Trip.start({ title: 'Test', legs: l }), legs);
+    await wait(page, 60 * 1000);
+    await go(context, stops[0].at);
+    await wait(page, 5000);
+    await endTrip(page);
+    const s = await state(page);
+    ok('End trip before moving earns nothing', !s.active && s.balance === 0 && s.paid === 0, JSON.stringify(s));
+    await context.close();
+  }
+
+  // ---- 5. two rides, ended part-way along the second ----
+  const more = stretch('EW', 23, 4);
+  {
+    const legs = [tripLegs(stops)[0], { ...tripLegs(more)[0] }, tripLegs(more)[1]];
+    const { context, page } = await setUp(stops[0].at);
+    await ride(page, context, legs);
+    ok('on to the second train at the change', (await page.evaluate(() => Trip.progress()?.legIndex)) === 1);
+    // The second: at its first station a minute, then two stations along.
+    await wait(page, 60 * 1000);
+    await go(context, more[0].at);
+    await wait(page, 2000);
+    for (const k of [1, 2]) {
+      await wait(page, 2.5 * 60000);
+      await go(context, more[k].at);
+      await wait(page, 3000);
+    }
+    await endTrip(page);
+    const e = await lastTrip(page);
+    const want = Math.floor((km(stops) + km(more.slice(0, 3))) / 2);
+    ok('the first ride in full, the second so far', e && e.early && e.parts.km === want && e.parts.lines === 2 && e.parts.trainOps === 4 && !e.parts.changes && !e.parts.finish, JSON.stringify({ e, want }));
+    await context.close();
+  }
+
+  // ---- 6. a new trip started part-way along one ----
+  {
+    const legs = tripLegs(stops);
+    const { context, page } = await setUp(stops[0].at);
+    await ride(page, context, legs, 2);
+    await page.evaluate((l) => Trip.start({ title: 'Another', legs: l }), tripLegs(more));
+    const s = await state(page);
+    ok('a new trip pays the old one\'s rides so far', s.active && s.paid === 1 && s.balance === Math.floor(km(stops.slice(0, 3)) / 2), JSON.stringify(s));
+    await page.evaluate(() => Trip.stop());
     await context.close();
   }
 

@@ -553,6 +553,43 @@ class Coins {
     return _sum(rides, m / 1000, busOps);
   }
 
+  /// A trip ended before getting there (Augy, 5 December 2026): the rides so far, with no finish,
+  /// or null for none. Each ride judged real counts in full; the ride you're on (`leg`), if it
+  /// isn't, by its distance alone, to the furthest stop the location saw you near on it (`along`)
+  /// once you were seen at its start. In step with the site's forPart (js/coins.js) and the
+  /// bot's for_part (coins.py).
+  static ({int n, Map<String, int> parts})? forPart(List<Map> legs, List<Map?> seen, int leg) {
+    Map? seenOf(int i) => i >= 0 && i < seen.length ? seen[i] : null;
+    double upTo(Map l, int k) {
+      final pts = RideCheck._pts(l);
+      var m = 0.0;
+      for (var i = 1; i <= k && i < pts.length; i++) {
+        m += metresAB(pts[i - 1], pts[i]);
+      }
+      return m;
+    }
+
+    final rides = [for (var i = 0; i < legs.length; i++) if (RideCheck.isRide(legs[i]) && seenOf(i)?['ok'] == true) legs[i]];
+    var m = rides.fold<double>(0, (sum, l) => sum + upTo(l, RideCheck._pts(l).length - 1));
+    final s = seenOf(leg);
+    final along = (s?['along'] as List? ?? const []).whereType<num>().map((k) => k.toInt()).toList();
+    if (leg >= 0 && leg < legs.length && RideCheck.isRide(legs[leg]) && s?['ok'] != true && s?['startAt'] != null && along.isNotEmpty) {
+      m += upTo(legs[leg], along.reduce(math.max));
+    }
+    final lines = {for (final l in rides.where((l) => l['kind'] == 'train')) _lineOf(l)}..remove('');
+    final trainOps = {for (final l in lines) RideCheck.sbsLines.contains(l) ? 'SBS' : 'SMRT'};
+    final busOps = {for (final l in rides.where((l) => l['kind'] == 'bus')) _busOp('${l['service'] ?? l['route']}')}..remove('');
+    final parts = <String, int>{
+      'km': math.min<int>(_kmCoinsMax, (m / 1000 / _kmPerCoin).floor()),
+      'changes': _perChange * math.max<int>(0, rides.length - 1),
+      'busOps': _perOperator * busOps.length,
+      'trainOps': _perOperator * trainOps.length,
+      'lines': _perLine * lines.length,
+    };
+    final n = parts.values.fold(0, (a, b) => a + b);
+    return n > 0 ? (n: n, parts: parts) : null;
+  }
+
   /// A trip from before uwuCoins, as Your trips keeps it.
   static ({int n, Map<String, int> parts})? forPast(Map trip) {
     final rides = (trip['legs'] as List? ?? const []).whereType<Map>().where((l) => l['done'] == true && (l['kind'] == 'bus' || l['kind'] == 'train')).toList();
@@ -569,6 +606,13 @@ class Coins {
     if (tripsPaid().contains(tripId)) return;
     final got = forTrip(legs, seen);
     if (got != null) add(got.n, info: {'why': 'trip', 'trip': tripId, if (name != null && name.isNotEmpty) 'name': name, 'parts': got.parts});
+  }
+
+  /// A trip ended before getting there: its rides so far (forPart), once, kept as `early`.
+  static void tripPart(String tripId, List<Map> legs, List<Map?> seen, int leg, {String? name}) {
+    if (tripsPaid().contains(tripId)) return;
+    final got = forPart(legs, seen, leg);
+    if (got != null) add(got.n, info: {'why': 'trip', 'trip': tripId, if (name != null && name.isNotEmpty) 'name': name, 'parts': got.parts, 'early': true});
   }
 
   /// A prize that isn't coins, for History: nothing in or out, but it's what the spin bought.

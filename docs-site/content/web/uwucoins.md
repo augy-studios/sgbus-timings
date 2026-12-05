@@ -27,6 +27,19 @@ on. The more there is to the trip, the more it's worth:
   Go-Ahead), and 4 for each train operator (SMRT and SBS Transit)
 - 2 for each MRT or LRT line
 
+### A trip ended early
+
+End a trip before the last stop, or start another while it's on, and it still
+earns for what you've ridden so far, with nothing for getting there:
+
+- each ride the app saw you really take, in full: its distance, changes,
+  operators and lines
+- the ride you're on, by its distance alone: as far as the last stop your
+  location saw you pass, once it saw you at the ride's start
+
+A ride skipped with **Next** earns nothing, and nor does a trip with no
+location. Trip feats need you to get there.
+
 Some trips are feats, worth 100 more, once each: see
 [Achievements](#achievements). A coin floats up from the bottom of the screen as they come in, and the coin
 in the [Edge Tray](main-screen.md#pages-in-the-edge-tray) shows how many you

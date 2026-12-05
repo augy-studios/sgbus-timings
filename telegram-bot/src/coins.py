@@ -1,6 +1,7 @@
 """uwuCoins in the bot, as the web app has them (main-site/js/coins.js): coins for every trip
 taken to the end with a ride on it shown to be real (rides.py), and for each feat (feats.py);
-spent on the wheel (/coins, coins_view.py), where every spin wins something.
+spent on the wheel (/coins, coins_view.py), where every spin wins something. A trip ended
+before getting there earns for its rides so far, with nothing for getting there (for_part).
 
 A trip's coins (for_trip):
   FINISH                     for getting there
@@ -85,6 +86,37 @@ def for_trip(legs: list, seen: list) -> "dict | None":
         "lines": PER_LINE * len(lines),
     }
     return {"n": sum(parts.values()), "parts": parts}
+
+
+def for_part(legs: list, seen: list, leg: int) -> "dict | None":
+    """A trip ended before getting there (Augy, 5 December 2026): its rides so far, {n, parts}
+    with no finish, or None for none. Each ride judged real counts in full; the ride they're on
+    (`leg`), if it isn't, by its distance alone, to the furthest stop they were seen near on it
+    (`along`) once seen at its start. In step with js/coins.js's forPart and the app's."""
+    def seen_of(i):
+        return seen[i] if 0 <= i < len(seen) else None
+
+    def up_to(l, k):
+        pts = l["points"]
+        return sum(metres(pts[i - 1], pts[i]) for i in range(1, min(k, len(pts) - 1) + 1))
+
+    rides = [l for i, l in enumerate(legs) if is_ride(l) and (seen_of(i) or {}).get("ok")]
+    m = sum(up_to(l, len(l["points"]) - 1) for l in rides)
+    s = seen_of(leg) or {}
+    if 0 <= leg < len(legs) and is_ride(legs[leg]) and not s.get("ok") and s.get("startAt") is not None and s.get("along"):
+        m += up_to(legs[leg], max(s["along"]))
+    lines = {line_of(l) for l in rides if l["kind"] == "train"} - {""}
+    train_ops = {"SBS" if l in SBS_LINES else "SMRT" for l in lines}
+    bus_ops = {_bus_operator(l.get("service") or "") for l in rides if l["kind"] == "bus"} - {""}
+    parts = {
+        "km": min(KM_COINS_MAX, int(m / 1000 // KM_PER_COIN)),
+        "changes": PER_CHANGE * max(0, len(rides) - 1),
+        "busOps": PER_OPERATOR * len(bus_ops),
+        "trainOps": PER_OPERATOR * len(train_ops),
+        "lines": PER_LINE * len(lines),
+    }
+    n = sum(parts.values())
+    return {"n": n, "parts": parts} if n > 0 else None
 
 
 def paid_for(chat_id: int, trip_id: str) -> bool:

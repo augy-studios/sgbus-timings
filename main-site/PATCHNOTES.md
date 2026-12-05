@@ -9,15 +9,16 @@ Newest first. Each update covers the web app and the Telegram bot.
 
 ---
 
-## 5 December 2026: End trip at the last stop earns your uwuCoins
+## 5 December 2026: End trip keeps your uwuCoins
 
 ### Website, and the Android and desktop apps in their next version
 
-- **End trip counts once you're off** - Tap End trip after you've got off at the last stop, and the trip counts as arrived. It earns all its uwuCoins and its feats, and Your trips keeps it as arrived. Before, End trip lost them, even on the walk from the last stop. Ended before the last stop, or with the ride skipped with Next, it still earns nothing.
+- **End trip counts once you're off** - Tap End trip after you've got off at the last stop, and the trip counts as arrived. It earns all its uwuCoins and its feats, and Your trips keeps it as arrived. Before, End trip lost them, even on the walk from the last stop.
+- **A trip ended early still pays** - End a trip before the last stop, or start another while it's on, and it earns for what you've ridden so far: every ride you really took in full, and the ride you're on by the distance your location saw you cover. There's nothing for getting there, and no trip feats. A ride skipped with Next earns nothing.
 
 ### Telegram bot
 
-- **🏁 End trip, the same way** - A trip ended by hand earns its uwuCoins once your location has seen you get off at the last stop, as on the website and in the app. Being near where you're going isn't enough on its own any more.
+- **🏁 End trip, the same way** - A trip ended by hand earns its uwuCoins once your location has seen you get off at the last stop, as on the website and in the app. Being near where you're going isn't enough on its own any more. Ended sooner, it earns for the rides so far, as on the website.
 
 ## 5 December 2026: Simple (Lite) keeps Glance, and a second chance to pick (2.10.6)
 

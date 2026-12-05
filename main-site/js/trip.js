@@ -528,11 +528,9 @@
   function start({ title, legs, to = null, from = null, walkBefore = 0, origin = null }) {
     if (!legs?.length) return;
     legs = acrossTheCauseway(legs);
-    // A trip still running is over as this one starts: Your trips keeps what it got to.
-    if (trip) {
-      endLegTime();
-      record();
-    }
+    // A trip still running is over as this one starts: Your trips keeps what it got to, and it
+    // earns what it rode (settle).
+    if (trip) settle();
     stop(false);
     // iOS asks before a page may read the accelerometer, and only from a tap: this one.
     Motion.allow();
@@ -691,12 +689,7 @@
   }
 
   function stop(clear = true) {
-    if (clear && trip) {
-      endLegTime();
-      // Ended by hand once off at the last ride's stop: that's arriving, coins and all.
-      if (!trip.arrived && offLastRide()) arriveByHand();
-      record();
-    }
+    if (clear && trip) settle();
     if (watchId != null) navigator.geolocation.clearWatch(watchId);
     watchId = null;
     if (nativeSubs) {
@@ -2706,6 +2699,20 @@
       return;
     }
     soon();
+  }
+
+  // The trip's over, arrived or not: the leg on now ended and judged, and the trip kept in Your
+  // trips. Ended by hand once off at the last ride's stop, that's arriving, coins and all;
+  // ended sooner, it earns for the rides so far (js/coins.js, tripPart).
+  function settle() {
+    endLegTime();
+    if (!trip.arrived) {
+      if (offLastRide()) arriveByHand();
+      else {
+        try { window.Coins?.tripPart(trip); } catch (err) { console.warn("couldn't count the coins:", err); }
+      }
+    }
+    record();
   }
 
   // Whether you've got off at the last ride's stop: the trip's on that ride or past it, and the

@@ -628,6 +628,9 @@ class Trip extends ChangeNotifier {
       // Morse code: you ended it yourself.
       arrived = true;
       _rewards();
+    } else {
+      // Ended sooner: the rides so far earn their coins, with nothing for getting there.
+      Coins.tripPart(id!, [for (final l in legs) l.toJson()], seen, leg, name: title);
     }
     if (record) _record();
     _tick?.cancel();
