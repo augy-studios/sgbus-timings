@@ -192,7 +192,7 @@ trip back up, as long as it was still going in the last 3 hours.
   doesn't count.
 - **In the wrong place?** If the trip has you somewhere you aren't, it notices from your location and moves back. An
   alert that went off too early goes off again at the right stop.
-- **Approximate location only**, as the app from Google Play has, or none: it's too rough to tell one stop from the next,
+- **Approximate location only**, if you turned precise location off for the app, or none: it's too rough to tell one stop from the next,
   so on a bus the trip follows your bus itself, by where LTA has it, and says **Following your bus by its live
   position.** Waiting at the stop, the bus that leaves it next took you; then it's that bus, wherever it goes. Where LTA
   isn't tracking it, and on a train, the trip says **Location approximate: going by the clock.** and goes by how long

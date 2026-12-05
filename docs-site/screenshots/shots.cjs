@@ -2636,7 +2636,14 @@ async function drawConsole(browser, shots) {
     await ctx.close();
   }
   if (want('recap')) {
-    const trips = octTrips();
+    // And three trips in November 2025, so last year's story has its button beside this year's
+    // (Recap.years): taken in December, as this year's is offered from then.
+    const nov25 = (d) => Date.parse(`2025-11-${d}T08:05:00+08:00`);
+    const trips = [
+      ...octTrips(),
+      ...[10, 17, 24].map((d) => ({ id: `y25-${d}`, startedAt: nov25(d), endedAt: nov25(d) + 3600e3, title: '', from: P.bedokMall, to: P.raffles, arrived: true, walkMin: 6,
+        legs: [{ kind: 'train', route: 'EW', color: '', lrt: false, from: 'Bedok', to: 'Raffles Place', waitMin: 4, rideMin: 24, waitMeasured: true, rideMeasured: false, done: true }] })),
+    ];
     const { ctx, page } = await open(browser, { width: 420, height: 1600, extra: { ...quietDec, sgbus_trips: JSON.stringify(trips), sgbus_eggs_told: JSON.stringify(['colours', 'phone']) } });
     await shut(page);
     await page.evaluate(() => window.TripHistory.open());
@@ -2646,13 +2653,13 @@ async function drawConsole(browser, shots) {
     {
       const card = await page.locator('#tripsSection .card').first().boundingBox();
       const top = await page.locator('#tripsBody .statsTitle').boundingBox();
-      const end = await page.locator('#tripsBody [data-recap]').boundingBox();
+      const end = await page.locator('#tripsBody [data-recap]').last().boundingBox();
       await page.screenshot({ path: OUT + 'trips-stats.png', clip: { x: card.x, y: top.y - 16, width: card.width, height: end.y + end.height + 16 - (top.y - 16) } });
       console.log('wrote trips-stats.png', Math.round(card.width), Math.round(end.y + end.height + 32 - top.y));
     }
     // The story at a phone's height, upright at 9:16.
     await page.setViewportSize({ width: 420, height: 860 });
-    await page.click('#tripsBody [data-recap]');
+    await page.click('#tripsBody [data-recap="2026"]');
     // The story, as it plays from the tap: on to its last page by tapping its right, then the
     // song playing on, the pill's bars at a lively moment.
     await page.waitForFunction(() => window.Recap.story() > 300, null, { timeout: 20000 }).catch(() => console.log('no story'));

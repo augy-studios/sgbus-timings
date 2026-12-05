@@ -478,13 +478,31 @@ void main() {
       await settle(t);
     });
     await shot(t, 'settings-spoken', () => const SettingsGroup(group: 'trips'));
-    // Your colours in Theme, scrolled to its hue slider and four intensities.
+    // Your colours in Theme, scrolled to its hue slider, hex code and four intensities.
     Store.I.put('sgbus_colours_unlocked', '1');
     await shot(t, 'theme-hue', () => const ThemeScreen(), then: (t) async {
       await t.scrollUntilVisible(find.text('Intensity'), 300, scrollable: find.byType(Scrollable).first);
       await t.drag(find.byType(Scrollable).first, const Offset(0, -260));
       await settle(t);
     });
+    // A story for each year (RecapData.yearsFor): last year's, and in December this one's, each its
+    // own button, on 5 December 2026 with three trips in November 2025.
+    if (want('trips-stories')) {
+      final was = When.now;
+      When.now = () => DateTime.parse('2026-12-05T09:00:00+08:00');
+      int nov25(int d) => DateTime.parse('2025-11-${'$d'.padLeft(2, '0')}T08:05:00+08:00').millisecondsSinceEpoch;
+      Store.I.put(Trip.tripsKey, jsonEncode([
+        ...trips,
+        for (final d in [10, 17, 24]) trip('y25-$d', nov25(d), 'One Raffles Place', 1.28435, 103.851073, [ride('train', 'EW', 'Bedok', 'Raffles Place', 24)]),
+      ]));
+      await shot(t, 'trips-stories', () => onPage('trips', const TripsPage()), withNav: true, then: (t) async {
+        await t.scrollUntilVisible(find.byKey(const ValueKey('trips.recap.2026')), 300, scrollable: find.byType(Scrollable).first);
+        await t.drag(find.byType(Scrollable).first, const Offset(0, -160));
+        await settle(t);
+      });
+      Store.I.put(Trip.tripsKey, jsonEncode(trips));
+      When.now = was;
+    }
     if (want('recap')) {
       played = Completer<void>();
       await shot(t, 'recap', () => onPage('trips', const TripsPage()), withNav: true, then: (t) async {

@@ -9,6 +9,27 @@ Newest first. Each update covers the web app and the Telegram bot.
 
 ---
 
+## 5 December 2026: A story for every year, hex colours and precise location on Google Play (2.10.5)
+
+### Website, Android and desktop apps 2.10.5
+
+- **A story for every year** - Your trips' stats has a button for each year you took trips in. Every year before this one has its story, the whole year to 31 December, and this year's comes from December.
+- **Every December** - The window offering the year's story once now comes in December, not November, once you've taken three trips that year.
+- **Hex code in Your colours** - Under the Hue slider in Theme, once an Easter egg has unlocked Your colours. Type the exact colour, like #2f5fd0 or the short #25d, with or without the #. It's used as soon as the code is whole.
+
+### Android and desktop apps 2.10.5
+
+- **The app's icon** - Beside the greeting at the top of Glance and Bus timings, as the website has it.
+
+### Android app 2.10.5
+
+- **Precise location from Google Play** - The app from Google Play can use precise location again, while you use the app. Stops near me and the live map are exact, and a trip follows you stop by stop, as the app from GitHub does. Location "All the time" is still only in the app from GitHub.
+- **On approximate location** - If you turn precise off, a trip still follows your bus by where LTA has it, with **I'm here**.
+
+### Wear OS and command line 2.10.5
+
+- No changes of their own: numbered 2.10.5 to stay in step.
+
 ## 5 December 2026: Your year's story, and trips on approximate location (2.10.4)
 
 ### Website and Android app 2.10.4

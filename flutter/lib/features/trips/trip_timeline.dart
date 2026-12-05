@@ -2,7 +2,7 @@
 // each a column of its stops, with a blue dot where you are, gliding between stops like a progress
 // bar as your location moves it, the line behind it filled in and the page keeping up as you pass
 // each stop. Only the part you're on has the dot. A bus stop's name opens its timings for the bus.
-// With approximate location (as the Google Play app has) or none, or a minute with no good fix, each
+// With approximate location (precise turned off for the app) or none, or a minute with no good fix, each
 // stop of a ride has I'm here, which puts you there (Trip.offerHere, Trip.imHere). After a Change
 // here, till you're on one of its ways, they're listed where they begin: the trip follows whichever
 // you take, and a tap shows another (Trip.takeWay).

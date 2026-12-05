@@ -1,5 +1,6 @@
 // Your colours' hue slider and four intensities (Soft, Natural, Bright, Bold), after Android 17's
-// custom hues: in step with the site's (js/colours.js, checked in scripts/ride-check-test.cjs).
+// custom hues, and the hex code under them: in step with the site's (js/colours.js, checked in
+// scripts/ride-check-test.cjs).
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sgbus_timings/data/eggs_data.dart';
@@ -42,6 +43,14 @@ void main() {
       }
     });
 
+    test('a hex code as typed: 6 or 3 digits, # or not, any case; else none', () {
+      expect(Colours.parseHex(' #ABCDEF '), '#abcdef');
+      expect(Colours.parseHex('abc'), '#aabbcc');
+      for (final no in ['#abcd', '#ggg', '', '#', '#2f5f']) {
+        expect(Colours.parseHex(no), isNull, reason: no);
+      }
+    });
+
     test('the same as the site gives', () {
       // Worked out by js/colours.js.
       expect(Colours.withHue('#808080', 120), '#27d927');
@@ -72,5 +81,31 @@ void main() {
     await t.drag(slider, const Offset(200, 0));
     await t.pump();
     expect(t.widget<Slider>(slider).value, isNot(closeTo(hue, 1)), reason: 'the slider turned it');
+  });
+
+  testWidgets('the hex code: follows the colour, taken once whole, put back when left half typed', (t) async {
+    Store.memory();
+    AppLook.I.materialYou = false;
+    Store.I.put(EggsData.unlockedKey, '1');
+    t.view.physicalSize = const Size(900, 2600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: const ThemeScreen()));
+    await t.pumpAndSettle();
+    final field = find.byKey(const Key('colours.hex'));
+    final slider = find.byKey(const Key('colours.hue'));
+    String text() => t.widget<TextField>(field).controller!.text;
+    expect(text(), Colours.classic);
+    await t.ensureVisible(field);
+    await t.enterText(field, '#2f5f');
+    await t.pump();
+    expect(Colours.hsl(Colours.classic).h, closeTo(t.widget<Slider>(slider).value, 1.5), reason: 'half typed: left alone');
+    await t.enterText(field, '2F5FD0');
+    await t.pump();
+    expect(t.widget<Slider>(slider).value, closeTo(Colours.hsl('#2f5fd0').h, 1.5), reason: 'taken');
+    await t.enterText(field, '#1a3f');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pump();
+    expect(text(), '#2f5fd0', reason: 'put back to the colour picked');
   });
 }

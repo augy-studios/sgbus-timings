@@ -37,10 +37,11 @@
 // the page showing, all of it shown and still. Save as video is a thing apart: the video's
 // recorded unseen while the story plays on, then Share video and Save video.
 //
-// Offered in Your trips' stats, for the year (the one before, in January, until a trip this year),
-// and once a year from each November (KEY), in a window like js/share-tip.js's.
+// Offered in Your trips' stats, a button a year (years()): each year before this one with a trip,
+// and this one from December; and once a year from each December (KEY), in a window like
+// js/share-tip.js's.
 //
-// window.Recap = { year(trips, now), data(trips, year), frame, open(year), KEY, DURATION_MS,
+// window.Recap = { years(trips, now), year(trips, now), data(trips, year), frame, open(year), KEY, DURATION_MS,
 // SONG_START_MS }.
 // Plain script: exports go on window.
 (function () {
@@ -56,12 +57,15 @@
   const STEP_MS = 650;
   const SCENES = [['intro', 4], ['totals', 5], ['mix', 5], ['modes', 4], ['tops', 6], ['end', 4]];
   const DURATION_MS = SCENES.reduce((n, [, b]) => n + b, 0) * STEP_MS;
-  // The window each November: tried until it's quiet, as js/share-tip.js's is, for a year this full.
+  // The window each December: tried until it's quiet, as js/share-tip.js's is, for a year this full.
   const NUDGE_MIN_TRIPS = 3;
   const WAIT_MS = 5000;
   const TRY_MS = 3000;
   const SG_OFFSET_MS = 8 * 3600 * 1000;
   const MAX_MODES = 4;
+  // This year's story is offered from December (0 is January), button and window both (Augy,
+  // 4 December 2026), so the year's nearly done.
+  const FROM_MONTH = 11;
 
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch { /* this visit only */ } };
@@ -71,13 +75,21 @@
 
   // ---------- the year's numbers ----------
 
-  // The year to show: this one, or in January, last year's until a trip is taken this year. Null
-  // with no trip in either.
-  function year(trips, now = Date.now()) {
+  // The years with a story (Augy, 4 December 2026), oldest first: every year before this one with
+  // a trip, the whole of it to 31 December, and this one from December (FROM_MONTH, when the
+  // window offers it). data() only counts the year's own trips, so a year's story is the same
+  // whenever it's watched. In step with RecapData.yearsFor in recap.dart.
+  function years(trips, now = Date.now()) {
     const y = yearOf(now);
-    if (trips.some((x) => yearOf(x.startedAt) === y)) return y;
-    if (sgDate(now).getUTCMonth() === 0 && trips.some((x) => yearOf(x.startedAt) === y - 1)) return y - 1;
-    return null;
+    const from = sgDate(now).getUTCMonth() >= FROM_MONTH;
+    const all = new Set(trips.map((x) => yearOf(x.startedAt)).filter((n) => n < y || (n === y && from)));
+    return [...all].sort((a, b) => a - b);
+  }
+
+  // The newest of them, null with none.
+  function year(trips, now = Date.now()) {
+    const all = years(trips, now);
+    return all.length ? all[all.length - 1] : null;
   }
 
   function modeOf(leg) {
@@ -821,13 +833,13 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
-  // ---------- the window each November ----------
+  // ---------- the window each December ----------
 
   let offeredNow = false;
   const nudgeYear = () => {
     const now = Date.now();
-    // November and December: the year's story, offered once a year, every year (4 December 2026).
-    if (sgDate(now).getUTCMonth() < 10) return null;
+    // December: the year's story, offered once a year, every year (4 December 2026).
+    if (sgDate(now).getUTCMonth() < FROM_MONTH) return null;
     const y = yearOf(now);
     const trips = window.TripHistory?.list() || [];
     return trips.filter((x) => yearOf(x.startedAt) === y).length >= NUDGE_MIN_TRIPS ? y : null;
@@ -890,7 +902,10 @@
       window.MainScreen?.open('trips');
       setTimeout(() => open(nudgeYear()), 300);
     });
-    document.addEventListener('click', (e) => { if (e.target.closest('[data-recap]')) open(); });
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-recap]');
+      if (btn) open(Number(btn.dataset.recap) || undefined);
+    });
     if (!due()) return;
     setTimeout(() => {
       if (!due() || offer()) return;
@@ -902,5 +917,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
-  window.Recap = { year, data, frame, sceneAt, open, can, sharePage, words, stillAt, indexAt, STARTS, storyAt, STORY_STARTS, HOLD_MS, story: storyNow, skip, pause, resume, at: nowAt, paused: () => !!live?.paused, playing: () => !!live, looping: () => !!live?.source?.loop, KEY, DURATION_MS, STEP_MS, SCENES, SONG, SONG_START_MS, W, H, offeredNow: () => offeredNow };
+  window.Recap = { years, year, data, frame, sceneAt, open, can, sharePage, words, stillAt, indexAt, STARTS, storyAt, STORY_STARTS, HOLD_MS, story: storyNow, skip, pause, resume, at: nowAt, paused: () => !!live?.paused, playing: () => !!live, looping: () => !!live?.source?.loop, KEY, DURATION_MS, STEP_MS, SCENES, SONG, SONG_START_MS, W, H, offeredNow: () => offeredNow };
 })();

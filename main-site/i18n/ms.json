@@ -2053,6 +2053,7 @@
   "settings.spoken_stops_note": "Dalam perjalanan, setiap hentian disebut apabila tiba, dan Amaran Turun juga, dengan suara telefon. Pakai fon telinga atau alat bantu dengar: laman ini tidak tahu ke mana bunyinya pergi.",
   "speak.sample": "Hentian akan disebut begini. Hentian seterusnya: Stesen Orchard.",
   "colours.hue": "Rona",
+  "colours.hex": "Kod heks",
   "colours.intensity": "Keamatan",
   "colours.intensity.soft": "Lembut",
   "colours.intensity.natural": "Semula jadi",

@@ -1722,6 +1722,12 @@
                     <label class="colourBrightLabel" for="colourHue" data-i18n="colours.hue">Hue</label>
                     <input id="colourHue" class="brightness colourHue" type="range" min="0" max="359" step="1" value="120" />
                 </div>
+                <!-- The exact colour as a hex code (js/colours.js, parseHex): taken as it's typed once
+                     it's a whole one, 6 or 3 digits, with or without # -->
+                <div class="colourHueRow">
+                    <label class="colourBrightLabel" for="colourHex" data-i18n="colours.hex">Hex code</label>
+                    <input id="colourHex" class="input colourHex" type="text" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="#ccffcc" />
+                </div>
                 <p class="modal-section-label colourPresetsLabel" data-i18n="colours.intensity">Intensity</p>
                 <div id="colourIntensity" class="mode-toggle" role="group" data-i18n-aria-label="colours.intensity" aria-label="Intensity">
                     <button class="mode-btn" type="button" data-intensity="soft" aria-pressed="false" data-i18n="colours.intensity.soft">Soft</button>

@@ -1,7 +1,7 @@
 // Your year's story on the website (js/recap.js): the year's numbers from Your trips, every
 // scene drawn, the story playing as it opens with the song, page by page as Spotify Wrapped's,
-// a page shared as a picture, Save as video on its own, its button in Your trips, and the window
-// each November.
+// a page shared as a picture, Save as video on its own, its buttons in Your trips, and the window
+// each December.
 //
 //   node scripts/recap-test.cjs
 //
@@ -21,8 +21,8 @@
 //      1920 PNG, and holds it still. Save as video, a thing apart: made with the song in it, from
 //      SONG_START_MS (with ffmpeg, matched against the song), then offered to share or save. Closed,
 //      the song stops.
-//   4. Each November: the window, once a year, over nothing else, and the next year's in its
-//      November; not in October; Watch my story opens the story.
+//   4. Each December: the window, once a year, over nothing else, and the next year's in its
+//      December; not in November; Watch my story opens the story.
 //   5. No errors.
 const path = require('path');
 const fs = require('fs');
@@ -140,13 +140,25 @@ const TRIPS = [
     ok('1. the busiest month and the longest trip', d.month.month === 2 && d.month.n === 3 && d.longest.to === 'Changi Airport' && d.longest.min === 78, JSON.stringify([d.month, d.longest]));
     const years = await page.evaluate(() => {
       const list = TripHistory.list();
-      return {
-        dec: Recap.year(list, Date.parse('2026-12-20T12:00:00+08:00')),
-        jan: Recap.year(list, Date.parse('2027-01-05T12:00:00+08:00')),
-        feb: Recap.year(list, Date.parse('2027-02-05T12:00:00+08:00')),
-      };
+      const n = { ...list[0], id: 'n', startedAt: Date.parse('2027-01-03T08:00:00+08:00') };
+      const next = [...list, n];
+      const at = (iso) => Date.parse(`${iso}+08:00`);
+      return JSON.stringify({
+        oct: Recap.years(list, at('2026-10-31T12:00:00')),
+        nov: Recap.years(list, at('2026-11-30T12:00:00')),
+        dec1: Recap.years(list, at('2026-12-01T12:00:00')),
+        jan: Recap.years(next, at('2027-01-05T12:00:00')),
+        dec: Recap.years(next, at('2027-12-01T12:00:00')),
+        onlyNew: Recap.years([n], at('2027-06-05T12:00:00')),
+        onlyNewDec: Recap.years([n], at('2027-12-05T12:00:00')),
+        newest: Recap.year(next, at('2027-01-05T12:00:00')),
+        none: Recap.year([], at('2027-01-05T12:00:00')),
+        whole: Recap.data(next, 2026).trips,
+      });
     });
-    ok('1. the year: this one; in January, last year\'s; none after', years.dec === 2026 && years.jan === 2026 && years.feb === null, JSON.stringify(years));
+    ok('1. the years: each one before, all of it; this one from December', years === JSON.stringify({
+      oct: [2025], nov: [2025], dec1: [2025, 2026], jan: [2025, 2026], dec: [2025, 2026, 2027], onlyNew: [], onlyNewDec: [2027], newest: 2026, none: null, whole: 5,
+    }), years);
 
     const scenes = await page.evaluate(() => {
       const canvas = document.createElement('canvas');
@@ -202,13 +214,22 @@ const TRIPS = [
   // ---- 3: Your trips' button, the story, and Save as video ----
   {
     const now = new Date();
-    const y = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', year: 'numeric' }).format(now));
-    const mine = TRIPS.map((t, i) => ({ ...t, id: `n${i}`, startedAt: Date.now() - (i + 1) * 3600e3 }));
-    const { context, page } = await open({ trips: mine, offered: String(y) });
+    const thisYear = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', year: 'numeric' }).format(now));
+    // The story played: last year's.
+    const y = thisYear - 1;
+    const december = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', month: 'numeric' }).format(now)) === 12;
+    // Last year's trips, and this year's: last year's story is offered whatever the month; this
+    // year's only from December.
+    const mine = [
+      ...TRIPS.map((t, i) => ({ ...t, id: `n${i}`, startedAt: Date.now() - (i + 1) * 3600e3 })),
+      ...TRIPS.map((t, i) => ({ ...t, id: `l${i}`, startedAt: Date.UTC(y, 5, 1 + i, 2) })),
+    ];
+    const { context, page } = await open({ trips: mine, offered: String(thisYear) });
     await page.evaluate(() => { document.querySelectorAll('.modal-backdrop:not(.hidden):not(.docked)').forEach((m) => window.closeModal(m.id)); TripHistory.open(); });
-    const label = await page.evaluate(() => document.querySelector('#tripsBody [data-recap]')?.textContent.trim());
-    ok('3. Your trips has the button, for the year', label === `Your ${y} story`, label);
-    await page.evaluate(() => document.querySelector('#tripsBody [data-recap]').click());
+    const labels = await page.evaluate(() => [...document.querySelectorAll('#tripsBody [data-recap]')].map((b) => b.textContent.trim()));
+    const want = [`Your ${y} story`, ...(december ? [`Your ${thisYear} story`] : [])];
+    ok('3. Your trips has a button a year: last year\'s, and this one\'s from December', labels.join('|') === want.join('|'), labels.join('|'));
+    await page.evaluate((yr) => document.querySelector(`#tripsBody [data-recap="${yr}"]`).click(), y);
     await page.waitForTimeout(1500);
     const playing = await page.evaluate(() => ({
       open: !document.getElementById('recapModal').classList.contains('hidden'), title: document.getElementById('recapTitle').textContent,
@@ -275,13 +296,13 @@ const TRIPS = [
     await context.close();
   }
 
-  // ---- 4: the window each November ----
-  for (const [fixed, trips, y] of [['2026-11-03T10:00:00+08:00', TRIPS, 2026], ['2027-11-10T10:00:00+08:00', TRIPS.map((t) => ({ ...t, id: `${t.id}7`, startedAt: t.startedAt + 365 * 86400e3 })), 2027]]) {
+  // ---- 4: the window each December ----
+  for (const [fixed, trips, y] of [['2026-12-01T10:00:00+08:00', TRIPS, 2026], ['2027-12-10T10:00:00+08:00', TRIPS.map((t) => ({ ...t, id: `${t.id}7`, startedAt: t.startedAt + 365 * 86400e3 })), 2027]]) {
     const { context, page } = await open({ fixed, trips, offered: String(y - 1) });
     await page.evaluate(() => document.querySelectorAll('.modal-backdrop:not(.hidden):not(.docked)').forEach((m) => window.closeModal(m.id)));
     await page.waitForFunction(() => !document.getElementById('recapNudgeModal').classList.contains('hidden'), null, { timeout: 15000 }).catch(() => {});
     const shown = await page.evaluate(() => ({ open: !document.getElementById('recapNudgeModal').classList.contains('hidden'), title: document.getElementById('recapNudgeTitle').textContent, go: document.getElementById('recapNudgeGo').textContent.trim(), kept: localStorage.getItem('sgbus_recap_offer') }));
-    ok(`4. in November ${y}: the window, for the year, kept as offered`, shown.open && shown.title === `Your ${y} story` && shown.go === 'Watch my story' && shown.kept === String(y), JSON.stringify(shown));
+    ok(`4. in December ${y}: the window, for the year, kept as offered`, shown.open && shown.title === `Your ${y} story` && shown.go === 'Watch my story' && shown.kept === String(y), JSON.stringify(shown));
     if (y === 2026) {
       await page.click('#recapNudgeGo');
       await page.waitForTimeout(1500);
@@ -290,7 +311,7 @@ const TRIPS = [
     }
     await context.close();
   }
-  for (const [fixed, offered, name] of [['2026-12-03T10:00:00+08:00', '2026', 'once a year'], ['2026-10-30T10:00:00+08:00', null, 'not before November']]) {
+  for (const [fixed, offered, name] of [['2026-12-03T10:00:00+08:00', '2026', 'once a year'], ['2026-11-30T10:00:00+08:00', null, 'not before December']]) {
     const { context, page } = await open({ fixed, offered });
     await page.waitForTimeout(9000);
     ok(`4. ${name}`, await page.evaluate(() => document.getElementById('recapNudgeModal').classList.contains('hidden')));

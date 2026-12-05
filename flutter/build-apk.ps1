@@ -100,7 +100,7 @@ if ($Aab) {
     }
     if ($manifest -match 'REQUEST_INSTALL_PACKAGES|InstallStatus') { throw 'The bundle still has the installer in its manifest.' }
     # Nor the permissions Play keeps for other kinds of app (app/src/play/AndroidManifest.xml).
-    foreach ($permission in 'USE_EXACT_ALARM', 'ACCESS_FINE_LOCATION', 'ACCESS_BACKGROUND_LOCATION', 'ACTIVITY_RECOGNITION', 'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS') {
+    foreach ($permission in 'USE_EXACT_ALARM', 'ACCESS_BACKGROUND_LOCATION', 'ACTIVITY_RECOGNITION', 'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS') {
         if ($manifest -match $permission) { throw "The bundle still has $permission in its manifest." }
     }
     foreach ($lib in 'libflutter', 'libapp') {

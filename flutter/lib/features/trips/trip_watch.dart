@@ -945,7 +945,7 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
         // No good fix, but your bus is on LTA's arrivals (Trip._followBus).
         out.add(TripNote(tr('trip.followingBus', 'Following your bus by its live position.'), tone: 'info'));
       } else if (t.roughOnly) {
-        // Approximate location (all the Google Play app has): too rough to follow a ride by.
+        // Approximate location (precise turned off for the app): too rough to follow a ride by.
         out.add(TripNote(tr('trip.roughLocation', "Location approximate: going by the clock. Tap I'm here by the stop you're at."), tone: 'info'));
       } else if (t.lastFixAt == 0 || age > 120000) {
         out.add(TripNote(tr('trip.noLocation', 'No location: going by the clock.'), tone: 'info'));

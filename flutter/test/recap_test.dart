@@ -86,10 +86,17 @@ void main() {
       expect(d.longest, (min: 78.0, to: 'Changi Airport'));
     });
 
-    test("the year: this one; in January, last year's; none after", () {
-      expect(RecapData.yearFor(_trips, _at('2026-12-20T12:00:00')), 2026);
-      expect(RecapData.yearFor(_trips, _at('2027-01-05T12:00:00')), 2026);
-      expect(RecapData.yearFor(_trips, _at('2027-02-05T12:00:00')), isNull);
+    test('the years: each one before, all of it; this one from December', () {
+      final next = [..._trips, _trip('n', '2027-01-03T08:00:00', [_bus('5', 10)], 2, 'Simei')];
+      expect(RecapData.yearsFor(_trips, _at('2026-11-30T12:00:00')), [2025]);
+      expect(RecapData.yearsFor(_trips, _at('2026-12-01T12:00:00')), [2025, 2026]);
+      expect(RecapData.yearsFor(next, _at('2027-01-05T12:00:00')), [2025, 2026], reason: 'not this year until December');
+      expect(RecapData.yearsFor(next, _at('2027-12-01T12:00:00')), [2025, 2026, 2027]);
+      expect(RecapData.yearsFor(next.where((t) => t['id'] == 'n').toList(), _at('2027-06-05T12:00:00')), isEmpty, reason: 'only this year, before December');
+      expect(RecapData.yearsFor(next.where((t) => t['id'] == 'n').toList(), _at('2027-12-05T12:00:00')), [2027]);
+      expect(RecapData.yearFor(next, _at('2027-01-05T12:00:00')), 2026);
+      expect(RecapData.yearFor(const [], _at('2027-01-05T12:00:00')), isNull);
+      expect(RecapData.of(next, 2026).trips, 5, reason: "the year's own trips, to 31 December");
     });
   });
 
@@ -358,15 +365,15 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
   }, timeout: const Timeout(Duration(minutes: 2)));
 
-  group('each November', () {
-    test('once a year from November, for a year of three trips or more, with Your trips on', () {
+  group('each December', () {
+    test('once a year from December, for a year of three trips or more, with Your trips on', () {
       _phone();
       Store.memory({});
       Store.I.putJson(Trip.tripsKey, _trips);
-      When.now = () => DateTime.parse('2026-10-31T10:00:00+08:00');
-      expect(RecapNudge.due, isFalse, reason: 'not yet November');
-      When.now = () => DateTime.parse('2026-11-01T10:00:00+08:00');
-      expect(RecapNudge.due, isTrue, reason: 'from November');
+      When.now = () => DateTime.parse('2026-11-30T10:00:00+08:00');
+      expect(RecapNudge.due, isFalse, reason: 'not yet December');
+      When.now = () => DateTime.parse('2026-12-01T10:00:00+08:00');
+      expect(RecapNudge.due, isTrue, reason: 'from December');
       When.now = () => DateTime.parse('2026-12-03T10:00:00+08:00');
       expect(RecapNudge.year, 2026);
       expect(RecapNudge.due, isTrue);
@@ -381,7 +388,7 @@ void main() {
       expect(RecapNudge.due, isFalse, reason: 'no encoder');
     });
 
-    test('and the next year in its November, and so on', () {
+    test('and the next year in its December, and so on', () {
       _phone();
       Store.memory({});
       final later = [
@@ -389,7 +396,7 @@ void main() {
       ];
       Store.I.putJson(Trip.tripsKey, [..._trips, ...later]);
       Store.I.put(RecapNudge.offerKey, '2026');
-      When.now = () => DateTime.parse('2027-11-10T10:00:00+08:00');
+      When.now = () => DateTime.parse('2027-12-10T10:00:00+08:00');
       expect(RecapNudge.year, 2027);
       expect(RecapNudge.due, isTrue);
     });

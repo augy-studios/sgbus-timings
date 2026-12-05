@@ -116,11 +116,11 @@ either.
 |---|---|
 | **Mode** | **Light**, **Dark**, **Time-based**, by the clock, or **Phone's setting**. |
 | **High contrast** | Darker text, solid cards and clear edges, for reading in bright light or with low vision: **Phone's setting**, **On** or **Off**. |
-| [**Your colours**](../web/secret-features.md) | Once an Easter egg has unlocked it: one colour on the wheel, the **Hue** slider and an intensity (Soft, Natural, Bright or Bold), or a preset an egg brought, and the whole theme made from it. In Material You, **Colours** picks **Your phone's** (the default) or **Your colours**. |
+| [**Your colours**](../web/secret-features.md) | Once an Easter egg has unlocked it: one colour on the wheel, the **Hue** slider, its **Hex code** typed in and an intensity (Soft, Natural, Bright or Bold), or a preset an egg brought, and the whole theme made from it. In Material You, **Colours** picks **Your phone's** (the default) or **Your colours**. |
 | **Easter eggs** | How many you've found. |
 
 <figure>
-<img src="/screenshots/android/theme-hue.png" alt="Theme's Your colours: the colour wheel, Brightness, a card with sample text and a button in the colour, then Hue, a slider, and Intensity: Soft, Natural, Bright and Bold. Then Presets and Use this colour." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/theme-hue.png" alt="Theme's Your colours: the colour wheel, Brightness, a card with sample text and a button in the colour, then Hue, a slider, Hex code, #ccffcc, and Intensity: Soft, Natural, Bright and Bold. Then Presets and Use this colour." width="412" height="892" loading="lazy">
 <figcaption>Your colours, with Hue and Intensity.</figcaption>
 </figure>
 

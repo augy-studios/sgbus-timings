@@ -290,7 +290,7 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `ride-check-test.cjs`: only rides really taken do the every-line feat
 - `shuttle-ends-test.cjs`: an ending shuttle's notice on Navigate's ways and a trip's timeline, and Discontinued in Bus timings, before and after its last day
 - `shake-bug-test.cjs`: a violent shake asks Report a bug? first, a firm one on a stop's timings still refreshes them, and Shake to report a bug's switch
-- `recap-test.cjs`: Your year's story (`js/recap.js`): the year's numbers, every scene, the story playing from Your trips' button with the song, page by page (on by itself, tapped, held), the page showing shared as a PNG, Save as video recorded with the song apart from it, and the window each November (about a minute)
+- `recap-test.cjs`: Your year's story (`js/recap.js`): the year's numbers, every scene, the story playing from Your trips' button with the song, page by page (on by itself, tapped, held), the page showing shared as a PNG, Save as video recorded with the song apart from it, a button for each year with a story, and the window each December (about a minute)
 - `share-tip-test.cjs`: the reminder to share your trip stats, once, and Bring me there's tour to Share my stats (`SHOTS=<folder>` saves screenshots)
 - `desktop-map-pointer-test.cjs`: the desktop app's map page: a hand over the stops, shuttle stops, stations and dots a click opens, as on the website's map
 - `guide-jxl-test.cjs`: the guide's JPEG XL screenshots: each current, lossless, in a `<picture>` with the PNG as the fallback, and shown in Chromium with JPEG XL and without it; builds `docs-site/dist`

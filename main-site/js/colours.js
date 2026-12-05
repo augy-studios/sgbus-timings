@@ -27,10 +27,12 @@
 //
 // Window.Colours = { paint(saved), contrast(a, b), derive(base, mode), fromPhone(palettes, mode),
 // problems(tokens), open(), usePhone(), phoneOn(), stopPhone(), clear(), withHue(base, h),
-// withIntensity(base, id), intensityOf(base), INTENSITIES }. Plain script: exports go on window.
+// withIntensity(base, id), intensityOf(base), parseHex(text), INTENSITIES }. Plain script: exports go on window.
 //
 // Below the wheel, a hue slider turns the colour round the wheel, as strong as it was, and four
 // intensities (Soft, Natural, Bright, Bold) set how strong (after Android 17's custom hues).
+// Under the hue slider, the exact colour as a hex code: taken as it's typed, once it's a whole
+// one (parseHex), and put back to the colour picked when left half typed.
 (function () {
   const CONTRAST_KEY = 'sgbus_contrast';
   const COLOURS_KEY = 'sgbus_colours';
@@ -306,6 +308,15 @@
 
   // ---------- Your colours ----------
 
+  // A hex code as typed, as "#rrggbb": 6 or 3 digits (#1a3 is #11aa33), with or without #, any
+  // case; null if it isn't a whole one. In step with Colours.parseHex in the app's colours.dart.
+  function parseHex(text) {
+    const t = String(text ?? '').trim().replace(/^#/, '').toLowerCase();
+    if (/^[0-9a-f]{6}$/.test(t)) return `#${t}`;
+    if (/^[0-9a-f]{3}$/.test(t)) return `#${[...t].map((c) => c + c).join('')}`;
+    return null;
+  }
+
   let draft = null;
   let wheel = null;
 
@@ -343,6 +354,8 @@
     else wheel?.draw();
     // The hue slider follows the colour, unless it's being dragged; the intensity it is, if any.
     if (document.activeElement !== $('colourHue')) $('colourHue').value = String(Math.round(hsl(draft.base).h));
+    // The hex code follows the colour too, unless it's being typed in.
+    if (document.activeElement !== $('colourHex')) $('colourHex').value = draft.base;
     const strength = intensityOf(draft.base);
     document.querySelectorAll('[data-intensity]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.intensity === strength)));
     document.querySelectorAll('[data-intensity]').forEach((b) => b.classList.toggle('active', b.dataset.intensity === strength));
@@ -462,6 +475,15 @@
       draft = { base: withHue(draft.base, Number(e.target.value)), preset: null };
       renderColours();
     });
+    $('colourHex')?.addEventListener('input', (e) => {
+      const hex = parseHex(e.target.value);
+      if (!hex || !draft || hex === draft.base) return;
+      draft = { base: hex, preset: null };
+      renderColours();
+    });
+    // Left half typed: back to the colour picked.
+    $('colourHex')?.addEventListener('change', (e) => { if (draft) e.target.value = draft.base; });
+    $('colourHex')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
     $('colourIntensity')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-intensity]');
       if (!btn || !draft) return;
@@ -503,5 +525,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 
-  window.Colours = { paint, contrast, derive, fromPhone, problems, open, usePhone, phoneOn, stopPhone, clear: () => keep(null), withHue, withIntensity, intensityOf, INTENSITIES };
+  window.Colours = { paint, contrast, derive, fromPhone, problems, open, usePhone, phoneOn, stopPhone, clear: () => keep(null), withHue, withIntensity, intensityOf, parseHex, INTENSITIES };
 })();

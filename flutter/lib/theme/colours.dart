@@ -23,6 +23,15 @@ class Colours {
   static String toHex(num r, num g, num b) =>
       '#${[r, g, b].map((v) => v.round().clamp(0, 255).toRadixString(16).padLeft(2, '0')).join()}';
 
+  /// A hex code as typed, as "#rrggbb": 6 or 3 digits (#1a3 is #11aa33), with or without #, any
+  /// case; null if it isn't a whole one. In step with the site's Colours.parseHex.
+  static String? parseHex(String text) {
+    final t = text.trim().replaceFirst(RegExp('^#'), '').toLowerCase();
+    if (RegExp(r'^[0-9a-f]{6}$').hasMatch(t)) return '#$t';
+    if (RegExp(r'^[0-9a-f]{3}$').hasMatch(t)) return '#${t.split('').map((c) => '$c$c').join()}';
+    return null;
+  }
+
   /// How light a colour looks, 0 to 1 (WCAG's relative luminance).
   static double luminance(String hex) {
     final c = rgb(hex).map((v) {

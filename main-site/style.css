@@ -4265,6 +4265,7 @@ body.touring { overflow: hidden; }
 .colourPresetsLabel { margin-top: 10px; }
 .colourHueRow { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .colourHue { background: linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000); }
+.colourHex { height: auto; max-width: 12rem; padding: 10px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.95rem; }
 .colourPresets { display: flex; flex-wrap: wrap; gap: 8px; }
 .colourPreset {
     display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;

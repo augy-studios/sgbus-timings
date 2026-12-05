@@ -22,7 +22,7 @@ your eggs**, says it's just been unlocked.
 ## Your colours
 
 <figure>
-<img src="/screenshots/web/secret-your-colours.png" alt="Your colours in the theme picker: a colour wheel with its marker on a deep green, a brightness slider, a preview of sample text, a card and a button in green, then Presets: Classic, Rising, Sunset, Loop, Long haul, KTM, End to end, Century and Compass, KTM picked. A note: The buttons are a little lighter than the colour picked, so their text is easy to read. Use this colour, and Watch the celebration again." width="358" height="700" loading="lazy">
+<img src="/screenshots/web/secret-your-colours.png" alt="Your colours in the theme picker: a colour wheel with its marker on a deep green, a brightness slider, a preview of sample text, a card and a button in green, then Hue, Hex code, #2e7d32, and Intensity, then Presets: Classic, Rising, Sunset, Loop, Long haul, KTM, End to end, Century and Compass, KTM picked. A note: The buttons are a little lighter than the colour picked, so their text is easy to read. Use this colour, and Watch the celebration again." width="358" height="935" loading="lazy">
 <figcaption>Your colours, with every egg's preset.</figcaption>
 </figure>
 
@@ -38,10 +38,13 @@ light and dark mode.
 2. Or slide **Hue** to turn the colour round the wheel, keeping how strong it
    is, and tap an intensity: **Soft**, **Natural**, **Bright** or **Bold**.
    The one your colour is shows pressed.
-3. Or tap a preset.
-4. Watch the preview, then tap **Use this colour**.
+3. Or type the exact colour in **Hex code**, such as `#2f5fd0` or the short
+   `#25d`, with or without the `#`. It's used as soon as the code is whole.
+4. Or tap a preset.
+5. Watch the preview, then tap **Use this colour**.
 
-The hue slider and intensities work the same in the Android and desktop apps.
+The hue slider, hex code and intensities work the same in the Android and
+desktop apps.
 
 Every pair of colours is kept easy to read, so no colour you pick can make
 text hard to see. If a button needs to be lighter or darker than the colour you

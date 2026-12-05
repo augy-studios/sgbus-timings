@@ -300,6 +300,30 @@ const trainLeg = (line, stops, minutesPerStop = 2.5) => ({
       return { turned, preview, pressed, all, grey: Colours.withHue('#808080', 120), slider: slider.value };
     });
     ok('hue slider and intensities', hue.pressed.join() === 'bold' && hue.all && hue.turned !== hue.preview && Math.abs(Number(hue.slider) - 210) <= 2 && hue.grey !== '#808080', JSON.stringify(hue));
+    // The hex code under the hue slider: taken as it's typed once it's whole (6 or 3 digits, #
+    // or not), half-typed left alone, and put back to the colour when left (js/colours.js).
+    const hex = await page.evaluate(async () => {
+      const field = document.getElementById('colourHex');
+      const tick = () => new Promise((r) => setTimeout(r, 50));
+      const shown = field.value;
+      const type = async (v) => { field.value = v; field.dispatchEvent(new Event('input', { bubbles: true })); await tick(); };
+      field.focus();
+      await type('#2f5f');
+      const half = document.getElementById('colourBrightness').value;
+      await type('2F5FD0');
+      const taken = { button: document.querySelector('#customColours .colourButton').style.background, bright: document.getElementById('colourBrightness').value, hue: document.getElementById('colourHue').value };
+      await type('#1a3');
+      field.value = '#1a3f';
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+      field.blur();
+      await tick();
+      const left = field.value;
+      const parsed = [Colours.parseHex(' #ABCDEF '), Colours.parseHex('abc'), Colours.parseHex('#abcd'), Colours.parseHex('#ggg'), Colours.parseHex('')];
+      return { shown, half, taken, left, parsed };
+    });
+    ok('hex code: follows the colour, taken once whole, put back when left half typed',
+      /^#[0-9a-f]{6}$/.test(hex.shown) && hex.taken.bright === '82' && Math.abs(Number(hex.taken.hue) - 222) <= 2 && hex.left === '#11aa33'
+      && hex.parsed.join() === '#abcdef,#aabbcc,,,', JSON.stringify(hex));
     await context.close();
   }
 

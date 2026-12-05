@@ -22,8 +22,9 @@
 // (RecapMaker.keptKey) with the numbers and colours it was made from, and sent to the share sheet,
 // or the one kept, if it was made from the same.
 //
-// Offered in Your trips' stats, for the year (the one before, in January, until a trip this year),
-// and once a year from each November (RecapNudge, offerKey), as ShareTip's window is. Android only
+// Offered in Your trips' stats, a button a year (RecapData.yearsFor): each year before this one
+// with a trip, and this one from December; and once a year from each December (RecapNudge,
+// offerKey), as ShareTip's window is. Android only
 // (Native.has('recapvideo')).
 import 'dart:async';
 import 'dart:convert';
@@ -118,13 +119,27 @@ class RecapData {
   static double _num(Object? v) => (v as num?)?.toDouble() ?? 0;
   static int _start(Map t) => _num(t['startedAt']).toInt();
 
-  /// The year to show: this one, or in January, last year's until a trip this year. Null with
-  /// no trip in either.
-  static int? yearFor(List<Map> trips, int nowMs) {
+  /// This year's story is offered from December, button and window both (Augy, 4 December
+  /// 2026), so the year's nearly done.
+  static const fromMonth = 12;
+
+  /// The years with a story (Augy, 4 December 2026), oldest first: every year before this one
+  /// with a trip, the whole of it to 31 December, and this one from December ([fromMonth]).
+  /// [RecapData.of] only counts the year's own trips, so a year's story is the same whenever it's
+  /// watched. In step with the site's Recap.years.
+  static List<int> yearsFor(List<Map> trips, int nowMs) {
     final now = _sg(nowMs);
-    if (trips.any((t) => _sg(_start(t)).year == now.year)) return now.year;
-    if (now.month == 1 && trips.any((t) => _sg(_start(t)).year == now.year - 1)) return now.year - 1;
-    return null;
+    final all = {
+      for (final t in trips)
+        if (_sg(_start(t)).year case final y when y < now.year || (y == now.year && now.month >= fromMonth)) y,
+    };
+    return all.toList()..sort();
+  }
+
+  /// The newest of them, null with none.
+  static int? yearFor(List<Map> trips, int nowMs) {
+    final all = yearsFor(trips, nowMs);
+    return all.isEmpty ? null : all.last;
   }
 
   // The most of them, ties to the first by [order], as the site's.
@@ -1170,9 +1185,9 @@ class _RecapPainter extends CustomPainter {
   bool shouldRepaint(_RecapPainter old) => old.t != t || old.data != data || old.music != music;
 }
 
-/// Once a year from each November, a window offering the year's story (the site's js/recap.js), for
+/// Once a year from each December, a window offering the year's story (the site's js/recap.js), for
 /// a year of at least [minTrips] trips, never over anything else, as ShareTip's is: 2027's in
-/// November 2027, and so on, every year (4 December 2026).
+/// December 2027, and so on, every year (4 December 2026).
 class RecapNudge {
   RecapNudge._();
   static const offerKey = 'sgbus_recap_offer';
@@ -1181,10 +1196,10 @@ class RecapNudge {
   static const tryMs = 3000;
   static bool offeredNow = false;
 
-  /// The year, in its November or December, if it's full enough.
+  /// The year, in its December, if it's full enough.
   static int? get year {
     final now = DateTime.fromMillisecondsSinceEpoch(When.nowMs() + 8 * 3600 * 1000, isUtc: true);
-    if (now.month < 11) return null;
+    if (now.month < RecapData.fromMonth) return null;
     final trips = Store.I.list(Trip.tripsKey).whereType<Map>().where((t) => DateTime.fromMillisecondsSinceEpoch(((t['startedAt'] as num?) ?? 0).toInt() + 8 * 3600 * 1000, isUtc: true).year == now.year);
     return trips.length >= minTrips ? now.year : null;
   }

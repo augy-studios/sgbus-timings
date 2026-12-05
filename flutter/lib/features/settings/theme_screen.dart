@@ -294,6 +294,14 @@ class _ThemeScreenState extends State<ThemeScreen> {
           ),
         ),
       ]),
+      // The exact colour as a hex code, as the site's: taken as it's typed, once it's a whole one.
+      _HexField(
+        colour: base,
+        onChanged: (hex) => setState(() {
+          _draft = hex;
+          _draftPreset = null;
+        }),
+      ),
       SectionLabel(tr('colours.intensity', 'Intensity')),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final (id, label) in [
@@ -357,6 +365,73 @@ class _ThemeScreenState extends State<ThemeScreen> {
           ),
         ),
     ]);
+  }
+}
+
+// The colour as a hex code (the site's #colourHex): taken as it's typed once it's a whole one
+// (Colours.parseHex), following the colour while it isn't being typed in, and put back to the
+// colour picked when left half typed.
+class _HexField extends StatefulWidget {
+  const _HexField({required this.colour, required this.onChanged});
+  final String colour;
+  final void Function(String hex) onChanged;
+
+  @override
+  State<_HexField> createState() => _HexFieldState();
+}
+
+class _HexFieldState extends State<_HexField> {
+  late final _text = TextEditingController(text: widget.colour);
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _text.text = widget.colour;
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _HexField old) {
+    super.didUpdateWidget(old);
+    if (!_focus.hasFocus && _text.text != widget.colour) _text.text = widget.colour;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SizedBox(
+          width: 200,
+          child: TextField(
+            key: const Key('colours.hex'),
+            controller: _text,
+            focusNode: _focus,
+            maxLength: 7,
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: TextInputAction.done,
+            style: const TextStyle(fontFamily: 'monospace', fontFamilyFallback: ['Consolas', 'Menlo']),
+            decoration: InputDecoration(labelText: tr('colours.hex', 'Hex code'), hintText: '#ccffcc', counterText: '', isDense: true),
+            onChanged: (v) {
+              final hex = Colours.parseHex(v);
+              if (hex != null && hex != widget.colour) widget.onChanged(hex);
+            },
+            onSubmitted: (_) => _text.text = widget.colour,
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -355,11 +355,11 @@
     return { trips: trips.length, rides, walk, wait, ride, all, since, byCount };
   }
 
-  // Your year in a video (js/recap.js), for the year it would show.
+  // Your year in a video (js/recap.js): a button for each year it has a story for.
   function recapButton(trips) {
-    const year = window.Recap?.year(trips);
-    if (!year) return '';
-    return `<button type="button" class="btn recapBtn" data-recap>${ico('li:film')} ${escapeHtml(I18n.t('recap.storyTitle', 'Your {year} story', { year }))}</button>`;
+    return (window.Recap?.years(trips) || []).map((year) =>
+      `<button type="button" class="btn recapBtn" data-recap="${year}">${ico('li:film')} ${escapeHtml(I18n.t('recap.storyTitle', 'Your {year} story', { year }))}</button>`
+    ).join('');
   }
 
   function stats(trips) {

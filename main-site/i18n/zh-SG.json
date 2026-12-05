@@ -2053,6 +2053,7 @@
   "settings.spoken_stops_note": "行程中，每到一站都会用手机的声音报出，下车提醒也会。请戴上耳机或助听器：网站无法知道声音从哪里播放。",
   "speak.sample": "站名会这样报出。下一站：乌节站。",
   "colours.hue": "色调",
+  "colours.hex": "十六进制色码",
   "colours.intensity": "浓度",
   "colours.intensity.soft": "柔和",
   "colours.intensity.natural": "自然",

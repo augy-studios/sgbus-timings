@@ -17,7 +17,7 @@
 // or train could have gone (_reach). With no good fix on the leg for a minute the clock moves you on
 // (_clockPos), no further than a fresh fix shows (_seenCap), and while you wait for a bus at the first
 // stop it holds until that bus is due (_holdForBus). With no location, or only approximate location
-// (all the Google Play app has), a bus ride is followed by your bus's own position on LTA's arrivals,
+// (precise turned off for the app), a bus ride is followed by your bus's own position on LTA's arrivals,
 // as the server does (_followBus, api/_push/trip.js's whereNow), and I'm here on the timeline says
 // where you are (imHere). A ride across the Causeway is followed in parts, getting off at each
 // checkpoint (acrossTheCauseway).
@@ -351,7 +351,7 @@ class Trip extends ChangeNotifier {
   /// Location refused: the clock's all there is.
   bool noLocation = false;
   /// Only fixes too rough to follow you by (over roughFixM) with no good one lately: approximate
-  /// location, all the Google Play app has, or precise turned off for the app. The clock's all there
+  /// location, precise turned off for the app. The clock's all there
   /// is, as with none, till a good fix comes; I'm here on the timeline says where you are (imHere).
   bool roughOnly = false;
 
@@ -1759,7 +1759,7 @@ class Trip extends ChangeNotifier {
   }
 
   /// I'm here, from the timeline: you're at ride [j]'s [k]th stop, where the location can't say so
-  /// (approximate only, as the Google Play app has it; weak; or a trip started on the way). The parts
+  /// (approximate only, precise turned off for the app; weak; or a trip started on the way). The parts
   /// before it are taken as done. Past a ride's first stop you're on board, and the clock goes on
   /// from there; at its first stop you're waiting for it. A good fix later moves you as ever.
   void imHere(int j, int k) {

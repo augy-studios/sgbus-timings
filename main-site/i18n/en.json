@@ -289,6 +289,7 @@
   "colours.adjusted": "The buttons are a little {way} than the colour picked, so their text is easy to read.",
   "colours.brightness": "Brightness",
   "colours.darker": "darker",
+  "colours.hex": "Hex code",
   "colours.hue": "Hue",
   "colours.intensity": "Intensity",
   "colours.intensity.bold": "Bold",

@@ -183,8 +183,8 @@ and name). The app answers only what it's asked, and Gemini then has the answer 
 privacy policy. A stop or station named is searched for on our server, as one typed in the app is.
 
 On a trip it keeps your location coming with the screen off, for the trip only: it
-isn't sent anywhere the website wouldn't send it. The app from Google Play asks only
-for your approximate location, never your precise one.
+isn't sent anywhere the website wouldn't send it. The app from Google Play asks for
+your location only while you use it, never **All the time**.
 
 **Card value** reads the value, expiry and number of the card you hold to the
 phone, shows them, and forgets them. Nothing is written to the card, and nothing

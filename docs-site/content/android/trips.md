@@ -89,9 +89,14 @@ song, and shows how far it's got, with **Cancel**. Then it opens the share sheet
 shares it straight away. It's all made on your phone from Your trips: nothing is sent anywhere unless you share
 it. The Android app only, not the desktop app.
 
-It's for this year's trips. In January, until your first trip of the new year, it's last year's. Every November,
-once you've taken three trips that year, a window offers that year's story once: **Watch my story** opens Your
-trips and plays it.
+There's a story for each year you took trips in, each with its own button: every year before this one, all of it to
+31 December, and this year's from December. Every December, once you've taken three trips that year, a window
+offers that year's story once: **Watch my story** opens Your trips and plays it.
+
+<figure>
+<img src="/screenshots/android/trips-stories.png" alt="Your trips' stats in December: 17 trips and 18 rides, Trip Mix and Trip Modes, then Share my stats, Your 2025 story, Your 2026 story and Clear Your trips." width="412" height="892" loading="lazy">
+<figcaption>A story for each year, each its own button.</figcaption>
+</figure>
 
 ## Where they're kept
 

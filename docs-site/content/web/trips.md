@@ -64,8 +64,8 @@ plan too.
 ## Stats
 
 <figure>
-<img src="/screenshots/web/trips-stats.png" alt="Stats: 14 trips and 15 rides since 5 Oct 2026, about 9 hours on the move. Trip Mix: walking 2 hours 17%, waiting 1 hour 12%, riding 6 hours 71%. Trip Modes: MRT 11 rides 73%, SBS Transit 4 rides 27%. Then Share my stats, Save as image and Your 2026 story." width="342" height="683" loading="lazy">
-<figcaption>Your stats, over every trip kept.</figcaption>
+<img src="/screenshots/web/trips-stats.png" alt="Stats: 17 trips and 18 rides since 10 Nov 2025, about 10 hours on the move. Trip Mix: walking 2 hours 17%, waiting 1 hour 12%, riding 7 hours 71%. Trip Modes: MRT 14 rides 78%, SBS Transit 4 rides 22%. Then Share my stats, Save as image, Your 2025 story and Your 2026 story." width="342" height="756" loading="lazy">
+<figcaption>Your stats, over every trip kept, and a story for each year.</figcaption>
 </figure>
 
 - **Trip Mix** is the share of your time spent walking, waiting and riding.
@@ -141,10 +141,11 @@ or Safari.
 It's all made on your device from Your trips: nothing is sent anywhere unless
 you share it.
 
-It's for this year's trips. In January, until your first trip of the new year,
-it's last year's. Every November, once you've taken three trips that year, a
-window offers that year's story once: **Watch my story** opens Your trips and
-plays it.
+There's a story for each year you took trips in, each with its own button:
+every year before this one, all of it to 31 December, and this year's from
+December. Every December, once you've taken three trips that year, a window
+offers that year's story once: **Watch my story** opens Your trips and plays
+it.
 
 ## Where they're kept
 

@@ -1,6 +1,7 @@
 // The greeting at the top of Glance and Bus timings (script.js's updateGreeting): Good Morning, Afternoon or
 // Evening with your name (sgbus_name), and on your birthday (sgbus_birthday) Happy 25th Birthday
-// over two lines, with "Made with ♥ by Augy" under it.
+// over two lines, with "Made with ♥ by Augy" under it, and the app's icon to the left of both, as
+// the site's .brand has its .logo (44 px, rounded, with a thin edge).
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -73,14 +74,29 @@ class _GreetingState extends State<Greeting> {
       text = name.isNotEmpty ? '$g, $name!' : '$g!';
     }
     final made = tr('tray.header3', 'Made with ❤️ by {creator}', {'creator': 'Augy'}).split('❤️');
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600))),
-      const SizedBox(height: 2),
-      Text.rich(
-        TextSpan(style: TextStyle(color: sg.muted, fontSize: 13), children: [
-          TextSpan(text: made.first),
-          if (made.length > 1) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Icon(Icons.favorite, size: 14, color: sg.error)),
-          if (made.length > 1) TextSpan(text: made[1]),
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      // The icon carries its own background, so it reads on every theme.
+      Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: Color.alphaBlend(sg.border, sg.bg))),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(13),
+          child: Image.asset('assets/desktop/icon.png', key: const Key('greeting.icon'), fit: BoxFit.cover, excludeFromSemantics: true),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600))),
+          const SizedBox(height: 2),
+          Text.rich(
+            TextSpan(style: TextStyle(color: sg.muted, fontSize: 13), children: [
+              TextSpan(text: made.first),
+              if (made.length > 1) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Icon(Icons.favorite, size: 14, color: sg.error)),
+              if (made.length > 1) TextSpan(text: made[1]),
+            ]),
+          ),
         ]),
       ),
     ]);

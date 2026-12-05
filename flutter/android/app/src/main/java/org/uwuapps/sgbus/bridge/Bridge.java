@@ -259,9 +259,9 @@ public final class Bridge {
 
     // Only asked for on the Android versions that have them; before, they're granted with the
     // app (or by another permission already asked, as Bluetooth's by location before 12).
-    // Precise location only where the manifest asks for it: the Google Play build has approximate
-    // alone (app/src/play/AndroidManifest.xml), which then stands for location by itself, as
-    // Android refuses a permission that isn't declared.
+    // Precise location only where the manifest asks for it (every build does, from 2.10.5): one
+    // with approximate alone would have it stand for location by itself, as Android refuses a
+    // permission that isn't declared.
     private boolean applies(String permission) {
         int sdk = Build.VERSION.SDK_INT;
         return switch (permission) {

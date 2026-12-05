@@ -363,20 +363,21 @@ class _TripsPageState extends State<TripsPage> {
                 ),
               ),
             ),
-          // Your year as a story (recap.dart), for the year it would show.
-          if (RecapData.yearFor(trips, When.nowMs()) case final year? when RecapWindow.can)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton.tonalIcon(
-                  key: const ValueKey('trips.recap'),
-                  icon: const Icon(Icons.movie_outlined),
-                  label: Text(tr('recap.storyTitle', 'Your {year} story', {'year': year})),
-                  onPressed: () => RecapWindow.open(year),
+          // Your year as a story (recap.dart): a button for each year it has a story for.
+          if (RecapWindow.can)
+            for (final year in RecapData.yearsFor(trips, When.nowMs()))
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonalIcon(
+                    key: ValueKey('trips.recap.$year'),
+                    icon: const Icon(Icons.movie_outlined),
+                    label: Text(tr('recap.storyTitle', 'Your {year} story', {'year': year})),
+                    onPressed: () => RecapWindow.open(year),
+                  ),
                 ),
               ),
-            ),
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Align(
