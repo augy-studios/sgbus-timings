@@ -432,6 +432,24 @@ page while the trip carries on, and it's the same screen however the trip has
 changed since. A time you picked that has passed is left out, so it plans for
 now.
 
+### Change destination
+
+Going somewhere else now? Open the timeline and tap **Change destination**, at
+its top beside **Change my way**. [Navigate](nav.md) opens over the page, from
+where you are, with **To** left for the new place. Set it, open a way, and tap
+**Go this way** where **Start trip** usually is. The trip goes there from where
+you are.
+
+It's still the one trip. Its name and where it ends change, in
+[Your trips](trips.md) and on a link you've shared, and getting to the new place
+counts as arriving, with its [uwuCoins](uwucoins.md) in full. On a bus or train,
+the ride ends at the stop you're at or have just passed, and counts as ridden
+that far. The bar says what changed, with **Undo** to put the trip back as it
+was.
+
+Navigate opened any other way, or a way picked once you've changed it, starts a
+trip of its own again.
+
 <figure>
 <img src="/screenshots/web/trip-changed.png" alt="The trip bar after a way was picked: a green note, Changed at Tanah Merah Stn Exit 2. Now: walk 2 min to Tanah Merah station, take the EW Line there, with Undo and OK, and the trip now bus 38 for 8 stops to Tanah Merah Stn Exit 2, part 2 of 5." width="366" height="262" loading="lazy">
 <figcaption>The trip changed, with Undo in case it was a slip.</figcaption>

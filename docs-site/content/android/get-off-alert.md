@@ -257,6 +257,16 @@ A trip started from Navigate has **Back to Navigate** beside **Change my way**. 
 was when you started, on Bus and train or Bus only, with its live timings brought up to date. **All ways** goes on to the rest. The
 trip carries on. A time you picked that has passed is left out, so it plans for now.
 
+### Change destination
+
+Going somewhere else now? Open the trip's screen and tap **Change destination**. Navigate opens from where you are,
+with **To** left for the new place. Set it, open a way, and tap **Go this way** where **Start trip** usually is. The
+trip goes there from where you are.
+
+It's still the one trip: its name and end change in [Your trips](trips.md) and on a shared link, and getting to the
+new place counts as arriving, with its [uwuCoins](uwucoins.md) in full. On a bus or train, the ride ends at the stop
+you're at or have just passed, and counts as ridden that far. **Undo** on the trip's note puts it back as it was.
+
 ### Cycling or driving instead
 
 If a walk on your trip goes faster than anyone walks, the app asks **Are you walking?**, once a trip. With the screen off, it

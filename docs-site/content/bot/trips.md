@@ -75,6 +75,18 @@ there's another ride after it, and **Get off now** at the stop itself.
 Get to the end of a trip with a ride on it your location shows was real, and it
 earns [uwuCoins](coins.md), counted up on its card when you arrive.
 
+### Change destination
+
+Going somewhere else now? Tap **📍 Change destination** under the card. The bot
+opens [/nav](nav.md) from where you are and asks where you're going: send a
+name, an address or a postal code, or share a location. Open a way and tap
+**📍 Go this way**, and your trip goes there from where you are.
+
+It's still the one trip: the card and its link show the new place, and getting
+there counts as arriving, with its [uwuCoins](coins.md) in full. On a bus or
+train, the ride ends at the stop you're at or have just passed, and counts as
+ridden that far. Sending /nav again plans a trip of its own.
+
 ### End it
 
 Tap **🏁 End trip** under the card. A trip also ends by itself when you get to
