@@ -148,6 +148,8 @@ function initPlanner() {
     } else if (action === 'refresh') {
       renderPlanner();
     } else if (action === 'trip' && planner.journey) {
+      // A trip still going: ask before this one ends it (js/trip.js, okToStart).
+      if (!Trip.okToStart()) return;
       // The Get Off Alert (js/trip.js), two stops before each change and the end.
       Trip.start({
         title: I18n.t('trip.to', 'To {to}', { to: nameOf(planner.end) || planner.end }),

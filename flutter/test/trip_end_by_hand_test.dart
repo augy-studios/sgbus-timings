@@ -2,8 +2,11 @@
 // counts as got there, earning its uwuCoins (data/rewards.dart) and kept as arrived in Your trips,
 // as on the site (scripts/trip-end-by-hand-test.cjs). Ended sooner, it earns for the rides so far
 // (Coins.forPart): the ride you're on by the stops your location saw you pass. With the ride
-// skipped through with Next, nothing.
+// skipped through with Next, nothing. A new trip started part-way along one ends it the same
+// way, once Start trip has asked (Trip.okToStart).
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sgbus_timings/app/nav.dart';
 import 'package:sgbus_timings/data/location.dart';
 import 'package:sgbus_timings/data/rewards.dart';
 import 'package:sgbus_timings/data/store.dart';
@@ -94,6 +97,55 @@ void main() {
     await Trip.I.stop();
     expect(Coins.balance, 0);
     expect(_kept()?['arrived'], isFalse);
+  });
+
+  test('a new trip started part-way along a bus ride: the old one earns the distance so far', () async {
+    final pts = [for (var i = 0; i < 8; i++) [1.30 + i * 0.009, 103.80]];
+    Store.memory();
+    Native.available = false;
+    Locate.fake = Fix(pts[0][0], pts[0][1]);
+    _now = DateTime.utc(2026, 12, 5, 1);
+    When.now = () => _now;
+    await Trip.I.start(title: 'North', legs: [TripLeg(kind: 'bus', label: 'Bus 14', to: 'S7', points: pts, names: [for (var i = 0; i < 8; i++) 'S$i'], minutes: 21)]);
+    final old = Trip.I.id;
+    _at(pts[0]);
+    for (var k = 1; k <= 5; k++) {
+      _later(3 * 60);
+      _at(pts[k]);
+    }
+    await Trip.I.start(title: 'Home', legs: [_train(), _walk()]);
+    expect(Trip.I.active, isTrue);
+    expect(Trip.I.id, isNot(old));
+    final e = Coins.log.firstWhere((e) => e['why'] == 'trip');
+    expect(e['trip'], old);
+    expect(e['early'], isTrue);
+    expect(Coins.balance, 2);
+    expect(_kept()?['arrived'], isFalse);
+  });
+
+  testWidgets('Start trip asks first with a trip going: Cancel keeps it, End it and start goes on', (tester) async {
+    await tester.pumpWidget(MaterialApp(navigatorKey: AppNav.navigatorKey, home: const SizedBox()));
+    Store.memory();
+    Native.available = false;
+    expect(await Trip.I.okToStart(), isTrue, reason: 'no trip going: no question');
+    await tester.runAsync(_start);
+    var asked = Trip.I.okToStart();
+    await tester.pumpAndSettle();
+    expect(find.textContaining("You're on a trip: Home."), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(await asked, isFalse);
+    expect(Trip.I.active, isTrue);
+    expect(Coins.log.where((e) => e['why'] == 'trip'), isEmpty);
+    asked = Trip.I.okToStart();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('End it and start'));
+    await tester.pumpAndSettle();
+    expect(await asked, isTrue);
+    Trip.I.arrived = true;
+    expect(await Trip.I.okToStart(), isTrue, reason: 'one got there already: no question');
+    Trip.I.arrived = false;
+    await tester.runAsync(() => Trip.I.stop());
   });
 
   test('the ride skipped through with Next: nothing', () async {

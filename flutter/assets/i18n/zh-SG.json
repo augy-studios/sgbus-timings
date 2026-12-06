@@ -1726,6 +1726,7 @@
   "trip.now": "现在：{now}",
   "trip.ok": "好",
   "trip.reroute": "改道",
+  "trip.replaceConfirm": "你正在行程中：{trip}。要结束它并开始这个行程吗？已乘坐的路段会获得 uwuCoins。",
   "trip.rerouted": "已改道。",
   "trip.reroutedFaster": "已改为更快的路线。",
   "trip.seeAllWays": "查看所有路线",

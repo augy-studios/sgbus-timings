@@ -1,9 +1,10 @@
 # The Telegram bot's live trips (telegram-bot/src/bot_trips.py, trip_widget.py, bot_api.py):
 # Start trip on a /nav way, its shared widget for the person on the trip and for whoever
 # follows its link, kept up to date from the trip's live ETA link, the Get Off Alert, and the
-# end. Telegram's Bot API and the site are stand-ins (httpx's MockTransport), and what the bot
-# sends the site goes through the site's own checks (api/_push/validate.js parseTrip,
-# api/_lib/share-links.js parseLink) and one minute of its cron (api/_push/trip.js step), in Node.
+# end, and Start trip asking before it ends a trip still going. Telegram's Bot API and the
+# site are stand-ins (httpx's MockTransport), and what the bot sends the site goes through the
+# site's own checks (api/_push/validate.js parseTrip, api/_lib/share-links.js parseLink) and one
+# minute of its cron (api/_push/trip.js step), in Node.
 #
 #   python3 scripts/bot-trips-test.py
 #
@@ -160,7 +161,7 @@ http_client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
 class FakeClient:
     def __init__(self):
         self.sent = []
-    async def send_message(self, chat, text):
+    async def send_message(self, chat, text, **kw):
         self.sent.append((chat, text))
 
 def tg(method):
@@ -397,7 +398,62 @@ console.log(JSON.stringify({ leg: m.leg, pos: m.pos, live: live(m, now), me: lin
     want = int((bus_km + km(legs[2]['points'], 3)) // 2)
     ok('End trip part-way along the train: the bus in full, the train so far',
        len(paid) == 1 and paid[0]['info']['parts']['km'] == want and paid[0]['info']['parts']['lines'] == 0, (paid, want))
+
+    # Start trip with a trip still going asks first (handlers/trips.py, trip_start): Cancel
+    # keeps it; End it and start ends it as End trip does, telling its coins, then starts.
+    from src.buttons import resolve_button
+    from src.handlers.trips import handle_trip_callback
+    class FakeEvent:
+        def __init__(self, chat):
+            self.chat_id = self.sender_id = chat
+            self.is_private = True
+            self.said, self.edited = [], []
+        async def answer(self, text=None, alert=False):
+            pass
+        async def respond(self, text, buttons=None):
+            self.said.append((text, buttons))
+        async def edit(self, text, buttons=None):
+            self.edited.append(text)
+        async def get_sender(self):
+            return type('U', (), {'first_name': 'Ash'})()
+    async def tap(chat, data):
+        b = resolve_button(data)
+        ev = FakeEvent(chat)
+        await handle_trip_callback(client, ev, b['action'], b['payload'])
+        return ev
+    SWAP = 82
+    start_btn = bot_trips_make('trip_start', {'from': START, 'to': END, 'option': OPTION})
+    ev = await tap(SWAP, start_btn)
+    first = bot_trips.own_live_trip(SWAP)
+    ok('no trip going: Start trip starts one, unasked', first and not ev.said, ev.said)
+    await asyncio.gather(*list(bot_trips._shaping))
+    legs = json.loads(bot_trips.get_trip(first['eta_id'])['trip_json'])['legs']
+    bus = legs[1]['points']
+    for k, p in enumerate([bus[0], bus[3], bus[6], bus[-1]]):
+        clock[0] += 5 * 60000 if k else 0
+        await bot_trips.apply_fix(bot_trips.get_trip(first['eta_id']), *p, accuracy=15, client=client)
+    ev = await tap(SWAP, start_btn)
+    ok('a trip going: Start trip asks first', len(ev.said) == 1 and ev.said[0][0].startswith("You're on a trip: To One Raffles Place.")
+       and bot_trips.own_live_trip(SWAP)['eta_id'] == first['eta_id'], ev.said)
+    data = lambda btn: getattr(btn, 'data', None) or btn.type.data
+    yes, no = data(ev.said[0][1][0][0]), data(ev.said[0][1][0][1])
+    ev = await tap(SWAP, no)
+    ok('Cancel: the trip carries on, unpaid', bot_trips.own_live_trip(SWAP)['eta_id'] == first['eta_id'] and coins.balance(SWAP) == 0
+       and ev.edited == ['Your trip carries on.'], ev.edited)
+    client.sent.clear()
+    ev = await tap(SWAP, yes)
+    now = bot_trips.own_live_trip(SWAP)
+    paid = [r for r in coins.log(SWAP, 10) if r['why'] == 'trip']
+    ok('End it and start: a new trip', now and now['eta_id'] != first['eta_id'] and bot_trips.get_trip(first['eta_id'])['status'] == 'ended')
+    ok('…the old one paid its rides so far, kept as early', len(paid) == 1 and paid[0]['info']['trip'] == first['eta_id'] and paid[0]['info'].get('early') is True, paid)
+    ok('…and the chat told', any(c == SWAP and f"+{paid[0]['n']} uwuCoins" in t for c, t in client.sent) if paid else False, client.sent)
+    ev = await tap(SWAP, yes)
+    ok('the same answer again, for a trip that\'s over: asks about the one going now', len(ev.said) == 1 and bot_trips.own_live_trip(SWAP)['eta_id'] == now['eta_id'], ev.said)
     bot_trips._now_ms = real_now
+
+def bot_trips_make(action, payload):
+    from src.buttons import make_button
+    return make_button(action, payload)
 
 asyncio.run(main())
 print('\n%d failed' % fails if fails else '\nAll passed'); sys.exit(1 if fails else 0)

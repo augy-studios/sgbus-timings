@@ -531,6 +531,28 @@ class Trip extends ChangeNotifier {
 
   // ---------- starting and stopping ----------
 
+  /// Whether a new trip may start (Augy, 6 December 2026): with one still going, Start trip asks
+  /// first, as starting another ends it the way End trip does (stop: arrived if you're off at its
+  /// last ride's stop, else its rides so far earn their coins). One that's got there already
+  /// doesn't ask. In step with the site's Trip.okToStart (js/trip.js) and the bot's trip_start
+  /// (telegram-bot/src/handlers/trips.py).
+  Future<bool> okToStart() async {
+    if (!active || arrived) return true;
+    final context = AppNav.context;
+    if (context == null) return true;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        content: Text(tr('trip.replaceConfirm', "You're on a trip: {trip}. End it and start this one? It earns uwuCoins for the rides so far.", {'trip': title})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('places.cancel', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('trip.replaceYes', 'End it and start'))),
+        ],
+      ),
+    );
+    return yes == true;
+  }
+
   Future<void> start({required String title, required List<TripLeg> legs, Map<String, Object?>? from, Map<String, Object?>? to, Map<String, Object?>? via, Map<String, Object?>? origin}) async {
     _recent.clear();
     _nearLeg = null;

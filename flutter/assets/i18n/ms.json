@@ -1726,6 +1726,7 @@
   "trip.now": "Sekarang: {now}",
   "trip.ok": "OK",
   "trip.reroute": "Tukar laluan",
+  "trip.replaceConfirm": "Anda sedang dalam perjalanan: {trip}. Tamatkannya dan mulakan yang ini? Ia mendapat uwuCoins untuk tunggangan setakat ini.",
   "trip.rerouted": "Laluan ditukar.",
   "trip.reroutedFaster": "Laluan ditukar ke jalan yang lebih pantas.",
   "trip.seeAllWays": "Lihat semua jalan",

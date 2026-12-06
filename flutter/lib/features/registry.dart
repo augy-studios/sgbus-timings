@@ -137,7 +137,9 @@ void registerFeatures() {
   Trip.I.resume();
   TripWatch.I.start();
   TripChange.register();
-  AppNav.register('startTrip', (a) {
+  // A trip still going: Start trip asks before ending it (Trip.okToStart).
+  AppNav.register('startTrip', (a) async {
+    if (!await Trip.I.okToStart()) return;
     final n = NavState.I;
     final t = tripFromNav(a['option'] as Map<String, dynamic>, n.plannedFrom ?? n.from, n.plannedTo ?? n.to);
     if (t == null) {
@@ -146,7 +148,8 @@ void registerFeatures() {
       Trip.I.start(title: t.title, legs: t.legs, from: n.from?.here == false ? n.from!.toJson() : null, to: n.to?.here == false ? n.to!.toJson() : null, via: n.via?.toJson(), origin: navOrigin(a['option'] as Map<String, dynamic>));
     }
   });
-  AppNav.register('startTripLegs', (a) {
+  AppNav.register('startTripLegs', (a) async {
+    if (!await Trip.I.okToStart()) return;
     final end = a['end'] as String;
     Trip.I.start(title: tr('trip.to', 'To {to}', {'to': Stops.nameOf(end)}), legs: tripFromLegs((a['legs'] as List).cast()), origin: plannerOrigin((a['legs'] as List).cast()));
   });

@@ -244,6 +244,8 @@ function initNav() {
         alert(I18n.t("nav.cantFollow", "This way can't be followed as a trip. Try another way."));
         return;
       }
+      // A trip still going: ask before this one ends it (js/trip.js, okToStart).
+      if (!Trip.okToStart()) return;
       // This screen, for the timeline's Back to Navigate (openTripOrigin).
       Trip.start({ ...trip, origin: { kind: 'nav', from: nav.from, to: nav.to, via: nav.via, when: nav.when, way: wayKey(nav.option) } });
       closeNav();

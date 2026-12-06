@@ -15,6 +15,10 @@ each change and your stop. Every trip is kept in [Your trips](trips.md).
 - **A bus's route**: tap **Get Off Alert**, then the stop you're getting off at. See
   [Bus routes](bus-routes.md#alert-me-to-get-off).
 
+One trip runs at a time. With a trip still going, **Start trip** asks first: **End it and start** ends the old
+one, as **End trip** would, so it earns [uwuCoins](uwucoins.md) for the rides so far. **Cancel** carries on with
+the trip you're on.
+
 The first time, Android asks for your location and for notifications; allow both. The app from GitHub
 also asks, once, to leave the app out of battery optimisation. Some phones (Xiaomi, Samsung, Oppo and others)
 otherwise stop a trip in the background to save battery. The trip starts whichever you choose. The app from

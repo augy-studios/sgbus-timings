@@ -293,14 +293,24 @@ def _state(eta: dict, row, updated: int, gone: bool = False) -> str:
 
 # ---------- starting, following, ending ----------
 
-async def start_trip(chat_id: int, name: str, start: dict, end: dict, option: dict, via: "dict | None" = None) -> str:
+def replace_text(row) -> str:
+    """Start trip's question with a trip still going (handlers/trips.py, trip_start), as the site
+    asks (main-site/js/trip.js, okToStart) and the app (features/trips/trip.dart)."""
+    to = (json.loads(row["last_json"] or "{}").get("to") or {}).get("label") or ""
+    trip = f"To {to}" if to else "your trip"
+    return f"You're on a trip: {trip}. End it and start this one? It earns uwuCoins for the rides so far."
+
+
+async def start_trip(chat_id: int, name: str, start: dict, end: dict, option: dict, via: "dict | None" = None, client=None) -> str:
     """Starts a trip on one of /nav's ways, and sends its widget. Answers the ETA link's id.
-    A trip already going in this chat ends first: one trip at a time, as in the web app."""
+    A trip already going in this chat ends first, as End trip ends it, its uwuCoins and all
+    (told in the chat with a client): one trip at a time, as in the web app. Start trip asks
+    before that (handlers/trips.py)."""
     if not config.bot_api_token:
         raise TripError("Live trips aren't set up on this bot yet.")
     old = own_live_trip(chat_id)
     if old:
-        await end_trip(old["eta_id"], chat_id)
+        await end_trip(old["eta_id"], chat_id, client)
     now = _now_ms()
     parts = trip_parts(option, start, end)
     eta = first_eta(name, end, parts, option.get("minutes") or sum(p["minutes"] + p["wait"] for p in parts), now)

@@ -78,8 +78,10 @@ earns [uwuCoins](coins.md), counted up on its card when you arrive.
 ### End it
 
 Tap **🏁 End trip** under the card. A trip also ends by itself when you get to
-the end. Starting another trip ends the one you're on. Send `/trip` to see your
-trip's card again.
+the end. Starting another trip ends the one you're on, so the bot asks first:
+tap **🏁 End it and start**, and the old trip earns [uwuCoins](coins.md) as
+**🏁 End trip** would, or **Cancel** to carry on with it. Send `/trip` to see
+your trip's card again.
 
 ## Share it
 

@@ -227,5 +227,6 @@
   "places.moveDown": "下移",
   "trip.busWhen": "{bus} {when}",
   "location.approximate": "您的位置是大致位置，可能偏差几公里。",
-  "location.usePrecise": "使用精确位置"
+  "location.usePrecise": "使用精确位置",
+  "trip.replaceYes": "结束并开始"
 }

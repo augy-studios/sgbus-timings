@@ -2603,6 +2603,9 @@ $('#routeList').addEventListener('click', e => {
     const row = e.target.closest('[data-stop]');
     if (!row) return;
     if (svcState.pickAlight) {
+        // A trip still going: ask before this one ends it (js/trip.js, okToStart). Cancel keeps
+        // the stops to pick from.
+        if (!Trip.okToStart()) return;
         startBusTrip(svcState.service, svcState.dir, row.getAttribute('data-stop'), svcState.fromStop);
         svcState.pickAlight = false;
         renderGetOffPick();

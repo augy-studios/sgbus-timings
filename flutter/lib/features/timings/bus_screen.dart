@@ -59,7 +59,7 @@ class _BusScreenState extends State<BusScreen> {
 
   /// A trip on this bus to `to`, from the stop it was opened from if that comes before it, or else
   /// from the start of its route. A ride time from distance, at the planner's ~15 km/h.
-  void _startTrip(String to) {
+  Future<void> _startTrip(String to) async {
     final stops = BusNet.runStops(no, _dir);
     final end = stops.indexOf(to);
     if (end < 1) return;
@@ -72,6 +72,8 @@ class _BusScreenState extends State<BusScreen> {
     for (var i = 1; i < points.length; i++) {
       metres += metresAB(points[i - 1], points[i]);
     }
+    // A trip still going: ask before this one ends it (Trip.okToStart).
+    if (!await Trip.I.okToStart() || !mounted) return;
     setState(() => _picking = false);
     Trip.I.start(
       title: tr('trip.busTo', 'Bus {no} to {stop}', {'no': no, 'stop': _name(to)}),

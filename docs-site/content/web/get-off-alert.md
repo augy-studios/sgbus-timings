@@ -26,6 +26,11 @@ Any of these starts one:
 - **A bus's route**: open the route, tap **Get Off Alert**, then tap the stop
   you're getting off at. See [Bus routes](bus-routes.md).
 
+One trip runs at a time. With a trip still going, **Start trip** asks first:
+starting the new one ends the old one, as **End trip** would, so it earns
+[uwuCoins](uwucoins.md) for the rides so far. Tap **Cancel** to carry on with
+the trip you're on.
+
 <figure>
 <img src="/screenshots/web/trip-strip.png" alt="The trip bar, To Home: Bus 228 is 1 min away from Bedok Int. Get ready to board, about 11 min left, with the map, share, Back, Next and End trip buttons. Under them, 7 stops, 10 min, 2.2 km, and an icon for each part of the trip, a train, a walk, the bus picked out, and a walk. Then a line with a dot for each stop from Bedok Int to a dark dot at Aft Waterfront Waves (84639), a ring at the start." width="404" height="194" loading="lazy">
 <figcaption>The trip bar's strip: the part you're on, stop by stop.</figcaption>

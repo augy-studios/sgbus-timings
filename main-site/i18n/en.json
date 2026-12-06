@@ -1958,6 +1958,7 @@
   "trip.oneStop": "{ride}: 1 stop to {to}",
   "trip.open_myica_mobile_for_your": "Open MyICA Mobile, for your immigration QR code",
   "trip.part": "part {n} of {of}",
+  "trip.replaceConfirm": "You're on a trip: {trip}. End it and start this one? It earns uwuCoins for the rides so far.",
   "trip.reroute": "Reroute",
   "trip.rerouted": "Rerouted.",
   "trip.reroutedFaster": "Rerouted to a faster way.",

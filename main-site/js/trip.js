@@ -16,6 +16,7 @@
 // it starts and `walkBefore` the minutes walked to the first ride, for Your trips
 // (js/history.js); a train leg's `route`, `color` and `lrt` are its line, for the same.
 // `origin` (optional) is the Navigate screen it was started from, for Back to Navigate (below).
+// Start trip calls Trip.okToStart() first: with a trip still going, it asks before ending it.
 //
 // Your trips hears of the trip as it goes (record): when it starts, as each ride is boarded
 // and left, and as it ends, so a tab closed mid-trip still leaves the rides taken so far.
@@ -524,6 +525,16 @@
   }
 
   // ---------- starting and ending ----------
+
+  // Whether a new trip may start (Augy, 6 December 2026): with one still going, Start trip asks
+  // first, as starting another ends it the way End trip does (settle: arrived if you're off at
+  // its last ride's stop, else its rides so far earn their coins). One that's got there already
+  // doesn't ask. In step with the app's Trip.okToStart (features/trips/trip.dart) and the bot's
+  // trip_start (telegram-bot/src/handlers/trips.py).
+  function okToStart() {
+    if (!trip || trip.arrived) return true;
+    return confirm(I18n.t("trip.replaceConfirm", "You're on a trip: {trip}. End it and start this one? It earns uwuCoins for the rides so far.", { trip: trip.title || "" }));
+  }
 
   function start({ title, legs, to = null, from = null, walkBefore = 0, origin = null }) {
     if (!legs?.length) return;
@@ -4086,7 +4097,7 @@
   }
 
   window.Trip = {
-    start, stop, enabled, active: () => Boolean(trip), progress, setShare,
+    start, okToStart, stop, enabled, active: () => Boolean(trip), progress, setShare,
     // For the live map (js/map.js).
     legs: () => trip?.legs || null,
     title: () => trip?.title || null,
