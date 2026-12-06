@@ -135,6 +135,12 @@ class NavState extends ChangeNotifier {
   bool offline = false;
   static final NavState I = NavState._();
 
+  /// Opened by a trip's Change destination (openNavForTrip): a way's Start trip is Go this way,
+  /// which sends the trip going there from here (Trip.changeTo). Any other way of opening
+  /// Navigate is for a trip of its own again.
+  bool forTrip = false;
+  bool get changingTrip => forTrip && Trip.I.active;
+
   NavEnd? from;
   NavEnd? to;
   NavEnd? via;
@@ -595,6 +601,9 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
   List<Widget> _ways() {
     final sg = context.sg;
     if (nav.from == null || nav.to == null) {
+      if (nav.changingTrip) {
+        return [EmptyNote(tr('nav.setNewEnd', 'Where to now? Set the new destination, open a way, then tap Go this way. Your trip goes there from where you are.'))];
+      }
       return [
         EmptyNote(
           tr(
@@ -1279,11 +1288,17 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
           label: Text(tr('nav.allWays', 'All ways'), overflow: TextOverflow.ellipsis),
         ),
         refresh: TextButton(onPressed: () => nav.open(o), child: Text(tr('nav.refresh', 'Refresh'))),
-        main: FilledButton.icon(
-          onPressed: () => AppNav.open('startTrip', {'option': o}),
-          icon: const Icon(Icons.notifications_active_outlined),
-          label: Text(tr('nav.startTrip', 'Start trip')),
-        ),
+        main: nav.changingTrip
+            ? FilledButton.icon(
+                onPressed: () => AppNav.open('startTrip', {'option': o}),
+                icon: const Icon(Icons.place_outlined),
+                label: Text(tr('nav.goThisWay', 'Go this way')),
+              )
+            : FilledButton.icon(
+                onPressed: () => AppNav.open('startTrip', {'option': o}),
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: Text(tr('nav.startTrip', 'Start trip')),
+              ),
       ),
       // A shuttle on it that's ending (shuttles.json's `ends`), before anything else.
       ShuttleEndsNotice(Campus.ending(legs, leaveMs), padding: const EdgeInsets.only(bottom: 8)),
@@ -1546,6 +1561,7 @@ Map<String, Object?> navOrigin(Map<String, dynamic> option) {
 /// left out, so it plans for now. A trip from before it kept its way opens on the list.
 void reopenNav(Map o) {
   final n = NavState.I;
+  n.forTrip = false;
   final from = NavEnd.fromKept(o['from']), to = NavEnd.fromKept(o['to']), via = NavEnd.from(o['via']);
   final picked = WhenPick.fromJson(o['when']);
   final way = o['way'] as String?;
@@ -1619,6 +1635,7 @@ String wayStoppedText(({String route, String stop, String? last}) s) => s.last !
 /// Opens Navigate with its ends, from a link, a place or a saved nav.
 void openNav({NavEnd? from, NavEnd? to, NavEnd? via, WhenPick? when, String? way}) {
   final n = NavState.I;
+  n.forTrip = false;
   n.from = from;
   n.to = to;
   n.via = via;
@@ -1630,4 +1647,21 @@ void openNav({NavEnd? from, NavEnd? to, NavEnd? via, WhenPick? when, String? way
     final pick = n.options.where((o) => wayKey(o) == way).firstOrNull;
     if (pick != null) n.open(pick);
   });
+}
+
+/// Change destination, from a trip (the site's openNavForTrip, js/nav.js; Augy, 6 December 2026):
+/// Bus and train from [from], where you are, with To empty for the new place. While it's open
+/// for the trip, a way's Start trip is Go this way (NavState.changingTrip).
+void openNavForTrip(NavEnd from) {
+  final n = NavState.I;
+  n.forTrip = true;
+  n.from = from;
+  n.to = null;
+  n.via = null;
+  n.when = null;
+  n.option = null;
+  n.options = [];
+  Store.I.put(NavPage.modeKey, null);
+  AppNav.showPage('nav');
+  n.changed();
 }

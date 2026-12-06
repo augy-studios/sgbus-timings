@@ -456,6 +456,8 @@ class Trip extends ChangeNotifier {
   Map<String, Object?> _snapshot() => {
         'legs': legs, 'leg': leg, 'pos': pos, 'boarded': boarded, 'alerted': alerted.toList(), 'nowAlerted': nowAlerted.toList(), 'past': past,
         'seen': List.of(seen), 'ways': ways, 'waysFrom': waysFrom, 'way': way,
+        // Where it goes, for Change destination's Undo (changeTo).
+        'title': title, 'to': to, 'origin': origin,
       };
 
   /// The bus "On the 228?" names: the one that left, which may be one that also goes straight there.
@@ -1914,8 +1916,69 @@ class Trip extends ChangeNotifier {
       ..addAll((b['nowAlerted'] as List).cast<int>());
     past = b['past'] as int;
     seen = (b['seen'] as List).cast<Map<String, dynamic>?>();
+    if (b.containsKey('title')) {
+      title = b['title'] as String;
+      to = b['to'] as Map<String, Object?>?;
+      origin = b['origin'] as Map<String, Object?>?;
+    }
     _before = null;
     switchedNote = null;
+    _record();
+    _changed();
+  }
+
+  /// Change destination (Augy, 6 December 2026): the trip goes on to somewhere else, by [next]
+  /// from where you are (Navigate's Go this way). Still the one trip, to [to] now, so getting
+  /// there counts as arriving, coins and feats and all, and Your trips and a shared link say where
+  /// it goes. On a ride, it's cut short at the stop you're at or have just passed, kept as seen
+  /// to there (its end then, for RideCheck), and you're off there; otherwise the leg you're on
+  /// gives way to [next]. The trip as it was is kept for Undo. [option] is Navigate's way, for
+  /// the note's first step. In step with the site's Trip.changeTo (js/trip.js) and the bot's
+  /// change_trip (telegram-bot/src/bot_trips.py).
+  void changeTo({required String title, required List<TripLeg> legs, Map<String, Object?>? to, Map<String, Object?>? origin, Map<String, dynamic>? option}) {
+    if (!active || legs.isEmpty) return;
+    _before = _snapshot();
+    final next = acrossTheCauseway(legs);
+    final l = current!;
+    // On it once past its first stop: a train's never boarded by the clock alone.
+    final k = l.ride && pos.floor() >= 1 ? math.min(pos.floor(), l.points.length - 1) : null;
+    final j = leg;
+    ways = null;
+    waysFrom = -1;
+    way = 0;
+    if (k != null) {
+      final s = j < seen.length && seen[j] != null ? <String, dynamic>{...seen[j]!} : null;
+      final along = (s?['along'] as List?) ?? const [];
+      if (s != null && s['startAt'] != null && s['endAt'] == null && along.any((x) => x is num && x >= k)) s['endAt'] = When.nowMs();
+      this.legs = [...this.legs.take(j), l.cutAt(k), ...next];
+      seen = [...seen.take(j), s, ...List<Map<String, dynamic>?>.filled(next.length, null)];
+      // Off the ride cut short there.
+      _judge(j);
+      final t = times[j];
+      times[j] = (boardAt: t?.boardAt, offAt: When.nowMs());
+      leg = j + 1;
+    } else {
+      this.legs = [...this.legs.take(j), ...next];
+      seen = [...seen.take(j), ...List<Map<String, dynamic>?>.filled(next.length, null)];
+    }
+    this.title = title;
+    this.to = to;
+    this.origin = origin;
+    pos = 0;
+    boarded = false;
+    _resetLeg();
+    _fetchRoads();
+    alerted.removeWhere((i) => i >= j);
+    nowAlerted.removeWhere((i) => i >= j);
+    times.removeWhere((i, _) => i > j || (i == j && k == null));
+    _left.removeWhere((i, _) => i >= j);
+    if (past >= j) past = -1;
+    endAlerted = false;
+    legStartedAt = When.nowMs();
+    final where = to?['label'] as String? ?? next.last.to;
+    final first = option == null ? null : TripChange.firstStep(option);
+    switchedNote = '${tr('trip.destChanged', 'Now going to {to}.', {'to': where})}${first == null ? '' : ' $first.'}';
+    _record();
     _changed();
   }
 
@@ -2285,6 +2348,8 @@ class _TripScreenState extends State<TripScreen> {
                 child: Wrap(spacing: 8, runSpacing: 6, children: [
                   if (t.legs.skip(t.leg).any((l) => l.ride))
                     Pill(icon: Icons.alt_route, label: tr('nav.change_current_route', 'Change my way'), on: changing, onTap: () => setState(() => changing = !changing)),
+                  // Change destination (Trip.changeTo), on every trip.
+                  Pill(icon: Icons.place_outlined, label: tr('trip.changeDest', 'Change destination'), onTap: () => AppNav.open('changeDest')),
                   if (t.origin != null)
                     Pill(icon: Icons.directions, label: tr('stop.back.nav', 'Back to Navigate'), onTap: () => AppNav.open('tripOrigin', {'origin': t.origin})),
                 ]),
