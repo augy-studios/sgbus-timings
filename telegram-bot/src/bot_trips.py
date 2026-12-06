@@ -238,6 +238,7 @@ def owner_buttons(eta_id: str, to_label: str) -> list:
     return [
         [("📤 Share this trip", {"url": share})],
         [("🔄 Refresh", make_button("trip_refresh", {"eta": eta_id})), ("🏁 End trip", make_button("trip_end", {"eta": eta_id}))],
+        [("📍 Change destination", make_button("trip_dest", {"eta": eta_id}))],
     ]
 
 
@@ -471,6 +472,112 @@ async def end_trip(eta_id: str, chat_id: int, client=None) -> bool:
             print(f"[bot_trips] ending link {eta_id} answered {res.status_code}")
     await refresh(eta_id, client)
     return True
+
+
+# ---------- changing where it ends ----------
+#
+# 📍 Change destination under the card (Augy, 6 December 2026), as the web app's: /nav opens from
+# where they are (ask_destination, handlers/trips.py), and the way they pick there has 📍 Go this
+# way in place of Start trip (changing_trip, handlers/nav.py), which sends this trip there
+# (change_trip). Still the one trip: getting to the new place counts as arriving, its uwuCoins in
+# full, and its card and link say where it goes. Any other /nav is for a trip of its own again.
+# In step with the site's Trip.changeTo (main-site/js/trip.js) and the app's (trip.dart).
+
+# Go this way is offered for this long after Change destination's tapped.
+CHANGE_MS = 30 * 60 * 1000
+
+
+def ask_destination(eta_id: str) -> None:
+    with db:
+        db.execute("UPDATE trip_widgets SET dest_asked_at = ? WHERE eta_id = ?", (_now_ms(), eta_id))
+
+
+def changing_trip(chat_id: int):
+    """The chat's trip, if /nav is open to change where it ends; None otherwise."""
+    row = own_live_trip(chat_id)
+    return row if row and row["trip_json"] and _now_ms() - (row["dest_asked_at"] or 0) <= CHANGE_MS else None
+
+
+def stop_changing(chat_id: int) -> None:
+    with db:
+        db.execute("UPDATE trip_widgets SET dest_asked_at = 0 WHERE owner_chat = ? AND status = 'live'", (chat_id,))
+
+
+def where_now(row) -> dict:
+    """Where they are, for /nav's start: a fresh location, or where the trip has them."""
+    last = json.loads(row["last_json"] or "{}")
+    me = last.get("me") or {}
+    if me.get("lat") is not None and fix_is_fresh(row):
+        return {"label": "Your location", "lat": me["lat"], "lng": me["lng"]}
+    at = last.get("at") or json.loads(row["trip_json"])["legs"][0]["points"][0]
+    return {"label": "Where you are", "lat": at[0], "lng": at[1]}
+
+
+async def change_trip(eta_id: str, chat_id: int, option: dict, start: dict, end: dict, via: "dict | None" = None, client=None) -> dict:
+    """Sends the trip on to `end` by `option`, one of /nav's ways from `start`, where they are.
+    On a ride, it's cut short at the stop they're at or have just passed, kept as seen to there
+    (its end then, for rides.py), and they're off there; otherwise the part they're on gives way
+    to the new ones. The site follows the new trip, its link names the new end, and the card says
+    so. Answers the link's new progress."""
+    row = get_trip(eta_id)
+    if not row or row["owner_chat"] != chat_id or row["status"] != "live" or not row["trip_json"]:
+        raise TripError("That trip's over, so there's nothing to change.")
+    new = trip_parts(option, start, end)
+    trip = json.loads(row["trip_json"])
+    last = json.loads(row["last_json"] or "{}")
+    legs = trip["legs"]
+    i = min(int(last.get("legIndex") or trip.get("leg") or 0), len(legs) - 1)
+    now = _now_ms()
+    seen = rides.load_seen(row)[:i + 1]
+    cur = legs[i]
+    end_k = len(cur["points"]) - 1
+    left = (last.get("leg") or {}).get("stopsLeft")
+    k = min(end_k, end_k - int(left)) if rides.is_ride(cur) and left is not None else 0
+    if k >= 1:
+        # Off where they are: no bus to follow to a stop it no longer goes to (the site follows one
+        # by its service and the stop it's left at). Its service stays, for the ride and its coins.
+        cut = {key: v for key, v in cur.items() if key not in ("board", "alight", "boardName")}
+        cut.update(points=cur["points"][:k + 1], minutes=cur["minutes"] * k / max(1, end_k), walkAfter=0,
+                   to=cur["to"] if k == end_k else "Where you got off")
+        s = seen[i] if len(seen) > i else None
+        if s and s.get("startAt") is not None and s.get("endAt") is None and any(x >= k for x in s.get("along") or []):
+            s["endAt"] = now
+        legs = legs[:i] + [cut] + new
+        at = i + 1
+    else:
+        legs = legs[:i] + new
+        seen = seen[:i]
+        at = i
+    if len(legs) > 20:
+        raise TripError("The trip would have too many parts to follow. End it and start a new one instead.")
+    share = {**trip["share"], "to": {"label": end["label"][:120], "lat": end["lat"], "lng": end["lng"]}}
+    n = len(legs)
+    body = {
+        **trip, "tripId": "tg-" + secrets.token_hex(8), "legs": legs, "share": share,
+        "leg": at, "at": 0, "pos": 0, "legStartedAt": now, "seenAt": now, "anchor": {"pos": 0, "t": now},
+        "movedAt": now, "clockRuns": True, "alerted": [False] * n, "readied": [True] * n,
+        "via": [via["lat"], via["lng"]] if via and via.get("lat") is not None else None,
+    }
+    body.pop("fixAt", None)
+    put = await _site_call("PUT", f"/api/push/trips/{row['device_id']}", json={k2: v for k2, v in body.items() if k2 not in ("via", "endedByHand")})
+    if put.status_code != 200:
+        raise TripError("Couldn't change the trip just now. Please try again shortly.")
+    # The card's parts: those done as they were, then the new ones with their trains' doors.
+    old_parts = _parts_of(row) or []
+    done = old_parts[:i] + ([{**old_parts[i], "to": cut["to"]}] if k >= 1 and len(old_parts) > i else [])
+    widget_parts = [{"kind": p["kind"], "label": p["label"], "to": p["to"]} for p in new]
+    for part, tip in zip(widget_parts, await door_tips(option, new)):
+        if tip:
+            part["y"] = tip
+    alerted = [j for j in json.loads(row["alerted_json"] or "[]") if j < i]
+    with db:
+        db.execute("UPDATE trip_widgets SET trip_json = ?, parts_json = ?, seen_json = ?, alerted_json = ?, dest_asked_at = 0 WHERE eta_id = ?",
+                   (json.dumps(body), json.dumps(done + widget_parts), json.dumps(seen), json.dumps(alerted), eta_id))
+    eta = {**eta_at(body, at, 0, now, last.get("me")), "name": last.get("name") or share.get("name") or ""}
+    await _patch_eta(get_trip(eta_id), eta)
+    _shape_later(eta_id, shapes_for_trip(legs))
+    await refresh(eta_id, client)
+    return eta
 
 
 # ---------- your location ----------

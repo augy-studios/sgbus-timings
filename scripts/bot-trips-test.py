@@ -1,7 +1,7 @@
 # The Telegram bot's live trips (telegram-bot/src/bot_trips.py, trip_widget.py, bot_api.py):
 # Start trip on a /nav way, its shared widget for the person on the trip and for whoever
 # follows its link, kept up to date from the trip's live ETA link, the Get Off Alert, and the
-# end, and Start trip asking before it ends a trip still going. Telegram's Bot API and the
+# end, Start trip asking before it ends a trip still going, and Change destination. Telegram's Bot API and the
 # site are stand-ins (httpx's MockTransport), and what the bot sends the site goes through the
 # site's own checks (api/_push/validate.js parseTrip, api/_lib/share-links.js parseLink) and one
 # minute of its cron (api/_push/trip.js step), in Node.
@@ -163,6 +163,11 @@ class FakeClient:
         self.sent = []
     async def send_message(self, chat, text, **kw):
         self.sent.append((chat, text))
+    # A rich message (reply.py) is turned away, so it's sent as plain text.
+    def build_reply_markup(self, buttons):
+        return buttons
+    async def __call__(self, request):
+        raise RuntimeError('no rich messages here')
 
 def tg(method):
     return [c for c in calls if c[1] == 'api.telegram.org' and c[2].endswith('/' + method)]
@@ -449,6 +454,82 @@ console.log(JSON.stringify({ leg: m.leg, pos: m.pos, live: live(m, now), me: lin
     ok('…and the chat told', any(c == SWAP and f"+{paid[0]['n']} uwuCoins" in t for c, t in client.sent) if paid else False, client.sent)
     ev = await tap(SWAP, yes)
     ok('the same answer again, for a trip that\'s over: asks about the one going now', len(ev.said) == 1 and bot_trips.own_live_trip(SWAP)['eta_id'] == now['eta_id'], ev.said)
+
+    # 📍 Change destination (bot_trips.py, change_trip): /nav from where they are, Go this way on
+    # the way picked, and the same trip goes there, its card and link with it, paid in full there.
+    from src import nav_view
+    CH = 83
+    ev = await tap(CH, start_btn)
+    tid = bot_trips.own_live_trip(CH)['eta_id']
+    await asyncio.gather(*list(bot_trips._shaping))
+    legs = json.loads(bot_trips.get_trip(tid)['trip_json'])['legs']
+    bus = legs[1]['points']
+    for k, p in enumerate([bus[0], bus[3], bus[6]]):
+        clock[0] += 5 * 60000 if k else 0
+        await bot_trips.apply_fix(bot_trips.get_trip(tid), *p, accuracy=15, client=client)
+    owner_rows = bot_trips.owner_buttons(tid, 'One Raffles Place')
+    ok('the card has 📍 Change destination', any(b[0] == '📍 Change destination' for row in owner_rows for b in row))
+    client.sent.clear()
+    ev = await tap(CH, bot_trips_make('trip_dest', {'eta': tid}))
+    ok('Change destination asks where to, then opens /nav from where they are',
+       ev.said and ev.said[0][0].startswith('📍 Where to now?') and any('Now send where you\'re going' in t for c, t in client.sent if c == CH), (ev.said, client.sent))
+    ok('…/nav is for the trip now', (bot_trips.changing_trip(CH) or {})['eta_id'] == tid)
+    here = bot_trips.where_now(bot_trips.get_trip(tid))
+    ok('…from their location', here['label'] == 'Your location' and [here['lat'], here['lng']] == bus[6], here)
+    # The way picked: from where they are, a walk to Paya Lebar and the EW Line to Bugis.
+    NEW_END = {'label': 'Bugis Junction', 'lat': 1.2999, 'lng': 103.8556}
+    train = {**OPTION['legs'][3], 'path': OPTION['legs'][3]['path'][:5], 'stops': 4, 'minutes': 9,
+             'to': {'kind': 'station', 'name': 'Bugis', 'lat': 1.3008, 'lng': 103.8559}}
+    NEW = {'minutes': 20, 'legs': [{'mode': 'walk', 'metres': 900, 'minutes': 11, 'to': OPTION['legs'][3]['from']}, train,
+                                   {'mode': 'walk', 'metres': 150, 'minutes': 2}]}
+    rich, buttons = nav_view.build_nav_option(here, NEW_END, NEW, {}, trip_eta=tid)
+    labels = [b.text for row in buttons for b in row]
+    ok('the way has 📍 Go this way, not Start trip', '📍 Go this way' in labels and '▶️ Start trip' not in labels, labels)
+    _, plain_buttons = nav_view.build_nav_option(here, NEW_END, NEW, {})
+    ok('…and any other /nav Start trip', '▶️ Start trip' in [b.text for row in plain_buttons for b in row])
+    go = next(b for row in buttons for b in row if b.text == '📍 Go this way')
+    client.sent.clear()
+    puts_before = len([c for c in calls if c[0] == 'PUT'])
+    ev = await tap(CH, data(go))
+    row = bot_trips.get_trip(tid)
+    body = json.loads(row['trip_json'])
+    ok('still the one trip', bot_trips.own_live_trip(CH)['eta_id'] == tid and row['status'] == 'live')
+    ok('the bus cut short at the stop passed, then the new way', [l['kind'] for l in body['legs']] == ['walk', 'bus', 'walk', 'train', 'walk']
+       and len(body['legs'][1]['points']) == 7 and body['leg'] == 2 and 'alight' not in body['legs'][1], [(l['kind'], len(l['points'])) for l in body['legs']])
+    put = [c for c in calls if c[0] == 'PUT'][puts_before:]
+    taken = node('''
+import { parseTrip } from "./main-site/api/_push/validate.js";
+import { etaFromTrip, parseLink } from "./main-site/api/_lib/share-links.js";
+const { trip, now } = JSON.parse(await new Promise((r) => { let s = ""; process.stdin.on("data", (d) => (s += d)); process.stdin.on("end", () => r(s)); }));
+try { const t = parseTrip(trip, now, { fromBot: true }); parseLink("eta", etaFromTrip(t, now), now); console.log(JSON.stringify({ ok: true, to: t.share.to.label, leg: t.leg })); }
+catch (e) { console.log(JSON.stringify({ ok: false, why: e.message })); }
+''', {'trip': put[-1][4] if put else {}, 'now': clock[0]})
+    ok('the site takes the changed trip, to the new place', taken and taken.get('ok') and taken['to'] == 'Bugis Junction' and taken['leg'] == 2, taken)
+    link = links[tid]['data']
+    ok('the link names the new place', link['to']['label'] == 'Bugis Junction' and link['legIndex'] == 2, link.get('to'))
+    ok('the card\'s parts: the bus as far as they went, then the new way', [p['label'] for p in json.loads(row['parts_json'])] == ['Walk', 'Bus 28', 'Walk', 'EW Line', 'Walk'])
+    ok('they\'re told', any('📍 Now going to Bugis Junction.' in t for t, _ in ev.said), ev.said)
+    ok('/nav is no longer for the trip', bot_trips.changing_trip(CH) is None)
+    # Got there: the trip's uwuCoins in full, to the new place, the bus among the rides.
+    seen = json.loads(row['seen_json'])
+    ok('the bus so far kept as seen to where they got off', seen[1] and seen[1].get('endAt') is not None, seen)
+    clock[0] += 25 * 60000
+    links[tid] = {'kind': 'eta', 'updatedAt': clock[0], 'data': {**links[tid]['data'], 'ended': True, 'legIndex': 4}}
+    await bot_trips.refresh(tid, client)
+    paid = [r for r in coins.log(CH, 10) if r['why'] == 'trip']
+    ok('arriving pays in full, once, named for the new place',
+       len(paid) == 1 and paid[0]['info']['trip'] == tid and 'finish' in paid[0]['info']['parts'] and not paid[0]['info'].get('early')
+       and paid[0]['info']['name'] == 'To Bugis Junction', paid)
+    ok('the bus kept as a real ride', [r['bus'] for r in db.execute('SELECT bus FROM rides WHERE chat_id = ?', (CH,))] == ['28'])
+    # Go this way once the trip's over: says so.
+    ev = await tap(CH, data(go))
+    ok('Go this way on a trip that\'s over says so', ev.said and 'over' in ev.said[0][0], ev.said)
+    # Any other /nav: a trip of its own again.
+    other = await tap(CH, start_btn)
+    tid2 = bot_trips.own_live_trip(CH)['eta_id']
+    bot_trips.ask_destination(tid2)
+    bot_trips.stop_changing(CH)
+    ok('/nav again is for a trip of its own', bot_trips.changing_trip(CH) is None)
     bot_trips._now_ms = real_now
 
 def bot_trips_make(action, payload):

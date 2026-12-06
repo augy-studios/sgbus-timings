@@ -381,14 +381,16 @@ def option_is_live(option: dict, when) -> bool:
 
 
 def build_nav_option(start, end, option: dict, timings: dict, when=None, clock_times=False, via=None, direct: "dict | None" = None, fare_type: str = "adult",
-                     crowd: "dict | None" = None, lifts: "list | None" = None):
+                     crowd: "dict | None" = None, lifts: "list | None" = None, trip_eta: "str | None" = None):
     """One way, leg by leg. `timings` maps a bus leg's index to the arrivals at its stop
     (lta.fetch_arrivals, or None when LTA has none), and `direct` that index to the buses that
     go straight to where it's left; for a way setting off too far ahead for those
     (option_is_live), each bus and train says when it's boarded instead, by the clock.
     `clock_times` shows the ETAs as the time each bus comes (Settings' Bus times). `crowd`: the
     crowd levels now (crowd.fetch_now), for each train ride's station when setting off now;
-    `lifts` the lifts out of service (lifts.fetch_lifts), for where each train ride's boarded or left."""
+    `lifts` the lifts out of service (lifts.fetch_lifts), for where each train ride's boarded or left.
+    `trip_eta`: the trip whose destination this nav is changing (bot_trips.changing_trip), so the
+    way has 📍 Go this way, for that trip, in place of Start trip."""
     direct = direct or {}
     ends = [start["label"], *([via["label"]] if via else []), end["label"]]
     fare = _fare(option, fare_type)
@@ -506,7 +508,10 @@ def build_nav_option(start, end, option: dict, timings: dict, when=None, clock_t
     # A live trip of this way, as a widget that updates by itself and can be shared
     # (bot_trips.py): only for a way that sets off now or soon, and has a ride to follow.
     if live and any(leg["mode"] in ("bus", "train") for leg in legs):
-        buttons.append([Button.inline("▶️ Start trip", make_button("trip_start", {**_ends_payload(start, end, when, via), "option": option}))])
+        if trip_eta:
+            buttons.append([Button.inline("📍 Go this way", make_button("trip_change", {**_ends_payload(start, end, when, via), "option": option, "eta": trip_eta}))])
+        else:
+            buttons.append([Button.inline("▶️ Start trip", make_button("trip_start", {**_ends_payload(start, end, when, via), "option": option}))])
     buttons.append([
         Button.inline("🔄 Refresh", make_button("nav_option", {**_ends_payload(start, end, when, via), "option": option})),
         Button.inline("🔙 Back to all ways", make_button("nav_show", _ends_payload(start, end, when, via))),
