@@ -95,7 +95,8 @@ pins them to the bottom). Pick one and the screen shows only that bus.
 - **Show all services** widens it back out to the whole stop.
 - **Only** and the bus's number narrows it down again.
 - **Route from here** lists the stops that bus still calls at after this one. Tap any
-  of them for its timings for the same bus.
+  of them for its timings for the same bus. On a trip, the stop where you get off is
+  picked out, **Get off here**.
 
 ## Flag a bus down
 

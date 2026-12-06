@@ -531,6 +531,20 @@ class Trip extends ChangeNotifier {
   bool get active => id != null;
   TripLeg? get current => active && leg < legs.length ? legs[leg] : null;
 
+  /// The stop where the trip next gets off a bus, for the bus route's "Get off here"
+  /// (BusScreen): the bus ride you're on, or the next one ahead. Null when there's none. In step
+  /// with the site's Trip.getOff (js/trip.js) and get_off_stop in telegram-bot/src/bot_trips.py.
+  ({String code, String? service})? get getOffStop {
+    if (!active || arrived) return null;
+    for (var i = leg; i < legs.length; i++) {
+      final l = legs[i];
+      if (l.kind != 'bus') continue;
+      final code = l.alight ?? ((l.codes?.isNotEmpty ?? false) ? l.codes!.last : null);
+      if (code != null) return (code: code, service: l.service);
+    }
+    return null;
+  }
+
   // ---------- starting and stopping ----------
 
   /// Whether a new trip may start (Augy, 6 December 2026): with one still going, Start trip asks

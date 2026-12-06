@@ -1,7 +1,8 @@
 # The Telegram bot's live trips (telegram-bot/src/bot_trips.py, trip_widget.py, bot_api.py):
 # Start trip on a /nav way, its shared widget for the person on the trip and for whoever
 # follows its link, kept up to date from the trip's live ETA link, the Get Off Alert, and the
-# end, Start trip asking before it ends a trip still going, and Change destination. Telegram's Bot API and the
+# end, Start trip asking before it ends a trip still going, Change destination, and "View route from
+# here" picking out the stop the trip gets off at. Telegram's Bot API and the
 # site are stand-ins (httpx's MockTransport), and what the bot sends the site goes through the
 # site's own checks (api/_push/validate.js parseTrip, api/_lib/share-links.js parseLink) and one
 # minute of its cron (api/_push/trip.js step), in Node.
@@ -530,6 +531,36 @@ catch (e) { console.log(JSON.stringify({ ok: false, why: e.message })); }
     bot_trips.ask_destination(tid2)
     bot_trips.stop_changing(CH)
     ok('/nav again is for a trip of its own', bot_trips.changing_trip(CH) is None)
+
+    # 🛑 Get off here (bus_route_view.py, build_route_onward_view): on a trip, "View route from
+    # here" picks out the stop it gets off a bus at and opens on its page; never with no trip.
+    from src import bus_route_view
+    off = bot_trips.get_off_stop(CH)
+    ok('get_off_stop: the trip\'s bus ride ahead, where it gets off', off == json.loads(bot_trips.get_trip(tid2)['trip_json'])['legs'][1]['alight'], off)
+    ok('…and None with no trip', bot_trips.get_off_stop(999) is None)
+    route = [{'code': f'9{i:04d}', 'name': f'Stop {i + 1}'} for i in range(20)]
+    route[12] = {'code': off, 'name': 'Where to get off'}
+    real_onward, real_favs = bus_route_view.stops_onward_from, bus_route_view.list_favourites
+    bus_route_view.list_favourites = lambda chat: []
+    def onward(no, code, reverse):
+        if no == '99':
+            return route, False
+        return [s for s in route if s['code'] != off], False
+    bus_route_view.stops_onward_from = onward
+    origin = {'code': route[0]['code']}
+    def view(chat, no, page=None):
+        rich, buttons, _ = bus_route_view.build_route_onward_view(chat, no, route[0]['code'], page, False, origin)
+        return rich, [b.text for row in buttons for b in row]
+    rich, labels = view(CH, '99')
+    ok('opens on the page with the stop, picked out', any(t.startswith('🛑 Get off here · Where to get off') for t in labels) and '2/3' in labels, labels)
+    ok('…and says so, how many stops on', '🛑 Get off here: ' in rich['fallback'] and '12 stops on' in rich['fallback'], rich['fallback'])
+    rich, labels = view(CH, '99', 0)
+    ok('the first page, asked for: no stop picked out on it', not any('Get off here' in t for t in labels) and '1/3' in labels, labels)
+    rich, labels = view(CH, '98')
+    ok('a bus that doesn\'t stop there: nothing', not any('Get off here' in t for t in labels) and 'Get off here' not in rich['fallback'] and '1/3' in labels, labels)
+    rich, labels = view(999, '99')
+    ok('with no trip: nothing', not any('Get off here' in t for t in labels) and 'Get off here' not in rich['fallback'], labels)
+    bus_route_view.stops_onward_from, bus_route_view.list_favourites = real_onward, real_favs
     bot_trips._now_ms = real_now
 
 def bot_trips_make(action, payload):

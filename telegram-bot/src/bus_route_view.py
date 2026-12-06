@@ -9,7 +9,8 @@ from .buttons import make_button
 from .favourite_prefs import get_pref
 from .favourites import list_favourites
 from .format import escape_md, stop_button_label
-from .pagination import nav_row, paginate, paginate_sections
+from .bot_trips import get_off_stop
+from .pagination import PAGE_SIZE, nav_row, paginate, paginate_sections
 
 
 # Interchanges, bus terminals, MRT/LRT stations and hospitals, as LTA abbreviates them
@@ -122,6 +123,12 @@ def route_landmarks_line(service_no: str, reverse: bool = False) -> "str | None"
     return landmarks_line(stops_for_service(service_no, single_direction=True, reverse=reverse))
 
 
+def _get_off_label(stop) -> str:
+    """The button of the stop a trip gets off at: "Get off here", then the stop, under
+    Telegram's 64 characters."""
+    return f"🛑 Get off here · {stop_button_label(stop)[2:]}"[:64]
+
+
 def build_bus_stops_view(chat_id: int, service_no: str, page: int, reverse: bool = False):
     """Paginated bus stop keyboard for a single service, shared by /favbuses and by
     sending a bus number in chat. The user's favourited stops along the route get
@@ -185,11 +192,13 @@ def build_bus_stops_view(chat_id: int, service_no: str, page: int, reverse: bool
     return rich, buttons, stops
 
 
-def build_route_onward_view(chat_id: int, service_no: str, code: str, page: int, reverse: bool, origin: dict):
+def build_route_onward_view(chat_id: int, service_no: str, code: str, page: "int | None", reverse: bool, origin: dict):
     """Paginated keyboard of the rest of a service's run from a given stop: that stop first,
     then every stop it still calls at, ending at the terminus. Follows the direction the
     user is already looking at, falling back to the other one for a stop that direction
     doesn't serve. Tapping a stop opens its timings for this same service.
+    On a trip, the stop it gets off a bus at, if this bus calls there after this stop, is
+    picked out "Get off here", and the list first opens (`page` None) on the page it's on.
     `origin` is the timings view this was opened from, which the back button returns to.
     Returns (rich, buttons, stops)."""
     stops, reverse = stops_onward_from(service_no, code, reverse)
@@ -197,6 +206,11 @@ def build_route_onward_view(chat_id: int, service_no: str, code: str, page: int,
         return None
 
     fav_codes = {f["code"] for f in list_favourites(chat_id)}
+    # In step with getOffIndex in the site's script.js and _offIndex in the app's bus_screen.dart.
+    off_code = get_off_stop(chat_id)
+    off_at = next((i for i, stop in enumerate(stops) if i > 0 and stop["code"] == off_code), -1)
+    if page is None:
+        page = off_at // PAGE_SIZE if off_at >= 0 else 0
     page_items, page, total_pages = paginate(stops, page)
 
     heading = f"{service_no} from {stops[0]['name']} ({stops[0]['code']})"
@@ -206,6 +220,8 @@ def build_route_onward_view(chat_id: int, service_no: str, code: str, page: int,
         for line in (
             f"🏁 {to_go} stop{'' if to_go == 1 else 's'} to go, "
             f"ending at {_terminal_label(stops[-1]['code'])}",
+            (f"🛑 Get off here: {_terminal_label(off_code)}, {off_at} stop{'' if off_at == 1 else 's'} on"
+             if off_at >= 0 else None),
             route_summary_line(service_no, reverse),
             # Traced over the stops still ahead rather than the whole route, so it
             # reads as the journey left to make from here.
@@ -223,14 +239,16 @@ def build_route_onward_view(chat_id: int, service_no: str, code: str, page: int,
     # Stops down the line are picked at the stop rather than off a service's full stop
     # list, so they open the same way the current view did - and keep the same ways back.
     carried = {key: origin[key] for key in ("back", "route") if origin.get(key)}
+    start = page * PAGE_SIZE
     buttons = [
         [
             Button.inline(
-                stop_button_label(stop, is_favourite=stop["code"] in fav_codes),
+                _get_off_label(stop) if start + n == off_at
+                else stop_button_label(stop, is_favourite=stop["code"] in fav_codes),
                 make_button("stop", {"code": stop["code"], "bus_no": service_no, **carried}),
             )
         ]
-        for stop in page_items
+        for n, stop in enumerate(page_items)
     ]
     buttons += nav_row(
         "route_from",

@@ -503,6 +503,26 @@ def stop_changing(chat_id: int) -> None:
         db.execute("UPDATE trip_widgets SET dest_asked_at = 0 WHERE owner_chat = ? AND status = 'live'", (chat_id,))
 
 
+def get_off_stop(chat_id: int) -> "str | None":
+    """The stop where their trip next gets off a bus, for "View route from here"'s "Get off
+    here" (bus_route_view.py): the bus ride they're on, or the next one ahead. None with no trip
+    on, or none. In step with the site's Trip.getOff (main-site/js/trip.js) and Trip.getOffStop
+    in flutter/lib/features/trips/trip.dart."""
+    row = own_live_trip(chat_id)
+    if not row or not row["trip_json"]:
+        return None
+    last = json.loads(row["last_json"] or "{}")
+    if last.get("ended"):
+        return None
+    trip = json.loads(row["trip_json"])
+    legs = trip.get("legs") or []
+    i = int(last.get("legIndex") or trip.get("leg") or 0)
+    for leg in legs[i:]:
+        if leg.get("kind") == "bus" and (leg.get("alight") or leg.get("codes")):
+            return str(leg.get("alight") or leg["codes"][-1])
+    return None
+
+
 def where_now(row) -> dict:
     """Where they are, for /nav's start: a fresh location, or where the trip has them."""
     last = json.loads(row["last_json"] or "{}")

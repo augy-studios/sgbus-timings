@@ -39,6 +39,11 @@ still calls at after this one, through to the end of its route. Tap any of them
 to see its timings for the same bus. It is the same list as the
 [From this stop](bus-routes.md#from-this-stop) tab on a bus's route.
 
+On a [trip](get-off-alert.md), the stop where you get off a bus is picked out
+in green and labelled **Get off here**, and the list scrolls to it. That's the
+stop for the bus you're on, or the next bus ahead. It shows on any bus that
+stops there after this stop, not only the trip's own.
+
 ## Directions to the stop
 
 <figure>

@@ -1394,6 +1394,7 @@
   "route.andBack": "（往返）",
   "route.favsOn": "{no} 上你收藏的巴士站",
   "route.from": "从 {stop}",
+  "route.getOffHere": "在这里下车",
   "route.here": "这里",
   "route.lastStop": "这是 {no} 号巴士路线的最后一站，没有更远的站了。",
   "route.loadFailed": "无法加载路线信息。",

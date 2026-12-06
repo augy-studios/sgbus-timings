@@ -1394,6 +1394,7 @@
   "route.andBack": " (dan balik)",
   "route.favsOn": "Perhentian kegemaran anda pada {no}",
   "route.from": "Dari {stop}",
+  "route.getOffHere": "Turun di sini",
   "route.here": "Di sini",
   "route.lastStop": "Ini perhentian terakhir pada laluan bas {no}; tiada lagi perhentian selepas ini.",
   "route.loadFailed": "Tidak dapat memuatkan maklumat laluan.",

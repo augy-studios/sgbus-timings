@@ -1262,6 +1262,7 @@
   "route.from": "From {stop}",
   "route.from_this_stop": "From this stop",
   "route.get_off_alert": "Get Off Alert",
+  "route.getOffHere": "Get off here",
   "route.here": "Here",
   "route.lastStop": "This is the last stop on bus {no}'s route; there's nothing further to go.",
   "route.loadFailed": "Could not load route information.",

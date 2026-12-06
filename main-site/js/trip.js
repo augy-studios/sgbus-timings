@@ -4152,6 +4152,15 @@
     status: () => (trip ? statusText() : null),
     // Leg i's road (fetchRoads), { path, stops, cum }: null till it's in, false if there's none.
     road: (i) => trip?.roads?.[i] ?? null,
+    // The stop where the trip next gets off a bus, for the route list's "Get off here"
+    // (script.js): the bus ride you're on, or the next one ahead. Null when there's none.
+    // In step with getOffStop in flutter/lib/features/trips/trip.dart and get_off_stop in
+    // telegram-bot/src/bot_trips.py.
+    getOff: () => {
+      if (!trip || trip.arrived) return null;
+      const leg = trip.legs.find((l, i) => i >= trip.leg && l.kind === "bus" && (l.alight || l.codes?.length));
+      return leg ? { code: String(leg.alight || leg.codes[leg.codes.length - 1]), service: leg.service || null } : null;
+    },
   };
   init();
 })();

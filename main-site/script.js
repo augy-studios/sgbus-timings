@@ -1712,9 +1712,26 @@ async function openService(service, { fromStop = null, onward = false, dir = nul
     $('#svcModal .modalBody').scrollTop = 0;
     // Centre the stop it was opened from within the list alone. scrollIntoView would scroll
     // the modal body too, and push the route's summary out of sight.
+    // On a trip, the stop it gets off at instead.
+    scrollRouteTo(svcState.onward ? null : $('#routeList .routeStop.me'));
+}
+
+// Where in the list on show (`codes`) the trip gets off a bus: the first time the stop comes
+// after the stop the list was opened from, or -1. Only with a trip on and a stop to go from.
+function getOffIndex(codes, fromStop, onward) {
+    const off = window.Trip?.getOff?.();
+    if (!off || !fromStop) return -1;
+    const from = onward ? 0 : codes.indexOf(fromStop);
+    if (from < 0) return -1;
+    return codes.indexOf(off.code, from + 1);
+}
+
+// Scroll the list alone to the "Get off here" stop, if there is one, else to `fallback` (or
+// the top). scrollIntoView would scroll the modal body too.
+function scrollRouteTo(fallback) {
     const list = $('#routeList');
-    const me = svcState.onward ? null : list.querySelector('.routeStop.me');
-    list.scrollTop = me ? me.offsetTop - (list.clientHeight - me.offsetHeight) / 2 : 0;
+    const el = list.querySelector('.routeStop.getOff') || fallback;
+    list.scrollTop = el ? el.offsetTop - (list.clientHeight - el.offsetHeight) / 2 : 0;
 }
 
 function dirLabel(service, dir) {
@@ -1783,11 +1800,15 @@ function renderServiceModal() {
             : tr('route.lastStop', "This is the last stop on bus {no}'s route; there's nothing further to go.", { no: service });
     }
 
+    // On a trip, the stop it gets off a bus at, if this bus stops there after the stop the
+    // list was opened from: picked out with "Get off here", on both tabs.
+    const offAt = getOffIndex(codes, fromStop, onward);
     const favs = new Set(LS.getFavs().map(f => f.code));
-    const row = (code, seq) =>
-        `<button type="button" class="routeStop${code === fromStop ? ' me' : ''}" data-stop="${escapeHtml(code)}">` +
+    const row = (code, seq, i) =>
+        `<button type="button" class="routeStop${code === fromStop ? ' me' : ''}${i === offAt ? ' getOff' : ''}" data-stop="${escapeHtml(code)}">` +
         `<span class="seq">${seq}</span>` +
         `<span class="name">${favs.has(code) ? favMark() : ''}${escapeHtml(nameOf(code) || code)}` +
+        (i === offAt ? `<span class="getOffTag">${escapeHtml(tr('route.getOffHere', 'Get off here'))}</span>` : '') +
         (BusNet.restricted(code) ? `<span class="road">${escapeHtml(tr('stop.restrictedShort', 'Authorised personnel only'))}</span>` : '') +
         (BusNet.crossBorder(code) ? `<span class="road">${escapeHtml(borderShort(code))}</span>` : '') + `</span>` +
         `<span class="pill">${escapeHtml(code)}</span>` +
@@ -1795,15 +1816,15 @@ function renderServiceModal() {
 
     let html;
     if (onward) {
-        html = codes.map((c, i) => row(c, i === 0 ? tr('route.here', 'Here') : `+${i}`)).join('');
+        html = codes.map((c, i) => row(c, i === 0 ? tr('route.here', 'Here') : `+${i}`, i)).join('');
     } else {
-        const all = codes.map((c, i) => row(c, i + 1)).join('');
+        const all = codes.map((c, i) => row(c, i + 1, i)).join('');
         const favCodes = codes.filter(c => favs.has(c));
         if (favCodes.length) {
             // The favourited stops get a section of their own, then the whole route, in
             // which they still appear in their place.
             const favHtml = `<div class="routeSection">${escapeHtml(tr('route.favsOn', 'Your favourite stops on {no}', { no: service }))}</div>` +
-                favCodes.map(c => row(c, codes.indexOf(c) + 1)).join('');
+                favCodes.map(c => row(c, codes.indexOf(c) + 1, offAt >= 0 && codes[offAt] === c ? offAt : -1)).join('');
             const allHtml = `<div class="routeSection">${escapeHtml(tr('route.allStops', 'All stops'))}</div>${all}`;
             html = LS.getPin('stop') === 'bottom' ? allHtml + favHtml : favHtml + allHtml;
         } else {
@@ -2550,7 +2571,7 @@ $('#svcModeTabs').addEventListener('click', e => {
     if (!tab) return;
     svcState.onward = tab.dataset.svcMode === 'onward';
     renderServiceModal();
-    $('#routeList').scrollTop = 0;
+    scrollRouteTo(null);
 });
 
 $('#svcDirTabs').addEventListener('click', e => {
@@ -2558,7 +2579,7 @@ $('#svcDirTabs').addEventListener('click', e => {
     if (!tab) return;
     svcState.dir = Number(tab.dataset.dir);
     renderServiceModal();
-    $('#routeList').scrollTop = 0;
+    scrollRouteTo(null);
 });
 
 // ----------- Get Off Alert on a bus's route -----------
