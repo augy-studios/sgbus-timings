@@ -37,6 +37,12 @@ Tap any stop to see its timings for the same bus, so you can walk the route a
 stop at a time. **Back to timings** returns to where you started. At the last
 stop of a route there is nothing ahead, and the button says so.
 
+On a [trip](trips.md), the stop where you get off a bus is marked
+**🛑 Get off here** among the buttons, and the list opens on the page with it.
+A line above the buttons says how many stops on it is. That's the stop for the
+bus you're on, or the next bus ahead. It shows on any bus that stops there
+after this stop, not only the trip's own.
+
 ## Directions to the stop
 
 **Directions**, on the last row, opens into three links, **Live map**,

@@ -1629,6 +1629,20 @@ body.on-trip .tray-buttons { max-height: calc(100dvh - var(--hud-top) - 24px - v
     margin-top: 2px;
 }
 .routeStop:hover .via { color: var(--on-brand); }
+/* On a trip, the stop it gets off at in a bus's route list: a light tint of the status green,
+   a ring of it, and a "Get off here" tag in it, AA on the tint in every look
+   (scripts/route-get-off-test.cjs). */
+.routeStop.getOff {
+    background: color-mix(in srgb, var(--ok) 8%, transparent);
+    box-shadow: inset 0 0 0 2px var(--ok);
+}
+.routeStop .getOffTag {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--ok);
+}
+.routeStop:hover .getOffTag { color: var(--on-brand); }
 
 .stopListNote {
     font-size: 0.8125rem;

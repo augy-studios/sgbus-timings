@@ -40,6 +40,10 @@ only the stops still ahead, numbered **Here**, **+1**, **+2** and on, and says h
 stops there are to go. It's the same list as
 [Route from here](timings.md#pick-a-bus) on a stop's timings.
 
+On a [trip](get-off-alert.md), both tabs pick out the stop where you get off a bus in
+green, labelled **Get off here**, and scroll to it. That's the stop for the bus you're on,
+or the next bus ahead, on any bus that stops there after this stop.
+
 ## Open a stop on the route
 
 Tap any stop for its timings, narrowed to this bus. **Back to bus 22** (with your bus)

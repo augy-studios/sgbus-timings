@@ -227,5 +227,6 @@
   "places.moveDown": "கீழே நகர்த்து",
   "trip.busWhen": "{bus} {when}",
   "location.approximate": "உங்கள் இருப்பிடம் தோராயமானது, எனவே சில கி.மீ. விலகி இருக்கலாம்.",
-  "location.usePrecise": "துல்லியமான இருப்பிடத்தைப் பயன்படுத்து"
+  "location.usePrecise": "துல்லியமான இருப்பிடத்தைப் பயன்படுத்து",
+  "trip.replaceYes": "முடித்துத் தொடங்கு"
 }

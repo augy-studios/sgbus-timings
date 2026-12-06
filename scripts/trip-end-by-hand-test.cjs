@@ -21,6 +21,8 @@
 //   6. A new trip started part-way along one pays the old one's rides so far, as End trip would.
 //   7. Part-way along a ride gone faster than a train goes, nothing.
 //   8. uwuCoins History says a trip ended early was.
+//   9. Start trip asks first with a trip still going (Trip.okToStart): Cancel keeps it, OK lets
+//      the new one start; with none going, or one got there, it doesn't ask.
 const path = require('path');
 const fs = require('fs');
 
@@ -256,6 +258,24 @@ function tripLegs(stops) {
     await endTrip(page);
     const words = await page.evaluate(() => Coins.entryWords(JSON.parse(localStorage.getItem('sgbus_coins')).log[0]));
     ok('History: ended before getting there, then the distance', /^Ended before getting there · \d+ for the distance$/.test(words.more), JSON.stringify(words));
+    await context.close();
+  }
+
+  // ---- 9. Start trip asks first ----
+  {
+    const legs = tripLegs(stops);
+    const { context, page } = await setUp(stops[0].at);
+    const asked = [];
+    let answer = false;
+    page.on('dialog', (d) => { asked.push(d.message()); return answer ? d.accept() : d.dismiss(); });
+    ok('no trip going: no question', (await page.evaluate(() => Trip.okToStart())) === true && asked.length === 0, JSON.stringify(asked));
+    await ride(page, context, legs, 2);
+    ok('a trip going: Cancel keeps it', (await page.evaluate(() => Trip.okToStart())) === false && asked.length === 1 && /You're on a trip: Test\./.test(asked[0]), JSON.stringify(asked));
+    let s = await state(page);
+    ok('…unpaid and still going', s.active && s.paid === 0, JSON.stringify(s));
+    answer = true;
+    ok('OK lets the new one start', (await page.evaluate(() => Trip.okToStart())) === true && asked.length === 2, JSON.stringify(asked));
+    await page.evaluate(() => Trip.stop());
     await context.close();
   }
 

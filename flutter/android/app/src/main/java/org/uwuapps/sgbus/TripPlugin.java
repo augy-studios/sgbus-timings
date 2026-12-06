@@ -240,16 +240,14 @@ public class TripPlugin extends Plugin {
         String action = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
                 ? Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS
                 : Settings.ACTION_APP_NOTIFICATION_SETTINGS;
-        Intent intent = new Intent(action)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent intent = Outside.settings(new Intent(action)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName()));
         try {
             context.startActivity(intent);
         } catch (RuntimeException e) {
             try {
-                context.startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName())
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                context.startActivity(Outside.settings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName())));
             } catch (RuntimeException again) {
                 call.reject("Couldn't open the notification settings", "settings");
                 return;

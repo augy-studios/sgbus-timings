@@ -488,7 +488,7 @@ public class SgBusPlugin extends Plugin {
             boolean settings = !ok && android.os.SystemClock.elapsedRealtime() - askedAt < 500;
             if (settings) {
                 try {
-                    getActivity().startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", c.getPackageName(), null)));
+                    getActivity().startActivity(Outside.settings(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", c.getPackageName(), null))));
                 } catch (ActivityNotFoundException e) {
                     settings = false;
                 }
@@ -502,9 +502,9 @@ public class SgBusPlugin extends Plugin {
 
     private void openLocationSettings(PluginCall call) {
         try {
-            getActivity().startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+            getActivity().startActivity(Outside.settings(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)));
         } catch (ActivityNotFoundException e) {
-            getActivity().startActivity(new Intent(Settings.ACTION_SETTINGS));
+            getActivity().startActivity(Outside.settings(new Intent(Settings.ACTION_SETTINGS)));
         }
         resolveLocation(call, true);
     }
@@ -539,7 +539,8 @@ public class SgBusPlugin extends Plugin {
     }
 
     // A link off the site: an intent: link (another app, as Chrome opens them), or anything
-    // else in whatever app takes it, the browser for a web page.
+    // else in whatever app takes it, the browser for a web page. Each in a window of its own
+    // (Outside).
     @PluginMethod
     public void openLink(PluginCall call) {
         String url = call.getString("url", "");
@@ -549,7 +550,7 @@ public class SgBusPlugin extends Plugin {
             return;
         }
         try {
-            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+            getActivity().startActivity(Outside.own(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)));
             call.resolve();
         } catch (ActivityNotFoundException e) {
             call.reject("Nothing on this phone opens that", "unavailable");
@@ -643,7 +644,7 @@ public class SgBusPlugin extends Plugin {
             // No subject: Telegram puts it above the message, and the text already says it.
             for (String pkg : packages) {
                 try {
-                    getActivity().startActivity(new Intent(send).setPackage(pkg));
+                    getActivity().startActivity(Outside.own(new Intent(send).setPackage(pkg)));
                     out.put("sent", true);
                     call.resolve(out);
                     return;
@@ -657,7 +658,8 @@ public class SgBusPlugin extends Plugin {
         }
         String title = call.getString("title");
         if (title != null && !title.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, title);
-        getActivity().startActivity(Intent.createChooser(send, title));
+        // The share sheet over this app; the app picked in it, in a window of its own (Outside).
+        getActivity().startActivity(Intent.createChooser(Outside.own(send), title));
         out.put("sent", true);
         call.resolve(out);
     }
@@ -690,7 +692,7 @@ public class SgBusPlugin extends Plugin {
             if (!text.isEmpty()) send.putExtra(Intent.EXTRA_TEXT, text);
             String title = call.getString("title");
             if (title != null && !title.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, title);
-            Intent chooser = Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(Outside.own(send), title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             getActivity().startActivity(chooser);
             JSObject out = new JSObject();
             out.put("sent", true);
@@ -810,7 +812,7 @@ public class SgBusPlugin extends Plugin {
             if (!text.isEmpty()) send.putExtra(Intent.EXTRA_TEXT, text);
             String title = call.getString("title");
             if (title != null && !title.isEmpty()) send.putExtra(Intent.EXTRA_SUBJECT, title);
-            getActivity().startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            getActivity().startActivity(Intent.createChooser(Outside.own(send), title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
             JSObject out = new JSObject();
             out.put("sent", true);
             call.resolve(out);
@@ -835,10 +837,12 @@ public class SgBusPlugin extends Plugin {
         } else {
             intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null));
         }
+        // Android's battery yes/no answers here and closes; any Settings page, a window of its own.
+        if (!Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS.equals(intent.getAction())) Outside.settings(intent);
         try {
             getActivity().startActivity(intent);
         } catch (ActivityNotFoundException e) {
-            getActivity().startActivity(new Intent(Settings.ACTION_SETTINGS));
+            getActivity().startActivity(Outside.settings(new Intent(Settings.ACTION_SETTINGS)));
         }
         call.resolve();
     }
@@ -851,7 +855,7 @@ public class SgBusPlugin extends Plugin {
         // A Google Play build can't ask directly (app/src/play/AndroidManifest.xml): Android's list.
         if ((pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName()))
                 || !declares(context, android.Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)) {
-            return new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            return Outside.settings(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
         }
         return new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.getPackageName()));
     }
@@ -999,13 +1003,14 @@ public class SgBusPlugin extends Plugin {
         intent.addCategory(Intent.CATEGORY_BROWSABLE);
         intent.setComponent(null);
         intent.setSelector(null);
+        Outside.own(intent);
         String fallback = intent.getStringExtra("browser_fallback_url");
         try {
             getActivity().startActivity(intent);
         } catch (ActivityNotFoundException e) {
             if (fallback != null && fallback.startsWith("https://")) {
                 try {
-                    getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallback)));
+                    getActivity().startActivity(Outside.own(new Intent(Intent.ACTION_VIEW, Uri.parse(fallback))));
                 } catch (ActivityNotFoundException ignored) {
                     // No browser at all: nothing to do.
                 }

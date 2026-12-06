@@ -179,7 +179,7 @@ def register_callbacks(client):
                     user_id,
                     payload["service_no"],
                     payload["code"],
-                    payload.get("page", 0),
+                    payload.get("page"),
                     payload.get("reverse", False),
                     payload["from"],
                 )

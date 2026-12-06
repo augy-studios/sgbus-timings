@@ -149,7 +149,9 @@ public class MainActivity extends Activity {
         addPrivacy();
     }
 
-    // The privacy policy, opened on the phone; its address beside it, to open there by hand.
+    // The privacy policy, opened on the phone; its address beside it, to open there by hand. The
+    // phone opens it in the browser's own window, apart from the phone app's, as Android starts
+    // anything sent from the watch in a task of its own (as the phone app's Outside.java does).
     private void addPrivacy() {
         Button privacy = new Button(this);
         privacy.setText("Privacy policy");

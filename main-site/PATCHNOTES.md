@@ -1,6 +1,6 @@
 # SG Bus Timings - Patch Notes
 
-**Latest update: 6 December 2026**
+**Latest update: 7 December 2026**
 **Live at: https://sgbus.uwuapps.org**
 **Guide: https://guide.sgbus.uwuapps.org**
 **Telegram bot: https://t.me/sgbus_app**
@@ -8,6 +8,28 @@
 Newest first. Each update covers the web app and the Telegram bot.
 
 ---
+
+## 7 December 2026: Change destination, and Get off here (2.10.8)
+
+### Website, Android and desktop apps 2.10.8
+
+- **Change destination** - Going somewhere else now? On a trip, tap Change destination. Navigate opens from where you are; set the new place, open a way and tap Go this way. It's still the one trip: its name and end change in Your trips and on a shared link, and getting there earns its uwuCoins in full. A ride you're on ends at the stop you're at or have just passed, and counts as ridden that far. Undo puts the trip back.
+- **Get off here** - On a trip, Route from here on a stop's timings, and both tabs of a bus's route, pick out the stop where you get off in green and scroll to it. It shows on any bus that stops there, not only the trip's own.
+- **Start trip asks first** - With a trip still going, starting another asks before ending it. Ending it earns uwuCoins for the rides so far, as End trip would; Cancel carries on with the trip you're on.
+
+### Android app 2.10.8
+
+- **Other apps in their own window** - Maps, the browser, Telegram, the Play Store, whatever you share to and the phone's Settings pages now open in a window of their own, with their own card in Recents, so you can switch back and forth without leaving either.
+
+### Telegram bot
+
+- **📍 Change destination** - Under the trip's card. The bot opens /nav from where you are; send the new place, open a way and tap 📍 Go this way. The same trip goes there, as on the website.
+- **🛑 Get off here** - On a trip, Route from here marks the stop where you get off, opens on its page and says how many stops on it is.
+- **Asked first** - Starting a trip while one's going asks before ending it: 🏁 End it and start, or Cancel.
+
+### Wear OS and command line 2.10.8
+
+- No changes of their own: numbered 2.10.8 to stay in step.
 
 ## 6 December 2026: End trip keeps your uwuCoins (2.10.7)
 

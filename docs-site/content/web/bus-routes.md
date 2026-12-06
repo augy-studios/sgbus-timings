@@ -60,6 +60,9 @@ When you opened the route from a stop, a second pair of tabs appears:
   the end of the route. It is the same list as
   [Route from here](more-from-a-stop.md#route-from-here) on the timings card.
 
+On a trip, both tabs pick out the stop where you get off a bus, **Get off
+here**, and scroll to it.
+
 ## Open a stop on the route
 
 <figure>

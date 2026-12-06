@@ -227,5 +227,6 @@
   "places.moveDown": "Move down",
   "trip.busWhen": "{bus} {when}",
   "location.approximate": "Your location is approximate, so it may be a few km off.",
-  "location.usePrecise": "Use precise location"
+  "location.usePrecise": "Use precise location",
+  "trip.replaceYes": "End it and start"
 }

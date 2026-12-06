@@ -2,8 +2,9 @@
 // via which landmarks, its operator and category, each direction as a tab, and every stop in
 // order, your favourite stops first in a section of their own. Opened from a stop on its route,
 // From <stop> shows the stops still ahead, "Here", "+1", "+2"..., and the stop it came from is
-// picked out in the full list. Get Off Alert, then a stop tapped, starts a trip on this bus to it,
-// which alerts you two stops before you get off.
+// picked out in the full list. On a trip, the stop it gets off a bus at is picked out with "Get
+// off here", on both tabs, and scrolled to. Get Off Alert, then a stop tapped, starts a trip on
+// this bus to it, which alerts you two stops before you get off.
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/links.dart';
@@ -57,9 +58,37 @@ class _BusScreenState extends State<BusScreen> {
   /// Get Off Alert's on: a stop tapped is where you're getting off.
   bool _picking = false;
 
+  /// On a trip, the row of the stop it gets off at ("Get off here"), to scroll to.
+  final _offKey = GlobalKey();
+
+  /// Where in `codes`, the stops on show, the trip gets off a bus: the first time its stop comes
+  /// after the stop the route was opened from, or -1. Only with a trip on and a stop to go from.
+  /// In step with getOffIndex in the site's script.js.
+  int _offIndex(List<String> codes) {
+    final off = Trip.I.getOffStop;
+    if (off == null || _from == null) return -1;
+    final from = _onward ? 0 : codes.indexOf(_from!);
+    if (from < 0) return -1;
+    return codes.indexOf(off.code, from + 1);
+  }
+
+  /// Scrolls the "Get off here" stop into the middle of the screen, once it's drawn.
+  void _scrollToOff() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _offKey.currentContext;
+      if (ctx != null && ctx.mounted) Scrollable.ensureVisible(ctx, alignment: 0.5, duration: const Duration(milliseconds: 250));
+    });
+  }
+
+  /// A tab or direction changed: redraw, then scroll to the stop again.
+  void _show(VoidCallback change) {
+    setState(change);
+    _scrollToOff();
+  }
+
   /// A trip on this bus to `to`, from the stop it was opened from if that comes before it, or else
   /// from the start of its route. A ride time from distance, at the planner's ~15 km/h.
-  void _startTrip(String to) {
+  Future<void> _startTrip(String to) async {
     final stops = BusNet.runStops(no, _dir);
     final end = stops.indexOf(to);
     if (end < 1) return;
@@ -72,6 +101,8 @@ class _BusScreenState extends State<BusScreen> {
     for (var i = 1; i < points.length; i++) {
       metres += metresAB(points[i - 1], points[i]);
     }
+    // A trip still going: ask before this one ends it (Trip.okToStart).
+    if (!await Trip.I.okToStart() || !mounted) return;
     setState(() => _picking = false);
     Trip.I.start(
       title: tr('trip.busTo', 'Bus {no} to {stop}', {'no': no, 'stop': _name(to)}),
@@ -92,6 +123,7 @@ class _BusScreenState extends State<BusScreen> {
     _onward = widget.onward && onRoute;
     _dir = fits ? widget.dir! : (onRoute ? BusNet.directionAt(no, widget.fromStop!)! : (dirs.isEmpty ? 1 : dirs.first));
     Favs.I.addListener(_redraw);
+    _scrollToOff();
   }
 
   @override
@@ -139,14 +171,20 @@ class _BusScreenState extends State<BusScreen> {
     final favs = Favs.I.stops().map((f) => f.code).toSet();
     final saved = Favs.I.isBus(no);
 
+    // On a trip, the stop it gets off at, if this bus stops there after the stop the route was
+    // opened from: picked out with "Get off here", on both tabs.
+    final offAt = _offIndex(codes);
+
     // One stop on the route: its place in order, name and code, picked out if it's where the
-    // route was opened from.
-    Widget row(String code, String seq) {
+    // route was opened from, or where the trip gets off (`off`, with the key to scroll to).
+    Widget row(String code, String seq, {bool off = false, Key? key}) {
       final me = code == _from && !_onward;
       final border = BusNet.crossBorder(code);
       final tile = Material(
-        color: me ? sg.brand.withValues(alpha: 0.55) : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        key: key,
+        color: me ? sg.brand.withValues(alpha: 0.55) : (off ? sg.ok.withValues(alpha: 0.08) : Colors.transparent),
+        shape: off ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: sg.ok, width: 2)) : null,
+        borderRadius: off ? null : BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () => _picking ? _startTrip(code) : StopScreen.open(code, service: no, ctx: StopContext('service', service: no, dir: _dir), dir: _dir),
@@ -160,6 +198,7 @@ class _BusScreenState extends State<BusScreen> {
                     if (favs.contains(code)) Icon(Icons.star_rounded, size: 16, color: sg.warn),
                     Flexible(child: Text(_name(code), style: const TextStyle(fontSize: 16))),
                   ]),
+                  if (off) Text(tr('route.getOffHere', 'Get off here'), style: TextStyle(color: sg.ok, fontSize: 12, fontWeight: FontWeight.w700)),
                   if (BusNet.restricted(code) != null)
                     Text(tr('stop.restrictedShort', 'Authorised personnel only'), style: TextStyle(color: sg.muted, fontSize: 12)),
                   if (border != null)
@@ -181,15 +220,15 @@ class _BusScreenState extends State<BusScreen> {
     final rows = <Widget>[];
     if (_onward) {
       for (var i = 0; i < codes.length; i++) {
-        rows.add(row(codes[i], i == 0 ? tr('route.here', 'Here') : '+$i'));
+        rows.add(row(codes[i], i == 0 ? tr('route.here', 'Here') : '+$i', off: i == offAt, key: i == offAt ? _offKey : null));
       }
     } else {
-      final all = [for (var i = 0; i < codes.length; i++) row(codes[i], '${i + 1}')];
+      final all = [for (var i = 0; i < codes.length; i++) row(codes[i], '${i + 1}', off: i == offAt, key: i == offAt ? _offKey : null)];
       final favCodes = codes.where(favs.contains).toList();
       if (favCodes.isNotEmpty) {
         final favPart = [
           SectionLabel(tr('route.favsOn', 'Your favourite stops on {no}', {'no': no})),
-          for (final c in favCodes) row(c, '${codes.indexOf(c) + 1}'),
+          for (final c in favCodes) row(c, '${codes.indexOf(c) + 1}', off: offAt >= 0 && codes[offAt] == c),
         ];
         final allPart = [SectionLabel(tr('route.allStops', 'All stops')), ...all];
         rows.addAll(Favs.I.pin('stop') == 'bottom' ? [...allPart, ...favPart] : [...favPart, ...allPart]);
@@ -210,9 +249,11 @@ class _BusScreenState extends State<BusScreen> {
           ),
         ],
       ),
-      body: ListView(
+      // Built whole, not lazily as a ListView would, so the "Get off here" stop has a row to
+      // scroll to however far down it is. A route is under a hundred stops.
+      body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 32 + MediaQuery.paddingOf(context).bottom),
-        children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SgCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -253,14 +294,14 @@ class _BusScreenState extends State<BusScreen> {
                 ButtonSegment(value: true, label: Text(tr('route.from', 'From {stop}', {'stop': _name(_from!)}), overflow: TextOverflow.ellipsis)),
               ],
               selected: {_onward},
-              onSelectionChanged: (s) => setState(() => _onward = s.first),
+              onSelectionChanged: (s) => _show(() => _onward = s.first),
             ),
           if (!_onward && dirs.length > 1) ...[
             const SizedBox(height: 8),
             for (final d in dirs)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Pill(label: _dirLabel(d), on: d == _dir, onTap: () => setState(() => _dir = d)),
+                child: Pill(label: _dirLabel(d), on: d == _dir, onTap: () => _show(() => _dir = d)),
               ),
           ],
           if (_onward)
@@ -277,7 +318,7 @@ class _BusScreenState extends State<BusScreen> {
             ),
           const SizedBox(height: 8),
           if (rows.isEmpty) EmptyNote(tr('route.noData', 'No route data.')) else ...rows,
-        ],
+        ]),
       ),
     );
   }

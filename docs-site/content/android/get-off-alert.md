@@ -15,6 +15,10 @@ each change and your stop. Every trip is kept in [Your trips](trips.md).
 - **A bus's route**: tap **Get Off Alert**, then the stop you're getting off at. See
   [Bus routes](bus-routes.md#alert-me-to-get-off).
 
+One trip runs at a time. With a trip still going, **Start trip** asks first: **End it and start** ends the old
+one, as **End trip** would, so it earns [uwuCoins](uwucoins.md) for the rides so far. **Cancel** carries on with
+the trip you're on.
+
 The first time, Android asks for your location and for notifications; allow both. The app from GitHub
 also asks, once, to leave the app out of battery optimisation. Some phones (Xiaomi, Samsung, Oppo and others)
 otherwise stop a trip in the background to save battery. The trip starts whichever you choose. The app from
@@ -252,6 +256,16 @@ first. Tap one and the trip changes from there, with **Undo** to put it back.
 A trip started from Navigate has **Back to Navigate** beside **Change my way**. It opens the way you picked, part by part, as it
 was when you started, on Bus and train or Bus only, with its live timings brought up to date. **All ways** goes on to the rest. The
 trip carries on. A time you picked that has passed is left out, so it plans for now.
+
+### Change destination
+
+Going somewhere else now? Open the trip's screen and tap **Change destination**. Navigate opens from where you are,
+with **To** left for the new place. Set it, open a way, and tap **Go this way** where **Start trip** usually is. The
+trip goes there from where you are.
+
+It's still the one trip: its name and end change in [Your trips](trips.md) and on a shared link, and getting to the
+new place counts as arriving, with its [uwuCoins](uwucoins.md) in full. On a bus or train, the ride ends at the stop
+you're at or have just passed, and counts as ridden that far. **Undo** on the trip's note puts it back as it was.
 
 ### Cycling or driving instead
 

@@ -251,8 +251,8 @@ public class UpdateActivity extends AppCompatActivity {
                 + "\"Allow from this source\" on the next screen, then come back.",
                 "Continue", () -> {
                     mAskedToAllow = true;
-                    startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:" + getPackageName())));
+                    startActivity(Outside.settings(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName()))));
                 }, "Not now", this::finish);
     }
 
@@ -276,9 +276,9 @@ public class UpdateActivity extends AppCompatActivity {
     private void openSecuritySettings() {
         mAskedToUnblock = true;
         try {
-            startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+            startActivity(Outside.settings(new Intent(Settings.ACTION_SECURITY_SETTINGS)));
         } catch (ActivityNotFoundException e) {
-            startActivity(new Intent(Settings.ACTION_SETTINGS));
+            startActivity(Outside.settings(new Intent(Settings.ACTION_SETTINGS)));
         }
     }
 
@@ -710,7 +710,7 @@ public class UpdateActivity extends AppCompatActivity {
 
     private void browse(String url) {
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            startActivity(Outside.own(new Intent(Intent.ACTION_VIEW, Uri.parse(url))));
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, "No browser to open " + url, Toast.LENGTH_LONG).show();
         }
@@ -720,8 +720,8 @@ public class UpdateActivity extends AppCompatActivity {
     // The window stays, for coming back to.
     private void openPlay() {
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + getPackageName()))
-                    .setPackage(PLAY_STORE));
+            startActivity(Outside.own(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + getPackageName()))
+                    .setPackage(PLAY_STORE)));
         } catch (ActivityNotFoundException e) {
             browse("https://play.google.com/store/apps/details?id=" + getPackageName());
         }

@@ -1,10 +1,12 @@
 // Every feature's way in: the Edge Tray's pages, and what each of the app's links and buttons
 // opens (app/nav.dart's AppNav.open), so a link from anywhere lands the same way.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../data/geo.dart';
+import '../data/when.dart';
 import '../app/nav.dart';
 import '../app/shell.dart';
 import 'alerts/alerts.dart';
@@ -137,20 +139,44 @@ void registerFeatures() {
   Trip.I.resume();
   TripWatch.I.start();
   TripChange.register();
-  AppNav.register('startTrip', (a) {
+  // A trip still going: Start trip asks before ending it (Trip.okToStart). Opened by the trip's
+  // Change destination, it's Go this way, and the trip goes there from here (Trip.changeTo).
+  AppNav.register('startTrip', (a) async {
     final n = NavState.I;
+    final changing = n.changingTrip;
+    if (!changing && !await Trip.I.okToStart()) return;
     final t = tripFromNav(a['option'] as Map<String, dynamic>, n.plannedFrom ?? n.from, n.plannedTo ?? n.to);
     if (t == null) {
       AppNav.say(tr('nav.cantFollow', "This way can't be followed as a trip. Try another way."));
+    } else if (changing) {
+      Trip.I.changeTo(title: t.title, legs: t.legs, to: n.to?.here == false ? n.to!.toJson() : null, origin: navOrigin(a['option'] as Map<String, dynamic>), option: a['option'] as Map<String, dynamic>);
+      n.forTrip = false;
+      n.changed();
+      unawaited(AppNav.push(const TripScreen(), name: 'trip'));
     } else {
       Trip.I.start(title: t.title, legs: t.legs, from: n.from?.here == false ? n.from!.toJson() : null, to: n.to?.here == false ? n.to!.toJson() : null, via: n.via?.toJson(), origin: navOrigin(a['option'] as Map<String, dynamic>));
     }
   });
-  AppNav.register('startTripLegs', (a) {
+  AppNav.register('startTripLegs', (a) async {
+    if (!await Trip.I.okToStart()) return;
     final end = a['end'] as String;
     Trip.I.start(title: tr('trip.to', 'To {to}', {'to': Stops.nameOf(end)}), legs: tripFromLegs((a['legs'] as List).cast()), origin: plannerOrigin((a['legs'] as List).cast()));
   });
   AppNav.register('celebrationAgain', (_) => Celebration.open(tr('eggs.lines.text', 'You’ve ridden every MRT and LRT line.')));
+  // Change destination, from the trip: Navigate from where you are, a recent fix or else where
+  // the trip has you, To empty for the new place.
+  AppNav.register('changeDest', (_) {
+    final t = Trip.I;
+    final l = t.current;
+    if (l == null) return;
+    if (t.here != null && When.nowMs() - t.lastFixAt < 120000) {
+      openNavForTrip(NavEnd.parse('here')!);
+      return;
+    }
+    final i = math.min(l.points.length - 1, t.pos.floor()), j = math.min(l.points.length - 1, i + 1);
+    final f = t.pos - i;
+    openNavForTrip(NavEnd(tr('trip.whereYouAre', 'Where you are'), l.points[i][0] + (l.points[j][0] - l.points[i][0]) * f, l.points[i][1] + (l.points[j][1] - l.points[i][1]) * f));
+  });
   // Back to Navigate: the screen a trip was started from.
   AppNav.register('tripOrigin', (a) {
     final o = a['origin'] as Map;

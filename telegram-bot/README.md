@@ -534,7 +534,9 @@ time to switch between minutes and a clock, or a part of the bar to see that par
 **📤 Share this trip** sends a `t.me/<bot>?start=eta_<id>` link, with the web
 app's `/eta/<id>` link for anyone not on Telegram. Whoever opens it gets the same
 widget in their own chat with the bot, updated for everyone at once, and a note
-when you've arrived. **🏁 End trip** ends it, and `/trip` shows it again.
+when you've arrived. **📍 Change destination** opens `/nav` from where you are for a
+new place, and **📍 Go this way** on the way picked sends the same trip there
+(`change_trip`). **🏁 End trip** ends it, and `/trip` shows it again.
 
 A trip shared live from the web app opens here too, from **Follow in Telegram**
 on its `/eta` page.

@@ -7,6 +7,7 @@ from telethon import Button, events, types
 
 from .. import bot_trips
 from ..bot_trips import TripError
+from ..buttons import make_button
 from ..user_settings import get_display_name
 
 ETA_ID_RE = re.compile(r"^[a-z0-9]{10}$")
@@ -17,6 +18,8 @@ ASK_START = ("📍 For exact updates, share your live location for the trip: tap
              "(Telegram on a computer can't send a location.)")
 ASK_REFRESH = ("📍 Tap Send my location to put your trip right where you are, or share your live "
                "location (📎, Location, Share My Live Location) for updates all the way.")
+DEST_ASK = ("📍 Where to now? Send the new place: a name, an address or a postal code, or share a "
+            "location. Then open a way and tap 📍 Go this way: your trip goes there from where you are.")
 OFF_WAY = ("📍 That's off the way you're taking, so the trip carries on as it was. Anyone following "
            "sees where you are on the map.")
 
@@ -29,6 +32,15 @@ async def ask_location(client, chat_id: int, eta_id: str, text: str) -> None:
     """The 📍 Send my location keyboard: the location it sends puts the trip right (bot_trips.py)."""
     bot_trips.mark_asked(eta_id)
     await client.send_message(chat_id, text, buttons=_ask_button())
+
+
+async def _drop_question(event, text: str) -> None:
+    """Start trip's question answered: it says how, and its buttons go (an edit with none takes
+    them away), so it can't be answered twice."""
+    try:
+        await event.edit(text)
+    except Exception as err:
+        print(f"[trips] question's buttons stayed: {err}")
 
 
 async def _name(event) -> str:
@@ -61,13 +73,60 @@ async def handle_trip_callback(client, event, action: str, payload: dict) -> Non
         if not event.is_private:
             await event.answer(PRIVATE_ONLY, alert=True)
             return
+        # A trip still going: ask before this one ends it (Augy, 6 December 2026; in step with
+        # the site's Trip.okToStart and the app's). The answer names the trip it ends, so a
+        # different one going by then asks again.
+        old = bot_trips.own_live_trip(event.chat_id)
+        if old and payload.get("replace") != old["eta_id"]:
+            await event.answer()
+            await event.respond(bot_trips.replace_text(old), buttons=[[
+                Button.inline("🏁 End it and start", make_button("trip_start", {**payload, "replace": old["eta_id"]})),
+                Button.inline("Cancel", make_button("trip_keep", {})),
+            ]])
+            return
+        if payload.get("replace"):
+            await _drop_question(event, "🏁 That trip's ended. Starting this one…")
         await event.answer("Starting your trip…")
         try:
-            eta_id = await bot_trips.start_trip(event.chat_id, await _name(event), payload["from"], payload["to"], payload["option"], payload.get("via"))
+            eta_id = await bot_trips.start_trip(event.chat_id, await _name(event), payload["from"], payload["to"], payload["option"], payload.get("via"), client)
         except TripError as err:
             await event.respond(f"⚠️ {err}")
             return
         await ask_location(client, event.chat_id, eta_id, ASK_START)
+        return
+
+    # 📍 Change destination under the card: /nav from where they are, for the new place
+    # (bot_trips.py, ask_destination). The way picked there has 📍 Go this way.
+    if action == "trip_dest":
+        row = bot_trips.get_trip(eta_id)
+        if not row or row["owner_chat"] != event.chat_id or row["status"] != "live" or not row["trip_json"]:
+            await event.answer("This trip's over already", alert=True)
+            return
+        bot_trips.ask_destination(eta_id)
+        await event.answer()
+        await event.respond(DEST_ASK)
+        from .nav import send_nav_panel
+        await send_nav_panel(client, event.chat_id, bot_trips.where_now(row), None, awaiting="to")
+        return
+
+    # 📍 Go this way, on a way in /nav opened by Change destination: the trip goes there.
+    if action == "trip_change":
+        await event.answer("Changing your trip…")
+        try:
+            await bot_trips.change_trip(eta_id, event.chat_id, payload["option"], payload["from"], payload["to"], payload.get("via"), client)
+        except TripError as err:
+            await event.respond(f"⚠️ {err}")
+            return
+        to = (payload.get("to") or {}).get("label") or "your new destination"
+        await event.respond(f"📍 Now going to {to}. Your trip's card shows the new way. 🏁 End trip still ends it.")
+        row = bot_trips.get_trip(eta_id)
+        if row and not bot_trips.fix_is_fresh(row):
+            await ask_location(client, event.chat_id, eta_id, ASK_REFRESH)
+        return
+
+    if action == "trip_keep":
+        await _drop_question(event, "Your trip carries on.")
+        await event.answer()
         return
 
     if action == "trip_refresh":

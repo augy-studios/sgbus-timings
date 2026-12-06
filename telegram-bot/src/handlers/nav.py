@@ -2,6 +2,7 @@ import asyncio
 
 from telethon import events
 
+from .. import bot_trips
 from ..crowd import fetch_now as fetch_crowd
 from ..lifts import fetch_lifts
 from ..flows import Flow, end_flow, get_flow, register_flow, set_flow
@@ -148,8 +149,11 @@ async def show_option(client, event, start, end, option, when=None, via=None):
                                                fetch_lifts() if any_train else asyncio.sleep(0, None))
     timings = {k: a if a and a.get("services") else None for (k, _), a in zip(buses, found)}
     direct = {k: _direct(leg["from"]["code"], (leg.get("to") or {}).get("code")) for k, leg in buses}
+    # Opened by a trip's 📍 Change destination: Go this way, for that trip (bot_trips.py).
+    changing = bot_trips.changing_trip(event.chat_id)
     rich, buttons = build_nav_option(start, end, option, timings, when, clock_times=get_clock_times(event.sender_id), via=via,
-                                     direct=direct, fare_type=get_fare_type(event.chat_id), crowd=crowd, lifts=lifts)
+                                     direct=direct, fare_type=get_fare_type(event.chat_id), crowd=crowd, lifts=lifts,
+                                     trip_eta=changing["eta_id"] if changing else None)
     await edit_rich_message(client, event, rich, buttons)
 
 
@@ -168,6 +172,7 @@ async def open_favourite_nav(client, chat_id, nav_id):
     row = get_favourite_nav(chat_id, nav_id)
     if not row:
         return False
+    bot_trips.stop_changing(chat_id)
     start = {"label": row["from_label"], "lat": row["from_lat"], "lng": row["from_lng"]}
     end = {"label": row["to_label"], "lat": row["to_lat"], "lng": row["to_lng"]}
     await send_nav_panel(client, chat_id, start, end, via=row_via(row))
@@ -177,6 +182,8 @@ async def open_favourite_nav(client, chat_id, nav_id):
 def register_nav(client):
     @client.on(events.NewMessage(pattern=r"^/nav(@\w+)?(\s|$)"))
     async def start_nav(event):
+        # A nav of its own: no longer changing a trip's destination (bot_trips.py).
+        bot_trips.stop_changing(event.chat_id)
         await send_nav_panel(client, event.chat_id, None, None, awaiting="from")
 
     @client.on(events.NewMessage(pattern=r"^/mynavs(@\w+)?(\s|$)"))

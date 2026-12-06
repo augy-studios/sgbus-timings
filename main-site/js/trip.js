@@ -16,6 +16,9 @@
 // it starts and `walkBefore` the minutes walked to the first ride, for Your trips
 // (js/history.js); a train leg's `route`, `color` and `lrt` are its line, for the same.
 // `origin` (optional) is the Navigate screen it was started from, for Back to Navigate (below).
+// Start trip calls Trip.okToStart() first: with a trip still going, it asks before ending it.
+// Trip.changeTo({ title, legs, to, origin, option }) sends the trip on somewhere else from where
+// you are: Change destination, below.
 //
 // Your trips hears of the trip as it goes (record): when it starts, as each ride is boarded
 // and left, and as it ends, so a tab closed mid-trip still leaves the rides taken so far.
@@ -112,6 +115,10 @@
 // wayKey), or { kind: "route", start, end, journey, when } for Bus only (js/planner.js). It's
 // kept through every change to the trip, as those change its legs, not where it began
 // (openTripOrigin, js/nav.js). A trip started anywhere else has none, and no button.
+//
+// Change destination, beside Change my way, opens Navigate from where you are for a new place to
+// go; a way picked there with Go this way becomes the trip from here, still the one trip, to the
+// new place (changeTo).
 //
 // Every change to the trip, by itself or by you (a way picked after Change here, Reroute), says
 // so on the bar with Undo, to put the trip back as it was if it was a slip (trip.switched).
@@ -524,6 +531,16 @@
   }
 
   // ---------- starting and ending ----------
+
+  // Whether a new trip may start (Augy, 6 December 2026): with one still going, Start trip asks
+  // first, as starting another ends it the way End trip does (settle: arrived if you're off at
+  // its last ride's stop, else its rides so far earn their coins). One that's got there already
+  // doesn't ask. In step with the app's Trip.okToStart (features/trips/trip.dart) and the bot's
+  // trip_start (telegram-bot/src/handlers/trips.py).
+  function okToStart() {
+    if (!trip || trip.arrived) return true;
+    return confirm(I18n.t("trip.replaceConfirm", "You're on a trip: {trip}. End it and start this one? It earns uwuCoins for the rides so far.", { trip: trip.title || "" }));
+  }
 
   function start({ title, legs, to = null, from = null, walkBefore = 0, origin = null }) {
     if (!legs?.length) return;
@@ -1959,7 +1976,7 @@
   // ---------- switched by itself ----------
 
   // What a trip is, for putting it back as it was (Undo).
-  const SNAPSHOT = ["legs", "alerted", "nowAlerted", "past", "readied", "lastWarned", "roads", "times", "left", "leg", "at", "pos", "anchor", "boarded", "moves", "legStartedAt", "ways", "waysFrom", "way", "busTrack", "boardAsk"];
+  const SNAPSHOT = ["legs", "alerted", "nowAlerted", "past", "readied", "lastWarned", "roads", "times", "left", "leg", "at", "pos", "anchor", "boarded", "moves", "legStartedAt", "ways", "waysFrom", "way", "busTrack", "boardAsk", "to", "title", "origin", "seen"];
 
   function autoSwitch(words) {
     const reason = words.map((w) => w.text).join(" ");
@@ -1988,9 +2005,11 @@
   // The server's told it was by hand, so its copy gives way (api/push/trips/[id].js). With `note`
   // ({ title, reason, now, key? }), the bar says so, with Undo back to the trip as it was. With
   // `ways` (Change here), every way on from there, `legs` being ways[pick]: kept, and followed
-  // whichever you take (waysOpen); any other change leaves them.
-  function replan(j, k, legs, note = null, { ways = null, pick = 0 } = {}) {
+  // whichever you take (waysOpen); any other change leaves them. `before`, if given, runs once
+  // Undo's copy is taken, for more of the trip to change with it (changeTo).
+  function replan(j, k, legs, note = null, { ways = null, pick = 0, before = null } = {}) {
     const undo = note ? JSON.stringify(Object.fromEntries(SNAPSHOT.map((x) => [x, trip[x] ?? null]))) : null;
+    before?.();
     const cutLeg = k == null ? null : trip.legs[j];
     let cut = [];
     if (cutLeg) {
@@ -2060,6 +2079,43 @@
     fetchRoads();
     watchTraffic();
     render();
+  }
+
+  // ---------- changing where the trip ends ----------
+
+  // Change destination, from the timeline (Augy, 6 December 2026): Navigate opens from where
+  // you are, with To left for the new place (openNavForTrip, js/nav.js), or from where the trip
+  // reckons you are without a recent fix. A way picked there with Go this way becomes the trip
+  // from here (changeTo). In step with the app's Trip.changeTo (features/trips/trip.dart) and the
+  // bot's change_trip (telegram-bot/src/bot_trips.py).
+  function changeDestination() {
+    if (!trip || typeof openNavForTrip !== "function") return;
+    setExpanded(false);
+    openNavForTrip(located() ? null : whereNow());
+  }
+
+  // The trip goes on to somewhere else, by `legs` from where you are (Navigate's Go this way):
+  // still the one trip, to `to` now, so getting there counts as arriving, coins and feats and
+  // all, and Your trips and a shared link say where it goes. On a ride, it's cut short at the
+  // stop you're at or have just passed, the ride so far kept as seen to there (its end then,
+  // for js/rides.js), and you're off there; otherwise the leg you're on gives way to them. The
+  // bar says so, with Undo. `option` is Navigate's way, for the bar's first step.
+  function changeTo({ title, legs, to = null, origin = null, option = null }) {
+    if (!trip || !legs?.length) return;
+    legs = acrossTheCauseway(legs);
+    const j = trip.leg;
+    const leg = trip.legs[j];
+    // On it once past its first stop: a train's never boarded by the clock alone.
+    const k = !isWalk(leg) && trip.at >= 1 ? Math.min(trip.at, leg.points.length - 1) : null;
+    const label = to?.label || legs[legs.length - 1].to;
+    const note = { title: I18n.t("trip.destChanged", "Now going to {to}.", { to: label }), reason: "", now: option ? `${firstStep(option)}.` : "" };
+    replan(j, k, legs, note, {
+      before: () => {
+        Object.assign(trip, { title, to, origin });
+        const seen = trip.seen?.[j];
+        if (k != null && seen && seen.startAt != null && seen.endAt == null && (seen.along || []).some((x) => x >= k)) seen.endAt = Date.now();
+      },
+    });
   }
 
   // ---------- traffic on the buses still ahead ----------
@@ -3649,9 +3705,11 @@
     const canChange = trip.legs.some((l, i) => i >= trip.leg && !isWalk(l));
     const change = canChange ? `<button type="button" class="iconBtn" data-tl-change-mode="on">${window.icon("swap")} ${esc(I18n.t("nav.change_current_route", "Change my way"))}</button>` : "";
     const back = trip.origin ? `<button type="button" class="iconBtn" data-tl-origin>${window.icon("navigate")} ${esc(I18n.t("stop.back.nav", "Back to Navigate"))}</button>` : "";
+    // Change destination (changeDestination), on every trip.
+    const dest = `<button type="button" class="iconBtn" data-tl-dest>${window.icon("pin")} ${esc(I18n.t("trip.changeDest", "Change destination"))}</button>`;
     const mode = canChange && choosingChange
       ? `<p class="tlChangeMode"><span>${esc(I18n.t("trip.tapChangeHere", "Tap Change here by the stop to get off at."))}</span><button type="button" class="iconBtn" data-tl-change-mode="off">${esc(I18n.t("common.cancel", "Cancel"))}</button></p>`
-      : change || back ? `<p class="tlChangeMode">${change}${back}</p>` : "";
+      : `<p class="tlChangeMode">${change}${dest}${back}</p>`;
     // A shuttle bus service on the trip that's ending, at the top (help desk #22): "IKEA's
     // shuttle bus service ends on 31 Dec 2026." From its legs' `shuttle` (js/nav.js,
     // tripFromNav; js/campus.js, endsNotice), so a trip saved and resumed says it too.
@@ -3907,6 +3965,7 @@
         buildTimeline();
         return;
       }
+      if (e.target.closest("[data-tl-dest]")) return changeDestination();
       // Back to Navigate: the timeline closes, as for a stop, and Navigate opens over the page.
       if (e.target.closest("[data-tl-origin]")) {
         if (!trip?.origin || typeof openTripOrigin !== "function") return;
@@ -4086,13 +4145,22 @@
   }
 
   window.Trip = {
-    start, stop, enabled, active: () => Boolean(trip), progress, setShare,
+    start, okToStart, changeTo, stop, enabled, active: () => Boolean(trip), progress, setShare,
     // For the live map (js/map.js).
     legs: () => trip?.legs || null,
     title: () => trip?.title || null,
     status: () => (trip ? statusText() : null),
     // Leg i's road (fetchRoads), { path, stops, cum }: null till it's in, false if there's none.
     road: (i) => trip?.roads?.[i] ?? null,
+    // The stop where the trip next gets off a bus, for the route list's "Get off here"
+    // (script.js): the bus ride you're on, or the next one ahead. Null when there's none.
+    // In step with getOffStop in flutter/lib/features/trips/trip.dart and get_off_stop in
+    // telegram-bot/src/bot_trips.py.
+    getOff: () => {
+      if (!trip || trip.arrived) return null;
+      const leg = trip.legs.find((l, i) => i >= trip.leg && l.kind === "bus" && (l.alight || l.codes?.length));
+      return leg ? { code: String(leg.alight || leg.codes[leg.codes.length - 1]), service: leg.service || null } : null;
+    },
   };
   init();
 })();

@@ -13,7 +13,7 @@
 // pickWay: a shared way to open once the ways are in (openNavAt).
 // via: one stop on the way, a place like either end, or null; viaOpen: its box shown, not yet
 // set (Add a stop).
-const nav = { from: null, to: null, via: null, viaOpen: false, options: [], option: null, onemap: false, when: null, whenPicker: null, token: 0, walksOpen: new Set(), doorsOpen: new Set(), walksFor: null, pickWay: null, plannedAt: 0, wayGone: false };
+const nav = { forTrip: false, from: null, to: null, via: null, viaOpen: false, options: [], option: null, onemap: false, when: null, whenPicker: null, token: 0, walksOpen: new Set(), doorsOpen: new Set(), walksFor: null, pickWay: null, plannedAt: 0, wayGone: false };
 
 // Ways planned to leave now are planned again once they're this old and Navigate's shown
 // (bug report 20261113-M8K5: a way from the morning, with a 96A long gone for the day, still
@@ -245,7 +245,17 @@ function initNav() {
         return;
       }
       // This screen, for the timeline's Back to Navigate (openTripOrigin).
-      Trip.start({ ...trip, origin: { kind: 'nav', from: nav.from, to: nav.to, via: nav.via, when: nav.when, way: wayKey(nav.option) } });
+      const origin = { kind: 'nav', from: nav.from, to: nav.to, via: nav.via, when: nav.when, way: wayKey(nav.option) };
+      // Change destination: the trip going goes there from here (js/trip.js, changeTo).
+      if (changingTrip()) {
+        Trip.changeTo({ ...trip, origin, option: nav.option });
+        nav.forTrip = false;
+        closeNav();
+        return;
+      }
+      // A trip still going: ask before this one ends it (js/trip.js, okToStart).
+      if (!Trip.okToStart()) return;
+      Trip.start({ ...trip, origin });
       closeNav();
     } else if (action === 'retry') {
       runNav();
@@ -512,7 +522,8 @@ function switchNavMode(mode) {
 // Opens over the page (a .panelModal, js/ui.js), at Leave now unless it's given a time: one
 // picked before isn't kept. Given an end, it starts without a stop on the way unless it's
 // given one too (`via`, a link's: openNavAt).
-function openNav(from = null, to = null, { when = null, focus = true, via } = {}) {
+function openNav(from = null, to = null, { when = null, focus = true, via, forTrip = false } = {}) {
+  nav.forTrip = forTrip;
   if (from) nav.from = from;
   if (to) nav.to = to;
   if (via !== undefined || from || to) {
@@ -542,6 +553,27 @@ function openNavFromHere(to) {
   openNav(null, to, { focus: false });
   locateNavEnd('from').catch(() => {});
 }
+
+// Change destination, from a trip's timeline (js/trip.js, Augy, 6 December 2026): Bus and train
+// from where you are, or `from` (where the trip reckons you are) without a recent fix, with To
+// empty for the new place. While it's open for the trip, a way's Start trip is Go this way,
+// which sends the trip there from here (Trip.changeTo) rather than starting another. Any other
+// way of opening Navigate is for a trip of its own again.
+function openNavForTrip(from = null) {
+  if (!$('#plannerSection').hidden) closePlanner();
+  try {
+    localStorage.setItem(NAV_MODE_KEY, 'all');
+  } catch { /* opens on Bus and train this time anyway */ }
+  nav.from = from;
+  nav.to = null;
+  openNav(from, null, { focus: false, via: null, forTrip: true });
+  if (!from) locateNavEnd('from').catch(() => {});
+  // Your places and past searches open under To, to pick the new place from.
+  $('#navTo').focus({ preventScroll: true });
+}
+
+// Whether a way picked now changes the trip going (openNavForTrip), not starts one.
+const changingTrip = () => nav.forTrip && Boolean(window.Trip?.active());
 
 // Something shared into the installed app (manifest.json's share_target): a Google Maps place,
 // or text naming one, goes in To as if pasted there. A link is set as the end once it's read;
@@ -817,7 +849,7 @@ function renderNav() {
   const body = $('#navBody');
   renderNavFav();
   if (!nav.from || !nav.to) {
-    body.innerHTML = plannerStatus(I18n.t('nav.setEnds', 'Set where you’re starting and where you’re going: an address, a building, a postal code, a station, a bus stop, a Google Maps link, or your location.'));
+    body.innerHTML = changingTrip() ? plannerStatus(I18n.t('nav.setNewEnd', 'Where to now? Set the new destination, open a way, then tap Go this way. Your trip goes there from where you are.')) : plannerStatus(I18n.t('nav.setEnds', 'Set where you’re starting and where you’re going: an address, a building, a postal code, a station, a bus stop, a Google Maps link, or your location.'));
     return;
   }
   if (nav.option) {
@@ -1240,7 +1272,9 @@ async function renderNavOption(o) {
     // Here as well as in the card's header, which has scrolled away by the time you're
     // reading a way on a phone; the route planner has its Refresh in the same place.
     `<button type="button" class="iconBtn" data-nav-action="refresh">${escapeHtml(I18n.t('nav.refresh', 'Refresh'))}</button>` +
-    `<button type="button" class="btn" data-nav-action="trip">${ico('bell')} ${escapeHtml(I18n.t('nav.startTrip', 'Start trip'))}</button>` +
+    (changingTrip()
+      ? `<button type="button" class="btn" data-nav-action="trip">${ico('pin')} ${escapeHtml(I18n.t('nav.goThisWay', 'Go this way'))}</button>`
+      : `<button type="button" class="btn" data-nav-action="trip">${ico('bell')} ${escapeHtml(I18n.t('nav.startTrip', 'Start trip'))}</button>`) +
     `</div>` +
     // A shuttle on the way that's ending, first of all.
     endsNotice(o).map((t) => `<p class="journeyWarn shuttleEnds">${ico('alert')} ${escapeHtml(t)}</p>`).join('') +

@@ -108,9 +108,9 @@ public class RemindersPlugin extends Plugin {
                 ? new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app)
                 : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app);
         try {
-            getActivity().startActivity(intent);
+            getActivity().startActivity(Outside.settings(intent));
         } catch (ActivityNotFoundException e) {
-            getActivity().startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app));
+            getActivity().startActivity(Outside.settings(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)));
         }
         call.resolve();
     }

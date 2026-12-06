@@ -299,6 +299,8 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `trains-test.cjs`: train times from a station search, a disruption's changes, offline at a station never opened, and the last train and last three marked on the window, the map's station card and a Navigate ride (`SHOTS=<folder>` saves screenshots)
 - `trip-approximate-test.cjs`: a trip on approximate location: your bus followed by LTA, "On Bus 14?", I'm here, and Change here's ways followed whichever you take
 - `trip-end-by-hand-test.cjs`: End trip once off at the last stop earns the trip's uwuCoins and keeps it as arrived; ended sooner, or by starting another trip, the rides so far (a real ride in full, the one on by its stops seen, unless faster than it goes), said in History; with the ride skipped with Next, or before moving, nothing
+- `trip-change-dest-test.cjs`: Change destination on a trip opens Navigate for it, and Go this way sends the same trip on to the new place from where you are: its title, end and Your trips with it, the ride you were on cut short at the stop passed and still counted, arriving there paid in full, and Undo
+- `route-get-off-test.cjs`: on a trip, Route from here picks out the stop the trip gets off a bus at ("Get off here"), on both tabs, and scrolls to it; only if the bus shown stops there after here, and never with no trip.
 - `trip-board-times-test.cjs`: your bus's next three times on the trip bar while you wait, and Timings on each bus part of the timeline (`SHOT=<file.png>` saves the bar)
 - `trip-widget-test.cjs`: the bot's live trip widget and Follow in Telegram; needs the bot's packages (`telegram-bot/requirements.txt`)
 
