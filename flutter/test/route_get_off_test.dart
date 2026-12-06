@@ -21,7 +21,7 @@ import 'package:sgbus_timings/theme/theme.dart';
 String _code(int i) => '${90001 + i}';
 final _along = [for (var i = 0; i < 40; i++) _code(i)];
 List<double> _at(int i) => [1.30 + i * 0.002, 103.80];
-final _times = (int n) => List.filled(n, '0600-2300'.padRight(24));
+List<String> _times(int n) => List.filled(n, '0600-2300'.padRight(24));
 
 void _network() {
   BusNet.index({
