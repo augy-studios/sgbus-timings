@@ -13,6 +13,14 @@ stands on 2.4.0, ahead of the 3.0.0 release.
 > unlike D6's first choice), activity recognition and battery optimisation. Where section 6 or 11.4
 > differs, that's the current state.
 
+> **8 December 2026:** the app goes into production on Google Play as 3.0.0. The Play copy is built
+> with `build-apk.ps1 -Aab` (the `sgbusPlay` Gradle property and `BuildConfig.PLAY`, not product
+> flavors), and updates through Play's flexible in-app update from the app's own update page, not
+> through a `playupdate` branch in `app-update.js` as section 7's sketch has it
+> (`flutter/README.md`, "Permissions"). It asks Google Play's in-app review card after a few
+> finished trips, and both copies link to each other's store (Rate it, Get it on Google Play, the
+> website's Google Play button). Where section 7 or 13 differs, that's the current state.
+
 **Phone app only.** Augy has decided the Wear OS watch app stays off Google Play for now. It is
 built and shipped the way it is today, and section 8 says what adding it later would take.
 
@@ -306,6 +314,13 @@ video of it ([background location policy][bgloc]).
 ---
 
 ## 7. Step 3: Play updates instead of GitHub updates
+
+> **As built:** `UpdateActivity`'s page, in the Play copy, asks Play (`getAppUpdateInfo`) and offers
+> **Update now**, which starts a flexible update through Play's own sheet. The download shows on
+> the page's progress and, with the page closed, a notification on the releases channel says when
+> it's done and opens the page at **Restart to update** (`completeUpdate`). Where Play doesn't
+> offer it yet, the page says so with a Google Play button. `PlayUpdateWorker`'s daily "has an
+> update" notification opens that page. The sketch below is the plan it replaced.
 
 ### Why
 
@@ -727,7 +742,7 @@ pick them from Play's own list, which was not checked here.
 
 | Task | What to answer for this app |
 |---|---|
-| **Privacy policy** | A URL. Use the guide's privacy page, `https://guide.sgbus.uwuapps.org/help/privacy` (confirm the live address). It already covers the Android app, Firebase push, sync and the bot. Add a line about Play's in-app update check (device and version information goes to Google Play) and about reading the phone calendar |
+| **Privacy policy** | A URL. Use the guide's privacy page, `https://guide.sgbus.uwuapps.org/help/privacy` (confirm the live address). It already covers the Android app, Firebase push, sync and the bot. It covers Play's in-app update check (device and version information goes to Google Play), Google Play's in-app review card (a rating goes to Google, never to the app) and reading the phone calendar |
 | **Ads** | **No**, the app has none |
 | **App access** | All features are available without signing in. No login needed |
 | **Content rating** | The IARC questionnaire. Expect a low rating (a transit tool, no user-generated public content). Answer honestly: "Share my ETA" lets a person share their live location by link |
@@ -805,8 +820,9 @@ Other answers:
   flexible in-app prompt.
 - **GitHub releases continue** for the `github` flavor, tagged `android-v<version>`. Don't mix up
   which file is which: the GitHub release holds the `github` APK; Play holds the `.aab`.
-- **Site links.** Add the Play badge/link to the web app's "Get the Android app" bar
-  (`main-site/js/app-update.js`, `offerApp()`) and the guide's `android-app.md`.
+- **Site links.** Done: the web app's "Get the Android app" bar (`main-site/js/app-update.js`,
+  `offerApp()`) has a Google Play button beside Download, and the guide's Android install page
+  covers both copies.
 - **Target API each year.** Google moves the requirement every August; raise `targetSdkVersion`
   in `flutter/android/variables.gradle` and test, or updates stop being accepted ([target API][target]).
 - **Key upgrade.** Play can upgrade the app signing key once a year; if it does, update
@@ -823,11 +839,12 @@ Other answers:
 - [ ] [Augy] Decisions D1 to D9 made (section 3)
 - [ ] [Dev] Versions raised to 3.0.0, `versionCode` higher than 23 (section 5)
 - [ ] [Dev] Docs updated for 3.0.0 (section 5)
-- [ ] [Dev] `github` and `play` flavors, no `applicationIdSuffix`
+- [x] [Dev] The `sgbusPlay` build, no `applicationIdSuffix`
 - [ ] [Dev] `src/play/AndroidManifest.xml` removes `REQUEST_INSTALL_PACKAGES`, `USE_EXACT_ALARM`,
       `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` and (D5) `ACCESS_BACKGROUND_LOCATION`
-- [ ] [Dev] `UpdateActivity` only in the `github` flavor; `Channel`, `PlayUpdatePlugin` in the `play` one
-- [ ] [Dev] `app-update.js` has the `playupdate` branch, deployed to the site first
+- [x] [Dev] `UpdateActivity` in both copies, installing from GitHub or updating through Play by `BuildConfig.PLAY`
+- [x] [Dev] The Play copy's update page offers Play's in-app update (replaces the `playupdate`
+      branch of `app-update.js`, which was not needed)
 - [ ] [Dev] `build-apk.ps1` updated for the flavors and still building the watch APK;
       `build-aab.ps1` added; any new keystore properties file added to `.gitignore`
 - [ ] The 2.4.0 and 3.0.0 GitHub builds still update themselves from GitHub
@@ -851,7 +868,7 @@ Other answers:
 - [ ] [Augy] Store listing: name, short and full description, icon, feature graphic, phone and tablet screenshots, category, up to 5 tags
 - [ ] [Augy] Translations: English, Chinese, Malay, Tamil, each with screenshots in that language
 - [ ] [Augy] Optional YouTube promo video
-- [ ] [Augy] Privacy policy URL
+- [ ] [Augy] Privacy policy URL (`https://sgbus.uwuapps.org/privacy`, dated 8 December 2026)
 - [ ] [Augy] Ads: No. App access: no login. Content rating done. Target audience set
 - [ ] [Augy] Data safety form done and matches the privacy policy
 - [ ] [Augy] Foreground service declaration with video
@@ -860,6 +877,8 @@ Other answers:
 - [ ] [Augy] Closed test: 12 or more testers, 14 days in a row
 - [ ] [Augy] Applied for production and approved
 - [ ] [Augy] Production release with notes in each language
+- [ ] [Augy] Once live, try Update now and Restart to update from an older copy. The review
+      card asks after the third finished trip, a week after install (`lib/data/review_ask.dart`)
 
 ---
 

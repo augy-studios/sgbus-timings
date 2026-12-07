@@ -891,6 +891,7 @@
   "appUpdate.failed": "暂时无法更改。请检查是否已连网，然后再试。",
   "appUpdate.getApp": "下载 Android 应用",
   "appUpdate.getAppText": "下载 Android 应用：小组件、定时提醒和巴士站提醒，即使应用已关闭也能使用。",
+  "appUpdate.googlePlay": "Google Play",
   "appUpdate.howToInstall": "安装方法",
   "appUpdate.label": "应用更新",
   "appUpdate.out": "Android 应用 {v} 版已推出。",

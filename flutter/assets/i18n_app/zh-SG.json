@@ -228,5 +228,10 @@
   "trip.busWhen": "{bus} {when}",
   "location.approximate": "您的位置是大致位置，可能偏差几公里。",
   "location.usePrecise": "使用精确位置",
-  "trip.replaceYes": "结束并开始"
+  "trip.replaceYes": "结束并开始",
+  "settings.rate": "喜欢 SG Bus Timings 吗？",
+  "settings.rate_note": "在 Google Play 上给它评分。",
+  "settings.getPlay": "在 Google Play 上获取",
+  "settings.getPlay_note": "Google Play 会自动为你更新应用。它会直接安装在这个版本之上，并保留你的收藏和设置。",
+  "appUpdate.orPlay": "或在 Google Play 上获取"
 }

@@ -173,13 +173,15 @@
 
   // ---------- the Android app, offered in Android's browsers ----------
   // The same bar, in Chrome and the rest on Android: the app has what a browser can't do with
-  // the page closed. Download is the newest APK itself, from GitHub; "Not now" leaves it for
-  // OFFER_AGAIN_MS. The app can't be seen from a browser, so one already installed (whose
-  // links open in it anyway) is offered too, until it's waved away.
+  // the page closed. Google Play is the app's page in the Play Store, which keeps it up to date;
+  // Download is the newest APK itself, from GitHub; "Not now" leaves it for OFFER_AGAIN_MS. The
+  // app can't be seen from a browser, so one already installed (whose links open in it anyway)
+  // is offered too, until it's waved away.
 
   const OFFER_KEY = 'sgbus_app_offer_at';
   const OFFER_AGAIN_MS = 30 * 86400000;
   const GUIDE = 'https://guide.sgbus.uwuapps.org/android/install#download-and-install-it';
+  const PLAY = 'https://play.google.com/store/apps/details?id=org.uwuapps.sgbus';
 
   async function offerApp() {
     if (!/Android/i.test(navigator.userAgent)) return;
@@ -203,18 +205,20 @@
     bar.innerHTML = `
       <div class="update-notice-inner">
         <p>${escapeHtml(I18n.t('appUpdate.getAppText', 'Get the Android app: widgets, routines and stop reminders, even with it closed.'))} <a target="_blank" rel="noopener noreferrer">${escapeHtml(I18n.t('appUpdate.howToInstall', 'How to install'))}</a></p>
-        <a class="btn">${escapeHtml(I18n.t('appUpdate.download', 'Download'))}</a>
+        <a class="btn appPlay" target="_blank" rel="noopener noreferrer">${escapeHtml(I18n.t('appUpdate.googlePlay', 'Google Play'))}</a>
+        <a class="btn appApk">${escapeHtml(I18n.t('appUpdate.download', 'Download'))}</a>
         <button type="button" class="iconBtn">${escapeHtml(I18n.t('appUpdate.notNow', 'Not now'))}</button>
       </div>
     `;
     bar.querySelector('p a').href = GUIDE;
-    bar.querySelector('a.btn').href = latest.apk;
+    bar.querySelector('a.appPlay').href = PLAY;
+    bar.querySelector('a.appApk').href = latest.apk;
     const done = () => {
       try { localStorage.setItem(OFFER_KEY, String(Date.now())); } catch { /* this visit only */ }
       bar.remove();
     };
-    // Downloading is an answer too: not asked again while it installs.
-    bar.querySelector('a.btn').addEventListener('click', done);
+    // Getting it, from either, is an answer too: not asked again while it installs.
+    bar.querySelectorAll('a.btn').forEach((a) => a.addEventListener('click', done));
     bar.querySelector('button').addEventListener('click', done);
     document.body.prepend(bar);
   }

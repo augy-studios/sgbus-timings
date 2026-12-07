@@ -20,7 +20,7 @@ for the UwU Apps theme). Versions 1.0.0 to 1.2.0 were a Bubblewrap Trusted Web A
 the same package and signing key throughout, so each installs over the last as an update.
 
 Shared as an APK file through GitHub Releases: see `release/README.md`. It updates itself
-from there.
+from there. On Google Play it's the Play copy, which Play updates (see the Google Play build under "Permissions").
 
 ## What it adds to the site
 
@@ -85,11 +85,29 @@ running in it. The website and PWA lose nothing.
 The Google Play build (`powershell -ExecutionPolicy Bypass -File flutter\build-apk.ps1 -Aab`, into
 `release\<version>\sg-bus-timings-<version>.aab`) drops `UpdateActivity`'s installer
 (`InstallStatus`) and `REQUEST_INSTALL_PACKAGES`, as Play updates apps itself:
-`app/src/play/AndroidManifest.xml`. It keeps the update bar and page, whose button opens the app in
-the Play Store rather than downloading the APK (`BuildConfig.PLAY` in `UpdateActivity`). Its "New
-versions of the app" doesn't join the server's push, which comes before Play offers the version.
-Instead, `PlayUpdateWorker` asks Play once a day (Play's in-app updates library) and says so once a
-version is there for that phone. The same manifest
+`app/src/play/AndroidManifest.xml`. It keeps the update bar and page, whose button is Play's flexible in-app update
+rather than a download of the APK (`BuildConfig.PLAY` in `UpdateActivity`, `playOffer`): **Update
+now** opens Play's own sheet, the download shows on the page's progress (the page can be closed:
+`follow` keeps listening, and a notification on the releases channel says when it's downloaded and
+opens the page), then **Restart to update** calls `completeUpdate`. Where Play doesn't offer the
+version yet, the page says so, with a Google Play button for the app's page in the Play Store.
+Its "New versions of the app" doesn't join the server's push, which comes before Play offers the
+version. Instead, `PlayUpdateWorker` asks Play once a day (Play's in-app updates library, as
+`com.google.android.play:app-update`) and says so once a version is there for that phone: its
+notification opens the update page (`org.uwuapps.sgbus://update/check`), not the Play Store.
+
+Both Android copies have `SgBusPlugin.playStore()` (the `rate` feature), which opens the app's
+Play Store page: Settings' **Help and extras** has **Love SG Bus Timings?** (Rate it on Google Play)
+in the Play copy and **Get it on Google Play** in the GitHub copy, whose update page also has an
+**Also on Google Play** card (`update_play` in `update_activity.xml`) and whose update bar
+(`lib/features/misc/misc.dart`) has **Or get it on Google Play**. Play signs with the same key as
+GitHub's APK, so the Play copy installs over it and keeps its data. The Play copy alone asks for
+Google Play's in-app review card (`com.google.android.play:review`, `SgBusPlugin.askReview`, the
+`review` feature) through `lib/data/review_ask.dart`: after the third finished real trip, at least
+7 days after install (`info().installedAt`, the package's first install time), at most every 120
+days, and only with the app on screen. Nothing is asked before the card, and no button opens it, as
+Play's policy counts both as review gating; Play decides whether it shows and never says what you
+rated. The same manifest
 removes what Play keeps for other kinds of app, and `build-apk.ps1 -Aab` refuses a bundle that still
 has them:
 
@@ -358,6 +376,11 @@ of the app's green, light and dark (`values-night/update.xml`). Its icons are th
 `history`: each release's notes on GitHub, its "## What's new" read into groups by their "###"
 headings, so write the notes as `release/README.md` shows for them to show well. Material's
 progress bar has no wave for views, so `WavyProgressView` draws Material 3 Expressive's.
+
+The Google Play copy's page is the same, with Play's in-app update in place of the download (`playOffer`,
+`playStart`, `playReady`; see the Google Play build under "Permissions"). Test it with an internal-testing track and a
+higher `versionCode` ([in-app update testing](https://developer.android.com/guide/playcore/in-app-updates/test)):
+the debug extras below only fake GitHub's release list.
 
 To see each step on an emulator, a debuggable build (`flutter build apk --debug`, never a release)
 takes two extras: `org.uwuapps.sgbus.update.TEST_JSON`, a file in the app's cache to read in

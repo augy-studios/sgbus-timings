@@ -2,7 +2,7 @@
  * The app itself, to the Dart side (android/lib/native/), as it was to the site's page in the
  * WebView from 2.0.0 to 2.3.1 (main-site/js/app-bridge.js):
  *
- *   info()                   { version, versionCode, features, lang, android, model }: what this app can do
+ *   info()                   { version, versionCode, installedAt, features, lang, android, model }: what this app can do
  *   notify({ channel, tag, title, body, url })   a notification (Notifications.java)
  *   notificationsAllowed()   { allowed }
  *   openSettings({ what })   the app's page in Android's settings ("app"), its notification
@@ -72,6 +72,13 @@
  *                            follow. As "applang" (2.3.1)
  *   background()             the app to the background, for Back pressed twice (2.4.0)
  *   openLink({ url })        a link off the site in whatever app takes it (2.4.0)
+ *   playStore()              the app's page in the Play Store, or on Google Play's website
+ *                            without the Store: Rate it, or the GitHub copy's Get it on Google
+ *                            Play. As "rate" (3.0.0)
+ *   askReview()              Google Play's in-app review card, the Play copy only ("review"):
+ *                            Play decides whether it shows, and limits how often, so it resolves
+ *                            either way and never says whether you rated. Never from a button,
+ *                            as Play's guidelines say (lib/data/review_ask.dart) (3.0.0)
  *   openApp({ name })        SimplyGo or MyICA, on its own, or its store page (OpenAppActivity)
  *   "open" events            { url }: the site's address for what the app was opened with
  *                            (MainActivity.pageFor), for the Dart side's router (2.4.0)
@@ -123,6 +130,8 @@ import com.google.android.gms.location.LocationRequest;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.LocationSettingsRequest;
 import com.google.android.gms.location.Priority;
+import com.google.android.play.core.review.ReviewManager;
+import com.google.android.play.core.review.ReviewManagerFactory;
 import com.google.firebase.messaging.FirebaseMessaging;
 
 import java.io.File;
@@ -140,6 +149,8 @@ public class SgBusPlugin extends Plugin {
             PackageInfo info = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
             out.put("version", info.versionName);
             out.put("versionCode", Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode);
+            // When the app was first installed, in ms: the review card waits a week (3.0.0).
+            out.put("installedAt", info.firstInstallTime);
         } catch (PackageManager.NameNotFoundException e) {
             out.put("version", null);
         }
@@ -209,6 +220,9 @@ public class SgBusPlugin extends Plugin {
         // setReleases, "New versions of the app" (2.1.1): from the server, or on Google Play from
         // Play itself (PlayUpdateWorker, 2.7.3).
         if (firebaseReady() || BuildConfig.PLAY) features.put("releases");
+        // 3.0.0
+        features.put("rate"); // playStore
+        if (BuildConfig.PLAY) features.put("review"); // askReview, Play's in-app review card
         out.put("features", features);
         out.put("android", Build.VERSION.SDK_INT);
         out.put("lang", appLanguage());
@@ -555,6 +569,45 @@ public class SgBusPlugin extends Plugin {
         } catch (ActivityNotFoundException e) {
             call.reject("Nothing on this phone opens that", "unavailable");
         }
+    }
+
+    // The app's page in the Play Store, or on Google Play's website where the Store isn't there.
+    @PluginMethod
+    public void playStore(PluginCall call) {
+        String pkg = getContext().getPackageName();
+        try {
+            getActivity().startActivity(Outside.own(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg))
+                    .setPackage("com.android.vending")));
+        } catch (ActivityNotFoundException e) {
+            try {
+                getActivity().startActivity(Outside.own(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://play.google.com/store/apps/details?id=" + pkg))));
+            } catch (ActivityNotFoundException none) {
+                call.reject("Nothing on this phone opens Google Play", "unavailable");
+                return;
+            }
+        }
+        call.resolve();
+    }
+
+    // Google Play's in-app review card, over the app. Play may show nothing (it limits how often
+    // the card comes up), and never says whether you rated, so this resolves once Play's done
+    // either way. The Play copy only: R8 drops it from GitHub's APK, as PLAY is a constant.
+    @PluginMethod
+    public void askReview(PluginCall call) {
+        if (!BuildConfig.PLAY) {
+            call.reject("Not the Google Play copy", "unavailable");
+            return;
+        }
+        Activity activity = getActivity();
+        ReviewManager manager = ReviewManagerFactory.create(activity);
+        manager.requestReviewFlow().addOnCompleteListener(request -> {
+            if (!request.isSuccessful() || activity.isFinishing() || activity.isDestroyed()) {
+                call.reject("Google Play couldn't ask", "unavailable");
+                return;
+            }
+            manager.launchReviewFlow(activity, request.getResult()).addOnCompleteListener(done -> call.resolve());
+        });
     }
 
     @PluginMethod

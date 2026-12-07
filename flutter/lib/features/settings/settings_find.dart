@@ -1,14 +1,18 @@
 // Find a setting (the site's script.js, findSettings): at the top of Settings, a box that lists the
 // settings whose name, or the words kept with it, has every word typed, each opening its group on it.
 import '../../i18n/i18n.dart';
+import '../../native/native_bridge.dart';
 
 class FoundSetting {
-  const FoundSetting(this.group, this.label, this.words);
+  const FoundSetting(this.group, this.label, this.words, {this.when});
 
   /// you, pages, trips, navigate, help, or a screen of its own: theme, achievements, sync.
   final String group;
   final String Function() label;
   final String words;
+
+  /// Only found where this says so (a row that only some builds have), or always.
+  final bool Function()? when;
 }
 
 class SettingsFind {
@@ -48,6 +52,8 @@ class SettingsFind {
     FoundSetting('help', () => tr('settings.sgbus_terminal', 'sgbus terminal'), 'command line linux'),
     FoundSetting('help', () => tr('coins.title', 'uwuCoins'), 'coins uwucoins wheel spin easter eggs feats hide show pop-ups popups toast'),
     FoundSetting('help', () => tr('settings.report_a_bug', 'Report a bug'), 'bug problem broken feedback wrong error'),
+    FoundSetting('help', () => playBuild ? tr('settings.rate', 'Love SG Bus Timings?') : tr('settings.getPlay', 'Get it on Google Play'),
+        'rate rating review stars google play store love', when: () => Native.has('rate')),
     FoundSetting('help', () => tr('settings.privacy', 'Privacy policy'), 'privacy policy data personal delete'),
     FoundSetting('achievements', () => tr('achievements.feats', 'Feats'), 'achievements feats progress trophy'),
     FoundSetting('achievements', () => tr('team.title', 'Team run'), 'team run relay speedrun friends together group'),
@@ -61,7 +67,7 @@ class SettingsFind {
     if (words.isEmpty) return const [];
     return [
       for (final s in all)
-        if (_has('${s.label()} ${s.words} ${groupName(s.group)}'.toLowerCase(), words)) s,
+        if ((s.when?.call() ?? true) && _has('${s.label()} ${s.words} ${groupName(s.group)}'.toLowerCase(), words)) s,
     ];
   }
 

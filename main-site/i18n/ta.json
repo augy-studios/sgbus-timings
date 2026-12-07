@@ -891,6 +891,7 @@
   "appUpdate.failed": "இப்போது அதை மாற்ற முடியவில்லை. நீங்கள் இணையத்தில் இருப்பதைச் சரிபார்த்து, மீண்டும் முயலுங்கள்.",
   "appUpdate.getApp": "Android செயலியைப் பெறுங்கள்",
   "appUpdate.getAppText": "Android செயலியைப் பெறுங்கள்: விட்ஜெட்டுகள், வழக்கங்கள் மற்றும் நிறுத்த நினைவூட்டல்கள், அது மூடியிருந்தாலும்.",
+  "appUpdate.googlePlay": "Google Play",
   "appUpdate.howToInstall": "நிறுவுவது எப்படி",
   "appUpdate.label": "செயலிப் புதுப்பிப்பு",
   "appUpdate.out": "Android செயலியின் பதிப்பு {v} வெளியாகியுள்ளது.",

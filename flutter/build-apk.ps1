@@ -11,8 +11,8 @@
 #
 # With -Aab, instead: the Android App Bundle for Google Play, sg-bus-timings-<version>.aab, kept out
 # of git as the APKs are. It's the phone's app only, signed with the same key, and it never installs an
-# update itself, as Play doesn't allow that: its update page sends you to Play instead
-# (UpdateActivity's BuildConfig.PLAY), and its manifest (android/app/src/play/) drops the installer and
+# update itself, as Play doesn't allow that: its update page has Play update it, with Play's in-app
+# update (UpdateActivity's BuildConfig.PLAY), and its manifest (android/app/src/play/) drops the installer and
 # its permission, which is checked here. Build the APKs first: a bundle doesn't replace them.
 #
 # Needs Flutter on the PATH (or FLUTTER_ROOT), a JDK 21 or later and the Android SDK. It finds

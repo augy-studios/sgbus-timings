@@ -228,5 +228,10 @@
   "trip.busWhen": "{bus} {when}",
   "location.approximate": "Lokasi anda ialah anggaran, jadi mungkin tersasar beberapa km.",
   "location.usePrecise": "Guna lokasi tepat",
-  "trip.replaceYes": "Tamatkan dan mulakan"
+  "trip.replaceYes": "Tamatkan dan mulakan",
+  "settings.rate": "Suka SG Bus Timings?",
+  "settings.rate_note": "Beri penilaian di Google Play.",
+  "settings.getPlay": "Dapatkan di Google Play",
+  "settings.getPlay_note": "Google Play mengemas kini aplikasi untuk anda. Ia dipasang di atas salinan ini, dan menyimpan kegemaran serta tetapan anda.",
+  "appUpdate.orPlay": "Atau dapatkan di Google Play"
 }

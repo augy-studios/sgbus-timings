@@ -592,6 +592,21 @@ class _SettingsGroupState extends State<SettingsGroup> {
           onTap: () => Native.call('SgBus', 'openLink', {'url': EdgeTray.guideUrl}).catchError((_) => null),
         ),
         ?BugReportEntry.build?.call(context),
+        // Android only (SgBusPlugin.playStore): the app's page in the Play Store. On the Play copy,
+        // to rate it; on GitHub's, to get it there. Never Play's in-app review card, which Play's
+        // guidelines keep off buttons (data/review_ask.dart asks for it after trips instead).
+        if (Native.has('rate'))
+          ListTile(
+            key: const ValueKey('settings.rate'),
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(playBuild ? Icons.favorite_outline : Icons.shop_outlined),
+            title: Text(playBuild ? tr('settings.rate', 'Love SG Bus Timings?') : tr('settings.getPlay', 'Get it on Google Play')),
+            subtitle: Text(playBuild
+                ? tr('settings.rate_note', 'Rate it on Google Play.')
+                : tr('settings.getPlay_note', 'Google Play keeps the app up to date for you. It installs over this copy, and keeps your favourites and settings.')),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () => Native.call('SgBus', 'playStore').catchError((_) => null),
+          ),
         // The privacy policy, as Google Play links it (the site's #settingsPrivacy).
         ListTile(
           key: const ValueKey('settings.privacy'),

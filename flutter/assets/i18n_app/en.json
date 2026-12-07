@@ -228,5 +228,10 @@
   "trip.busWhen": "{bus} {when}",
   "location.approximate": "Your location is approximate, so it may be a few km off.",
   "location.usePrecise": "Use precise location",
-  "trip.replaceYes": "End it and start"
+  "trip.replaceYes": "End it and start",
+  "settings.rate": "Love SG Bus Timings?",
+  "settings.rate_note": "Rate it on Google Play.",
+  "settings.getPlay": "Get it on Google Play",
+  "settings.getPlay_note": "Google Play keeps the app up to date for you. It installs over this copy, and keeps your favourites and settings.",
+  "appUpdate.orPlay": "Or get it on Google Play"
 }

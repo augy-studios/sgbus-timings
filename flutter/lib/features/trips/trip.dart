@@ -46,6 +46,7 @@ import '../../data/journeys.dart';
 import '../../data/location.dart';
 import '../../data/network.dart';
 import '../../data/stops.dart';
+import '../../data/review_ask.dart';
 import '../../data/rewards.dart';
 import '../../data/store.dart';
 import '../../data/when.dart';
@@ -759,13 +760,16 @@ class Trip extends ChangeNotifier {
     Coins.tripDone(id!, legsJson, seen, name: title);
     final last = legs.last.points.last;
     final v = via;
+    final realRide = seen.any((x) => x?['ok'] == true);
     Feats.tripDone(
       start: legs.first.points.first,
       end: last,
       startedAt: startedAt,
       via: v != null && v['lat'] is num ? [(v['lat'] as num).toDouble(), (v['lng'] as num).toDouble()] : null,
-      realRide: seen.any((x) => x?['ok'] == true),
+      realRide: realRide,
     );
+    // Google Play's review card, at a good moment (the Play copy only).
+    if (realRide) ReviewAsk.tripDone();
   }
 
   // ---------- where you are ----------

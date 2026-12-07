@@ -107,6 +107,8 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 | **uwuCoins** | Your coins and the wheel. See [uwuCoins](uwucoins.md). |
 | **Guide** | Opens this guide. |
 | **Report a bug** | See [Report a bug](#report-a-bug). |
+| **Love SG Bus Timings?** | In the app from Google Play: opens the app's page in the Play Store, to rate it. |
+| **Get it on Google Play** | In the app from GitHub: opens the app's page in the Play Store. It installs over this copy and keeps everything you've saved. See [Install the app](install.md#github-or-google-play). |
 | **Privacy policy** | Opens the [privacy policy](https://sgbus.uwuapps.org/privacy) in your browser. See also [Privacy and your data](../help/privacy.md). |
 
 ## Achievements

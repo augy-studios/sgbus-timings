@@ -175,6 +175,12 @@ servers for the same things, so everything on this page applies to it the same
 way. It keeps its own storage, not Chrome's. On its own it reads nothing about you.
 It opens SimplyGo when you tap that button, and reads your calendar only as above.
 
+The app from Google Play is updated by Google Play, from within the app: its update page asks
+Google Play's in-app updates, which Google Play handles, so Google learns which version of the app
+your phone has and sends the new one. After a few trips it may also show Google Play's own rating
+card. Whether you rate, and what you rate, goes to Google under Google's privacy policy: the app
+never learns it.
+
 For Ask by voice, the app's shortcuts (Near me, Navigate, Alerts, Card value, Bus home, Bus to
 work and your favourite stops, by name) are given to Google Play services on your phone, so Google
 Assistant and Gemini can open them. Google keeps them in the phone's own index. When you ask, what

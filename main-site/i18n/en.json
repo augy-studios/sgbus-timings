@@ -104,6 +104,7 @@
   "appUpdate.failed": "Couldn't change that just now. Check you're online, then try again.",
   "appUpdate.getApp": "Get the Android app",
   "appUpdate.getAppText": "Get the Android app: widgets, routines and stop reminders, even with it closed.",
+  "appUpdate.googlePlay": "Google Play",
   "appUpdate.howToInstall": "How to install",
   "appUpdate.label": "App update",
   "appUpdate.notNow": "Not now",

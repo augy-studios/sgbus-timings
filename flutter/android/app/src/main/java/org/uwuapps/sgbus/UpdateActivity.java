@@ -39,11 +39,20 @@
  * The release you'd get opens by itself, or the one installed when there's nothing newer.
  *
  * The Google Play build (build-apk.ps1 -Aab, BuildConfig.PLAY) has the same page and
- * changelog, but never downloads or installs anything, as Play doesn't allow an app to update
- * itself: a newer version brings Update on Google Play, which opens the app's page in the Play
- * Store, and the newest one Google Play, for the same page. Its manifest (app/src/play/) drops
+ * changelog, but never downloads or installs anything itself, as Play doesn't allow an app to
+ * update itself. A newer version brings Update now instead: Play's in-app update, the flexible
+ * kind (playOffer). Play asks once, then downloads it while you carry on, the page showing how
+ * far it's got; then Restart to update has Play install it and start the app again. Closing the
+ * page doesn't stop the download, and a notification says when it's ready (follow). Where Play
+ * doesn't offer the version yet (its review, its rollout) or can't be asked, the page says so,
+ * with Google Play for the app's page in the Play Store. Its manifest (app/src/play/) drops
  * REQUEST_INSTALL_PACKAGES and InstallStatus, and as PLAY is a constant, R8 drops the downloader
  * and installer.
+ *
+ * The GitHub build shows a card above the changelog instead (update_play): the app is on
+ * Google Play too, which keeps it up to date with no "Install unknown apps". Play signs with the
+ * same key as GitHub's APK (GOOGLE-PLAY.md, D1), so it installs over this copy, keeping your
+ * data.
  *
  * One of this app's own screens (see android/README.md).
  */
@@ -80,7 +89,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.NotificationCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -91,6 +105,15 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.color.MaterialColors;
+import com.google.android.gms.tasks.Tasks;
+import com.google.android.play.core.appupdate.AppUpdateInfo;
+import com.google.android.play.core.appupdate.AppUpdateManager;
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
+import com.google.android.play.core.appupdate.AppUpdateOptions;
+import com.google.android.play.core.install.InstallState;
+import com.google.android.play.core.install.InstallStateUpdatedListener;
+import com.google.android.play.core.install.model.AppUpdateType;
+import com.google.android.play.core.install.model.UpdateAvailability;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -118,6 +141,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.concurrent.TimeUnit;
 
 public class UpdateActivity extends AppCompatActivity {
     private static final String TAG = "SgBusUpdate";
@@ -153,6 +177,15 @@ public class UpdateActivity extends AppCompatActivity {
     // The window on screen, for InstallStatus to report back to.
     private static WeakReference<UpdateActivity> sShowing = new WeakReference<>(null);
 
+    // Google Play's in-app update (PLAY): Play's manager, and its download followed from the
+    // moment you say yes until it's ready, whether this page is open or not (follow).
+    private static AppUpdateManager sPlay;
+    private static InstallStateUpdatedListener sFollowing;
+    // The version Play is getting, for the page's words and the notification's.
+    private static String sPlayVersion;
+    // Shared with PlayUpdateWorker: its notification, which "ready to install" replaces.
+    private static final String PLAY_TAG = "release";
+
     private TextView mTitle;
     private TextView mSubtitle;
     private MaterialCardView mStatus;
@@ -183,6 +216,9 @@ public class UpdateActivity extends AppCompatActivity {
     // The update to install, once found and wanted: kept while you're in "Install unknown
     // apps", and for "Try again", so neither looks it up again.
     private Release mRelease;
+    // Play's "Update?" sheet, and your answer to it (playAnswered).
+    private final ActivityResultLauncher<IntentSenderRequest> mPlayFlow =
+            registerForActivityResult(new ActivityResultContracts.StartIntentSenderForResult(), this::playAnswered);
 
     // A check for the version a tapped notification named (MainActivity).
     static void check(Context context, String version) {
@@ -309,8 +345,11 @@ public class UpdateActivity extends AppCompatActivity {
         mInstalling = false;
         mHandler.removeCallbacks(mNoAnswer);
         Release found = mRelease;
-        progress(found != null ? "Updating" : "Checking for updates",
-                found != null ? "Downloading version " + found.version + "…"
+        // On Google Play, a version already found is asked of Play again (playOffer), as each
+        // answer from Play starts its update only once.
+        boolean downloading = found != null && !PLAY;
+        progress(downloading ? "Updating" : "Checking for updates",
+                downloading ? "Downloading version " + found.version + "…"
                 : mCheckOnly ? "Checking for updates…" : "Looking for the update…", -1);
         mWork = new Thread(() -> {
             try {
@@ -331,12 +370,9 @@ public class UpdateActivity extends AppCompatActivity {
                     return;
                 }
                 // On Google Play, from the update bar, a check or a notification alike: Play
-                // installs it, after its review, so it may come there a little after GitHub.
+                // updates it, after its review, so it may come there a little after GitHub.
                 if (PLAY) {
-                    ui(() -> show("Update available", "Version " + release.version + " is out. Google Play "
-                                    + "updates the app: if it doesn't offer it yet, it will within a day or two.",
-                            "Update on Google Play", R.drawable.update_ic_play, this::openPlay,
-                            "Not now", this::finish));
+                    playOffer(release);
                     return;
                 }
                 if (found == null && mCheckOnly) {
@@ -380,6 +416,163 @@ public class UpdateActivity extends AppCompatActivity {
         mRelease = release;
         if (allowedToInstall()) start();
         else askToAllow();
+    }
+
+    // ---------- Google Play's in-app update (PLAY) ----------
+
+    private static AppUpdateManager play(Context context) {
+        if (sPlay == null) sPlay = AppUpdateManagerFactory.create(context.getApplicationContext());
+        return sPlay;
+    }
+
+    // On the worker thread, with a newer version out: what Play has for this phone. A download
+    // already under way, or done, carries on from there; otherwise Update now, if Play offers
+    // one. Play can't be asked without the Play Store, or for a copy it didn't install.
+    private void playOffer(Release release) {
+        AppUpdateInfo info = null;
+        try {
+            info = Tasks.await(play(this).getAppUpdateInfo(), 30, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            Log.w(TAG, e);
+        }
+        AppUpdateInfo got = info;
+        ui(() -> {
+            mRelease = release;
+            int status = got == null ? -1 : got.installStatus();
+            if (status == com.google.android.play.core.install.model.InstallStatus.DOWNLOADED) {
+                playReady();
+            } else if (status == com.google.android.play.core.install.model.InstallStatus.DOWNLOADING
+                    || status == com.google.android.play.core.install.model.InstallStatus.PENDING) {
+                follow(this, release.version);
+                playProgress(got.bytesDownloaded(), got.totalBytesToDownload());
+            } else if (got != null && got.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE
+                    && got.isUpdateTypeAllowed(AppUpdateOptions.defaultOptions(AppUpdateType.FLEXIBLE))) {
+                show("Update available", "Version " + release.version + " is out. Google Play downloads it "
+                                + "while you carry on, then you restart the app to finish.",
+                        "Update now", R.drawable.update_ic_download, () -> playStart(got),
+                        "Not now", this::finish);
+            } else {
+                show("Update available", "Version " + release.version + " is out. Google Play doesn't offer it "
+                                + "for this phone yet: it will within a day or two.",
+                        "Google Play", R.drawable.update_ic_play, this::openPlay,
+                        "Close", this::finish);
+                // A way to look, rather than a step on: outlined.
+                filled(mPrimary, false);
+            }
+        });
+    }
+
+    // Update now: Play's own "Update?" sheet, which answers in playAnswered.
+    private void playStart(AppUpdateInfo info) {
+        try {
+            play(this).startUpdateFlowForResult(info, mPlayFlow, AppUpdateOptions.defaultOptions(AppUpdateType.FLEXIBLE));
+        } catch (RuntimeException e) {
+            Log.w(TAG, e);
+            playFailed();
+        }
+    }
+
+    private void playAnswered(ActivityResult result) {
+        int code = result.getResultCode();
+        if (code == RESULT_OK) {
+            // Yes: Play's downloading it now.
+            follow(this, mRelease != null ? mRelease.version : null);
+            playProgress(0, 0);
+        } else if (code == com.google.android.play.core.install.model.ActivityResult.RESULT_IN_APP_UPDATE_FAILED) {
+            playFailed();
+        } else {
+            // Not now on Play's sheet: back to Update now, asking Play afresh.
+            start();
+        }
+    }
+
+    // How far Play's got: bytes, or 0 of 0 while there's no telling. Closing the page doesn't
+    // stop it, so the way out is Close, not Cancel.
+    private void playProgress(long done, long total) {
+        int percent = total > 0 ? (int) Math.min(100, done * 100 / total) : -1;
+        String sizes = total > 0 ? "\n" + megabytes(done) + " of " + megabytes(total) : "";
+        progress("Updating", "Google Play is downloading " + which() + ". You can close this: "
+                + "it carries on, and says when it's ready." + sizes, percent);
+        button(mSecondary, "Close", 0, this::finish);
+    }
+
+    // Downloaded: Restart to update has Play install it, closing and starting the app again.
+    private void playReady() {
+        Notifications.cancel(this, PLAY_TAG);
+        show("Ready to update", capitalised(which()) + " has downloaded. Restart the app to finish "
+                        + "updating: it takes a few seconds.",
+                "Restart to update", R.drawable.update_ic_check, () -> {
+                    progress("Updating", "Installing " + which() + "…", -1);
+                    button(mSecondary, null, 0, null);
+                    play(this).completeUpdate().addOnFailureListener(e -> {
+                        Log.w(TAG, e);
+                        playFailed();
+                    });
+                }, "Later", this::finish);
+    }
+
+    private void playFailed() {
+        problem("Couldn't update", "Google Play couldn't update the app. Try again, or update it from the "
+                        + "Play Store.",
+                "Try again", this::start, "Google Play", this::openPlay);
+    }
+
+    // What Play says as it downloads, to the page while it's open.
+    private void playState(InstallState state) {
+        int status = state.installStatus();
+        if (status == com.google.android.play.core.install.model.InstallStatus.DOWNLOADING
+                || status == com.google.android.play.core.install.model.InstallStatus.PENDING) {
+            playProgress(state.bytesDownloaded(), state.totalBytesToDownload());
+        } else if (status == com.google.android.play.core.install.model.InstallStatus.DOWNLOADED) {
+            playReady();
+        } else if (status == com.google.android.play.core.install.model.InstallStatus.FAILED) {
+            playFailed();
+        } else if (status == com.google.android.play.core.install.model.InstallStatus.CANCELED) {
+            start();
+        }
+    }
+
+    // Follows Play's download from now until it's done, failed or cancelled: to the page while
+    // it's open, or, once it's downloaded with the page closed, as a notification that opens the
+    // page again, at Restart to update.
+    private static void follow(Context context, String version) {
+        if (version != null) sPlayVersion = version;
+        if (sFollowing != null) return;
+        Context app = context.getApplicationContext();
+        sFollowing = state -> {
+            int status = state.installStatus();
+            UpdateActivity page = sShowing.get();
+            if (page != null && !page.isFinishing() && !page.isDestroyed()) page.playState(state);
+            else if (status == com.google.android.play.core.install.model.InstallStatus.DOWNLOADED) readyNotice(app);
+            if (status == com.google.android.play.core.install.model.InstallStatus.DOWNLOADED
+                    || status == com.google.android.play.core.install.model.InstallStatus.FAILED
+                    || status == com.google.android.play.core.install.model.InstallStatus.CANCELED
+                    || status == com.google.android.play.core.install.model.InstallStatus.INSTALLED) {
+                play(app).unregisterListener(sFollowing);
+                sFollowing = null;
+            }
+        };
+        play(app).registerListener(sFollowing);
+    }
+
+    // "Ready to install", on the releases channel in place of PlayUpdateWorker's "has an
+    // update": tapping it opens this page, which finds the download done.
+    private static void readyNotice(Context context) {
+        String body = (sPlayVersion != null ? "Version " + sPlayVersion : "The update")
+                + " has downloaded. Tap to restart the app and finish updating.";
+        Intent open = new Intent(context, UpdateActivity.class)
+                .setData(Uri.parse("org.uwuapps.sgbus://update" + CHECK))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (sPlayVersion != null) open.putExtra(EXTRA_VERSION, sPlayVersion);
+        NotificationCompat.Builder n = new NotificationCompat.Builder(context, Notifications.RELEASES)
+                .setSmallIcon(R.drawable.ic_notification_icon)
+                .setContentTitle("SG Bus Timings is ready to update")
+                .setContentText(body)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(context, PLAY_TAG.hashCode(), open,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        Notifications.show(context, PLAY_TAG, n);
     }
 
     // The newest release if it's newer than this app, or null.
@@ -598,6 +791,16 @@ public class UpdateActivity extends AppCompatActivity {
             return WindowInsetsCompat.CONSUMED;
         });
         filled(mSecondary, false);
+
+        // The GitHub build: the app's on Google Play too.
+        if (!PLAY) {
+            findViewById(R.id.update_play).setVisibility(View.VISIBLE);
+            findViewById(R.id.update_play_tile).setBackground(rounded(
+                    color(com.google.android.material.R.attr.colorSecondaryContainer), dp(12)));
+            ((ImageView) findViewById(R.id.update_play_icon)).setImageTintList(ColorStateList.valueOf(
+                    color(com.google.android.material.R.attr.colorOnSecondaryContainer)));
+            findViewById(R.id.update_play_button).setOnClickListener(v -> openPlay());
+        }
     }
 
     // A step under way: percent from 0 to 100, or -1 while there's no telling.

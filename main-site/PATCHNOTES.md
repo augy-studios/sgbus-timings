@@ -9,6 +9,28 @@ Newest first. Each update covers the web app and the Telegram bot.
 
 ---
 
+## 8 December 2026: On Google Play (3.0.0)
+
+### Android app from Google Play 3.0.0
+
+- **On Google Play** - 3.0.0 is the first release of the app in production on Google Play, open to everyone there. Until now it was only in testing.
+- **Update now** - The update page's **Update on Google Play** button, which opened the Play Store, is now Google Play's own update. Tap **Update now** and Play asks once, then downloads it while you carry on with the page's wavy progress bar. Close the page if you like: a notification says when it's ready. **Restart to update** finishes it in a few seconds, and **Later** leaves it. If Google Play doesn't offer the version for your phone yet, the page says so, with a **Google Play** button. The changelog of every version stays on the page.
+- **The daily notification** - The daily "has an update" notification now opens the update page, not the Play Store.
+- **A rating card, once in a while** - After your third finished bus or train trip, and a week after you installed, at most every 120 days, Google Play may show its own rating card. Nothing is asked first.
+- **Rate it on Google Play** - Settings > Help and extras has **Love SG Bus Timings?**, which opens the app's Play Store page.
+
+### Android app from GitHub 3.0.0
+
+- **Also on Google Play** - The update page has an **Also on Google Play** card, the update bar says **Or get it on Google Play**, and Settings > Help and extras has **Get it on Google Play**. Google Play keeps the app up to date, with no "Install unknown apps" to allow, and it installs over this copy, keeping your favourites and settings.
+
+### Website 3.0.0
+
+- **Google Play in the Android bar** - On an Android phone, the "Get the Android app" bar now has a **Google Play** button beside **Download**.
+
+### Desktop apps, Wear OS and command line 3.0.0
+
+- No changes of their own: numbered 3.0.0 to stay in step.
+
 ## 8 December 2026: Your stops (2.11.0)
 
 ### Website, Android and desktop apps 2.11.0

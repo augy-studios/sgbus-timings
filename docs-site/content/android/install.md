@@ -30,13 +30,17 @@ the app. With the app closed, the app from Google Play plans
 Updates differ too: the app from GitHub [updates itself](updates.md), and the one
 from Google Play updates through Google Play, like any other app. Both say when
 there's a new version, and the one from Google Play
-[sends you there](updates.md#from-google-play) to install it.
+[has Google Play install it](updates.md#from-google-play) from the app.
+
+The app from Google Play installs over the one from GitHub, keeping everything
+you've saved, so you can move to it whenever you like: **Get it on Google Play**,
+in Settings' **Help and extras**, opens its page in the Play Store.
 
 ## Download and install it
 
-On an Android phone, the website offers the app in a bar at the top: **Download**
-fetches the newest version, for step 2 below, and **Not now** puts it away for a
-month.
+On an Android phone, the website offers the app in a bar at the top: **Google
+Play** opens its page in the Play Store, **Download** fetches the newest version
+from GitHub, for step 2 below, and **Not now** puts it away for a month.
 
 <figure>
 <img src="/screenshots/web/android-app-offer.png" alt="A bar at the top of the website on an Android phone: Get the Android app: widgets, routines and stop reminders, even with it closed, with a How to install link, and Download and Not now buttons." width="412" height="95" loading="lazy">

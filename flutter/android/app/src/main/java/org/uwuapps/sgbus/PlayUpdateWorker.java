@@ -2,7 +2,7 @@
  * "New versions of the app" in the Google Play build (BuildConfig.PLAY): once a day, with a
  * connection, asks Google Play whether it has a newer version of the app for this phone (Play's
  * in-app updates library), and if so says so once on the releases channel. Tapping it opens the
- * app's page in the Play Store.
+ * update page (UpdateActivity), whose Update now is Play's in-app update.
  *
  * GitHub's APK hears from the server instead, the moment a release is published (the
  * sgbus-releases FCM topic, SgBusPlugin.setReleases). That push would reach a Play build before
@@ -41,7 +41,6 @@ public class PlayUpdateWorker extends Worker {
     // Shared with SgBusPlugin's "on": the versionCode last said, so each version is said once.
     private static final String PREFS = "sgbus.releases";
     private static final String TOLD = "playTold";
-    private static final String PLAY_STORE = "com.android.vending";
 
     public PlayUpdateWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
@@ -96,17 +95,17 @@ public class PlayUpdateWorker extends Worker {
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
-                .setContentIntent(openPlay(c));
+                .setContentIntent(openPage(c));
         // Said only once it's shown: with notifications off, it's said when they're on again.
         if (Notifications.show(c, TAG, n)) prefs.edit().putInt(TOLD, code).apply();
         return Result.success();
     }
 
-    // The app's page in the Play Store, which is there: only Play's own answer gets this far.
-    private static PendingIntent openPlay(Context c) {
-        Intent store = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + c.getPackageName()))
-                .setPackage(PLAY_STORE)
+    // The update page's check, which asks Play again and offers its in-app update.
+    private static PendingIntent openPage(Context c) {
+        Intent page = new Intent(c, UpdateActivity.class)
+                .setData(Uri.parse("org.uwuapps.sgbus://update/check"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return PendingIntent.getActivity(c, TAG.hashCode(), store, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return PendingIntent.getActivity(c, TAG.hashCode(), page, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 }

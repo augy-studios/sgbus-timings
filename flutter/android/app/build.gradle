@@ -108,6 +108,7 @@ dependencies {
     implementation "com.google.android.material:material:$materialVersion"
     implementation "com.google.firebase:firebase-messaging:$firebaseMessagingVersion"
     implementation "com.google.android.play:app-update:$playAppUpdateVersion"
+    implementation "com.google.android.play:review:$playReviewVersion"
     // Ask Gemini: the functions Gemini and other assistants can call, on Android 16 and later.
     implementation "androidx.appfunctions:appfunctions:$appFunctionsVersion"
     ksp "androidx.appfunctions:appfunctions-compiler:$appFunctionsVersion"

@@ -228,5 +228,10 @@
   "trip.busWhen": "{bus} {when}",
   "location.approximate": "உங்கள் இருப்பிடம் தோராயமானது, எனவே சில கி.மீ. விலகி இருக்கலாம்.",
   "location.usePrecise": "துல்லியமான இருப்பிடத்தைப் பயன்படுத்து",
-  "trip.replaceYes": "முடித்துத் தொடங்கு"
+  "trip.replaceYes": "முடித்துத் தொடங்கு",
+  "settings.rate": "SG Bus Timings பிடித்திருக்கிறதா?",
+  "settings.rate_note": "Google Play-இல் மதிப்பிடுங்கள்.",
+  "settings.getPlay": "Google Play-இல் பெறுங்கள்",
+  "settings.getPlay_note": "Google Play உங்களுக்காக ஆப்பைப் புதுப்பித்து வைக்கும். இது இந்த நகலின் மேல் நிறுவப்படும், உங்கள் பிடித்தவைகளும் அமைப்புகளும் அப்படியே இருக்கும்.",
+  "appUpdate.orPlay": "அல்லது Google Play-இல் பெறுங்கள்"
 }

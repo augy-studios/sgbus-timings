@@ -6,9 +6,9 @@ description: How the Android app updates itself, how to hear about new versions,
 ## Update it
 
 The app from Google Play updates through Google Play, like any other app. It has the same
-bar, update page and **Check for app updates**, but its update page sends you to Google Play
-to install the new version: see [From Google Play](#from-google-play). The steps below are for
-the app from GitHub.
+bar, update page and **Check for app updates**, and its update page has Google Play download
+and install the new version without leaving the app: see [From Google Play](#from-google-play).
+The steps below are for the app from GitHub.
 
 <figure>
 <img src="/screenshots/android/update-bar.png" alt="A green bar across the top of Glance: Version 9.9.9 of the Android app is out, with Update and Not now." width="412" height="892" loading="lazy">
@@ -53,13 +53,28 @@ While it downloads, a wavy line grows along its track, with how much has come; *
 stops it. With the newest version already, the page says **You're up to date**, with **GitHub**
 for its page there.
 
+The app from GitHub's update page also has **Also on Google Play**, and the bar a new version
+brings has **Or get it on Google Play**. Google Play keeps the app up to date for you, with no
+**Allow from this source** to turn on. **Get it on Google Play** opens the app's page in the Play
+Store: the app from Google Play installs over the one from GitHub, and everything you've saved
+stays.
+
 ### From Google Play
 
 In the app from Google Play, the bar and **Check for app updates** open the same page, with
-the same timeline of what's new. Instead of downloading the new version, it offers **Update on
-Google Play**, which opens the app's page in the Play Store: tap **Update** there. Google Play
-can take a day or two to offer a new version after it's out. With the newest version already,
-the page says **You're up to date**, with **Google Play** for the app's page there.
+the same timeline of what's new, and Google Play updates the app from there:
+
+1. Tap **Update now**. Google Play asks whether to update: tap **Update**.
+2. Google Play downloads it while you carry on, the page showing how much has come. You can
+   close the page: it carries on, and a notification says when it's ready.
+3. Tap **Restart to update**. The app closes, updates and opens again in a few seconds.
+   **Later** leaves it for now: Google Play installs it by itself in time, or tap the
+   notification to come back to **Restart to update**.
+
+Everything you've saved stays. Google Play can take a day or two to offer a new version after
+it's out, because it checks each version first and then offers it to phones a few at a time.
+Until then the page says it doesn't offer it for your phone yet, with **Google Play** for the
+app's page there. With the newest version already, the page says **You're up to date**.
 
 ### Hear about new versions
 
@@ -72,7 +87,7 @@ It's off until you turn it on, and needs Google Play services, as most phones ha
 
 In the app from Google Play, **New versions of the app** waits for Google Play instead. Once a
 day it asks Google Play whether it has a newer version for your phone, and tells you once when it
-does. Tap the notification to open the app's page in the Play Store, then tap **Update**. It can
+does. Tap the notification to open the update page, then tap **Update now**. It can
 come a day or two after a new version is out, because Google Play checks each version first and
 then offers it to phones a few at a time. If Google Play updates the app by itself first, there's
 nothing to tell you.

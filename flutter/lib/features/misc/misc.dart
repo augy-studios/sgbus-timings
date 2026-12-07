@@ -4,8 +4,9 @@
 // Update bar: as the app opens, and again on coming back after six hours, /api/app-release says
 // the newest version; a newer one than this brings a bar to the top, whose Update opens the app's
 // own update window (UpdateActivity), and Not now puts it away while the app's open. In the app from
-// Google Play the window sends you to Play to update (playBuild). Never in the desktop app, which
-// updates itself (desktop/updater.dart).
+// Google Play the window updates through Play's in-app update (playBuild); in GitHub's, the bar
+// also offers Or get it on Google Play. Never in the desktop app, which updates itself
+// (desktop/updater.dart).
 //
 // Report a bug: what went wrong, a way to be reached if they'd like an answer, up to three
 // pictures (from the phone, or a screenshot of a page of the app), and what helps find it (the
@@ -156,7 +157,21 @@ class AppUpdateBar extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
                   child: Row(children: [
-                    Expanded(child: Text(tr('appUpdate.out', 'Version {v} of the Android app is out.', {'v': latest['version']}), style: TextStyle(color: sg.onBar))),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(tr('appUpdate.out', 'Version {v} of the Android app is out.', {'v': latest['version']}), style: TextStyle(color: sg.onBar)),
+                        // GitHub's copy: the app's on Google Play too, which updates it for you.
+                        if (Native.has('rate') && !playBuild)
+                          InkWell(
+                            onTap: () => Native.call('SgBus', 'playStore').catchError((_) => null),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Text(tr('appUpdate.orPlay', 'Or get it on Google Play'),
+                                  style: TextStyle(color: sg.onBar, fontSize: 13, decoration: TextDecoration.underline, decorationColor: sg.onBar)),
+                            ),
+                          ),
+                      ]),
+                    ),
                     FilledButton(
                       onPressed: () => Native.call('SgBus', 'openLink', {'url': self ? _updateLink : '${latest['page']}'}).catchError((_) => null),
                       child: Text(self ? tr('appUpdate.update', 'Update') : tr('appUpdate.download', 'Download')),

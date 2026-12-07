@@ -891,6 +891,7 @@
   "appUpdate.failed": "Tidak dapat mengubahnya sekarang. Semak anda dalam talian, kemudian cuba lagi.",
   "appUpdate.getApp": "Dapatkan aplikasi Android",
   "appUpdate.getAppText": "Dapatkan aplikasi Android: widget, rutin dan peringatan perhentian, walaupun ia ditutup.",
+  "appUpdate.googlePlay": "Google Play",
   "appUpdate.howToInstall": "Cara memasang",
   "appUpdate.label": "Kemas kini aplikasi",
   "appUpdate.out": "Versi {v} aplikasi Android telah keluar.",

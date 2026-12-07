@@ -66,7 +66,7 @@
   </header>
 
   <main class="wrap">
-    <p class="meta">Last updated: 7 December 2026</p>
+    <p class="meta">Last updated: 8 December 2026</p>
 
     <p>This policy covers SG Bus Timings in all its forms: the website and web app at
     <a href="https://sgbus.uwuapps.org/">sgbus.uwuapps.org</a>, the Android app (on Google Play and
@@ -155,7 +155,11 @@
       </table>
     </div>
     <p>The copy from GitHub can also install its own updates (each one still asks you on Android's install
-    screen). The Google Play copy is updated by Google Play.</p>
+    screen). The Google Play copy is updated by Google Play, from within the app: its update page asks
+    Google Play's in-app updates, which Google Play handles, so Google learns which version of the app
+    your phone has and sends the new one. After a few trips it may also show Google Play's own rating
+    card. Whether you rate, and what you rate, goes to Google under Google's privacy policy: the app
+    never learns it.</p>
 
     <h2 id="server">4. What reaches our server</h2>
     <p>Our server is how the apps ask for live data. Like any website it sees your IP address and device's
@@ -192,7 +196,8 @@
         hold share links, trips in progress and notification details for it.</li>
       <li><strong>Google:</strong> Firebase Cloud Messaging delivers the Android app's notifications, and
         Google Play services keeps the Android app's shortcuts for Google Assistant and Gemini (Ask by voice),
-        and Gemini has what it asks the Android app for (Ask Gemini). The
+        and Gemini has what it asks the Android app for (Ask Gemini). Google Play updates the copy from
+        Google Play and may show it a rating card (see <a href="#permissions">above</a>). The
         website and guide use Google Analytics to count visits and pages, which may set cookies; the apps don't.
         The website's page-not-found page loads Google AdSense's script.</li>
       <li><strong>OpenStreetMap</strong> and <strong>OneMap</strong> map tiles, <strong>Open-Meteo</strong>
