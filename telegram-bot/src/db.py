@@ -310,6 +310,12 @@ if "icon" not in _place_cols:
 if "position" not in _place_cols:
     with db:
         db.execute("ALTER TABLE saved_places ADD COLUMN position INTEGER")
+# The stops the chat would rather use at a place, comma-separated codes (ways.py): going from or
+# to there, /nav plans a way through one and tags it Your stop. Near its point, so moving the
+# place clears them. NULL for none.
+if "stops" not in _place_cols:
+    with db:
+        db.execute("ALTER TABLE saved_places ADD COLUMN stops TEXT")
 
 # /calendar: the chat's calendar, by its private iCal link (calendar_events.py). The link is as
 # good as a password to the calendar, so it's kept here and nowhere else, and only read to

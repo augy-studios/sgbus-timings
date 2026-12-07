@@ -6,6 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { buildGraph } from '../../main-site/js/nav-core/network.js';
 import { planFor, planViaFor } from '../../main-site/js/nav-core/plan.js';
 import { joinWays } from '../../main-site/js/nav-core/via.js';
+import { endStops } from '../../main-site/js/nav-core/router.js';
 
 const gz = (n) => JSON.parse(gunzipSync(readFileSync(`test/fixtures/${n}.json.gz`)).toString());
 const data = (n) => JSON.parse(readFileSync(`../main-site/data/${n}.json`, 'utf8'));
@@ -40,6 +41,12 @@ const CASES = [
   ['near1', 'near2', 'now', '2026-10-30T12:00'],
   ['bedok', 'raffles', 'now', '2026-10-30T03:00'],
   ['raffles', 'punggol', 'leave', '2026-11-09T07:30'],
+];
+// Journeys with preferred stops at one end: [from, to, mode, at, 'from' | 'to'].
+const PREFER = [
+  ['bedok', 'raffles', 'now', '2026-10-30T08:30', 'from'],
+  ['jurong', 'punggol', 'now', '2026-10-30T18:15', 'to'],
+  ['raffles', 'punggol', 'arrive', '2026-11-09T08:30', 'from'],
 ];
 const VIA = [
   ['bedok', 'near1', 'jurong', 'now', '2026-10-30T09:00'],
@@ -89,6 +96,27 @@ for (const open of [false]) {
     const { first, second, fits } = planViaFor(graph, P[a], P[v], P[b], { mode, ms: at(t) }, null);
     return { from: a, via: v, to: b, mode, at: t, options: joinWays(first.options, second.options, P[v], { fits }).map(shape) };
   });
+  // A saved place's preferred stops (planFor's `prefer`): at each end, the nearest stops within
+  // 400 m that none of the plain ways uses, so the planner has to add the way through them.
+  const metres = (a, b) => {
+    const rad = (d) => (d * Math.PI) / 180;
+    const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+    return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  };
+  const unused = (point, used) => stops.filter((s) => s.la != null && metres(point, { lat: s.la, lng: s.lo }) <= 400 && !used.has(s.c))
+    .sort((x, y) => metres(point, { lat: x.la, lng: x.lo }) - metres(point, { lat: y.la, lng: y.lo })).slice(0, 2).map((s) => s.c);
+  out.prefer = PREFER.map(([a, b, mode, t, side]) => {
+    const plain = planFor(graph, P[a], P[b], { mode, ms: at(t) }, null).options;
+    const used = new Set(plain.map((o) => endStops(o)[side === 'from' ? 'on' : 'off']));
+    const prefer = { from: side === 'from' ? unused(P[a], used) : [], to: side === 'to' ? unused(P[b], used) : [] };
+    return { from: a, to: b, mode, at: t, prefer, options: planFor(graph, P[a], P[b], { mode, ms: at(t) }, null, {}, null, prefer).options.map((o) => ({ ...shape(o), preferredStop: !!o.preferredStop })) };
+  });
+  out.preferVia = (() => {
+    const [a, v, b, mode, t] = VIA[0];
+    const prefer = { from: unused(P[a], new Set()), to: [] };
+    const { first, second, fits } = planViaFor(graph, P[a], P[v], P[b], { mode, ms: at(t) }, null, {}, null, prefer);
+    return { from: a, via: v, to: b, mode, at: t, prefer, options: joinWays(first.options, second.options, P[v], { fits }).map(shape) };
+  })();
 }
 const openGraph = buildGraph(rail, stops, routes, { open: true, campus });
 out.openGraph = { nodes: openGraph.nodes.length, runs: openGraph.runs.length };

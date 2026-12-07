@@ -26,6 +26,11 @@ Whenever something's sent to it, the bot says what it saved, such as
 - Favourite stops, buses, routes and navs
 - [Places](places.md): Home, Work and your own. Home or Work is only filled
   where it isn't set yet.
+- Your places' [stops to use](places.md#stops-to-use-there) and
+  [buses to take](places.md#buses-to-take-there): taking them gives each place
+  those the other side has for it
+- Your [preferred buses](settings.md#preferred-buses), your
+  [fare type](settings.md#fare-type) and how [/nav](nav.md#sort-the-ways) sorts its ways
 - [Routines](routines.md). The web app's routines are in the Android app only,
   so on a computer or a phone's browser, routines aren't offered. Each side runs
   its own, so a routine on both notifies you on both: remove one if you only
@@ -36,12 +41,8 @@ Whenever something's sent to it, the bot says what it saved, such as
 - Your [uwuCoins](coins.md#with-sync): taking the other side's adds them to yours
 
 Copying only adds: nothing is removed. Your name, birthday, calendar link, pin
-and cycling settings replace the other side's when you copy them.
-
-Not yet copied: how [/nav](nav.md#sort-the-ways) sorts its ways, your
-[fare type](settings.md#fare-type), your [preferred buses](settings.md#preferred-buses),
-and the [buses to take](places.md#buses-to-take-there) to each place. Set them on
-each side.
+and cycling settings, fare type, sort and preferred buses replace the other side's when
+you copy them.
 
 ## Finish
 

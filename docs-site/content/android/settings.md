@@ -90,8 +90,8 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 | **Immigration time** | What a journey across the Causeway counts for clearing both checkpoints. **By the time** (the default), about 15 minutes when it's quiet and up to an hour at the rush, or **15 min**, **30 min**, **45 min** or **1 hr**. |
 | **Cycling** | **No bike** (the default) or **I have a bike**: Navigate also says how long cycling takes, and a trip says when cycling the rest is quicker. |
 | **Shuttle buses** | **Free only** (the default) or **Free and paid**: which [shuttle buses](timings.md#shuttle-buses) Navigate rides and Explorer shows. |
-| **Fare type** | **Adult** (the default), **Student**, **Senior or PwD** or **Workfare**: the card fare [Navigate](nav.md#the-ways-there) shows for each way. |
-| **Preferred buses** | Bus numbers, with commas between: a way on one is tagged **Your bus** and comes first in Navigate's **Best**. For one place only, add them to it in [Places](places.md#buses-you-like-to-take-there). |
+| **Fare type** | **Adult** (the default), **Student**, **Senior or PwD** or **Workfare**: the card fare [Navigate](nav.md#the-ways-there) shows for each way. [Sync](sync.md) copies it, and how Navigate sorts its ways. |
+| **Preferred buses** | Bus numbers, with commas between: a way on one is tagged **Your bus** and comes first in Navigate's **Best**. For one place only, add them to it in [Places](places.md#buses-you-like-to-take-there). [Sync](sync.md) copies them. |
 
 ## Help and extras
 

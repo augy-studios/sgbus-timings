@@ -38,7 +38,7 @@ other's replaces this one's. Nothing else is removed.
 |---|---|
 | **You** | Your name and birthday |
 | **Bus stops**, **Buses**, **Routes**, **Buses at stops**, **Lists**, **Navs** | Your [favourites](favourites.md) |
-| **Places** | Home, Work and your other [places](places.md) |
+| **Places** | Home, Work and your other [places](places.md), and their [preferred stops](places.md#stops-you-like-to-use-there) and [buses](places.md#buses-you-like-to-take-there) |
 | **Trips** | [Your trips](trips.md) the other device doesn't have |
 | **Past searches** | [The searches](past-searches.md) the other device doesn't have |
 | **Routines**, **Last bus reminders** | Your [reminders](reminders.md), between two phones with the app |

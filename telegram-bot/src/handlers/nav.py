@@ -13,9 +13,11 @@ from ..nav_view import MAX_OPTIONS, NO_MATCH, build_mynavs_view, build_nav_optio
 from ..navs import note_nav_stations
 from ..navs import clear_nav_draft, draft_place, draft_via, draft_when, get_favourite_nav, get_nav_draft, row_via, start_nav_draft
 from ..reply import edit_rich_message, send_rich_message
+from ..saved_places import list_places
 from ..user_settings import get_clock_times, get_fare_type, get_has_bike
 from ..when import parse_typed, problem
 from ..when_view import TYPED_HINT, build_when_prompt
+from ..ways import preferred_stops_for
 
 # No `finish`: a nav is only worth anything once both ends are set.
 FLOW = register_flow(Flow(name="nav_wizard", description="planning a nav", cleanup=clear_nav_draft))
@@ -68,7 +70,8 @@ async def _ways(start, end, when, chat_id=None, via=None) -> dict:
     if late:
         return {"error": late}
     try:
-        result = await plan(start, end, when, bike=bool(chat_id) and get_has_bike(chat_id), via=via)
+        prefer = preferred_stops_for(start, end, list_places(chat_id)) if chat_id else None
+        result = await plan(start, end, when, bike=bool(chat_id) and get_has_bike(chat_id), via=via, prefer=prefer)
     except NavError as err:
         return {"error": str(err)}
     # A favourite nav's stations, for Station lifts' "My navs' stations" (navs.py).

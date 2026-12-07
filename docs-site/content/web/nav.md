@@ -228,8 +228,9 @@ Four buttons over the list sort it, and the one you pick is kept for next time:
 | **Fewest changes** | The way with the fewest changes of bus or train, then the quickest. |
 
 Each way is also tagged with what it's best at, among the ways by bus and train:
-**Fastest**, **Least walking** or **Fewest changes**, and **Your bus** where it
-rides one of your buses.
+**Fastest**, **Least walking** or **Fewest changes**, **Your bus** where it
+rides one of your buses, and **Your stop** where it gets on or off at one of
+your stops.
 
 <figure>
 <img src="/screenshots/web/nav-sort-walk.png" alt="The same ways sorted by Least walking: 51 then 21 with 84 m of walking first, then the EW Line and 228, then 21, and the rest." width="316" height="734" loading="lazy">
@@ -246,6 +247,17 @@ If there's a bus you'd rather take, say so, and Navigate tags a way on it as
   you're going to within 400 m of the place.
 - **Going anywhere**: add it to **Preferred buses** in
   [Settings](settings.md#settings), Navigate.
+
+### Your stops
+
+Each of your [places](places.md#stops-you-like-to-use-there) can have the bus
+stops you'd rather use there. Going from or to within 400 m of the place, a way
+that gets on at one of them (setting off) or off at one (arriving) is tagged
+**Your stop** and comes next when sorting by **Best**, after Your bus.
+
+The quickest way doesn't always use your stop. When none of the ways found does,
+Navigate asks for the best way that does and adds it to the list, unless it's
+much slower than the quickest.
 
 ### Live buses and the fare
 
@@ -355,7 +367,8 @@ Tap a way to see it part by part:
   MRT station, it also says [which door to stand at](#which-door-to-stand-at).
 - **Buses**, with how many stops, where to get off, and the **live timings** at
   the stop you board it: every bus that goes straight to where you get off,
-  each with its next three in the colour of how full it is. A button opens that stop's timings for
+  each with its next three in the colour of how full it is. A button named for them all
+  (**65, 61, 154 timings at Opp Mattar Stn Exit B**) opens that stop's timings for
   those same buses, with **Back to Navigate** on them to come back. If you'd be catching one
   of its last buses of the day, it says when the last one is. **Route on the
   map** shows just the part you ride on the
@@ -369,7 +382,7 @@ Tap a way to see it part by part:
 </figure>
 
 <figure>
-<img src="/screenshots/web/nav-leg-route.png" alt="One way's bus 65: 6 stops, about 14 min, from Opp Mattar Stn Exit B to Bef Siemens Ctr, towards HarbourFront Int, with the live times of 65, 61 and 154, every bus straight to Bef Siemens Ctr. Then the 65 timings at Opp Mattar Stn Exit B and Route on the map buttons." width="286" height="287" loading="lazy">
+<img src="/screenshots/web/nav-leg-route.png" alt="One way's bus 65: 6 stops, about 14 min, from Opp Mattar Stn Exit B to Bef Siemens Ctr, towards HarbourFront Int, with the live times of 65, 61 and 154, every bus straight to Bef Siemens Ctr. Then the timings at Opp Mattar Stn Exit B and Route on the map buttons." width="286" height="287" loading="lazy">
 <figcaption>Route on the map, on every bus, slowed or not.</figcaption>
 </figure>
 

@@ -821,7 +821,10 @@ class SgbusCore {
 
   // Navigate's sorts, tags and fare types, as the site words them (sgbus-core.js).
   static const _sortNames = {'best': 'Best', 'fastest': 'Fastest', 'walk': 'Least walking', 'changes': 'Fewest changes'};
-  static const _tagNames = {'fastest': 'Fastest', 'walk': 'Least walking', 'changes': 'Fewest changes', 'mine': '★ Your bus'};
+  static const _tagNames = {'fastest': 'Fastest', 'walk': 'Least walking', 'changes': 'Fewest changes', 'mine': '★ Your bus', 'stop': '★ Your stop'};
+  // The stops `sgbus place stops` offers: those within this of the place, the nearest few.
+  static const _placeStopsM = 400.0;
+  static const _placeStopsOffered = 12;
   static const _fareNames = {'adult': 'Adult', 'student': 'Student', 'senior': 'Senior citizen or PwD', 'workfare': 'Workfare'};
 
   /// A train ride whose train is one of the day's last three there, as the site words it.
@@ -853,6 +856,7 @@ class SgbusCore {
       note(dim('Saved: sgbus navs lists it.'));
     }
     final own = _customs;
+    final prefer = NavWays.preferredStopsFor((lat: from.lat, lng: from.lng), (lat: to.lat, lng: to.lng));
     final raw = await get('nav', query: {
       'from': coord(from),
       'to': coord(to),
@@ -861,6 +865,9 @@ class SgbusCore {
       if (when != null) 'at': when.at,
       if (_restricted) 'restricted': '1',
       if (own != 'auto') 'customs': own,
+      // The preferred stops of the places at each end, for the planner to offer a way through.
+      if (prefer.from.isNotEmpty) 'pfrom': prefer.from.join(','),
+      if (prefer.to.isNotEmpty) 'pto': prefer.to.join(','),
     }, timeout: 60000);
     final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
     if (opts['json'] != null) {
@@ -872,8 +879,8 @@ class SgbusCore {
     final sort = '${opts['sort'] ?? NavWays.sort}';
     if (!NavWays.sorts.contains(sort)) throw Fail('--sort wants ${NavWays.sorts.join(', ')}.');
     final buses = NavWays.preferredFor(to.lat, to.lng);
-    final options = NavWays.order([for (final o in (data['options'] as List? ?? const [])) if (o is Map) Map<String, dynamic>.from(o)], by: sort, buses: buses);
-    final tags = NavWays.tags(options, buses: buses);
+    final options = NavWays.order([for (final o in (data['options'] as List? ?? const [])) if (o is Map) Map<String, dynamic>.from(o)], by: sort, buses: buses, stops: prefer);
+    final tags = NavWays.tags(options, buses: buses, stops: prefer);
     final fareType = NavWays.fareType;
     String? category(String no) => BusNet.serviceInfo(no)?.cat;
     final lines = ['${bold(from.label)} → ${via != null ? '${bold(via.label)} → ' : ''}${bold(to.label)}  ${dim(When.describe(when))}'];
@@ -899,7 +906,7 @@ class SgbusCore {
       }
       final changes = math.max(0, rides.length - 1);
       final fare = NavWays.fare(o, type: fareType, category: category);
-      final tagged = (tags[o] ?? const <String>[]).map((t) => t == 'mine' ? yellow(_tagNames[t]!) : green(_tagNames[t] ?? t)).join(dim(', '));
+      final tagged = (tags[o] ?? const <String>[]).map((t) => t == 'mine' || t == 'stop' ? yellow(_tagNames[t]!) : green(_tagNames[t] ?? t)).join(dim(', '));
       lines.add('${dim('${i + 1}.')} $chips  $time · ${walkOnly ? '${walked.round()} m' : '${changes != 0 ? plural(changes, 'change') : 'No change'} · ${walked.round()} m walk'}'
           '${fare != null ? ' · ~${NavWays.fareText(fare.cents)}' : ''}'
           '${o['disrupted'] == true ? red('  disrupted') : ''}${o['onemapMinutes'] != null ? dim('  OneMap ~${o['onemapMinutes']} min') : ''}${tagged.isNotEmpty ? '  $tagged' : ''}');
@@ -1146,14 +1153,16 @@ class SgbusCore {
       ]);
       String row(String label, Map? p) {
         final buses = p == null ? const <String>[] : NavWays.placeBuses((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble());
+        final stops = p == null ? const <String>[] : NavWays.placeStops((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble());
         final mark = p != null ? numbered(set.indexWhere((e) => identical(e.$2, p)), set.length) : ' ' * ('${set.length}'.length + 1);
-        return '$mark ${pad(bold(clean(label)), 12)} ${p != null ? '${clean(p['label'])}${p['stop'] != null ? dim(' (${clean(p['stop'])})') : ''}${buses.isNotEmpty ? yellow('  ★ ${buses.join(', ')}') : ''}' : dim('not set')}';
+        return '$mark ${pad(bold(clean(label)), 12)} ${p != null ? '${clean(p['label'])}${p['stop'] != null ? dim(' (${clean(p['stop'])})') : ''}${buses.isNotEmpty ? yellow('  ★ ${buses.join(', ')}') : ''}${stops.isNotEmpty ? cyan('  ◆ ${stops.join(', ')}') : ''}' : dim('not set')}';
       }
       return _out([
         bold('Places'),
         for (final (label, p) in all) row(label, p),
         dim('Use one by its name in nav and route: sgbus nav home work'),
         dim('★ the buses you like to take there: sgbus place buses home 228'),
+        dim('◆ the stops you like to use there: sgbus place stops home'),
       ]);
     }
     if (op == 'set') {
@@ -1184,8 +1193,49 @@ class SgbusCore {
       final called = '${p['name'] ?? ''}'.isNotEmpty ? clean(p['name']) : clean(name);
       return out(buses.isNotEmpty ? 'Buses to $called: ${buses.join(', ')}' : 'No buses kept for $called.');
     }
+    // The stops you'd rather use there: nav offers a way through one, tags it Your stop and puts it
+    // next in Best; Glance and Places show their next buses. With none given, the stops within
+    // 400 m to pick from, ◆ those kept; `none` clears them. As the site's sgbus place stops.
+    if (op == 'stops') {
+      final key = (name ?? '').toLowerCase();
+      final Map? p = key == 'home' || key == 'work' ? Places.fixed(key) : Places.custom().where((o) => '${o['name'] ?? ''}'.toLowerCase() == key).firstOrNull;
+      if (p == null) throw Fail(name != null ? "There's no place ${clean(name)}: sgbus places lists them." : 'sgbus place stops <home|work|name> [stop code ... | none]');
+      final lat = (p['lat'] as num).toDouble(), lng = (p['lng'] as num).toDouble();
+      final called = key == 'home' ? 'Home' : key == 'work' ? 'Work' : ('${p['name'] ?? ''}'.isNotEmpty ? clean(p['name']) : clean(name));
+      if (rest.isEmpty) {
+        await _stops();
+        final kept = NavWays.placeStops(lat, lng).toSet();
+        final near = [for (final x in nearestStops(lat, lng, _placeStopsOffered)) if ((x.distance ?? double.infinity) <= _placeStopsM) x];
+        final shown = [
+          ...near,
+          for (final c in kept)
+            if (!near.any((x) => x.code == c)) (code: c, name: clean(Stops.nameOf(c).isNotEmpty ? Stops.nameOf(c) : c), road: clean(Stops.of(c)?.road ?? ''), distance: null as double?),
+        ];
+        if (shown.isEmpty) return out('No bus stops within ${_placeStopsM.round()} m of $called.');
+        offer([for (final x in shown) Pick('${x.name} (${x.code})', [x.code])]);
+        return _out([
+          bold('Stops near $called'),
+          for (final (i, x) in shown.indexed)
+            '${numbered(i, shown.length)} ${kept.contains(x.code) ? cyan('◆') : ' '}${cyan(x.code)}  ${pad(x.name, 28)} ${dim(x.road)}${x.distance != null ? dim('  ${x.distance!.round()} m') : ''}',
+          dim('Keep some: sgbus place stops $key ${shown.take(2).map((x) => x.code).join(' ')}   Clear them: sgbus place stops $key none'),
+        ]);
+      }
+      final text = rest.join(' ');
+      final codes = text.toLowerCase() == 'none' ? const <String>[] : text.split(RegExp(r'[\s,]+')).where((c) => c.isNotEmpty).toList();
+      final bad = codes.where((c) => !RegExp(r'^\d{5}$').hasMatch(c)).firstOrNull;
+      if (bad != null) throw Fail("${clean(bad)} isn't a bus stop code: five digits, such as 84009.");
+      NavWays.setPlaceStops(lat, lng, codes);
+      final stops = NavWays.placeStops(lat, lng);
+      return out(stops.isNotEmpty ? 'Stops at $called: ${stops.join(', ')}' : 'No stops kept for $called.');
+    }
     if (op == 'rm') {
       final key = (name ?? '').toLowerCase();
+      // Its buses and stops go with it, as the Places page's Delete.
+      final Map? gone = key == 'home' || key == 'work' ? Places.fixed(key) : Places.custom().where((o) => '${o['name'] ?? ''}'.toLowerCase() == key).firstOrNull;
+      if (gone != null) {
+        NavWays.setPlaceBuses((gone['lat'] as num).toDouble(), (gone['lng'] as num).toDouble(), const []);
+        NavWays.setPlaceStops((gone['lat'] as num).toDouble(), (gone['lng'] as num).toDouble(), const []);
+      }
       if (key == 'home' || key == 'work') {
         Places.setFixed(key, null);
       } else {
@@ -1591,6 +1641,7 @@ class SgbusCore {
         '  sgbus places                    Home, Work and your own',
         '  sgbus place set <name> <where>  sgbus place set home 519599; sgbus place rm <name>',
         '  sgbus place buses <name> <bus>  the buses you like to take there: sgbus place buses home 228',
+        '  sgbus place stops <name> [stop] the stops you like to use there, or none: sgbus place stops home',
         if (routinesNote == null) ...[
           '  sgbus routine add <stop> <HH:MM> [--days weekdays|weekends|daily|mon,wed] [--buses 14,60,22*]',
           '  sgbus routines                  list them; sgbus routine edit N [--time --days --buses --stop],',

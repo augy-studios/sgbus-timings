@@ -6,6 +6,12 @@
 // (sgbus_pref_buses), and one on each saved place (sgbus_place_buses, by its point), which counts
 // only when going to within [nearPlaceM] of it.
 //
+// Preferred stops are on each saved place too (sgbus_place_stops, by its point): bus stop codes
+// near it, ticked in its form. They count going from or to within [nearPlaceM] of it: a way that
+// gets on at one at the start, or off at one at the end, is marked Your stop and comes next in
+// Best, after Your bus. The planner adds the best such way when none of its ways does (pfrom and
+// pto in /api/nav, and nav_core.dart offline).
+//
 // The fare is the distance fare of PTC's table, January 2026: one fare for the whole way by its
 // distance on buses and trains, however many changes, as a card pays it. The distance is along the
 // stops and stations ridden, a little more for the roads and tracks between them. Ways across the
@@ -24,12 +30,14 @@ class NavWays {
   static const sortKey = 'sgbus_nav_sort';
   static const prefKey = 'sgbus_pref_buses';
   static const placeBusesKey = 'sgbus_place_buses';
+  static const placeStopsKey = 'sgbus_place_stops';
   static const fareKey = 'sgbus_fare_type';
   static const sorts = ['best', 'fastest', 'walk', 'changes'];
   static const fareTypes = ['adult', 'student', 'senior', 'workfare'];
   static const walkWeight = 1.5;
   static const nearPlaceM = 400.0;
   static const _maxBuses = 20;
+  static const maxStops = 10;
   static const _roadFactor = 1.15;
   static const _trackFactor = 1.1;
   static const _expressExtra = 100;
@@ -102,6 +110,136 @@ class NavWays {
     return out;
   }
 
+  // ---------- preferred stops ----------
+
+  /// Bus stop codes, checked: five digits each, once, up to [maxStops].
+  static List<String> cleanStops(Object? v) {
+    if (v is! List) return const [];
+    final out = <String>[];
+    for (final e in v) {
+      final c = '$e';
+      if (RegExp(r'^\d{5}$').hasMatch(c) && !out.contains(c)) out.add(c);
+    }
+    return out.take(maxStops).toList();
+  }
+
+  static Map<String, dynamic> stopsMap() {
+    final v = Store.I.json<Object?>(placeStopsKey, const {});
+    return v is Map ? Map<String, dynamic>.from(v) : {};
+  }
+
+  static List<String> placeStops(double lat, double lng) => cleanStops(stopsMap()[_pointKey(lat, lng)]);
+
+  static void setPlaceStops(double lat, double lng, List<String> list) {
+    final all = stopsMap();
+    final stops = cleanStops(list);
+    if (stops.isEmpty) {
+      all.remove(_pointKey(lat, lng));
+    } else {
+      all[_pointKey(lat, lng)] = stops;
+    }
+    _write(placeStopsKey, all.isEmpty ? null : all);
+  }
+
+  /// Every place's preferred stops, or buses, for sync's "stops" or "buses" item: JSON of
+  /// [where, [codes or numbers]] in order of where, '' while none has any. In step with
+  /// js/places.js perPlaceValue and the bot's saved_places.stops_value and buses_value.
+  static String _perPlaceValue(List<String> Function(double lat, double lng) get, List<Place>? places) {
+    final out = <String, List<String>>{};
+    for (final p in places ?? Places.all()) {
+      final got = get(p.lat, p.lng);
+      if (got.isNotEmpty) out.putIfAbsent(_pointKey(p.lat, p.lng), () => got);
+    }
+    if (out.isEmpty) return '';
+    final keys = out.keys.toList()..sort();
+    return jsonEncode([for (final k in keys) [k, out[k]]]);
+  }
+
+  /// The other device's, checked, or null.
+  static List<(String, List<String>)>? _cleanPerPlace(Object? value, List<String> Function(Object?) clean) {
+    if (value is! String || value.length > 20000) return null;
+    Object? v;
+    try {
+      v = jsonDecode(value);
+    } catch (_) {
+      return null;
+    }
+    if (v is! List || v.isEmpty || v.length > Places.maxPlaces + 2) return null;
+    final key = RegExp(r'^-?\d{1,3}\.\d{5},-?\d{1,3}\.\d{5}$');
+    final out = [
+      for (final e in v)
+        if (e is List && e.length > 1 && e[0] is String && key.hasMatch(e[0] as String) && e[1] is List && clean(e[1]).isNotEmpty) (e[0] as String, clean(e[1])),
+    ];
+    return out.isEmpty ? null : out;
+  }
+
+  /// Takes it: each place here that the other has stops (or buses) for, with those. Says whether
+  /// anything changed.
+  static bool _applyPerPlace(List<(String, List<String>)>? want, List<String> Function(double lat, double lng) get,
+      void Function(double lat, double lng, List<String> v) set) {
+    if (want == null) return false;
+    final theirs = {for (final (k, v) in want) k: v};
+    var took = false;
+    for (final p in Places.all()) {
+      final got = theirs[_pointKey(p.lat, p.lng)];
+      if (got == null || jsonEncode(got) == jsonEncode(get(p.lat, p.lng))) continue;
+      set(p.lat, p.lng, got);
+      took = true;
+    }
+    return took;
+  }
+
+  /// A place's buses from another device, checked one by one: bus numbers, once, up to 20.
+  static List<String> _cleanSyncedBuses(Object? v) {
+    if (v is! List) return const [];
+    final out = <String>[];
+    for (final e in v) {
+      final no = '$e'.toUpperCase();
+      if (RegExp(r'^[A-Z0-9]{1,5}$').hasMatch(no) && !out.contains(no)) out.add(no);
+    }
+    return out.take(_maxBuses).toList();
+  }
+
+  static String stopsValue({List<Place>? places}) => _perPlaceValue(placeStops, places);
+  static List<(String, List<String>)>? cleanStopsValue(Object? value) => _cleanPerPlace(value, cleanStops);
+  static bool applyStops(Object? value) => _applyPerPlace(cleanStopsValue(value), placeStops, setPlaceStops);
+  static String busesValue({List<Place>? places}) => _perPlaceValue(placeBuses, places);
+  static List<(String, List<String>)>? cleanBusesValue(Object? value) => _cleanPerPlace(value, _cleanSyncedBuses);
+  static bool applyBuses(Object? value) => _applyPerPlace(cleanBusesValue(value), placeBuses, setPlaceBuses);
+
+  /// The stops you'd rather use going from one point to another: the preferred stops of every
+  /// saved place near each end. A null end has none.
+  static ({List<String> from, List<String> to}) preferredStopsFor(({double lat, double lng})? from, ({double lat, double lng})? to, {List<Place>? places}) {
+    final map = stopsMap();
+    final all = places ?? Places.all();
+    List<String> near(({double lat, double lng})? end) {
+      if (end == null) return const [];
+      final out = <String>{};
+      for (final p in all) {
+        if (metresBetween(p.lat, p.lng, end.lat, end.lng) > nearPlaceM) continue;
+        out.addAll(cleanStops(map[_pointKey(p.lat, p.lng)]));
+      }
+      return out.take(maxStops * 2).toList();
+    }
+
+    return (from: near(from), to: near(to));
+  }
+
+  /// The codes of the stops a way gets on at first and off at last, null on foot. In step with
+  /// endStops in the site's js/ways.js and js/nav-core/router.js.
+  static ({String? on, String? off}) endStops(Map o) {
+    final r = _rides(o);
+    String? code(Object? end) => end is Map && end['code'] != null ? '${end['code']}' : null;
+    return (on: r.isEmpty ? null : code(r.first['from']), off: r.isEmpty ? null : code(r.last['to']));
+  }
+
+  /// Whether a way gets on at one of [stops].from or off at one of [stops].to.
+  static bool usesPreferredStop(Map o, ({List<String> from, List<String> to})? stops) {
+    if (stops == null || (stops.from.isEmpty && stops.to.isEmpty)) return false;
+    final ends = endStops(o);
+    return (ends.on != null && stops.from.contains(ends.on)) || (ends.off != null && stops.to.contains(ends.off));
+  }
+
   // ---------- facts, order and tags ----------
 
   static List<Map> _legs(Map o) => ((o['legs'] as List?) ?? const []).cast<Map>();
@@ -124,29 +262,32 @@ class NavWays {
   static bool ridesPreferred(Map o, Set<String> buses) =>
       buses.isNotEmpty && _rides(o).any((l) => l['mode'] == 'bus' && buses.contains('${l['route']}'.toUpperCase()));
 
-  /// The ways in the order of [by]: Best, your buses first, then by minutes with walking counted at
-  /// [walkWeight]. Least walking and Fewest changes leave walking all the way last. Stable.
-  static List<T> order<T extends Map>(List<T> options, {String? by, Set<String> buses = const {}}) {
+  /// The ways in the order of [by]: Best, your buses first, then your stops ([stops], as
+  /// [preferredStopsFor] gives them), then by minutes with walking counted at [walkWeight]. Least
+  /// walking and Fewest changes leave walking all the way last. Stable.
+  static List<T> order<T extends Map>(List<T> options, {String? by, Set<String> buses = const {}, ({List<String> from, List<String> to})? stops}) {
     final f = {for (final o in options) o: facts(o)};
     num score(T o) => f[o]!.minutes + (walkWeight - 1) * f[o]!.walkMin;
     int walkOnly(T o) => o['walkOnly'] == true ? 1 : 0;
     int pref(T o) => ridesPreferred(o, buses) ? 1 : 0;
+    int stop(T o) => usesPreferredStop(o, stops) ? 1 : 0;
     int cmp(num a, num b) => a.compareTo(b);
     final s = sorts.contains(by) ? by! : sort;
     int compare(T a, T b) => switch (s) {
           'fastest' => cmp(f[a]!.minutes, f[b]!.minutes),
           'walk' => cmp(walkOnly(a), walkOnly(b)).let((c) => c != 0 ? c : cmp(f[a]!.walkM, f[b]!.walkM)).let((c) => c != 0 ? c : cmp(f[a]!.minutes, f[b]!.minutes)),
           'changes' => cmp(walkOnly(a), walkOnly(b)).let((c) => c != 0 ? c : cmp(f[a]!.changes, f[b]!.changes)).let((c) => c != 0 ? c : cmp(f[a]!.minutes, f[b]!.minutes)),
-          _ => cmp(pref(b), pref(a)).let((c) => c != 0 ? c : cmp(score(a), score(b))).let((c) => c != 0 ? c : cmp(f[a]!.minutes, f[b]!.minutes)),
+          _ => cmp(pref(b), pref(a)).let((c) => c != 0 ? c : cmp(stop(b), stop(a))).let((c) => c != 0 ? c : cmp(score(a), score(b))).let((c) => c != 0 ? c : cmp(f[a]!.minutes, f[b]!.minutes)),
         };
     final indexed = options.indexed.toList()..sort((a, b) => compare(a.$2, b.$2).let((c) => c != 0 ? c : a.$1.compareTo(b.$1)));
     return [for (final (_, o) in indexed) o];
   }
 
-  /// Each way's tags, 'fastest', 'walk', 'changes' and 'mine': the best at each among the ways by bus
-  /// and train, where that's better than some other way, the first such in order of minutes; and
-  /// every way riding one of your buses.
-  static Map<Map, List<String>> tags(List<Map> options, {Set<String> buses = const {}}) {
+  /// Each way's tags, 'fastest', 'walk', 'changes', 'mine' and 'stop': the best at each among the
+  /// ways by bus and train, where that's better than some other way, the first such in order of
+  /// minutes; every way riding one of your buses; and every way getting on or off at one of your
+  /// stops.
+  static Map<Map, List<String>> tags(List<Map> options, {Set<String> buses = const {}, ({List<String> from, List<String> to})? stops}) {
     final out = {for (final o in options) o: <String>[]};
     final ways = options.where((o) => o['walkOnly'] != true).indexed.toList()
       ..sort((a, b) => ((a.$2['minutes'] as num?) ?? 0).compareTo((b.$2['minutes'] as num?) ?? 0).let((c) => c != 0 ? c : a.$1.compareTo(b.$1)));
@@ -165,6 +306,9 @@ class NavWays {
     }
     for (final o in options) {
       if (ridesPreferred(o, buses)) out[o]!.add('mine');
+    }
+    for (final o in options) {
+      if (usesPreferredStop(o, stops)) out[o]!.add('stop');
     }
     return out;
   }

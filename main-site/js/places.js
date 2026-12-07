@@ -11,7 +11,9 @@
 // order you put them in (drag a row's handle), [{ id, name, label, lat, lng, stop?, icon? }],
 // `name` empty for none, `stop` the stop code when the place is a bus stop, `icon` one of
 // js/place-icons.js's names, picked in the form (js/icon-pick.js), none for the pin. Home and
-// Work keep theirs and stay at the top. Kept in this browser; favourites sync (js/sync.js)
+// Work keep theirs and stay at the top. Each place's preferred buses and stops are kept by its
+// point in js/ways.js; the stops are ticked in the form from those within STOPS_NEAR_M, and
+// their next buses show under its row while Places is open (LIVE_MS). Kept in this browser; favourites sync (js/sync.js)
 // offers them as the "Places" kind, and never replaces a Home or Work already set on the other
 // device. Their order and icons go as one more item ("arrange", arrangeValue): taking it puts
 // this device's in the other's order, with its icons.
@@ -21,6 +23,11 @@
 (function () {
   const KEY = 'sgbus_places';
   const MAX_PLACES = 100;
+  // The stops the form offers to tick: those within this of the place, the nearest STOPS_OFFERED.
+  const STOPS_NEAR_M = 400;
+  const STOPS_OFFERED = 12;
+  // The next buses at a place's preferred stops, fetched again this often while Places is open.
+  const LIVE_MS = 30 * 1000;
   const FIXED = { home: { name: I18n.t('places.home', 'Home'), icon: 'home' }, work: { name: I18n.t('places.work', 'Work'), icon: 'work' } };
   const SHARE_NOTE = I18n.t("places.shareNote", "Anyone with this link can see where this place is. Place links don't expire.");
 
@@ -86,7 +93,10 @@
 
   function remove(key) {
     const was = get(key);
-    if (was) window.Ways?.setPlaceBuses(was, []);
+    if (was) {
+      window.Ways?.setPlaceBuses(was, []);
+      window.Ways?.setPlaceStops(was, []);
+    }
     if (FIXED[key]) {
       LS.setPlace(key, null);
       changed();
@@ -199,6 +209,60 @@
     return true;
   }
 
+  // Every place's preferred stops, or buses, as one value for sync's "stops" or "buses" item:
+  // a JSON list of [where, [codes or numbers]], `where` as pointKey has it, in order of where.
+  // '' while none has any. In step with the app's NavWays.stopsValue and busesValue and the
+  // bot's saved_places.stops_value and buses_value.
+  const PER_PLACE = {
+    stops: { get: (p) => Ways.placeStops(p), set: (p, v) => Ways.setPlaceStops(p, v), clean: (v) => Ways.cleanStops(v) },
+    buses: { get: (p) => Ways.placeBuses(p), set: (p, v) => Ways.setPlaceBuses(p, v), clean: (v) => [...new Set(v.map((no) => String(no).toUpperCase()).filter((no) => /^[A-Z0-9]{1,5}$/.test(no)))].slice(0, 20) },
+  };
+  function perPlaceValue(kind) {
+    const out = [];
+    const seen = new Set();
+    for (const p of all()) {
+      const got = PER_PLACE[kind].get(p);
+      if (!got.length || seen.has(pointKey(p))) continue;
+      seen.add(pointKey(p));
+      out.push([pointKey(p), got]);
+    }
+    out.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    return out.length ? JSON.stringify(out) : '';
+  }
+
+  // The other device's, checked: [[where, [codes or numbers]]], or null.
+  function cleanPerPlace(kind, value) {
+    let v;
+    try { v = JSON.parse(value); } catch { return null; }
+    if (!Array.isArray(v) || !v.length || v.length > MAX_PLACES + 2) return null;
+    const out = v.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && /^-?\d{1,3}\.\d{5},-?\d{1,3}\.\d{5}$/.test(e[0]) && Array.isArray(e[1]))
+      .map((e) => [e[0], PER_PLACE[kind].clean(e[1])]).filter((e) => e[1].length);
+    return out.length ? out : null;
+  }
+
+  // Takes it: each place here that the other has stops (or buses) for, with those. Says
+  // whether anything changed.
+  function applyPerPlace(kind, value) {
+    const want = cleanPerPlace(kind, value);
+    if (!want) return false;
+    const theirs = new Map(want);
+    let took = false;
+    for (const p of all()) {
+      const got = theirs.get(pointKey(p));
+      if (!got || JSON.stringify(got) === JSON.stringify(PER_PLACE[kind].get(p))) continue;
+      PER_PLACE[kind].set(p, got);
+      took = true;
+    }
+    if (took) changed();
+    return took;
+  }
+  const stopsValue = () => perPlaceValue('stops');
+  const cleanStops = (value) => cleanPerPlace('stops', value);
+  const applyStops = (value) => applyPerPlace('stops', value);
+  const busesValue = () => perPlaceValue('buses');
+  const cleanBuses = (value) => cleanPerPlace('buses', value);
+  const applyBuses = (value) => applyPerPlace('buses', value);
+
   function clean(raw) {
     if (!raw || typeof raw !== 'object' || !inSingapore(raw) || !text(raw.label, 120)) return null;
     const key = raw.key === 'home' || raw.key === 'work' ? raw.key : 'place';
@@ -270,7 +334,56 @@
       `<button type="button" class="iconBtn" data-place-share="${key}">${ico('share')} ${escapeHtml(fixed ? I18n.t('places.shareName', 'Share {place}', { place: p.name }) : I18n.t('history.share', 'Share'))}</button>` +
       `<button type="button" class="iconBtn" data-place-delete="${key}">${ico('trash')} ${escapeHtml(fixed ? I18n.t('places.clear', 'Clear') : I18n.t('history.delete', 'Delete'))}</button>` +
       `</div></div></div>` +
+      (Ways.placeStops(p).length ? `<div class="placeLive" data-place-live="${key}">${liveHtml(p)}</div>` : '') +
       `</div>`;
+  }
+
+  // ---------- the next buses at a place's preferred stops ----------
+
+  const live = new Map(); // stop code -> { at, services }
+  let liveTimer = null;
+
+  // Each stop on a line: its name, then its next few buses soonest first, "15 2 min".
+  function liveHtml(p) {
+    return Ways.placeStops(p).map((code) => {
+      const got = live.get(code);
+      const left = got ? Date.now() - got.at : 0;
+      const buses = (got?.services || [])
+        .map((s) => ({ no: s.serviceNo, ms: [s.next, s.next2].map((b) => b?.eta_ms).find((ms) => ms != null && ms - left >= 0) }))
+        .filter((b) => b.ms != null)
+        .map((b) => ({ ...b, ms: b.ms - left }))
+        .sort((a, b) => a.ms - b.ms)
+        .slice(0, 3);
+      const when = (ms) => (LS.getClockTimes() ? busClock(ms) : ms < 60000 ? I18n.t('glance.arr', 'Arr') : `${Math.floor(ms / 60000)} ${I18n.t('glance.min', 'min')}`);
+      const times = !got ? I18n.t('places.liveLoading', 'Getting its next buses…')
+        : got.failed ? I18n.t('places.liveFailed', "Couldn't get its next buses.")
+          : buses.length ? buses.map((b) => `<b>${escapeHtml(b.no)}</b> ${escapeHtml(when(b.ms))}`).join(' · ') : escapeHtml(I18n.t('places.liveNone', 'No buses coming'));
+      const name = nameOf(code) || I18n.t('favs.stopNoName', 'Bus stop');
+      return `<button type="button" class="placeLiveStop" data-place-stop="${escapeHtml(code)}" title="${escapeHtml(I18n.t('places.liveOpen', "{stop}'s timings", { stop: name }))}">` +
+        `${ico('bus')}<span><strong>${escapeHtml(name)}</strong> <span class="sub">${escapeHtml(code)}</span><span class="placeLiveTimes">${times}</span></span></button>`;
+    }).join('');
+  }
+
+  function paintLive() {
+    for (const el of document.querySelectorAll('[data-place-live]')) {
+      const p = get(el.dataset.placeLive);
+      if (p) el.innerHTML = liveHtml(p);
+    }
+  }
+
+  // Fetches what's stale for every place's preferred stops, while Places is open.
+  async function fetchLive() {
+    clearTimeout(liveTimer);
+    if ($('#placesSection').hidden) return;
+    const codes = [...new Set(all().flatMap((p) => Ways.placeStops(p)))];
+    if (!codes.length) return;
+    await ensureStopsIndex();
+    const stale = codes.filter((c) => !live.has(c) || Date.now() - live.get(c).at >= LIVE_MS);
+    const got = await Promise.allSettled(stale.map((c) => fetchArrivals(c)));
+    got.forEach((r, i) => live.set(stale[i], r.status === 'fulfilled' ? { at: Date.now(), services: r.value.services || [] } : { at: Date.now(), failed: true, services: [] }));
+    if ($('#placesSection').hidden) return;
+    paintLive();
+    liveTimer = setTimeout(fetchLive, LIVE_MS);
   }
 
   let canMove = false;
@@ -278,6 +391,7 @@
     canMove = custom().length > 1;
     $('#placesList').innerHTML = all({ unset: true }).map(rowHtml).join('');
     renderForm();
+    fetchLive();
   }
 
   // The icon picker, for a place of your own: from its menu, or the form's Icon button.
@@ -301,9 +415,32 @@
     $('#placeNameRow').hidden = !!fixed;
     $('#placeIconRow').hidden = !!fixed;
     showFormIcon();
+    renderStopsPick();
     $('#placeChosen').textContent = editing.place ? I18n.t('places.saving', 'Saving: {place}', { place: editing.place.label }) : I18n.t('places.searchOrHere', 'Search for the place, or use where you are.');
     $('#placeSave').disabled = !editing.place;
     if (modal.classList.contains('hidden')) openModal('placeFormModal');
+  }
+
+  // The stops near the place to tick, nearest first, each with its name, code and walk; any
+  // ticked further off (kept from before) after them.
+  async function renderStopsPick() {
+    const row = $('#placeStopsRow');
+    const p = editing?.place;
+    if (!p) {
+      row.hidden = true;
+      return;
+    }
+    await ensureStopsIndex();
+    if (editing?.place !== p) return;
+    const near = stopsNear(p.lat, p.lng, STOPS_OFFERED).filter((s) => s.distance <= STOPS_NEAR_M);
+    const shown = [...near, ...[...editing.stops].filter((c) => !near.some((s) => s.code === c)).map((code) => ({ code, distance: null }))];
+    row.hidden = !shown.length;
+    $('#placeStops').innerHTML = shown.map((s) => {
+      const name = nameOf(s.code) || I18n.t('favs.stopNoName', 'Bus stop');
+      const sub = s.distance != null ? I18n.t('places.stopAway', '{code} · {m} m away', { code: s.code, m: Math.round(s.distance) }) : s.code;
+      return `<label class="syncItem placeStopPick"><input type="checkbox" value="${escapeHtml(s.code)}"${editing.stops.has(s.code) ? ' checked' : ''}>` +
+        `<span><strong>${escapeHtml(name)}</strong> <span class="sub">${escapeHtml(sub)}</span></span></label>`;
+    }).join('');
   }
 
   // The form, for a new place (`key` null) or one saved, `place` filled in if given.
@@ -315,6 +452,7 @@
     $('#placeName').value = place?.name || (saved && !FIXED[key] && saved.name !== saved.label ? saved.name : '');
     $('#placeName').placeholder = editing.place?.label ? I18n.t('places.eg', 'e.g. {place}', { place: editing.place.label }) : I18n.t("places.egDefault", "e.g. Gym, Mum's place");
     $('#placeBuses').value = editing.place ? Ways.placeBuses(editing.place).join(', ') : '';
+    editing.stops = new Set(editing.place ? Ways.placeStops(editing.place) : []);
     // A window over whatever's open: Places' list, Navigate, a past search, the calendar.
     renderForm();
     // The search box takes the focus for a place not set yet, the name for one that is. Home and
@@ -327,6 +465,8 @@
   function choose(place) {
     if (!editing) return;
     editing.place = { label: place.label, lat: place.lat, lng: place.lng, ...(place.kind === 'stop' && place.code && { stop: place.code }), ...(place.stop && { stop: place.stop }) };
+    // Somewhere else: the stops ticked were near the old point.
+    editing.stops = new Set();
     $('#placeSearch').value = place.label;
     $('#placeName').placeholder = I18n.t('places.eg', 'e.g. {place}', { place: place.label });
     renderForm();
@@ -337,8 +477,12 @@
     if (!editing?.place) return;
     // Its buses go with its point (js/ways.js): moved, they're taken off the old one.
     const was = editing.key ? get(editing.key) : null;
-    if (was) Ways.setPlaceBuses(was, []);
+    if (was) {
+      Ways.setPlaceBuses(was, []);
+      Ways.setPlaceStops(was, []);
+    }
     Ways.setPlaceBuses(editing.place, Ways.parseBuses($('#placeBuses').value));
+    Ways.setPlaceStops(editing.place, [...editing.stops]);
     set(editing.key || null, { ...editing.place, name: $('#placeName').value, icon: editing.icon });
     editing = null;
     render();
@@ -373,6 +517,7 @@
   }
 
   function close() {
+    clearTimeout(liveTimer);
     showPanel('placesSection', false);
     editing = null;
     menuFor = null;
@@ -404,8 +549,20 @@
       move(from, to);
     });
     attachPlaceSearch($('#placeSearch'), $('#placeSearchAc'), choose, { recents: true });
+    // A stop ticked or unticked, kept in the order the list shows them.
+    $('#placeStops').addEventListener('change', () => {
+      if (!editing) return;
+      editing.stops = new Set([...$('#placeStops').querySelectorAll('input:checked')].map((i) => i.value).slice(0, Ways.MAX_STOPS));
+      for (const i of $('#placeStops').querySelectorAll('input')) i.disabled = !i.checked && editing.stops.size >= Ways.MAX_STOPS;
+    });
 
     $('#placesList').addEventListener('click', (e) => {
+      const stop = e.target.closest('[data-place-stop]');
+      if (stop) {
+        close();
+        loadStop(stop.dataset.placeStop, { scroll: true });
+        return;
+      }
       const go = e.target.closest('[data-place-go]');
       if (go) {
         const p = get(go.dataset.placeGo);
@@ -448,5 +605,5 @@
     });
   }
 
-  window.Places = { init, open, all, get, at, set, remove, move, edit, nameNear, share, syncKey, syncList, clean, merge, setCustom, iconOf, cleanIcon, arrangeValue, cleanArrange, applyArrange, FIXED };
+  window.Places = { init, open, all, get, at, set, remove, move, edit, nameNear, share, syncKey, syncList, clean, merge, setCustom, iconOf, cleanIcon, arrangeValue, cleanArrange, applyArrange, stopsValue, cleanStops, applyStops, busesValue, cleanBuses, applyBuses, FIXED };
 })();

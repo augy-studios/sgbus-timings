@@ -2110,5 +2110,17 @@
   "recap.saveAs": "Simpan sebagai video",
   "recap.storyNudge": "Tahun anda dengan bas dan kereta api, sebagai story daripada Perjalanan anda: jumlah anda, Campuran Perjalanan, bas dan laluan paling kerap anda naiki, dan banyak lagi. Tontonnya, kongsi satu halaman, atau simpan sebagai video.",
   "recap.storyTitle": "Story {year} anda",
-  "recap.watch": "Tonton story saya"
+  "recap.watch": "Tonton story saya",
+  "nav.tag.stop": "Perhentian anda",
+  "places.stops": "Perhentian yang anda suka guna di sini (pilihan)",
+  "places.stopsNote": "Dari atau ke sini, Navigasi menawarkan cara melalui salah satu perhentian ini, menandakannya sebagai Perhentian anda dan meletakkannya di atas dalam Terbaik. Bas seterusnya di situ ditunjukkan di bawah tempat ini, dan di Sekilas.",
+  "places.stopAway": "{code} · {m} m dari sini",
+  "places.liveLoading": "Mendapatkan bas seterusnya…",
+  "places.liveFailed": "Tidak dapat mendapatkan bas seterusnya.",
+  "places.liveNone": "Tiada bas akan tiba",
+  "places.liveOpen": "Waktu bas di {stop}",
+  "sync.arrangeStops": "Perhentian pilihan tempat anda",
+  "sync.arrangeBuses": "Bas pilihan tempat anda",
+  "sync.stopsOne": "Untuk 1 tempat",
+  "sync.stopsMany": "Untuk {n} tempat"
 }

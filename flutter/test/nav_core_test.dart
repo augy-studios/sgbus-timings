@@ -127,6 +127,30 @@ void main() {
     });
   }
 
+  // A saved place's preferred stops (planFor's prefer): the way through them added, as the site's.
+  for (final c in (want['prefer'] as List).cast<Map>()) {
+    test('${c['from']} to ${c['to']}, ${c['mode']} ${c['at']}, with preferred stops', () {
+      final pr = c['prefer'] as Map;
+      final prefer = NavPrefer(from: (pr['from'] as List).cast<String>(), to: (pr['to'] as List).cast<String>());
+      final got = planFor(graph, p('${c['from']}'), p('${c['to']}'), NavAt('${c['mode']}', ms('${c['at']}')), null, prefer: prefer)
+          .options
+          .map((o) => {..._shape(o), 'preferredStop': o['preferredStop'] == true})
+          .toList();
+      expect(_sameBarTies(got, c['options'] as List), c['options']);
+      expect(got.where((o) => o['preferredStop'] == true).length, 1);
+    });
+  }
+
+  test('with a stop on the way, the first half starts at the preferred stops', () {
+    final c = want['preferVia'] as Map;
+    final pr = c['prefer'] as Map;
+    final got = planOnPhone(graph, p('${c['from']}'), p('${c['to']}'),
+            via: p('${c['via']}'), when: NavAt('${c['mode']}', ms('${c['at']}')), prefer: NavPrefer(from: (pr['from'] as List).cast<String>()))
+        .map(_shape)
+        .toList();
+    expect(_sameBarTies(got, c['options'] as List), c['options']);
+  });
+
   test('every way is marked as planned offline', () {
     final got = planOnPhone(graph, p('bedok'), p('raffles'), when: NavAt('now', ms('2026-10-30T08:30')));
     expect(got, isNotEmpty);

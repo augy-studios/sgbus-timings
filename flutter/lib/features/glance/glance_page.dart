@@ -1,7 +1,8 @@
 // Glance (the site's js/glance.js): one big answer at the top, the next bus from a few stops, and
 // under it those stops as short cards, each bus on one line with where it's going and its next
 // three times: only your favourite buses, once you have any. A chip picks the stops: your saved
-// stops, a list of them, the ones nearby, or the ones near Home, Work or another place, in step
+// stops, a list of them, the ones nearby, or the ones near Home, Work or another place (its
+// preferred stops, when it has any: ways.dart), in step
 // with the list Favourites is on. Nearby, the big bus is the next one you'd make if you set off
 // now, and it says when to leave. Times count down, and fetch again every 30 seconds while
 // Glance is on show.
@@ -23,6 +24,7 @@ import '../../theme/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/place_icon.dart';
 import '../../widgets/approximate_note.dart';
+import '../nav/ways.dart';
 import '../timings/greeting.dart';
 import '../timings/stop_screen.dart';
 import '../tour/tour.dart';
@@ -165,6 +167,9 @@ class _GlancePageState extends State<GlancePage> {
       return [for (final n in Stops.near(at.lat, at.lng, limit: GlancePage.stopsMax)) (code: n.stop.code, metres: n.metres)];
     }
     final p = src.place!;
+    // A place with preferred stops (ways.dart, ticked in its form): those, in the order kept.
+    final preferred = NavWays.placeStops(p.lat, p.lng);
+    if (preferred.isNotEmpty) return [for (final c in preferred.take(GlancePage.chosenMax)) (code: c, metres: null)];
     final near = Stops.near(p.lat, p.lng, limit: GlancePage.stopsMax + 1).where((n) => n.metres <= GlancePage.placeM && n.stop.code != p.stop);
     return [
       if (p.stop != null) (code: p.stop!, metres: null),

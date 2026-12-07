@@ -57,7 +57,25 @@ Each place can have the buses you'd rather take to it, such as the one that
 stops by your home: edit the place and type them in **Buses you like to take
 here**, with commas between. Going to within 400 m of the place,
 [Navigate](nav.md#your-buses) tags a way on one of them as **Your bus** and
-puts it first when sorting by **Best**.
+puts it first when sorting by **Best**. [Sync](sync.md) copies them between your
+devices and the Telegram bot.
+
+## Stops you like to use there
+
+Once a place has a point, its form lists the bus stops within 400 m of it,
+nearest first, each with its code and how far it is. Tick the ones you'd rather
+use there, such as the stop across the road from your block rather than the one
+on the main road, up to 10. They're kept with the place: moving it clears them.
+
+- **Under the place**, each ticked stop shows its next few buses, soonest first,
+  and stays fresh while Places is open. Tap one for its timings.
+- **On Glance**, a place with stops ticked shows them.
+- **In [Navigate](nav.md#your-stops)**, going from or to within 400 m of the
+  place, a way that gets on or off at one of them is tagged **Your stop** and
+  comes next when sorting by **Best**, after Your bus. If none of the ways found
+  uses one, Navigate adds the best way that does, as long as it isn't much slower.
+
+[Sync](sync.md) copies them between your devices and the Telegram bot.
 
 ## Put them in order
 

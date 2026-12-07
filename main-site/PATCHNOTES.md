@@ -1,6 +1,6 @@
 # SG Bus Timings - Patch Notes
 
-**Latest update: 7 December 2026**
+**Latest update: 8 December 2026**
 **Live at: https://sgbus.uwuapps.org**
 **Guide: https://guide.sgbus.uwuapps.org**
 **Telegram bot: https://t.me/sgbus_app**
@@ -8,6 +8,30 @@
 Newest first. Each update covers the web app and the Telegram bot.
 
 ---
+
+## 8 December 2026: Your stops (2.11.0)
+
+### Website, Android and desktop apps 2.11.0
+
+- **Stops you like to use** - Once a place has a point, its form lists the bus stops within 400 m of it, nearest first, with each one's code and distance. Tick the ones you'd rather use there, up to 10. Moving the place clears them.
+- **Their next buses** - Each ticked stop shows its next few buses under the place, soonest first, kept fresh while Places is open. Tap one for its timings. Glance shows them too.
+- **Your stop in Navigate** - Going from or to within 400 m of the place, a way that gets on or off at one of its stops is tagged Your stop and comes next in Best, after Your bus. If none of the ways found uses one, Navigate adds the best way that does, as long as it isn't much slower.
+- **Sync copies more** - Your places' preferred stops and buses, Preferred buses, Fare type and how Navigate sorts its ways, between your devices and the Telegram bot.
+- **Clearer timings button** - On a way's bus, the button names the buses it shows, such as "65, 61, 154 timings at Opp Mattar Stn Exit B".
+- **Notices for new buses and stops** - An LTA notice for a bus or stop that's new is now matched to it once LTA lists it, so it shows on that bus and stop.
+
+### Telegram bot
+
+- **🚏 Stops to use here** - On a place in /places, tick the stops within 400 m you'd rather use. The place's card lists their next buses, and /nav tags a way through one ★ Your stop.
+- **/sync copies more** - Your places' stops and buses, preferred buses, fare type and /nav's sort now go both ways with the web app and the Android app.
+
+### Command line 2.11.0
+
+- **`sgbus place stops`** - `sgbus place stops home` lists the stops within 400 m to pick from, and `sgbus place stops home 84031` sets them. `sgbus nav` tags a way through one ★ Your stop.
+
+### Wear OS 2.11.0
+
+- No changes of its own: numbered 2.11.0 to stay in step.
 
 ## 7 December 2026: Change destination, and Get off here (2.10.8)
 

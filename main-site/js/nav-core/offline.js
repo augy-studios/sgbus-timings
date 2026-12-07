@@ -80,7 +80,7 @@ export async function warm({ open = false } = {}) {
 // show when it can't.
 // `crowd`: the page's crowd levels, if it has fresh ones (js/crowd.js), for the Circle Line's
 // change to the Dhoby Ghaut shuttle (crowd.js).
-export async function planOffline({ from, to, via = null, when = null, open = false, customs = null, shuttles = {}, crowd = null, now = Date.now() }) {
+export async function planOffline({ from, to, via = null, when = null, open = false, customs = null, shuttles = {}, crowd = null, prefer = null, now = Date.now() }) {
   if (!stops?.length) throw new Error("The bus stops aren't saved on this phone yet. Open the app once with a connection.");
   try {
     await load();
@@ -94,10 +94,10 @@ export async function planOffline({ from, to, via = null, when = null, open = fa
   const t0 = performance.now();
   let options;
   if (via) {
-    const { first, second, fits } = planViaFor(graph, from, via, to, at, own, shuttles, crowd);
+    const { first, second, fits } = planViaFor(graph, from, via, to, at, own, shuttles, crowd, prefer);
     options = joinWays(first.options, second.options, via, { fits });
   } else {
-    options = planFor(graph, from, to, at, own, shuttles, crowd).options;
+    options = planFor(graph, from, to, at, own, shuttles, crowd, prefer).options;
   }
   for (const o of options) o.offline = true;
   return {

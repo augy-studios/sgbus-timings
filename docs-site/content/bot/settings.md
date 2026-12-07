@@ -88,7 +88,8 @@ stop without changing anything.
 
 **💳 Fare type** moves through **Adult** (the default), **Student**, **Senior citizen
 or PwD** and **Workfare**, one a tap: the card fare [/nav](nav.md#live-buses-and-the-fare)
-shows for each way, by its distance.
+shows for each way, by its distance. It syncs with the web app's and the Android
+app's **Fare type**.
 
 ## Preferred buses
 
@@ -96,4 +97,5 @@ Tap **🚌 Set preferred buses** and reply with their numbers, such as `228, 69`
 way on one is tagged **⭐ Your bus** in [/nav](nav.md#sort-the-ways) and comes first
 when sorting by **Best**, going anywhere. **🗑 Clear preferred buses** removes them.
 For buses you'd rather take only to one place, such as home, add them to that place
-in [/places](places.md#buses-to-take-there).
+in [/places](places.md#buses-to-take-there). They sync with the web app's and the
+Android app's **Preferred buses**.

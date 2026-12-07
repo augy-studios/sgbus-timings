@@ -145,6 +145,7 @@ roughly what it costs by card:
 | `sgbus settings fare student` | The fare shown: `adult`, `student`, `senior` (or PwD) or `workfare`. |
 | `sgbus settings buses 228 69` | Buses you'd rather take, going anywhere: a way on one is tagged ★ Your bus and comes first in `best`. `none` clears them. |
 | `sgbus place buses home 228` | Buses you'd rather take to one place, counted when you're going to within 400 m of it. |
+| `sgbus place stops home 84031` | Stops you'd rather use at one place: a way getting on or off at one, going from or to within 400 m of it, is tagged ★ Your stop. On its own, `sgbus place stops home` lists the stops within 400 m to pick from; `none` clears them. |
 
 <figure>
 <img src="/screenshots/web/cli-route.png" alt="A terminal: sgbus route 98101 95099 --show 1 notes the quickest buses leave from the stop across the road, lists five journeys such as 89 on its own in about 26 minutes, each getting off at SAF Ferry Ter, then the first step by step with bus 89's next buses and when you'd arrive." width="1037" height="488" loading="lazy">

@@ -115,10 +115,11 @@ The buttons over the list sort it, and the one you pick is kept:
 | **Least walking** | The shortest walks. |
 | **Fewest changes** | The fewest changes of bus or train. |
 
-Each way is tagged with what it's best at: **Fastest**, **Least walking**, **Fewest changes**, and
+Each way is tagged with what it's best at: **Fastest**, **Least walking**, **Fewest changes**,
 **Your bus** where it rides one of your buses: those in **Preferred buses** in
 [Settings](settings.md#navigate), going anywhere, and those of a place in
-[Places](places.md#buses-you-like-to-take-there), going there.
+[Places](places.md#buses-you-like-to-take-there), going there; and **Your stop** where it gets on or
+off at one of a place's [stops](places.md#stops-you-like-to-use-there), going from or to there.
 
 The fare is the distance fare for the whole way on buses and trains, one fare however many times
 you change, from PTC's table: an estimate, as it goes by the distance between the stops. An express
@@ -187,8 +188,8 @@ Tap a way to see it part by part:
   levels if they're from the last 20 minutes. Where a lift is out of service at the station you board or get
   off at, it says which.
 - **Buses**, with how many stops and where to get off, and the **live timings** of that bus at
-  the stop you board it. A button opens that stop's timings for the bus and every other bus that
-  goes straight to where you get off, with **Back to Navigate** on them to come back. **Route on the map** shows just the part you ride: its stops and
+  the stop you board it. A button named for the bus and every other bus that goes straight to where
+  you get off (**228, 168, 69 timings at Bedok Resvr Stn Exit B**) opens that stop's timings for them, with **Back to Navigate** on them to come back. **Route on the map** shows just the part you ride: its stops and
   [the bus's road](live-map.md#traffic-on-a-buss-way), coloured by the traffic. If traffic slows
   it, the warning says by how much and why, and tapping **See it on the map** in it does the same.
 

@@ -261,8 +261,9 @@ def build_nav_panel(chat_id: int, start, end, awaiting: "str | None" = None, res
         fare_type = get_fare_type(chat_id)
         own = [{**p, "buses": p.get("buses") or []} for p in list_places(chat_id)]
         buses = W.preferred_for(end, get_preferred_buses(chat_id), own)
-        options = W.order((result.get("options") or [])[:MAX_OPTIONS], sort, buses)
-        tagged = W.tags(options, buses)
+        stops = W.preferred_stops_for(start, end, own)
+        options = W.order((result.get("options") or [])[:MAX_OPTIONS], sort, buses, stops)
+        tagged = W.tags(options, buses, stops)
         if not options:
             line = (f"No way by bus or train running {'at that time' if when else 'right now'} was found between "
                     "these two places. Try another time, or somewhere nearby.")

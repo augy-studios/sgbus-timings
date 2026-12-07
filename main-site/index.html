@@ -646,6 +646,12 @@
                 <label class="modal-section-label" for="placeBuses" data-i18n="places.buses">Buses you like to take here (optional)</label>
                 <input id="placeBuses" class="input" maxlength="120" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="228" />
                 <p class="mode-note" data-i18n="places.busesNote">Going here, Navigate marks a way on one of these as Your bus and puts it first in Best.</p>
+                <!-- Stops you'd rather use here, ticked from those nearby (js/ways.js, setPlaceStops) -->
+                <div id="placeStopsRow" hidden>
+                    <p class="modal-section-label" data-i18n="places.stops">Stops you like to use here (optional)</p>
+                    <div id="placeStops" class="placeStops" role="group" data-i18n-aria-label="places.stops" aria-label="Stops you like to use here (optional)"></div>
+                    <p class="mode-note" data-i18n="places.stopsNote">Going from or to here, Navigate offers a way through one of these, marks it Your stop and puts it near the top in Best. Their next buses show under the place, and on Glance.</p>
+                </div>
                 <div class="tripActions">
                     <button id="placeSave" class="btn" type="submit" data-i18n="places.save">Save</button>
                     <button id="placeCancel" class="iconBtn" type="button" data-i18n="places.cancel">Cancel</button>

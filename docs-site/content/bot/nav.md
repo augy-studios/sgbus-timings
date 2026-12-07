@@ -112,6 +112,8 @@ Each way is tagged with what it's best at: **⚡ Fastest**, **🚶 Least walking
 **🔁 Fewest changes**, and **⭐ Your bus** where it rides one of your buses: those
 in **Preferred buses** in [/settings](settings.md#preferred-buses), going anywhere,
 and those of a place in [/places](places.md#buses-to-take-there), going there.
+**★ Your stop** marks a way that gets on or off at one of a place's
+[stops](places.md#stops-to-use-there), going from or to there.
 
 ### Live buses and the fare
 

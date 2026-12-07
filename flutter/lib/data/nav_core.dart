@@ -596,7 +596,15 @@ class _Onboard {
   final double waited;
 }
 
-List<(int, double, double)> _access(NavGraph g, double lat, double lng, void Function(int?) saidFar) {
+/// [only], when given, is a set of stop codes: only those, however many nearer ones there are, and
+/// none at all when none is within a walk (a saved place's preferred stops, [plan]).
+List<(int, double, double)> _access(NavGraph g, double lat, double lng, void Function(int?) saidFar, [Set<String>? only]) {
+  if (only != null) {
+    return [
+      for (final (node, metres) in nodesNear(g, lat, lng, _accessM))
+        if (only.contains(g.nodes[node].code)) (node, metres / walkMPerMin + (g.nodes[node].station ? stationAccessMin : 0), metres),
+    ];
+  }
   var near = nodesNear(g, lat, lng, _accessM);
   final far = near.isEmpty;
   if (far) near = nodesNear(g, lat, lng, _farAccessM);
@@ -662,7 +670,10 @@ typedef OpenCheck = bool Function(NavRun run, int i, double t);
 /// Whether every ride on an option is running when it's boarded.
 bool runsThroughout(Map<String, dynamic> option, OpenCheck open) => (_ridesOf[option] ?? const []).every((r) => open(r.$1, r.$2, r.$3));
 
-/// The ways from `from` to `to`, at most eight.
+/// The ways from `from` to `to`, at most eight. [fromStops] and [toStops], when given, are the stop
+/// codes the way must start or end at (a saved place's preferred stops, [planFor]): only they are
+/// walked to or from, and walking all the way isn't offered. In step with plan in the site's
+/// js/nav-core/router.js.
 List<Map<String, dynamic>> plan(
   NavGraph g,
   NavPoint from,
@@ -672,6 +683,8 @@ List<Map<String, dynamic>> plan(
   double? Function(NavRun run, int i, double t)? wait,
   bool Function(NavRun run)? ride,
   bool Function(NavRun loop, int to)? change,
+  Set<String>? fromStops,
+  Set<String>? toStops,
 }) {
   List<_Crossed>? held(NavRun run, int fromIndex, int i, double base) {
     if (customs == null || run.cross.isEmpty) return null;
@@ -682,8 +695,9 @@ List<Map<String, dynamic>> plan(
 
   double heldMin(List<_Crossed>? h) => h == null ? 0 : h.fold<double>(0, (a, x) => a + x.minutes);
   int? farFrom, farTo;
-  final starts = _access(g, from.lat, from.lng, (f) => farFrom = f);
-  final ends = _access(g, to.lat, to.lng, (f) => farTo = f);
+  final starts = _access(g, from.lat, from.lng, (f) => farFrom = f, fromStops);
+  final ends = _access(g, to.lat, to.lng, (f) => farTo = f, toStops);
+  if (starts.isEmpty || ends.isEmpty) return [];
   final endAt = <int, (double, double)>{for (final e in ends) e.$1: (e.$2, e.$3)};
 
   final best = <int, Map<String, _Label>>{};
@@ -817,7 +831,8 @@ List<Map<String, dynamic>> plan(
       o['far'] = far;
     }
   }
-  return _choose(options, haversine(from.lat, from.lng, to.lat, to.lng));
+  final chosen = _choose(options, haversine(from.lat, from.lng, to.lat, to.lng));
+  return fromStops != null || toStops != null ? chosen.where((o) => o['walkOnly'] != true).toList() : chosen;
 }
 
 Map<String, dynamic> _toOption(NavGraph g, double total, _Label label, (double, double) end, NavPoint from, NavPoint to) {
@@ -940,22 +955,77 @@ class NavAt {
   final int ms;
 }
 
+/// The preferred stops of the saved places at each end: bus stop codes, as /api/nav's pfrom and pto.
+class NavPrefer {
+  const NavPrefer({this.from = const [], this.to = const []});
+  final List<String> from;
+  final List<String> to;
+  bool get isEmpty => from.isEmpty && to.isEmpty;
+}
+
+/// The codes of the stops a way gets on at first and off at last, null on foot.
+({String? on, String? off}) endStops(Map o) {
+  final rides = ((o['legs'] as List?) ?? const []).cast<Map>().where((l) => l['mode'] != 'walk').toList();
+  String? code(Object? end) => end is Map && end['code'] != null ? '${end['code']}' : null;
+  return (on: rides.isEmpty ? null : code(rides.first['from']), off: rides.isEmpty ? null : code(rides.last['to']));
+}
+
+/// The ways, with the quickest of [extra] (planned from and to the preferred stops only) added
+/// when none of them already starts or ends at one and it's close enough to the quickest to be
+/// worth it. Marked `preferredStop`. In step with withPreferred in js/nav-core/router.js.
+List<Map<String, dynamic>> withPreferred(List<Map<String, dynamic>> options, List<Map<String, dynamic>> extra, NavPrefer? prefer) {
+  if (prefer == null || prefer.isEmpty) return options;
+  bool uses(Map o) {
+    final ends = endStops(o);
+    return (prefer.from.isNotEmpty && prefer.from.contains(ends.on)) || (prefer.to.isNotEmpty && prefer.to.contains(ends.off));
+  }
+
+  if (options.any(uses)) return options;
+  final ways = _stable(extra.where(uses).toList(), (a, b) => (a['minutes'] as int).compareTo(b['minutes'] as int));
+  if (ways.isEmpty) return options;
+  final best = ways.first;
+  if (options.isNotEmpty) {
+    final fastest = options.map((o) => o['minutes'] as int).reduce(math.min);
+    if ((best['minutes'] as int) > fastest * _keepFactor + _keepExtraMin) return options;
+  }
+  best['preferredStop'] = true;
+  return _stable([...options, best], (a, b) => (a['minutes'] as int).compareTo(b['minutes'] as int));
+}
+
 /// `crowd`: LTA's crowd levels now ({'CC6': 'l', ...}, data/crowd.dart), for where the Circle Line's
 /// loop changes to the Dhoby Ghaut shuttle (shuttleChange); without them, the first station in order.
-({List<Map<String, dynamic>> options, int setOff}) planFor(NavGraph g, NavPoint from, NavPoint to, NavAt when, int? own, {bool paid = false, Map<String, String>? crowd}) {
+///
+/// `prefer`: the preferred stops of the saved places at each end. When none of the ways gets on at
+/// one at the start or off at one at the end, the quickest that does is planned too and added
+/// ([withPreferred]). In step with planFor in js/nav-core/plan.js.
+({List<Map<String, dynamic>> options, int setOff}) planFor(NavGraph g, NavPoint from, NavPoint to, NavAt when, int? own, {bool paid = false, Map<String, String>? crowd, NavPrefer? prefer}) {
   final c = g.campusConfig;
   bool ride(NavRun run) => rideable(run, from, to, paid: paid);
   final change = shuttleChange(g, crowd);
+  final fromStops = prefer != null && prefer.from.isNotEmpty ? prefer.from.toSet() : null;
+  final toStops = prefer != null && prefer.to.isNotEmpty ? prefer.to.toSet() : null;
+  // The ways from and to the preferred stops: both ends at once, then, with none, each alone.
+  List<Map<String, dynamic>> viaPreferred(List<Map<String, dynamic>> Function({Set<String>? fromStops, Set<String>? toStops}) planned) {
+    if (fromStops == null && toStops == null) return const [];
+    final both = planned(fromStops: fromStops, toStops: toStops);
+    if (both.isNotEmpty || fromStops == null || toStops == null) return both;
+    return [...planned(fromStops: fromStops), ...planned(toStops: toStops)];
+  }
+
   if (when.mode != 'arrive') {
-    return (options: plan(g, from, to, open: _openFrom(when.ms, c), customs: _customsFrom(when.ms, own), wait: _waitFrom(when.ms, c), ride: ride, change: change), setOff: when.ms);
+    List<Map<String, dynamic>> planned({Set<String>? fromStops, Set<String>? toStops}) =>
+        plan(g, from, to, open: _openFrom(when.ms, c), customs: _customsFrom(when.ms, own), wait: _waitFrom(when.ms, c), ride: ride, change: change, fromStops: fromStops, toStops: toStops);
+    return (options: withPreferred(planned(), viaPreferred(planned), prefer), setOff: when.ms);
   }
   final guess = when.ms - _guessMin * 60000;
   final first = plan(g, from, to, customs: _customsFrom(guess, own), wait: _waitFrom(guess, c), ride: ride, change: change);
   final lead = first.isEmpty ? _guessMin : first.first['minutes'] as int;
   final start = when.ms - lead * 60000;
-  final options = plan(g, from, to, open: _openFrom(start, c), customs: _customsFrom(start, own), wait: _waitFrom(start, c), ride: ride, change: change)
-      .where((o) => runsThroughout(o, _openFrom(when.ms - (o['minutes'] as int) * 60000, c)))
-      .toList();
+  List<Map<String, dynamic>> planned({Set<String>? fromStops, Set<String>? toStops}) =>
+      plan(g, from, to, open: _openFrom(start, c), customs: _customsFrom(start, own), wait: _waitFrom(start, c), ride: ride, change: change, fromStops: fromStops, toStops: toStops)
+          .where((o) => runsThroughout(o, _openFrom(when.ms - (o['minutes'] as int) * 60000, c)))
+          .toList();
+  final options = withPreferred(planned(), viaPreferred(planned), prefer);
   return (options: options, setOff: when.ms - (options.isEmpty ? lead : options.first['minutes'] as int) * 60000);
 }
 
@@ -995,20 +1065,24 @@ Map<String, dynamic> _join(Map<String, dynamic> a, Map<String, dynamic> b, NavPo
   return option;
 }
 
-/// The ways in the shape /api/nav answers them, each marked `offline`.
-List<Map<String, dynamic>> planOnPhone(NavGraph g, NavPoint from, NavPoint to, {NavPoint? via, required NavAt when, int? customs, bool paid = false, Map<String, String>? crowd}) {
+/// The ways in the shape /api/nav answers them, each marked `offline`. With a stop on the way, the
+/// first half starts at the start's preferred stops and the second ends at the end's.
+List<Map<String, dynamic>> planOnPhone(NavGraph g, NavPoint from, NavPoint to,
+    {NavPoint? via, required NavAt when, int? customs, bool paid = false, Map<String, String>? crowd, NavPrefer? prefer}) {
   final own = const [15, 30, 45, 60].contains(customs) ? customs : null;
+  final one = prefer == null ? null : NavPrefer(from: prefer.from);
+  final two = prefer == null ? null : NavPrefer(to: prefer.to);
   List<Map<String, dynamic>> options;
   if (via == null) {
-    options = planFor(g, from, to, when, own, paid: paid, crowd: crowd).options;
+    options = planFor(g, from, to, when, own, paid: paid, crowd: crowd, prefer: prefer).options;
   } else if (when.mode != 'arrive') {
-    final first = planFor(g, from, via, when, own, paid: paid, crowd: crowd);
+    final first = planFor(g, from, via, when, own, paid: paid, crowd: crowd, prefer: one);
     final lead = first.options.isEmpty ? 0 : first.options.first['minutes'] as int;
-    final second = planFor(g, via, to, NavAt('leave', when.ms + lead * 60000), own, paid: paid, crowd: crowd);
+    final second = planFor(g, via, to, NavAt('leave', when.ms + lead * 60000), own, paid: paid, crowd: crowd, prefer: two);
     options = _joinWays(first.options, second.options, via, (a, b) => runsThroughout(b, _openFrom(when.ms + (a['minutes'] as int) * 60000, g.campusConfig)));
   } else {
-    final second = planFor(g, via, to, when, own, paid: paid, crowd: crowd);
-    final first = planFor(g, from, via, NavAt('arrive', second.setOff), own, paid: paid, crowd: crowd);
+    final second = planFor(g, via, to, when, own, paid: paid, crowd: crowd, prefer: two);
+    final first = planFor(g, from, via, NavAt('arrive', second.setOff), own, paid: paid, crowd: crowd, prefer: one);
     options = _joinWays(first.options, second.options, via, (a, b) {
       final am = a['minutes'] as int, bm = b['minutes'] as int;
       return runsThroughout(a, _openFrom(when.ms - (am + bm) * 60000, g.campusConfig)) && runsThroughout(b, _openFrom(when.ms - bm * 60000, g.campusConfig));

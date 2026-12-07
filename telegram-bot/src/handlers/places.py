@@ -1,21 +1,29 @@
 """/places: Home, Work and the chat's own places, as the web app's Places has them. Each one
 plans the way there (/nav, from wherever you send), shares it as a "How to get to" link,
 or is renamed, moved or deleted; /addplace (or the button) saves a new one, with a name of
-your own if you like. Every place is also a button on the /nav and /route panels."""
+your own if you like. Every place is also a button on the /nav and /route panels.
 
+A place can have stops you'd rather use there, ticked from those within STOPS_NEAR_M of it, as
+the web app's place form has them: /nav plans a way through one and tags it Your stop, and the
+place's card shows each one's next buses."""
+
+import asyncio
 from urllib.parse import quote
 
 from telethon import Button, events
 
+from ..bus_stops import get_bus_stop_by_code, nearest_bus_stops
 from ..buttons import make_button
 from ..flows import Flow, clear_flow, get_flow, register_flow, set_flow
 from ..format import escape_md
 from ..nav_api import NavError, places, share_place
-from ..nav_view import NO_MATCH, place_button_text
+from ..lta import fetch_arrivals
+from ..nav_view import NO_MATCH, _eta_text, place_button_text
 from ..reply import edit_rich_message, send_rich_message
 from ..saved_places import (
     KINDS,
     MAX_CUSTOM,
+    MAX_STOPS,
     add_place,
     clear_place,
     get_place,
@@ -25,11 +33,16 @@ from ..saved_places import (
     rename_place,
     set_place,
     set_place_buses,
+    set_place_stops,
 )
+from ..user_settings import get_clock_times
 from ..ways import parse_buses
 from .nav import send_nav_panel
 from .settings import start_edit_place
 
+# The stops a place offers to tick (as js/places.js): those this near it, at most this many.
+STOPS_NEAR_M = 400
+STOPS_OFFERED = 12
 SHARE_NOTE = "Anyone with this link can see where this place is. Place links don't expire."
 WHERE_PROMPT = (
     "Send the place: an address, a building, a postal code, an MRT station, a bus stop, a Google Maps "
@@ -79,11 +92,41 @@ def build_places_view(chat_id: int):
     return {"markdown": markdown, "fallback": markdown.replace("#", "").replace("*", "").replace("_", "")}, rows
 
 
-def build_place_view(place: dict):
+def _stop_name(code: str) -> str:
+    row = get_bus_stop_by_code(code)
+    return row["name"] if row and row["name"] else "Bus stop"
+
+
+def live_text(arrivals, clock_times: bool = False) -> str:
+    """A stop's next few buses, soonest first ("96 Arr · 151 3 min"), as the web app's place row
+    has them; None for arrivals that couldn't be got."""
+    if arrivals is None:
+        return "Couldn't get its next buses."
+    buses = []
+    for svc in arrivals.get("services") or []:
+        first = next((b for b in (svc.get(k) for k in ("next", "next2", "next3")) if b and b.get("etaMs") is not None), None)
+        if first:
+            buses.append((first["etaMs"], svc.get("serviceNo")))
+    if not buses:
+        return "No buses coming"
+    buses.sort(key=lambda b: b[0])
+    return " · ".join(f"{no} {_eta_text(ms, clock_times)}" for ms, no in buses[:3])
+
+
+def build_place_view(place: dict, live: "dict | None" = None, clock_times: bool = False):
+    """A place's card. `live` maps each of its preferred stops' codes to their arrivals
+    (lta.fetch_arrivals, or None when they couldn't be got), as place_view fetches them."""
     own = place["kind"] not in KINDS
     buses = place.get("buses") or []
+    stops = place.get("stops") or []
+    live = live or {}
     lines = [f"# {place['icon']} {escape_md(place['name'])}", escape_md(place["label"]),
              *([f"🚌 Buses you like to take here: {escape_md(', '.join(buses))}"] if buses else [])]
+    if stops:
+        lines += ["", "🚏 Stops you like to use here:"]
+        for code in stops:
+            times = live_text(live[code], clock_times) if code in live else "Getting its next buses…"
+            lines.append(f"- **{escape_md(_stop_name(code))}** {code}: {escape_md(times)}")
     word = place["name"] if not own else "it"
     rows = [
         [Button.inline("🧭 Get me there", make_button("places_go", {"kind": place["kind"]}))],
@@ -97,9 +140,59 @@ def build_place_view(place: dict):
             Button.inline("🚌 Buses to take here", make_button("places_buses", {"kind": place["kind"]})),
             *([Button.inline("🗑 Clear buses", make_button("places_buses_clear", {"kind": place["kind"]}))] if buses else []),
         ],
+        # The stops to use here (ways.py): /nav plans a way through one, ★ Your stop.
+        [
+            Button.inline("🚏 Stops to use here", make_button("places_stops", {"kind": place["kind"]})),
+            *([Button.inline("🗑 Clear stops", make_button("places_stops_clear", {"kind": place["kind"]}))] if stops else []),
+        ],
+        # Each one's timings.
+        *([Button.inline(f"🚏 {_stop_name(code)}"[:64], make_button("stop", {"code": code}))] for code in stops),
         [Button.inline("🗑 Delete" if own else f"🗑 Clear {place['name'].lower()}", make_button("places_delete", {"kind": place["kind"]}))],
         [Button.inline("🔙 All places", make_button("places_list", {}))],
     ]
+    markdown = "\n".join(lines)
+    return {"markdown": markdown, "fallback": markdown.replace("#", "").replace("*", "")}, rows
+
+
+async def _arrivals(code: str):
+    try:
+        return await fetch_arrivals(code)
+    except Exception:
+        return None
+
+
+async def place_view(chat_id: int, place: dict):
+    """build_place_view with its stops' next buses, fetched now."""
+    codes = place.get("stops") or []
+    found = await asyncio.gather(*(_arrivals(c) for c in codes))
+    return build_place_view(place, dict(zip(codes, found)), get_clock_times(chat_id))
+
+
+def stops_offered(place: dict) -> list:
+    """The stops to tick for a place: those within STOPS_NEAR_M, nearest first, then any ticked
+    further off (kept from before), as (code, name, metres or None)."""
+    near = [s for s in nearest_bus_stops(place["lat"], place["lng"], STOPS_OFFERED) if s["distance"] <= STOPS_NEAR_M]
+    shown = [(s["code"], s["name"], s["distance"]) for s in near]
+    shown += [(c, _stop_name(c), None) for c in place.get("stops") or [] if c not in {s["code"] for s in near}]
+    return shown
+
+
+def build_stops_pick(place: dict):
+    """The tick list of a place's stops: tapping one ticks or unticks it, saved at once."""
+    ticked = place.get("stops") or []
+    shown = stops_offered(place)
+    lines = [f"# 🚏 Stops you like to use at {escape_md(place['name'])}"]
+    if not shown:
+        lines.append(f"There are no bus stops within {STOPS_NEAR_M} m of it.")
+    else:
+        lines.append(f"Tick up to {MAX_STOPS}. Going from or to here, /nav offers a way through one, marks it ★ Your stop and puts it "
+                     "near the top in Best. Their next buses show on the place's card.")
+    rows = [
+        [Button.inline(f"{'✅' if code in ticked else '⬜'} {name} · {code}{f' · {round(m)} m' if m is not None else ''}"[:64],
+                       make_button("places_stops_tick", {"kind": place["kind"], "code": code}))]
+        for code, name, m in shown
+    ]
+    rows.append([Button.inline("✔️ Done", make_button("places_open", {"kind": place["kind"]}))])
     markdown = "\n".join(lines)
     return {"markdown": markdown, "fallback": markdown.replace("#", "").replace("*", "")}, rows
 
@@ -138,7 +231,7 @@ async def save_where(client, chat_id: int, kind: str, place: dict):
     clear_flow(chat_id)
     saved = get_place(chat_id, kind)
     await client.send_message(chat_id, f"Got it, {saved['name']} is now {place['label']}.", parse_mode=None, buttons=Button.clear())
-    rich, buttons = build_place_view(saved)
+    rich, buttons = await place_view(chat_id, saved)
     await send_rich_message(client, chat_id, rich, buttons)
 
 
@@ -191,7 +284,7 @@ async def handle_places_callback(client, event, action: str, payload: dict):
         return
 
     if action == "places_open":
-        rich, buttons = build_place_view(place)
+        rich, buttons = await place_view(chat_id, place)
         await edit_rich_message(client, event, rich, buttons)
         await event.answer()
     elif action == "places_go":
@@ -224,9 +317,33 @@ async def handle_places_callback(client, event, action: str, payload: dict):
         )
     elif action == "places_buses_clear":
         set_place_buses(chat_id, kind, [])
-        rich, buttons = build_place_view(get_place(chat_id, kind))
+        rich, buttons = await place_view(chat_id, get_place(chat_id, kind))
         await edit_rich_message(client, event, rich, buttons)
         await event.answer("Buses cleared")
+    elif action == "places_stops":
+        rich, buttons = build_stops_pick(place)
+        await edit_rich_message(client, event, rich, buttons)
+        await event.answer()
+    elif action == "places_stops_tick":
+        code = payload.get("code")
+        ticked = set(place.get("stops") or [])
+        if code in ticked:
+            ticked.discard(code)
+        elif len(ticked) >= MAX_STOPS:
+            await event.answer(f"You can pick up to {MAX_STOPS}. Untick one first.", alert=True)
+            return
+        else:
+            ticked.add(code)
+        # In the order the list shows them.
+        set_place_stops(chat_id, kind, [c for c, _, _ in stops_offered(place) if c in ticked])
+        rich, buttons = build_stops_pick(get_place(chat_id, kind))
+        await edit_rich_message(client, event, rich, buttons)
+        await event.answer()
+    elif action == "places_stops_clear":
+        set_place_stops(chat_id, kind, [])
+        rich, buttons = await place_view(chat_id, get_place(chat_id, kind))
+        await edit_rich_message(client, event, rich, buttons)
+        await event.answer("Stops cleared")
     elif action == "places_rename":
         set_flow(chat_id, f"{FLOW}:name:{kind}")
         await event.answer()
@@ -287,7 +404,7 @@ def register_places(client):
             place = get_place(chat_id, kind)
             if place:
                 await event.respond(f"Got it: {', '.join(buses)} to {place['name']}.", parse_mode=None)
-                rich, buttons = build_place_view(place)
+                rich, buttons = await place_view(chat_id, place)
                 await send_rich_message(client, chat_id, rich, buttons)
             raise events.StopPropagation
 
@@ -297,7 +414,7 @@ def register_places(client):
             place = get_place(chat_id, kind)
             if place:
                 await event.respond(f"Got it, it's called {place['name']}.", parse_mode=None)
-                rich, buttons = build_place_view(place)
+                rich, buttons = await place_view(chat_id, place)
                 await send_rich_message(client, chat_id, rich, buttons)
             raise events.StopPropagation
 

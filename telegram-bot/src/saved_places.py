@@ -22,7 +22,11 @@ MAX_CUSTOM = 30
 _CUSTOM_RE = re.compile(r"^p:(\d+)$")
 # An app icon's name, as main-site/js/place-icons.js has them ("utensils", "dice-5").
 ICON_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
-_COLS = "kind, name, label, lat, lng, stop_code, buses, icon, position"
+_COLS = "kind, name, label, lat, lng, stop_code, buses, stops, icon, position"
+# A place's preferred stops (ways.py): at most this many, each a five-digit code.
+MAX_STOPS = 10
+_STOP_RE = re.compile(r"^\d{5}$")
+_BUS_RE = re.compile(r"^[A-Z0-9]{1,5}$")
 
 
 def is_kind(kind) -> bool:
@@ -42,6 +46,7 @@ def _row(row) -> dict:
         "lng": row["lng"],
         **({"stop": row["stop_code"]} if row["stop_code"] else {}),
         "buses": [b for b in (row["buses"] or "").split(",") if b],
+        "stops": clean_stops((row["stops"] or "").split(",")),
         **({"app_icon": row["icon"]} if not fixed and row["icon"] else {}),
     }
 
@@ -72,7 +77,11 @@ def custom_count(chat_id: int) -> int:
 
 
 def set_place(chat_id: int, kind: str, label: str, lat: float, lng: float, stop_code: "str | None" = None) -> None:
-    """Saves where a place is, keeping its name."""
+    """Saves where a place is, keeping its name. Moved, its preferred stops go: they were near
+    where it was (as the web app's form clears them for a new point)."""
+    old = db.execute("SELECT lat, lng FROM saved_places WHERE chat_id = ? AND kind = ?", (chat_id, kind)).fetchone()
+    if old and _point_key(old["lat"], old["lng"]) != _point_key(lat, lng):
+        set_place_stops(chat_id, kind, [])
     with db:
         db.execute(
             """
@@ -115,6 +124,27 @@ def set_place_buses(chat_id: int, kind: str, buses: list) -> None:
         db.execute(
             "UPDATE saved_places SET buses = ?, updated_at = ? WHERE chat_id = ? AND kind = ?",
             (",".join(buses) or None, int(time.time() * 1000), chat_id, kind),
+        )
+
+
+def clean_stops(codes) -> list:
+    """Stop codes as a place keeps them (js/ways.js cleanStops): five digits each, once, in
+    order, at most MAX_STOPS."""
+    out = []
+    for c in codes if isinstance(codes, (list, tuple)) else []:
+        c = str(c) if isinstance(c, (str, int)) and not isinstance(c, bool) else ""
+        if _STOP_RE.match(c) and c not in out:
+            out.append(c)
+    return out[:MAX_STOPS]
+
+
+def set_place_stops(chat_id: int, kind: str, codes: list) -> None:
+    """The stops the chat would rather use at a place (ways.py): going from or to there, /nav
+    plans a way through one and tags it Your stop."""
+    with db:
+        db.execute(
+            "UPDATE saved_places SET stops = ?, updated_at = ? WHERE chat_id = ? AND kind = ?",
+            (",".join(clean_stops(codes)) or None, int(time.time() * 1000), chat_id, kind),
         )
 
 
@@ -175,6 +205,69 @@ def apply_arrange(chat_id: int, value) -> bool:
                 db.execute("UPDATE saved_places SET icon = ?, position = ? WHERE chat_id = ? AND kind = ?", (icon or None, pos, chat_id, p["kind"]))
                 changed = True
     return changed
+
+
+def _clean_synced_buses(v) -> list:
+    """A place's buses from another device, checked one by one: bus numbers, once, up to 20."""
+    out = []
+    for no in v if isinstance(v, list) else []:
+        no = str(no).upper() if isinstance(no, (str, int)) and not isinstance(no, bool) else ""
+        if _BUS_RE.match(no) and no not in out:
+            out.append(no)
+    return out[:20]
+
+
+def _per_place_value(chat_id: int, field: str) -> str:
+    """Every place's preferred stops or buses as the apps send them (js/places.js
+    perPlaceValue): JSON of [where, [codes or numbers]] sorted by where, '' for none."""
+    import json
+
+    by_where = {}
+    for p in list_places(chat_id):
+        if p[field]:
+            by_where.setdefault(_point_key(p["lat"], p["lng"]), p[field])
+    if not by_where:
+        return ""
+    return json.dumps([[k, by_where[k]] for k in sorted(by_where)], separators=(",", ":"))
+
+
+def _apply_per_place(chat_id: int, field: str, value, clean, put) -> bool:
+    """Takes an app's preferred stops or buses (js/places.js applyPerPlace): each place here at a
+    point the value names gets that point's. Answers whether anything changed."""
+    import json
+
+    try:
+        want = json.loads(value) if isinstance(value, str) and len(value) <= 20000 else None
+    except ValueError:
+        return False
+    # As many as the apps keep places, and Home and Work.
+    if not isinstance(want, list) or not want or len(want) > 102:
+        return False
+    key_re = re.compile(r"^-?\d{1,3}\.\d{5},-?\d{1,3}\.\d{5}$")
+    theirs = {e[0]: clean(e[1]) for e in want if isinstance(e, list) and len(e) == 2 and isinstance(e[0], str) and key_re.match(e[0]) and isinstance(e[1], list)}
+    changed = False
+    for p in list_places(chat_id):
+        got = theirs.get(_point_key(p["lat"], p["lng"]))
+        if got and got != p[field]:
+            put(chat_id, p["kind"], got)
+            changed = True
+    return changed
+
+
+def stops_value(chat_id: int) -> str:
+    return _per_place_value(chat_id, "stops")
+
+
+def apply_stops(chat_id: int, value) -> bool:
+    return _apply_per_place(chat_id, "stops", value, clean_stops, set_place_stops)
+
+
+def buses_value(chat_id: int) -> str:
+    return _per_place_value(chat_id, "buses")
+
+
+def apply_buses(chat_id: int, value) -> bool:
+    return _apply_per_place(chat_id, "buses", value, _clean_synced_buses, set_place_buses)
 
 
 def clear_place(chat_id: int, kind: str) -> None:

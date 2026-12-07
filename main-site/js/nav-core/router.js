@@ -37,7 +37,13 @@ const DETOUR_MIN = 5;
 // Less walking only counts as better when it saves at least this much.
 const WALK_SAVING_M = 150;
 
-function access(graph, lat, lng) {
+// `only`, when given, is a Set of stop codes: only those, however many nearer ones there are,
+// and none at all when none is within ACCESS_M (a saved place's preferred stops, plan()).
+function access(graph, lat, lng, only = null) {
+  if (only) {
+    return Object.assign(nodesNear(graph, lat, lng, ACCESS_M).filter(([node]) => only.has(graph.nodes[node].code))
+      .map(([node, metres]) => [node, metres / WALK_M_PER_MIN + (graph.nodes[node].kind === "station" ? STATION_ACCESS_MIN : 0), metres]), { far: null });
+  }
   let near = nodesNear(graph, lat, lng, ACCESS_M);
   const far = !near.length;
   if (far) near = nodesNear(graph, lat, lng, FAR_ACCESS_M);
@@ -71,7 +77,10 @@ function access(graph, lat, lng) {
 // added on top of the ride at each crossing (network.js, `cross`).
 // `ride(run)`, when given, says whether a run may be ridden at all on this way (campus.js,
 // rideable: the shuttles' fares and who may ride them); one that may not is never boarded.
-export function plan(graph, from, to, { open = null, customs = null, wait = null, ride = null, change = null } = {}) {
+// `fromStops` and `toStops`, when given, are Sets of stop codes the way must start or end at
+// (a saved place's preferred stops, plan.js, withPreferred): only they are walked to or from,
+// and walking all the way isn't offered.
+export function plan(graph, from, to, { open = null, customs = null, wait = null, ride = null, change = null, fromStops = null, toStops = null } = {}) {
   // The crossings a ride from the run's `from`-th node to its i-th passes, each with its time.
   const held = (run, fromIndex, i, base) => {
     if (!customs || !run.cross?.length) return null;
@@ -80,8 +89,9 @@ export function plan(graph, from, to, { open = null, customs = null, wait = null
     return passed.map(([c, way]) => ({ c, way, minutes: customs(way, base + run.cum[c - 1]) }));
   };
   const heldMin = (h) => (h ? h.reduce((sum, x) => sum + x.minutes, 0) : 0);
-  const starts = access(graph, from.lat, from.lng);
-  const ends = access(graph, to.lat, to.lng);
+  const starts = access(graph, from.lat, from.lng, fromStops);
+  const ends = access(graph, to.lat, to.lng, toStops);
+  if (!starts.length || !ends.length) return [];
   const endAt = new Map(ends.map(([n, min, m]) => [n, { min, metres: m }]));
 
   const best = new Map(); // node -> Map(mix -> label)
@@ -205,7 +215,34 @@ export function plan(graph, from, to, { open = null, customs = null, wait = null
     for (const o of options) o.far = far;
   }
   const walkMetres = haversineDirect(from, to);
-  return choose(options, walkMetres);
+  const chosen = choose(options, walkMetres);
+  return fromStops || toStops ? chosen.filter((o) => !o.walkOnly) : chosen;
+}
+
+// The codes of the stops a way gets on at first and off at last: { on, off }, each null on
+// foot. Keep in step with Ways.endStops (js/ways.js).
+export function endStops(o) {
+  const rides = (o.legs || []).filter((l) => l.mode !== "walk");
+  return { on: rides[0]?.from?.code ?? null, off: rides[rides.length - 1]?.to?.code ?? null };
+}
+
+// The ways, with the quickest of `extra` (planned from and to the preferred stops only) added
+// when none of them already starts or ends at one and it's close enough to the quickest to be
+// worth it (KEEP_FACTOR). Marked `preferredStop`. Keep in step with _withPreferred in
+// flutter/lib/data/nav_core.dart.
+export function withPreferred(options, extra, prefer) {
+  const on = new Set(prefer?.from || []);
+  const off = new Set(prefer?.to || []);
+  if (!on.size && !off.size) return options;
+  const uses = (o) => {
+    const ends = endStops(o);
+    return (on.size && on.has(ends.on)) || (off.size && off.has(ends.off));
+  };
+  if (options.some(uses)) return options;
+  const best = extra.filter(uses).sort((a, b) => a.minutes - b.minutes)[0];
+  const fastest = Math.min(...options.map((o) => o.minutes));
+  if (!best || (Number.isFinite(fastest) && best.minutes > fastest * KEEP_FACTOR + KEEP_EXTRA_MIN)) return options;
+  return [...options, Object.assign(best, { preferredStop: true })].sort((a, b) => a.minutes - b.minutes);
 }
 
 function ridden(graph, label) {

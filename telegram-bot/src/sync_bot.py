@@ -12,8 +12,9 @@ is told /sync stop, or the time's up. The messages are the web app's (main-site/
     {type: "bye"}                 the device ended it
 
 Copying only adds, as on the web, except where there's one of a thing (your name, your
-birthday, the calendar's link, a pin setting, your places' order and icons), where the device's
-replaces the bot's. Home and Work are only filled where they aren't set."""
+birthday, the calendar's link, a pin setting, /nav's sort, your fare type, your preferred
+buses, your places' order and icons), where the device's replaces the bot's. Your places' preferred stops and buses go place
+by place: each place takes the other side's for it. Home and Work are only filled where they aren't set."""
 
 import asyncio
 import re
@@ -38,23 +39,32 @@ from .favourites import add_favourite, is_favourite, list_favourites
 from .http_client import shared_client
 from .navs import is_favourite_nav, list_favourite_navs, row_via, toggle_favourite_nav
 from .routines import add_routine, join_services, list_routines, split_services
-from .saved_places import add_place, apply_arrange, arrange_value, custom_count, get_place, list_places, set_app_icon, set_place, MAX_CUSTOM
+from .saved_places import add_place, apply_arrange, apply_buses, apply_stops, arrange_value, custom_count, get_place, list_places, set_app_icon, set_place, buses_value, stops_value, MAX_CUSTOM
 from .user_settings import (
     get_birthday,
     get_clock_times,
     get_display_name,
+    get_fare_type,
     get_has_bike,
+    get_nav_sort,
+    get_preferred_buses,
     set_birthday,
     set_clock_times,
     set_display_name,
+    set_fare_type,
     set_has_bike,
+    set_nav_sort,
+    set_preferred_buses,
 )
+from .ways import FARE_TYPES, SORTS, parse_buses
 
 # What the bot keeps, as js/sync.js names them. No trips, past searches or last bus
 # reminders, and of the settings only where favourites pin, whether you have a bike and how
 # bus times show. Your places' order and icons ("arrange:places") it keeps for the apps, without
-# showing them; it has no lists, so not theirs.
-KINDS = ["profile", "stop", "bus", "route", "nav", "place", "routine", "calendar", "coins", "setting:pin.stop", "setting:pin.bus", "setting:bike", "setting:bus.times", "arrange:places"]
+# showing them, and their preferred stops and buses ("arrange:stops", "arrange:buses") and your
+# preferred buses ("setting:nav.buses"), which /nav uses, as are its sort and your fare type
+# ("setting:nav.sort", "setting:nav.fare"); it has no lists, so not theirs.
+KINDS = ["profile", "stop", "bus", "route", "nav", "place", "routine", "calendar", "coins", "setting:pin.stop", "setting:pin.bus", "setting:bike", "setting:bus.times", "arrange:places", "arrange:stops", "arrange:buses", "setting:nav.buses", "setting:nav.sort", "setting:nav.fare"]
 
 # The sync code, as js/p2p.js makes them.
 CODE_RE = re.compile(r"^[BCDFGHJKLMNPQRSTVWXYZ23456789]{6}$")
@@ -121,8 +131,13 @@ def own_favs(chat_id: int) -> dict:
             }
             for p in list_places(chat_id)
         ],
-        # Your own places' order and icons, from the apps (js/sync.js, kind arrange).
-        "arrange": [{"field": "places", "value": v}] if (v := arrange_value(chat_id)) else [],
+        # Your own places' order and icons, from the apps, and every place's preferred stops
+        # (js/sync.js, kind arrange).
+        "arrange": [
+            *([{"field": "places", "value": v}] if (v := arrange_value(chat_id)) else []),
+            *([{"field": "stops", "value": v}] if (v := stops_value(chat_id)) else []),
+            *([{"field": "buses", "value": v}] if (v := buses_value(chat_id)) else []),
+        ],
         "routines": [
             {
                 "code": r["stop_code"], "name": r["stop_name"], "buses": split_services(r["services"]),
@@ -137,7 +152,11 @@ def own_favs(chat_id: int) -> dict:
         # As on the web: only a setting changed from how it starts.
         "settings": [{"field": f"pin.{kind}", "value": "bottom"} for kind in ("stop", "bus") if get_pref(chat_id, kind) == "bottom"]
         + ([{"field": "bike", "value": "on"}] if get_has_bike(chat_id) else [])
-        + ([{"field": "bus.times", "value": "clock"}] if get_clock_times(chat_id) else []),
+        + ([{"field": "bus.times", "value": "clock"}] if get_clock_times(chat_id) else [])
+        + ([{"field": "nav.sort", "value": v}] if (v := get_nav_sort(chat_id)) != "best" else [])
+        + ([{"field": "nav.fare", "value": v}] if (v := get_fare_type(chat_id)) != "adult" else [])
+        # /settings' Preferred buses, as "228 69".
+        + ([{"field": "nav.buses", "value": " ".join(b)}] if (b := get_preferred_buses(chat_id)) else []),
     }
 
 
@@ -233,6 +252,10 @@ def merge(chat_id: int, favs: dict) -> dict:
     for a in _list(favs, "arrange"):
         if isinstance(a, dict) and a.get("field") == "places" and apply_arrange(chat_id, a.get("value")):
             count("your places’ order and icons")
+        elif isinstance(a, dict) and a.get("field") == "stops" and apply_stops(chat_id, a.get("value")):
+            count("your places’ preferred stops")
+        elif isinstance(a, dict) and a.get("field") == "buses" and apply_buses(chat_id, a.get("value")):
+            count("your places’ buses")
 
     def routine_key(code, hour, minute, days, buses):
         return (code, hour, minute, tuple(sorted(days)), tuple(sorted(buses)))
@@ -288,6 +311,24 @@ def merge(chat_id: int, favs: dict) -> dict:
             if get_has_bike(chat_id) != (s["value"] == "on"):
                 set_has_bike(chat_id, s["value"] == "on")
                 count("setting")
+            continue
+        if s.get("field") == "nav.sort" and s.get("value") in SORTS:
+            if get_nav_sort(chat_id) != s["value"]:
+                set_nav_sort(chat_id, s["value"])
+                count("setting")
+            continue
+        if s.get("field") == "nav.fare" and s.get("value") in FARE_TYPES:
+            if get_fare_type(chat_id) != s["value"]:
+                set_fare_type(chat_id, s["value"])
+                count("setting")
+            continue
+        # Preferred buses, as the web app checks them: bus numbers as parse_buses gives them back.
+        if s.get("field") == "nav.buses" and isinstance(s.get("value"), str) and len(s["value"]) <= 100:
+            buses = s["value"].split(" ") if s["value"] else []
+            if len(buses) <= 20 and " ".join(parse_buses(s["value"])) == s["value"]:
+                if get_preferred_buses(chat_id) != buses:
+                    set_preferred_buses(chat_id, buses)
+                    count("your preferred buses")
             continue
         if s.get("field") == "bus.times" and s.get("value") in ("mins", "clock"):
             if get_clock_times(chat_id) != (s["value"] == "clock"):

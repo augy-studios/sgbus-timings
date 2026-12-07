@@ -23,7 +23,7 @@ import '../../data/campus.dart';
 import '../../data/favs.dart';
 import '../../data/geo.dart';
 import '../../data/location.dart';
-import '../../data/nav_core.dart' show NavPoint;
+import '../../data/nav_core.dart' show NavPoint, NavPrefer;
 import '../../data/nav_offline.dart';
 import '../../data/network.dart';
 import '../../data/places.dart';
@@ -85,7 +85,11 @@ class NavEnd {
 /// Every way from one place to another: /api/nav's, or with no connection, or when it can't be
 /// reached, planned on the phone (data/nav_offline.dart), in the same shape with `offline` set.
 Future<Map<String, dynamic>> fetchWays(NavEnd from, NavEnd to, {NavEnd? via, WhenPick? when}) async {
-  Future<Map<String, dynamic>> onPhone() => NavOffline.plan(NavPoint(from.lat, from.lng), NavPoint(to.lat, to.lng), via: via == null ? null : NavPoint(via.lat, via.lng), when: when);
+  // The preferred stops of the saved places at each end (ways.dart), for the planner to offer a way
+  // through them.
+  final prefer = NavWays.preferredStopsFor((lat: from.lat, lng: from.lng), (lat: to.lat, lng: to.lng));
+  Future<Map<String, dynamic>> onPhone() => NavOffline.plan(NavPoint(from.lat, from.lng), NavPoint(to.lat, to.lng),
+      via: via == null ? null : NavPoint(via.lat, via.lng), when: when, prefer: NavPrefer(from: prefer.from, to: prefer.to));
   if (Net.off.value && Api.fake == null) return onPhone();
   final customs = Store.I.get('sgbus_customs');
   try {
@@ -101,6 +105,8 @@ Future<Map<String, dynamic>> fetchWays(NavEnd from, NavEnd to, {NavEnd? via, Whe
         if (['15', '30', '45', '60'].contains(customs)) 'customs': customs,
         if (Store.I.get('sgbus_bike') == 'on') 'bike': 1,
         if (Store.I.get('sgbus_shuttles') == 'paid') 'shuttles': 'paid',
+        if (prefer.from.isNotEmpty) 'pfrom': prefer.from.join(','),
+        if (prefer.to.isNotEmpty) 'pto': prefer.to.join(','),
       },
     );
   } on ApiError {
@@ -649,7 +655,7 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
       ),
       const SizedBox(height: 8),
       if (n > 1) _sortRow(),
-      for (final o in NavWays.order(nav.options, buses: _preferred())) Padding(padding: const EdgeInsets.only(bottom: 8), child: _wayItem(o)),
+      for (final o in NavWays.order(nav.options, buses: _preferred(), stops: _preferredStops())) Padding(padding: const EdgeInsets.only(bottom: 8), child: _wayItem(o)),
       for (final (kind, what, go, icon) in [
         ('walk', tr('nav.walkThere', 'Walk there'), tr('nav.walkIt', 'Walk it'), Icons.directions_walk),
         ('cycle', tr('nav.cycleThere', 'Cycle there'), tr('nav.cycleIt', 'Cycle it'), Icons.pedal_bike),
@@ -747,6 +753,10 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
 
   // Your buses going to this end: Settings' and those of any saved place near it.
   Set<String> _preferred() => NavWays.preferredFor(nav.to?.here == true ? null : nav.to?.lat, nav.to?.here == true ? null : nav.to?.lng);
+  // Your stops: those of any saved place near either end as planned ("Your location" as where it
+  // was found).
+  ({List<String> from, List<String> to}) _preferredStops() => NavWays.preferredStopsFor(_endPoint(nav.plannedFrom ?? nav.from), _endPoint(nav.plannedTo ?? nav.to));
+  ({double lat, double lng})? _endPoint(NavEnd? e) => e == null || (e.here && e.lat == 0 && e.lng == 0) ? null : (lat: e.lat, lng: e.lng);
 
   // Best, Fastest, Least walking and Fewest changes, over the list; the one picked is kept.
   Widget _sortRow() {
@@ -781,11 +791,14 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
     final tags = all[o] ?? const [];
     if (tags.isEmpty) return const SizedBox.shrink();
     final sg = context.sg;
+    // Your bus and Your stop wear gold.
+    bool gold(String t) => t == 'mine' || t == 'stop';
     final names = {
       'fastest': tr('nav.tag.fastest', 'Fastest'),
       'walk': tr('nav.tag.walk', 'Least walking'),
       'changes': tr('nav.tag.changes', 'Fewest changes'),
       'mine': '★ ${tr('nav.tag.mine', 'Your bus')}',
+      'stop': '★ ${tr('nav.tag.stop', 'Your stop')}',
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -794,13 +807,13 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color: (t == 'mine' ? const Color(0xFFF5B800) : sg.ok).withValues(alpha: t == 'mine' ? .22 : .14),
+              color: (gold(t) ? const Color(0xFFF5B800) : sg.ok).withValues(alpha: gold(t) ? .22 : .14),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(names[t]!.toUpperCase(),
                 // Your bus: dark gold, or light gold in dark mode, as the site's (.wayTag-mine), both
                 // over 4.5:1 for WCAG; the one gold was 4.1:1 in light mode and 2.2:1 in dark.
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .3, color: t == 'mine' ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFFD166) : const Color(0xFF7A5200)) : sg.ok)),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .3, color: gold(t) ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFFFFD166) : const Color(0xFF7A5200)) : sg.ok)),
           ),
       ]),
     );
@@ -955,7 +968,7 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _tags(o, NavWays.tags(nav.options, buses: _preferred())),
+          _tags(o, NavWays.tags(nav.options, buses: _preferred(), stops: _preferredStops())),
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 2, runSpacing: 4, children: chips),
           const SizedBox(height: 6),
           Text(lead, style: Theme.of(context).textTheme.titleLarge),
@@ -1266,7 +1279,8 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
                   // Every bus that goes straight to where it's left, as its live rows show, "65,154,61".
                   onPressed: () => StopScreen.open('${from['code']}', service: directAlong(leg).join(','), ctx: const StopContext('nav')),
                   icon: const Icon(Icons.directions_bus_outlined),
-                  label: Text(tr('planner.timingsAt', '{bus} timings at {stop}', {'bus': leg['route'], 'stop': from!['name']})),
+                  // Named for all of them, as the site's: "228, 168, 69 timings at …".
+                  label: Text(tr('planner.timingsAt', '{bus} timings at {stop}', {'bus': directAlong(leg).join(', '), 'stop': from!['name']})),
                 ),
               ?_routeButton(leg),
             ],

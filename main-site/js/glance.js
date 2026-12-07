@@ -3,7 +3,7 @@
 // one line with where it's going and its next three times: only your favourite buses, once you
 // have any, so a busy interchange isn't a dozen lines. A chip over it picks the stops:
 // your saved stops, a list of them, the ones nearby, or the ones near Home, Work or another
-// place, in step with the list Favourites is on (pick, follow). Tapping a
+// place (its preferred stops, when it has any: js/ways.js), in step with the list Favourites is on (pick, follow). Tapping a
 // bus or a stop opens its full timings, as a search does. On unless Settings turns it off.
 //
 // Nearby only looks for where you are once you've asked, or the browser already allows it.
@@ -113,6 +113,9 @@
       return stopsNear(at.lat, at.lng, STOPS).map((s) => ({ code: s.code, metres: s.distance }));
     }
     const p = src.place;
+    // A place with preferred stops (js/ways.js, ticked in its form): those, in the order kept.
+    const preferred = window.Ways?.placeStops(p) || [];
+    if (preferred.length) return preferred.slice(0, CHOSEN_STOPS).map((code) => ({ code }));
     const near = stopsNear(p.lat, p.lng, STOPS + 1).filter((s) => s.distance <= PLACE_M && s.code !== p.stop);
     return [...(p.stop ? [{ code: p.stop }] : []), ...near.map((s) => ({ code: s.code }))].slice(0, STOPS);
   }

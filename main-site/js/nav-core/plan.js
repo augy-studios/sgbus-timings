@@ -5,7 +5,7 @@
 
 import { meanWait, rideable } from "./campus.js";
 import { shuttleChange } from "./crowd.js";
-import { plan, runsThroughout } from "./router.js";
+import { plan, runsThroughout, withPreferred } from "./router.js";
 import { HOLIDAYS, busRunsAt, customsMin, trainRunsAt } from "./when.js";
 
 // Arrive by, before the quickest way there is known: how long to guess it takes.
@@ -38,14 +38,34 @@ const customsFrom = (startMs, own) => (way, t) => own ?? customsMin(way, startMs
 //
 // `crowd`: LTA's crowd levels now ({ CC6: "l", ... }, api/crowd.js), for where the Circle Line's
 // loop changes to the Dhoby Ghaut shuttle (crowd.js); without them, the first station in order.
-export function planFor(graph, from, to, when, own, shuttles = {}, crowd = null) {
+//
+// `prefer`: { from, to }, lists of bus stop codes, the preferred stops of the saved places at
+// each end (js/ways.js, preferredStopsFor). When none of the ways gets on at one at the start
+// or off at one at the end, the quickest that does is planned too and added (router.js,
+// withPreferred), so a stop you'd rather use is always offered when it's any good.
+export function planFor(graph, from, to, when, own, shuttles = {}, crowd = null, prefer = null) {
   const c = graph.campusConfig;
   const ride = (run) => rideable(run, from, to, shuttles);
   const change = shuttleChange(graph, crowd);
-  if (when.mode !== "arrive") return { options: plan(graph, from, to, { open: openFrom(when.ms, c), customs: customsFrom(when.ms, own), wait: waitFrom(when.ms, c), ride, change }), setOff: when.ms };
+  const fromStops = prefer?.from?.length ? new Set(prefer.from) : null;
+  const toStops = prefer?.to?.length ? new Set(prefer.to) : null;
+  const preferred = fromStops || toStops;
+  // The ways from and to the preferred stops: both ends at once, then, with none, each alone.
+  const viaPreferred = (planned) => {
+    if (!preferred) return [];
+    const both = planned({ fromStops, toStops });
+    if (both.length || !(fromStops && toStops)) return both;
+    return [...planned({ fromStops }), ...planned({ toStops })];
+  };
+  if (when.mode !== "arrive") {
+    const planned = (only = {}) => plan(graph, from, to, { open: openFrom(when.ms, c), customs: customsFrom(when.ms, own), wait: waitFrom(when.ms, c), ride, change, ...only });
+    const options = planned();
+    return { options: withPreferred(options, viaPreferred(planned), prefer), setOff: when.ms };
+  }
   const lead = plan(graph, from, to, { customs: customsFrom(when.ms - GUESS_MIN * 60000, own), wait: waitFrom(when.ms - GUESS_MIN * 60000, c), ride, change })[0]?.minutes ?? GUESS_MIN;
-  const options = plan(graph, from, to, { open: openFrom(when.ms - lead * 60000, c), customs: customsFrom(when.ms - lead * 60000, own), wait: waitFrom(when.ms - lead * 60000, c), ride, change })
+  const planned = (only = {}) => plan(graph, from, to, { open: openFrom(when.ms - lead * 60000, c), customs: customsFrom(when.ms - lead * 60000, own), wait: waitFrom(when.ms - lead * 60000, c), ride, change, ...only })
     .filter((o) => runsThroughout(o, openFrom(when.ms - o.minutes * 60000, c)));
+  const options = withPreferred(planned(), viaPreferred(planned), prefer);
   return { options, setOff: when.ms - (options[0]?.minutes ?? lead) * 60000 };
 }
 
@@ -54,17 +74,20 @@ export function planFor(graph, from, to, when, own, shuttles = {}, crowd = null)
 // second half to arrive by the time, then the first to reach the stop by when the quickest
 // second half sets off. Either way the halves are timed from the quickest of the other, so
 // each pair joined (via.js) is kept only if all its rides run at their own times then.
-export function planViaFor(graph, from, via, to, when, own, shuttles = {}, crowd = null) {
+export function planViaFor(graph, from, via, to, when, own, shuttles = {}, crowd = null, prefer = null) {
+  // The first half starts at the start's preferred stops, the second ends at the end's.
+  const first = prefer?.from?.length ? { from: prefer.from } : null;
+  const second = prefer?.to?.length ? { to: prefer.to } : null;
   if (when.mode !== "arrive") {
-    const first = planFor(graph, from, via, when, own, shuttles, crowd);
-    const second = planFor(graph, via, to, { mode: "leave", ms: when.ms + (first.options[0]?.minutes ?? 0) * 60000 }, own, shuttles, crowd);
-    return { first, second, fits: (a, b) => runsThroughout(b, openFrom(when.ms + a.minutes * 60000, graph.campusConfig)) };
+    const one = planFor(graph, from, via, when, own, shuttles, crowd, first);
+    const two = planFor(graph, via, to, { mode: "leave", ms: when.ms + (one.options[0]?.minutes ?? 0) * 60000 }, own, shuttles, crowd, second);
+    return { first: one, second: two, fits: (a, b) => runsThroughout(b, openFrom(when.ms + a.minutes * 60000, graph.campusConfig)) };
   }
-  const second = planFor(graph, via, to, when, own, shuttles, crowd);
-  const first = planFor(graph, from, via, { mode: "arrive", ms: second.setOff }, own, shuttles, crowd);
+  const two = planFor(graph, via, to, when, own, shuttles, crowd, second);
+  const one = planFor(graph, from, via, { mode: "arrive", ms: two.setOff }, own, shuttles, crowd, first);
   return {
-    first,
-    second,
+    first: one,
+    second: two,
     fits: (a, b) => runsThroughout(a, openFrom(when.ms - (a.minutes + b.minutes) * 60000, graph.campusConfig)) && runsThroughout(b, openFrom(when.ms - b.minutes * 60000, graph.campusConfig)),
   };
 }

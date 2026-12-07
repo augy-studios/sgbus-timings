@@ -29,6 +29,7 @@ Tap a place in `/places` to open it:
 | **✏️ Rename** | Send a new name. (Not for Home or Work.) |
 | **📌 Move** | Send where it is now. |
 | **🚌 Buses to take here** | Send the buses you'd rather take there. See [below](#buses-to-take-there). |
+| **🚏 Stops to use here** | Tick the stops you'd rather use there. See [below](#stops-to-use-there). |
 | **🗑 Delete** | Removes it. For Home or Work, **🗑 Clear** unsets it. |
 
 > [!WARNING]
@@ -40,9 +41,22 @@ Tap **🚌 Buses to take here** on a place and reply with the buses you'd rather
 there, such as `228` for the bus that stops by your home. Going to within 400 m of
 the place, [/nav](nav.md#sort-the-ways) tags a way on one as **⭐ Your bus** and puts
 it first when sorting by **Best**. They stay with the place when it moves, and
-**🗑 Clear buses** removes them. The web app keeps its own, on each of its
-[places](../web/places.md#buses-you-like-to-take-there); [/sync](sync.md) doesn't
-copy them yet.
+**🗑 Clear buses** removes them. [/sync](sync.md) copies them to and from the web
+app's and the Android app's [places](../web/places.md#buses-you-like-to-take-there).
+
+## Stops to use there
+
+Tap **🚏 Stops to use here** on a place for the bus stops within 400 m of it,
+nearest first, each with its code and how far it is. Tap a stop to tick it, or
+again to untick it, up to 10, then **✔️ Done**. Moving the place clears them, and
+**🗑 Clear stops** removes them.
+
+The place's card then lists each one with its next few buses, soonest first, and
+a button for each stop's timings. Going from or to within 400 m of the place,
+[/nav](nav.md#sort-the-ways) tags a way that gets on or off at one as
+**★ Your stop** and puts it next when sorting by **Best**, after Your bus. If none
+of the ways uses one, it adds the best way that does, as long as it isn't much
+slower. [/sync](sync.md) copies them to and from the web app and the Android app.
 
 ## Home and Work
 

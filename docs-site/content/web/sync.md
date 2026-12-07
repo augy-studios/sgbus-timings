@@ -61,6 +61,11 @@ Once connected, both devices show two tabs:
 - **Order and icons**, where they differ, is your places' order and icons, and
   your lists'. Taking it puts this device's in the other's order, with the
   other's icons. A place or list that's new here brings its icon with it.
+- **Your places' preferred stops** and **Your places' buses**, where they differ:
+  taking one gives each place here the [stops](places.md#stops-you-like-to-use-there)
+  or [buses](places.md#buses-you-like-to-take-there) the other device has for it.
+  **Preferred buses** from [Settings](settings.md#settings) is under **Settings**,
+  and replaces this device's list.
 
 Above the list, a button for each kind of thing, such as **Bus stops**,
 **Places** or **Routines**, with how many of it are on offer, shows just that

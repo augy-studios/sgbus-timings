@@ -248,6 +248,8 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `nav-exits-test.mjs`: walks to and from a station's nearest exit
 - `nav-far-end-test.mjs`: Navigate reaches places far from any stop; `LIVE=1` adds a trip on the real network
 - `nav-running-test.mjs`: OneMap's ways with a bus gone for the day are dropped
+- `nav-preferred-stops-test.mjs`: a place's preferred stops in Navigate: the planner's way through one (`pfrom`, `pto`, with a stop on the way too), added when no way uses one and dropped when it's much slower; Your stop's tag and its place in Best
+- `cli-place-stops-test.mjs`: the command line's `sgbus place stops` (the stops near a place to pick, set, cleared, and cleared when it moves) and ★ Your stop in `sgbus nav`, against a stand-in for the site
 - `campus-test.mjs`: shuttle bus data and timetables
 - `campus-roads-test.mjs`: every shuttle route's kept road, for its stops as they are and through each stop; needs the network
 - `shuttle-ends-test.mjs`: a shuttle that's ending (IKEA's, 31 December 2026): Discontinued, Explorer's lines and stops, Navigate before and after its last day by the trip's date, live times and the notice
@@ -261,6 +263,7 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `cli-crowd-lifts-test.mjs`: the command line's `sgbus trains` (how crowded, lifts out) and `sgbus alerts` (Station lifts), against a stand-in for the site
 - `explorer-hop-test.cjs`: Explorer's arrows round a card: every neighbour of a station on every line (an interchange, a branch), each pointing the way it lies; a bus stop's next and previous stops, narrowed by Arrows follow and kept as it hops; tapping and the arrow keys hop; a shuttle stop's (`SHOTS=<folder>` saves screenshots)
 - `lift-alerts-test.mjs`: Service Alerts' Station lifts: a lift going out of service or back found by the poll, and told by each device's mode (every lift, its navs' stations, or off), with the sign-up's checks
+- `notices-rematch-test.mjs`: the newsfeed's LTA notices matched again from their kept text when LTA lists a new bus or stop (a new short trip, new stops), a notice kept before its text was fetched once more, and at most 24 fetched a run
 - `lifts-test.mjs`: `api/_lifts/lta.js` makes LTA's lift maintenance list plain: sentence case, lift IDs and exits kept, sorted by station
 - `trains-a11y-test.cjs`: train times, the map's station card, a Navigate ride's trains and the place form meet WCAG AA contrast in light, dark and High contrast, and say in words what their colours mean (`SHOTS=<folder>` saves each)
 - `trains-test.mjs`: `api/trains.js` and `api/trains-all.js`'s train times from a made-up timetable and disruption feed: which days run which trains, after midnight, interchanges, and a disruption's cancellations and delays
@@ -274,6 +277,7 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `explore-return-test.cjs`: Explorer comes back to the stop or station you left it on
 - `feat-share-test.cjs`: sharing a feat; needs `main-site`'s packages (`npm install`) for its card
 - `glance-list-test.cjs`: Glance on a list of more than four stops
+- `place-stops-test.cjs`: a place's preferred stops: ticked in its form from those within 400 m, their next buses under it and on Glance, Navigate's Your stop and `pfrom`/`pto`, and sync's stops (`SHOTS=<folder>` saves screenshots)
 - `place-icons-test.cjs`: your places dragged and moved by key into order, Home and Work fixed; icons for places and lists and where they show; the search boxes' Favourites and Places tabs; Service alerts' tabs; the stats picture; sync's order and icons (`SHOTS=<folder>` saves screenshots)
 - `i18n-routines-test.cjs`: Routines' form and the location messages in each language
 - `layers-test.cjs`: Explorer's Layers, and Discontinued shuttles once a shuttle has ended

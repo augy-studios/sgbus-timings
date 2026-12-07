@@ -222,7 +222,8 @@ function initNav() {
     // The stop's timings and the trip bar are on the page, so Navigate gets out of their way,
     // with Back to Navigate on the timings to come back to this way (backToNav). A bus leg's
     // are for every bus that goes straight to where it's left, as its live rows show, "65,154,61"
-    // (directAlong, worked out now, as the routes may have come in since it was drawn).
+    // (directAlong, worked out now, as the routes may have come in since it was drawn); the
+    // button is named for them all, "228, 168, 69 timings at …".
     if (stop) {
       const leg = stop.dataset.navLeg != null ? nav.option?.legs[Number(stop.dataset.navLeg)] : null;
       const service = leg ? directAlong(leg).join(',') : stop.dataset.navBus;
@@ -710,9 +711,13 @@ async function askNav(from, to, when, via) {
   // Settings' Shuttle buses: paid ones too (js/nav-core/campus.js, rideable).
   const shuttles = LS.getShuttlesPaid() ? '&shuttles=paid' : '';
   const stop = via ? `&via=${coord(via)}` : '';
+  // The preferred stops of the saved places at each end (js/ways.js), for the planner to offer
+  // a way through them.
+  const prefer = Ways.preferredStopsFor(from, to);
+  const pref = `${prefer.from.length ? `&pfrom=${prefer.from.join(',')}` : ''}${prefer.to.length ? `&pto=${prefer.to.join(',')}` : ''}`;
   let r;
   try {
-    r = await fetch(`/api/nav?from=${coord(from)}&to=${coord(to)}${stop}${at}${open}${customs}${bike}${shuttles}`, { cache: 'no-store' });
+    r = await fetch(`/api/nav?from=${coord(from)}&to=${coord(to)}${stop}${at}${open}${customs}${bike}${shuttles}${pref}`, { cache: 'no-store' });
   } catch (e) {
     // Not reached at all (a network error is a TypeError): planned on the phone.
     if (e instanceof TypeError) return planOnPhone(from, to, when, via);
@@ -735,7 +740,7 @@ const navWorker = { worker: null, failed: false, seq: 0, waiting: new Map(), sto
 async function planOnPhone(from, to, when = null, via = null) {
   const point = (p) => ({ lat: p.lat, lng: p.lng });
   const customs = LS.getCustoms() === 'auto' ? null : Number(LS.getCustoms());
-  const ask = { from: point(from), to: point(to), via: via ? point(via) : null, when: when ? { mode: when.mode, at: when.at } : null, open: BusNet.openAccess(), customs, shuttles: { paid: LS.getShuttlesPaid() }, crowd: window.Crowd?.fresh() || null, now: Date.now() };
+  const ask = { from: point(from), to: point(to), via: via ? point(via) : null, when: when ? { mode: when.mode, at: when.at } : null, open: BusNet.openAccess(), customs, shuttles: { paid: LS.getShuttlesPaid() }, crowd: window.Crowd?.fresh() || null, prefer: Ways.preferredStopsFor(from, to), now: Date.now() };
   return phoneCall({ ask });
 }
 
@@ -897,19 +902,22 @@ function navSortRow() {
     `</div>`;
 }
 
-// Your buses going to this end: Settings' and those of any saved place near it.
+// Your buses going to this end: Settings' and those of any saved place near it. Your stops:
+// those of any saved place near either end.
 const navPreferred = () => Ways.preferredFor(nav.to);
-const navOrdered = () => Ways.order(nav.options, Ways.getSort(), navPreferred());
+const navPreferredStops = () => Ways.preferredStopsFor(nav.from, nav.to);
+const navOrdered = () => Ways.order(nav.options, Ways.getSort(), navPreferred(), navPreferredStops());
 
 const NAV_TAGS = {
   fastest: () => I18n.t('nav.tag.fastest', 'Fastest'),
   walk: () => I18n.t('nav.tag.walk', 'Least walking'),
   changes: () => I18n.t('nav.tag.changes', 'Fewest changes'),
   mine: () => I18n.t('nav.tag.mine', 'Your bus'),
+  stop: () => I18n.t('nav.tag.stop', 'Your stop'),
 };
 function navTags(o) {
-  const tags = (nav.tagsFor === nav.options ? nav.tags : (nav.tagsFor = nav.options, nav.tags = Ways.tags(nav.options, navPreferred()))).get(o) || [];
-  return tags.length ? `<span class="wayTags">${tags.map((t) => `<span class="wayTag wayTag-${t}">${t === 'mine' ? '★ ' : ''}${escapeHtml(NAV_TAGS[t]())}</span>`).join('')}</span>` : '';
+  const tags = (nav.tagsFor === nav.options ? nav.tags : (nav.tagsFor = nav.options, nav.tags = Ways.tags(nav.options, navPreferred(), navPreferredStops()))).get(o) || [];
+  return tags.length ? `<span class="wayTags">${tags.map((t) => `<span class="wayTag wayTag-${t}">${t === 'mine' || t === 'stop' ? '★ ' : ''}${escapeHtml(NAV_TAGS[t]())}</span>`).join('')}</span>` : '';
 }
 
 // What a way should cost, by Settings' fare type: "~S$1.82".
@@ -1377,7 +1385,7 @@ async function renderNavOption(o) {
       etas +
       (leg.lastBus ? `<div class="legNote legWarn">${ico('alert')} ${escapeHtml(I18n.t('nav.lastBus', 'Last {no} from here today is at {time}. Don’t miss it.', { no: leg.route, time: leg.lastBus }))}</div>` : '') +
       (leg.traffic ? `<button type="button" class="legTraffic" data-nav-traffic="${k}">${ico('alert')}<span>${escapeHtml(trafficText(leg.traffic))} <u>${escapeHtml(I18n.t('trip.seeOnMap', 'See it on the map'))}</u></span></button>` : '') +
-      (leg.from?.code ? `<button type="button" class="iconBtn" data-nav-stop="${escapeHtml(leg.from.code)}" data-nav-bus="${escapeHtml(leg.route)}" data-nav-leg="${k}">${ico('bus')} ${escapeHtml(I18n.t('planner.timingsAt', '{bus} timings at {stop}', { bus: leg.route, stop: leg.from.name }))}</button>` : '') +
+      (leg.from?.code ? `<button type="button" class="iconBtn" data-nav-stop="${escapeHtml(leg.from.code)}" data-nav-bus="${escapeHtml(leg.route)}" data-nav-leg="${k}">${ico('bus')} ${escapeHtml(I18n.t('planner.timingsAt', '{bus} timings at {stop}', { bus: directAlong(leg).join(', '), stop: leg.from.name }))}</button>` : '') +
       routeButton(leg, k) +
       `</li>` +
       navCrossingSteps(leg);

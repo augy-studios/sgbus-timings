@@ -131,7 +131,8 @@ class NavOffline {
   }
 
   /// The ways, as /api/nav answers them.
-  static Future<Map<String, dynamic>> plan(NavPoint from, NavPoint to, {NavPoint? via, WhenPick? when}) async {
+  /// [prefer]: the preferred stops of the saved places at each end (ways.dart, preferredStopsFor).
+  static Future<Map<String, dynamic>> plan(NavPoint from, NavPoint to, {NavPoint? via, WhenPick? when, NavPrefer? prefer}) async {
     final customs = int.tryParse(Store.I.get('sgbus_customs') ?? '');
     final got = await _ask({
       'from': [from.lat, from.lng],
@@ -144,6 +145,8 @@ class NavOffline {
       'paid': Store.I.get('sgbus_shuttles') == 'paid',
       // Fresh crowd levels, for where the Circle Line's loop changes to the Dhoby Ghaut shuttle.
       'crowd': Crowd.fresh(),
+      'pfrom': prefer?.from ?? const <String>[],
+      'pto': prefer?.to ?? const <String>[],
     });
     return {
       'options': got,
@@ -190,6 +193,7 @@ class NavOffline {
           customs: a['customs'] as int?,
           paid: a['paid'] == true,
           crowd: (a['crowd'] as Map?)?.cast<String, String>(),
+          prefer: NavPrefer(from: ((a['pfrom'] as List?) ?? const []).cast<String>(), to: ((a['pto'] as List?) ?? const []).cast<String>()),
         );
         reply.send({'id': a['id'], 'data': options});
       } catch (e) {

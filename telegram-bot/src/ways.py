@@ -1,10 +1,16 @@
 """/nav's list of ways: the order the sort picks, each way's tags (Fastest, Least walking,
-Fewest changes, Your bus), the chat's preferred buses, and what a way should cost, roughly.
+Fewest changes, Your bus, Your stop), the chat's preferred buses and stops, and what a way
+should cost, roughly.
 Keep in step with main-site/js/ways.js and flutter/lib/features/nav/ways.dart.
 
 Preferred buses come from two lists: one in /settings, for going anywhere, and one on each saved
 place (/places), which counts only when going to within NEAR_PLACE_M of it. A way that rides one
 is tagged Your bus and comes first in Best.
+
+Preferred stops are on each saved place too (/places), ticked from those within 400 m of it.
+Going from or to within NEAR_PLACE_M of it, /nav asks the planner for a way through one
+(pfrom, pto), a way getting on or off at one is tagged Your stop, and it comes next in Best,
+after Your bus.
 
 The fare is the distance fare of PTC's table, January 2026: one fare for the whole way by its
 distance on buses and trains, however many changes, as a card pays it. The distance is along the
@@ -18,12 +24,13 @@ SORTS = ("best", "fastest", "walk", "changes")
 SORT_NAMES = {"best": "Best", "fastest": "Fastest", "walk": "Least walking", "changes": "Fewest changes"}
 FARE_TYPES = ("adult", "student", "senior", "workfare")
 FARE_NAMES = {"adult": "Adult", "student": "Student", "senior": "Senior citizen or PwD", "workfare": "Workfare"}
-TAG_NAMES = {"fastest": "⚡ Fastest", "walk": "🚶 Least walking", "changes": "🔁 Fewest changes", "mine": "⭐ Your bus"}
+TAG_NAMES = {"fastest": "⚡ Fastest", "walk": "🚶 Least walking", "changes": "🔁 Fewest changes", "mine": "⭐ Your bus", "stop": "★ Your stop"}
 
 # A walking minute counts this much in Best: in the sun, a long walk is worse than its minutes.
 WALK_WEIGHT = 1.5
 NEAR_PLACE_M = 400
 MAX_BUSES = 20
+MAX_STOPS = 10
 # Roads wind more than the line between stops; tracks a little.
 ROAD_FACTOR = 1.15
 TRACK_FACTOR = 1.1
@@ -70,6 +77,24 @@ def preferred_for(to: "dict | None", buses: list, places: list) -> set:
     return out
 
 
+def preferred_stops_for(start: "dict | None", end: "dict | None", places: list) -> dict:
+    """The stops you'd rather use going from `start` to `end`: {"from": [...], "to": [...]}, the
+    preferred stops of every saved place near each end (`places`, each with its `stops`)."""
+    def near(point):
+        out = []
+        if not point or point.get("lat") is None:
+            return out
+        for p in places:
+            if p.get("lat") is None or metres((p["lat"], p["lng"]), (point["lat"], point["lng"])) > NEAR_PLACE_M:
+                continue
+            for code in p.get("stops") or []:
+                if code not in out:
+                    out.append(code)
+        return out[: MAX_STOPS * 2]
+
+    return {"from": near(start), "to": near(end)}
+
+
 # ---------- facts, order and tags ----------
 
 
@@ -95,26 +120,42 @@ def rides_preferred(o: dict, buses: set) -> bool:
     return bool(buses) and any(leg["mode"] == "bus" and str(leg.get("route", "")).upper() in buses for leg in _rides(o))
 
 
-def order(options: list, sort: str = "best", buses: "set | None" = None) -> list:
-    """The ways in the order of `sort`. Best: your buses first, then by minutes with walking
-    counted at WALK_WEIGHT. Least walking and Fewest changes leave walking all the way last.
-    Stable, as the site's."""
+def end_stops(o: dict) -> dict:
+    """Where a way gets on and off: {"on": the first ride's stop code, "off": the last ride's},
+    None where that end isn't a bus stop."""
+    r = _rides(o)
+    return {"on": (r[0].get("from") or {}).get("code") if r else None, "off": (r[-1].get("to") or {}).get("code") if r else None}
+
+
+def uses_preferred_stop(o: dict, stops: "dict | None") -> bool:
+    """Whether a way gets on at one of `stops["from"]` or off at one of `stops["to"]`."""
+    if not stops or not (stops.get("from") or stops.get("to")):
+        return False
+    ends = end_stops(o)
+    return (ends["on"] is not None and ends["on"] in (stops.get("from") or [])) or (ends["off"] is not None and ends["off"] in (stops.get("to") or []))
+
+
+def order(options: list, sort: str = "best", buses: "set | None" = None, stops: "dict | None" = None) -> list:
+    """The ways in the order of `sort`. Best: your buses first, then your stops (`stops`, as
+    preferred_stops_for gives them), then by minutes with walking counted at WALK_WEIGHT. Least
+    walking and Fewest changes leave walking all the way last. Stable, as the site's."""
     buses = buses or set()
     f = [facts(o) for o in options]
     keys = {
         "fastest": lambda i: (f[i]["minutes"],),
         "walk": lambda i: (bool(options[i].get("walkOnly")), f[i]["walk_m"], f[i]["minutes"]),
         "changes": lambda i: (bool(options[i].get("walkOnly")), f[i]["changes"], f[i]["minutes"]),
-        "best": lambda i: (not rides_preferred(options[i], buses), f[i]["minutes"] + (WALK_WEIGHT - 1) * f[i]["walk_min"], f[i]["minutes"]),
+        "best": lambda i: (not rides_preferred(options[i], buses), not uses_preferred_stop(options[i], stops), f[i]["minutes"] + (WALK_WEIGHT - 1) * f[i]["walk_min"], f[i]["minutes"]),
     }
     key = keys.get(sort, keys["best"])
     return [options[i] for i in sorted(range(len(options)), key=key)]
 
 
-def tags(options: list, buses: "set | None" = None) -> list:
+def tags(options: list, buses: "set | None" = None, stops: "dict | None" = None) -> list:
     """Each way's tags, a list per way in the same order: 'fastest', 'walk', 'changes', the best
     at each among the ways by bus and train where that's better than some other way, the first
-    such in order of minutes; and 'mine' on every way riding one of your buses."""
+    such in order of minutes; 'mine' on every way riding one of your buses; and 'stop' on every
+    way getting on or off at one of your stops."""
     buses = buses or set()
     out = [[] for _ in options]
     ways = sorted((i for i, o in enumerate(options) if not o.get("walkOnly")), key=lambda i: (options[i].get("minutes") or 0, i))
@@ -129,6 +170,9 @@ def tags(options: list, buses: "set | None" = None) -> list:
     for i, o in enumerate(options):
         if rides_preferred(o, buses):
             out[i].append("mine")
+    for i, o in enumerate(options):
+        if uses_preferred_stop(o, stops):
+            out[i].append("stop")
     return out
 
 

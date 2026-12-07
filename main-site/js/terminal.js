@@ -33,10 +33,11 @@
   // What load() last gave, so save() writes back only what a command changed.
   let loaded = null;
 
-  // A place's buses, by its point (js/ways.js), for the core's places.
+  // A place's buses and stops, by its point (js/ways.js), for the core's places.
   const buses = (p) => {
     const list = p ? Ways.placeBuses(p) : [];
-    return list.length ? { buses: list } : {};
+    const stops = p ? Ways.placeStops(p) : [];
+    return { ...(list.length && { buses: list }), ...(stops.length && { stops }) };
   };
   const withBuses = (p) => (p ? { ...p, ...buses(p) } : p);
 
@@ -69,8 +70,13 @@
       else Places.remove(kind);
     }
     if (!same(c.places.others, was.places?.others)) Places.setCustom(c.places.others);
-    // Each place's buses go by its point (js/ways.js); a place moved takes them with it.
-    for (const p of [c.places.home, c.places.work, ...c.places.others]) if (p) Ways.setPlaceBuses(p, p.buses || []);
+    // Each place's buses and stops go by its point (js/ways.js); a place moved takes its buses
+    // with it (the core leaves its stops behind).
+    for (const p of [c.places.home, c.places.work, ...c.places.others]) {
+      if (!p) continue;
+      Ways.setPlaceBuses(p, p.buses || []);
+      Ways.setPlaceStops(p, p.stops || []);
+    }
     if (!same(c.routines, was.routines) && routinesHere()) Reminders.setRoutines(c.routines);
     if (!same(c.settings, was.settings)) {
       LS.setPin('stop', c.settings.pinStop);

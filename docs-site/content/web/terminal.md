@@ -115,7 +115,9 @@ It saves to the app's own lists, so the app and the terminal always agree:
   **Preferred buses** (`settings buses 228 69`), so `nav` here and [Navigate](nav.md#sort-the-ways)
   sort and price the same way.
 - `place buses home 228` sets the [buses you like to take](places.md#buses-you-like-to-take-there)
-  to a place.
+  to a place, and `place stops home` lists the stops near it to pick the
+  [stops you like to use](places.md#stops-you-like-to-use-there) there:
+  `place stops home 84031` sets them.
 
 **Routines** are set here only in the [Android app](../android/overview.md), which sends
 them with the app closed. A browser can't send them, so there it says so.

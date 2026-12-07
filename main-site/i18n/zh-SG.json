@@ -2110,5 +2110,17 @@
   "recap.saveAs": "保存为视频",
   "recap.storyNudge": "你这一年的巴士和地铁之旅，用你的行程做成一个故事：你的总数、行程组合、你最常搭的巴士和路线等等。可以观看、分享其中一页，或保存为视频。",
   "recap.storyTitle": "你的 {year} 故事",
-  "recap.watch": "看我的故事"
+  "recap.watch": "看我的故事",
+  "nav.tag.stop": "你的车站",
+  "places.stops": "你喜欢在这里用的车站（可选）",
+  "places.stopsNote": "从这里出发或去这里时，导航会提供经过其中一个车站的方式，标为“你的车站”，并在“最佳”中排在前面。它们的下一班巴士会显示在地点下面和“一览”中。",
+  "places.stopAway": "{code} · 约 {m} 米",
+  "places.liveLoading": "正在获取下一班巴士…",
+  "places.liveFailed": "无法获取下一班巴士。",
+  "places.liveNone": "没有巴士要来",
+  "places.liveOpen": "{stop} 的到站时间",
+  "sync.arrangeStops": "地点的偏好车站",
+  "sync.arrangeBuses": "地点的偏好巴士",
+  "sync.stopsOne": "1 个地点",
+  "sync.stopsMany": "{n} 个地点"
 }

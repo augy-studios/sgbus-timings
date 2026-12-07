@@ -339,7 +339,8 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
   ok('7. taking them counts both', sync.added === 2, sync.added);
   ok('7. the places in the other\'s order, with every icon of the other\'s', sync.places === 'Gym:heart,Mum:,Cafe:coffee', sync.places);
   ok('7. the lists too', sync.lists === 'Uni:bus-front,Weekends:tent', sync.lists);
-  ok('7. this device says it keeps both', sync.kinds === 'arrange:places,arrange:lists', sync.kinds);
+  // And its places' preferred stops (scripts/place-stops-test.cjs).
+  ok('7. this device says it keeps both', sync.kinds === 'arrange:places,arrange:lists,arrange:stops,arrange:buses', sync.kinds);
 
   // ---------- the sgbus terminal keeps them ----------
   // A command that saves (place set, fav add) writes your places back: their icons and order stay.

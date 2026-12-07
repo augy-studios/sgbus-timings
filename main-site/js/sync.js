@@ -68,6 +68,9 @@ const FAV_KINDS = [
   // Keyed by value, as a setting is, so one that differs is offered, and taking it replaces
   // this device's whole order and every icon (Augy, 30 November 2026). A place or list itself
   // carries its icon too, for one that's new here. A device from before these ignores them.
+  // 'stops' (Places.stopsValue) is every place's preferred stops: taking it gives each place
+  // here the stops the other has for it. 'buses' (Places.busesValue), every place's buses, the
+  // same. A device from before them isn't offered them.
   { kind: 'arrange', list: 'arrange', label: I18n.t('sync.kind.arrange', 'Order and icons'), key: (a) => `arrange:${a.field}=${a.value}` },
   { kind: 'trip',  list: 'trips',  label: I18n.t('sync.kind.trips', 'Trips'),     key: (t) => `trip:${t.id}` },
   // Past searches (js/recents.js), merged in by when each was searched.
@@ -208,6 +211,35 @@ const SYNC_SETTINGS = {
     get: () => (MainScreen.home() === 'glance' ? 'stop' : MainScreen.home()),
     set: (v) => MainScreen.setHome(v === 'stop' ? 'glance' : v),
   },
+  // How Navigate sorts its ways, and the fare type its fares are for (js/ways.js).
+  'nav.sort': {
+    label: I18n.t('nav.sort.label', 'Sort the ways'), values: ['best', 'fastest', 'walk', 'changes'], start: 'best',
+    text: (v) => ({ best: I18n.t('nav.sort.best', 'Best'), fastest: I18n.t('nav.sort.fastest', 'Fastest'), walk: I18n.t('nav.sort.walk', 'Least walking'), changes: I18n.t('nav.sort.changes', 'Fewest changes') })[v] || v,
+    get: () => Ways.getSort(),
+    set: (v) => {
+      Ways.setSort(v);
+      if (document.querySelector('#navSection')?.hidden === false) window.renderNav?.();
+    },
+  },
+  'nav.fare': {
+    label: I18n.t('settings.fare_type', 'Fare type'), values: ['adult', 'student', 'senior', 'workfare'], start: 'adult',
+    text: (v) => ({ adult: I18n.t('fare.adult', 'Adult'), student: I18n.t('fare.student', 'Student'), senior: I18n.t('fare.seniorShort', 'Senior or PwD'), workfare: I18n.t('fare.workfare', 'Workfare') })[v] || v,
+    get: () => Ways.getFareType(), set: (v) => tap(`[data-fare="${v}"]`),
+  },
+  // Settings' Preferred buses, going anywhere (js/ways.js), as "228 69". A place's own go with
+  // the "buses" arrangement.
+  'nav.buses': {
+    label: I18n.t('settings.preferred_buses', 'Preferred buses'), start: '',
+    ok: (v) => { const list = v.split(' '); return list.length <= 20 && Ways.parseBuses(v).join(' ') === v; },
+    text: (v) => v.split(' ').filter(Boolean).join(', ') || I18n.t('sync.set.none', 'None'),
+    get: () => Ways.preferred().join(' '),
+    set: (v) => {
+      Ways.setPreferred(v.split(' ').filter(Boolean));
+      const box = document.querySelector('#setPrefBuses');
+      if (box) box.value = Ways.preferred().join(', ');
+      if (document.querySelector('#navSection')?.hidden === false) window.renderNav?.();
+    },
+  },
   'nav.mode': {
     label: I18n.t('sync.set.navMode', 'Navigate opens on'), values: ['all', 'bus'], start: 'all',
     text: (v) => (v === 'bus' ? I18n.t('nav.bus_only', 'Bus only') : I18n.t('nav.bus_and_train', 'Bus and train')),
@@ -242,18 +274,23 @@ function ownKinds() {
 
 const keeps = (kinds, { kind, item }) => kinds.includes(kind === 'setting' ? `setting:${item.field}` : kind === 'arrange' ? `arrange:${item.field}` : kind);
 
-// The arrangements a device can keep: its own places', and its lists'.
-const ARRANGE_FIELDS = ['places', 'lists'];
+// The arrangements a device can keep: its own places', its lists', and its places' preferred
+// stops and buses.
+const ARRANGE_FIELDS = ['places', 'lists', 'stops', 'buses'];
 function ownArrange() {
   const out = [];
   const places = Places.arrangeValue();
   if (places) out.push({ field: 'places', value: places });
+  const stops = Places.stopsValue();
+  if (stops) out.push({ field: 'stops', value: stops });
+  const buses = Places.busesValue();
+  if (buses) out.push({ field: 'buses', value: buses });
   const lists = favListsArrangeValue();
   if (lists) out.push({ field: 'lists', value: lists });
   return out;
 }
 const arrangeOk = (a) => typeof a?.value === 'string' && a.value.length <= 20000
-  && (a.field === 'places' ? !!Places.cleanArrange(a.value) : a.field === 'lists' ? !!cleanFavListsArrange(a.value) : false);
+  && (a.field === 'places' ? !!Places.cleanArrange(a.value) : a.field === 'lists' ? !!cleanFavListsArrange(a.value) : a.field === 'stops' ? !!Places.cleanStops(a.value) : a.field === 'buses' ? !!Places.cleanBuses(a.value) : false);
 
 const sync = {
   role: null,        // 'host' | 'guest' | 'bot' (hosting for the Telegram bot) while a session runs
@@ -621,7 +658,7 @@ function mergeFavs(favs) {
   if (lastbus.length) added += Reminders.mergeLastBus(lastbus);
   // The other's order and icons, over whatever's here now.
   for (const a of arrange) {
-    const changed = a.field === 'places' ? Places.applyArrange(a.value) : applyFavListsArrange(a.value);
+    const changed = a.field === 'places' ? Places.applyArrange(a.value) : a.field === 'stops' ? Places.applyStops(a.value) : a.field === 'buses' ? Places.applyBuses(a.value) : applyFavListsArrange(a.value);
     if (!changed) continue;
     added++;
     if (a.field === 'lists') favouritesChanged();
@@ -1027,7 +1064,7 @@ function favTitle(kind, item) {
   if (kind === 'calendar') return I18n.t('sync.calendarLink', 'Your calendar’s link');
   if (kind === 'coins') return I18n.t('sync.coinsN', '{n} uwuCoins', { n: item.balance });
   if (kind === 'setting') return SYNC_SETTINGS[item.field].label;
-  if (kind === 'arrange') return item.field === 'places' ? I18n.t('sync.arrangePlaces', 'Your places’ order and icons') : I18n.t('sync.arrangeLists', 'Your lists’ order and icons');
+  if (kind === 'arrange') return item.field === 'places' ? I18n.t('sync.arrangePlaces', 'Your places’ order and icons') : item.field === 'stops' ? I18n.t('sync.arrangeStops', 'Your places’ preferred stops') : item.field === 'buses' ? I18n.t('sync.arrangeBuses', 'Your places’ buses') : I18n.t('sync.arrangeLists', 'Your lists’ order and icons');
   return `${nameOf(item.start) || item.startName || item.start} → ${nameOf(item.end) || item.endName || item.end}`;
 }
 
@@ -1044,6 +1081,10 @@ function syncDays(days) {
 // the other device's.
 function arrangeText(item) {
   if (item.field === 'lists') return (cleanFavListsArrange(item.value) || []).map(([name]) => name).join(', ');
+  if (item.field === 'stops' || item.field === 'buses') {
+    const n = ((item.field === 'stops' ? Places.cleanStops : Places.cleanBuses)(item.value) || []).length;
+    return n === 1 ? I18n.t('sync.stopsOne', 'For 1 place') : I18n.t('sync.stopsMany', 'For {n} places', { n });
+  }
   const n = (Places.cleanArrange(item.value) || []).length;
   return n === 1 ? I18n.t('sync.arrangeOne', '1 place, taking its icon') : I18n.t('sync.arrangeMany', '{n} places, in their order, with their icons', { n });
 }

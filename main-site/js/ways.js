@@ -8,6 +8,12 @@
 // bus numbers, such as ["228"]. A way that rides one is marked Your bus and comes first in
 // Best.
 //
+// Preferred stops are on each saved place too: bus stop codes near it, such as ["84009"],
+// ticked in its form. They count going from or to within NEAR_PLACE_M of it: a way that gets on
+// at one at the start, or off at one at the end, is marked Your stop and comes next in Best,
+// after Your bus. The planner adds the best such way when none of its ways does (pfrom and pto
+// in /api/nav, js/nav-core/router.js, withPreferred).
+//
 // The fare is the distance fare of PTC's table, January 2026 (ptc.gov.sg, fare structure): one
 // fare for the whole way by its distance on buses and trains, however many changes, as a card
 // pays it. The distance is along the stops and stations ridden, a little more for the roads and
@@ -21,6 +27,7 @@
   const SORT_KEY = 'sgbus_nav_sort';
   const PREF_KEY = 'sgbus_pref_buses';
   const PLACE_BUSES_KEY = 'sgbus_place_buses';
+  const PLACE_STOPS_KEY = 'sgbus_place_stops';
   const FARE_KEY = 'sgbus_fare_type';
   const SORTS = ['best', 'fastest', 'walk', 'changes'];
   const FARE_TYPES = ['adult', 'student', 'senior', 'workfare'];
@@ -28,6 +35,7 @@
   const WALK_WEIGHT = 1.5;
   const NEAR_PLACE_M = 400;
   const MAX_BUSES = 20;
+  const MAX_STOPS = 10;
   // Roads wind more than the line between stops; tracks a little.
   const ROAD_FACTOR = 1.15;
   const TRACK_FACTOR = 1.1;
@@ -96,6 +104,24 @@
     write(PLACE_BUSES_KEY, Object.keys(all).length ? all : null);
   }
 
+  // ---------- preferred stops ----------
+
+  // Bus stop codes, checked: five digits each, once, up to MAX_STOPS.
+  const cleanStops = (v) => (Array.isArray(v) ? [...new Set(v.map(String).filter((c) => /^\d{5}$/.test(c)))].slice(0, MAX_STOPS) : []);
+  const stopsMap = () => {
+    const v = read(PLACE_STOPS_KEY, {});
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  };
+  const placeStops = (p) => (p?.lat != null ? cleanStops(stopsMap()[pointKey(p)]) : []);
+  function setPlaceStops(p, list) {
+    if (p?.lat == null) return;
+    const all = stopsMap();
+    const stops = cleanStops(list);
+    if (stops.length) all[pointKey(p)] = stops;
+    else delete all[pointKey(p)];
+    write(PLACE_STOPS_KEY, Object.keys(all).length ? all : null);
+  }
+
   function metres(a, b) {
     const rad = (d) => (d * Math.PI) / 180;
     const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
@@ -116,6 +142,22 @@
     return out;
   }
 
+  // The stops you'd rather use going from `from` to `to`: { from, to }, the preferred stops of
+  // every saved place near each end (`places`, as Places.all() lists them).
+  function preferredStopsFor(from, to, places = window.Places?.all?.() || []) {
+    const map = stopsMap();
+    const near = (end) => {
+      const out = new Set();
+      if (end?.lat == null) return [];
+      for (const p of places) {
+        if (p?.lat == null || metres(p, end) > NEAR_PLACE_M) continue;
+        for (const code of cleanStops(map[pointKey(p)])) out.add(code);
+      }
+      return [...out].slice(0, MAX_STOPS * 2);
+    };
+    return { from: near(from), to: near(to) };
+  }
+
   // ---------- facts, order and tags ----------
 
   const rides = (o) => (o.legs || []).filter((l) => l.mode !== 'walk');
@@ -133,13 +175,27 @@
 
   const ridesPreferred = (o, buses) => buses.size > 0 && rides(o).some((l) => l.mode === 'bus' && buses.has(String(l.route).toUpperCase()));
 
-  // The ways in the order of `sort`. Best: your buses first, then by minutes with walking
-  // counted at WALK_WEIGHT. Least walking and Fewest changes leave walking all the way last.
-  function order(options, sort = getSort(), buses = new Set()) {
+  // The codes of the stops a way gets on at first and off at last: { on, off }, null on foot.
+  // In step with endStops in js/nav-core/router.js.
+  function endStops(o) {
+    const r = rides(o);
+    return { on: r[0]?.from?.code ?? null, off: r[r.length - 1]?.to?.code ?? null };
+  }
+  // Whether a way gets on at one of `stops.from` or off at one of `stops.to`.
+  function usesPreferredStop(o, stops) {
+    if (!stops || (!stops.from?.length && !stops.to?.length)) return false;
+    const ends = endStops(o);
+    return (ends.on != null && !!stops.from?.includes(ends.on)) || (ends.off != null && !!stops.to?.includes(ends.off));
+  }
+
+  // The ways in the order of `sort`. Best: your buses first, then your stops (`stops`, as
+  // preferredStopsFor gives them), then by minutes with walking counted at WALK_WEIGHT. Least
+  // walking and Fewest changes leave walking all the way last.
+  function order(options, sort = getSort(), buses = new Set(), stops = null) {
     const f = new Map(options.map((o) => [o, facts(o)]));
     const score = (o) => f.get(o).minutes + (WALK_WEIGHT - 1) * f.get(o).walkMin;
     const by = {
-      best: (a, b) => (ridesPreferred(b, buses) - ridesPreferred(a, buses)) || score(a) - score(b) || f.get(a).minutes - f.get(b).minutes,
+      best: (a, b) => (ridesPreferred(b, buses) - ridesPreferred(a, buses)) || (usesPreferredStop(b, stops) - usesPreferredStop(a, stops)) || score(a) - score(b) || f.get(a).minutes - f.get(b).minutes,
       fastest: (a, b) => f.get(a).minutes - f.get(b).minutes,
       walk: (a, b) => (!!a.walkOnly - !!b.walkOnly) || f.get(a).walkM - f.get(b).walkM || f.get(a).minutes - f.get(b).minutes,
       changes: (a, b) => (!!a.walkOnly - !!b.walkOnly) || f.get(a).changes - f.get(b).changes || f.get(a).minutes - f.get(b).minutes,
@@ -147,10 +203,11 @@
     return [...options].sort(by);
   }
 
-  // Each way's tags, as a Map of way to a list of 'fastest', 'walk', 'changes' and 'mine': the
-  // best at each among the ways by bus and train, where that's better than some other way, the
-  // first such way in order of minutes; and every way riding one of your buses.
-  function tags(options, buses = new Set()) {
+  // Each way's tags, as a Map of way to a list of 'fastest', 'walk', 'changes', 'mine' and
+  // 'stop': the best at each among the ways by bus and train, where that's better than some
+  // other way, the first such way in order of minutes; every way riding one of your buses; and
+  // every way getting on or off at one of your stops.
+  function tags(options, buses = new Set(), stops = null) {
     const out = new Map(options.map((o) => [o, []]));
     const ways = options.filter((o) => !o.walkOnly).sort((a, b) => a.minutes - b.minutes);
     if (ways.length > 1) {
@@ -163,6 +220,7 @@
       }
     }
     for (const o of options) if (ridesPreferred(o, buses)) out.get(o).push('mine');
+    for (const o of options) if (usesPreferredStop(o, stops)) out.get(o).push('stop');
     return out;
   }
 
@@ -206,9 +264,10 @@
   const fareText = (cents) => `S$${(cents / 100).toFixed(2)}`;
 
   window.Ways = {
-    SORTS, FARE_TYPES, FARES, WALK_WEIGHT, NEAR_PLACE_M,
-    getSort, setSort, order, tags, facts,
+    SORTS, FARE_TYPES, FARES, WALK_WEIGHT, NEAR_PLACE_M, MAX_STOPS,
+    getSort, setSort, order, tags, facts, endStops, usesPreferredStop,
     parseBuses, preferred, setPreferred, placeBuses, setPlaceBuses, preferredFor,
+    cleanStops, placeStops, setPlaceStops, preferredStopsFor, stopsMap,
     getFareType, setFareType, fare, fareText, band,
   };
 })();

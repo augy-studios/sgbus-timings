@@ -34,6 +34,7 @@ import '../../native/native_bridge.dart';
 import '../../sync/peer.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
+import '../nav/ways.dart';
 import '../reminders/reminders.dart';
 
 const _hostKey = 'sgbus_sync_host_code';
@@ -80,7 +81,9 @@ final _kinds = <_Kind>[
   _Kind('place', 'places', () => tr('settings.places', 'Places'), _placeKey),
   // Your own places' and your lists' order and icons, as { field, value }, keyed by value as a
   // setting is: taking it replaces this phone's whole order and every icon (js/sync.js, kind
-  // arrange; Places.arrangeValue, Favs.arrangeValue).
+  // arrange; Places.arrangeValue, Favs.arrangeValue), and every place's preferred stops
+  // ('stops', NavWays.stopsValue): taking it gives each place here the other's stops for it,
+  // and every place's buses ('buses', NavWays.busesValue), the same.
   _Kind('arrange', 'arrange', () => tr('sync.kind.arrange', 'Order and icons'), (a) => 'arrange:${(a as Map)['field']}=${a['value']}'),
   _Kind('trip', 'trips', () => tr('sync.kind.trips', 'Trips'), (t) => 'trip:${(t as Map)['id']}'),
   _Kind('search', 'searches', () => tr('sync.kind.searches', 'Past searches'), (r) => 'search:${Recent.from(r)?.key ?? ''}'),
@@ -176,6 +179,29 @@ final _settings = <String, _Setting>{
       text: (v) => v.trim().isEmpty ? tr('sync.set.none', 'None') : v.split(' ').join(', ')),
   'start': _Setting(() => tr('settings.custom_home', 'Custom home'), 'stop', () => Pages.home() == 'glance' ? 'stop' : Pages.home(),
       (v) => Store.I.put(Pages.homeKey, v == 'stop' ? null : v), values: () => ['stop', ...Pages.ids.where((n) => n != 'glance')]),
+  // How Navigate sorts its ways, and the fare type its fares are for (ways.dart).
+  'nav.sort': _Setting(() => tr('nav.sort.label', 'Sort the ways'), 'best', () => NavWays.sort, (v) => NavWays.sort = v,
+      values: () => NavWays.sorts,
+      text: (v) => switch (v) {
+            'fastest' => tr('nav.sort.fastest', 'Fastest'),
+            'walk' => tr('nav.sort.walk', 'Least walking'),
+            'changes' => tr('nav.sort.changes', 'Fewest changes'),
+            _ => tr('nav.sort.best', 'Best'),
+          }),
+  'nav.fare': _Setting(() => tr('settings.fare_type', 'Fare type'), 'adult', () => NavWays.fareType, (v) => NavWays.fareType = v,
+      values: () => NavWays.fareTypes,
+      text: (v) => switch (v) {
+            'student' => tr('fare.student', 'Student'),
+            'senior' => tr('fare.seniorShort', 'Senior or PwD'),
+            'workfare' => tr('fare.workfare', 'Workfare'),
+            _ => tr('fare.adult', 'Adult'),
+          }),
+  // Settings' Preferred buses, going anywhere (ways.dart), as "228 69". A place's own go with
+  // the "buses" arrangement.
+  'nav.buses': _Setting(() => tr('settings.preferred_buses', 'Preferred buses'), '', () => NavWays.preferred.join(' '),
+      (v) => NavWays.preferred = v.split(' ').where((no) => no.isNotEmpty).toList(),
+      ok: (v) => v.split(' ').length <= 20 && NavWays.parseBuses(v).join(' ') == v,
+      text: (v) => v.isEmpty ? tr('sync.set.none', 'None') : v.split(' ').join(', ')),
   'nav.mode': _Setting(() => tr('sync.set.navMode', 'Navigate opens on'), 'all', () => Store.I.get('sgbus_nav_mode') == 'bus' ? 'bus' : 'all',
       (v) => Store.I.put('sgbus_nav_mode', v), values: () => const ['all', 'bus'],
       text: (v) => v == 'bus' ? tr('nav.bus_only', 'Bus only') : tr('nav.bus_and_train', 'Bus and train')),
@@ -195,7 +221,7 @@ List<Map<String, String>> _ownSettings() => [
     ];
 
 List<String> _ownKinds() => [
-      ..._legacyKinds, 'calendar', 'stopbus', 'favlist', 'coins', 'arrange:places', 'arrange:lists',
+      ..._legacyKinds, 'calendar', 'stopbus', 'favlist', 'coins', 'arrange:places', 'arrange:lists', 'arrange:stops', 'arrange:buses',
       if (Native.has('routines')) 'routine',
       if (Native.has('lastbus')) 'lastbus',
       for (final f in _settings.keys) if (_here(f)) 'setting:$f',
@@ -207,10 +233,25 @@ bool _keeps(List<String> kinds, String kind, Object? item) =>
 List<Map<String, String>> _ownArrange() {
   final places = Places.arrangeValue();
   final lists = Favs.I.arrangeValue();
-  return [if (places.isNotEmpty) {'field': 'places', 'value': places}, if (lists.isNotEmpty) {'field': 'lists', 'value': lists}];
+  final stops = NavWays.stopsValue();
+  final buses = NavWays.busesValue();
+  return [
+    if (places.isNotEmpty) {'field': 'places', 'value': places},
+    if (lists.isNotEmpty) {'field': 'lists', 'value': lists},
+    if (stops.isNotEmpty) {'field': 'stops', 'value': stops},
+    if (buses.isNotEmpty) {'field': 'buses', 'value': buses},
+  ];
 }
 
-bool _arrangeOk(Map a) => a['field'] == 'places' ? Places.cleanArrange(a['value']) != null : a['field'] == 'lists' ? Favs.cleanArrange(a['value']) != null : false;
+bool _arrangeOk(Map a) => a['field'] == 'places'
+    ? Places.cleanArrange(a['value']) != null
+    : a['field'] == 'lists'
+        ? Favs.cleanArrange(a['value']) != null
+        : a['field'] == 'stops'
+            ? NavWays.cleanStopsValue(a['value']) != null
+            : a['field'] == 'buses'
+                ? NavWays.cleanBusesValue(a['value']) != null
+                : false;
 
 final _birthday = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
@@ -520,7 +561,15 @@ int mergeFavs(Map<String, List<Object?>> favs) {
   if (lastbus.isNotEmpty) added += Reminders.mergeLastBus(lastbus);
   // The other's order and icons, over whatever's here now.
   for (final a in arrange) {
-    if (a['field'] == 'places' ? Places.applyArrange(a['value']) : Favs.I.applyArrange(a['value'])) added++;
+    if (a['field'] == 'places'
+        ? Places.applyArrange(a['value'])
+        : a['field'] == 'stops'
+            ? NavWays.applyStops(a['value'])
+            : a['field'] == 'buses'
+                ? NavWays.applyBuses(a['value'])
+                : Favs.I.applyArrange(a['value'])) {
+      added++;
+    }
   }
   return added;
 }
@@ -733,7 +782,7 @@ class _SyncScreenState extends State<SyncScreen> {
       case 'favs':
         final favs = cleanFavs(m['favs']);
         if (favs == null) return;
-        final known = {for (final k in _kinds) k.kind, for (final f in _settings.keys) 'setting:$f', 'arrange:places', 'arrange:lists'};
+        final known = {for (final k in _kinds) k.kind, for (final f in _settings.keys) 'setting:$f', 'arrange:places', 'arrange:lists', 'arrange:stops', 'arrange:buses'};
         setState(() {
           _theirs = favs;
           _theirKinds = m['kinds'] is List ? [for (final k in m['kinds'] as List) if (k is String && known.contains(k)) k] : _legacyKinds;
@@ -839,7 +888,13 @@ class _SyncScreenState extends State<SyncScreen> {
       'calendar' => tr('sync.calendarLink', 'Your calendar’s link'),
       'coins' => tr('sync.coinsN', '{n} uwuCoins', {'n': m['balance']}),
       'setting' => _settings['${m['field']}']?.label() ?? '${m['field']}',
-      'arrange' => m['field'] == 'places' ? tr('sync.arrangePlaces', 'Your places’ order and icons') : tr('sync.arrangeLists', 'Your lists’ order and icons'),
+      'arrange' => m['field'] == 'places'
+          ? tr('sync.arrangePlaces', 'Your places’ order and icons')
+          : m['field'] == 'stops'
+              ? tr('sync.arrangeStops', 'Your places’ preferred stops')
+              : m['field'] == 'buses'
+                  ? tr('sync.arrangeBuses', 'Your places’ buses')
+                  : tr('sync.arrangeLists', 'Your lists’ order and icons'),
       _ => '${nameOf(m['start'], m['startName'])} → ${nameOf(m['end'], m['endName'])}',
     };
   }
@@ -868,6 +923,10 @@ class _SyncScreenState extends State<SyncScreen> {
       // The lists by name, in order; places by how many, as their names are the other's.
       'arrange' => m['field'] == 'lists'
           ? [for (final (name, _) in Favs.cleanArrange(m['value']) ?? const <(String, String)>[]) name].join(', ')
+          : m['field'] == 'stops' || m['field'] == 'buses'
+              ? (((m['field'] == 'stops' ? NavWays.cleanStopsValue(m['value']) : NavWays.cleanBusesValue(m['value']))?.length ?? 0) == 1
+                  ? tr('sync.stopsOne', 'For 1 place')
+                  : tr('sync.stopsMany', 'For {n} places', {'n': (m['field'] == 'stops' ? NavWays.cleanStopsValue(m['value']) : NavWays.cleanBusesValue(m['value']))?.length ?? 0}))
           : (Places.cleanArrange(m['value'])?.length ?? 0) == 1
               ? tr('sync.arrangeOne', '1 place, taking its icon')
               : tr('sync.arrangeMany', '{n} places, in their order, with their icons', {'n': Places.cleanArrange(m['value'])?.length ?? 0}),

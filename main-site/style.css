@@ -2696,8 +2696,8 @@ p.shuttleEnds { margin: 2px 0 8px; font-weight: 600; }
     padding: 2px 7px; border-radius: 6px; color: var(--ok);
     background: color-mix(in srgb, var(--ok) 12%, transparent);
 }
-.wayTag-mine { color: #7a5200; background: color-mix(in srgb, #f5b800 20%, transparent); }
-:root[data-mode="dark"] .wayTag-mine { color: #ffd166; }
+.wayTag-mine, .wayTag-stop { color: #7a5200; background: color-mix(in srgb, #f5b800 20%, transparent); }
+:root[data-mode="dark"] .wayTag-mine, :root[data-mode="dark"] .wayTag-stop { color: #ffd166; }
 .wayLive {
     grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px;
     padding-top: 6px; border-top: 1px dashed var(--surface-border); font-size: 0.8125rem;
@@ -3168,6 +3168,22 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
 .reordering { position: relative; z-index: 2; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22); cursor: grabbing; transition: none !important; }
 .reorderList.dragging { user-select: none; -webkit-user-select: none; }
 .reorderList.dragging > :not(.reordering) { transition: transform 0.15s ease; }
+
+/* A place's preferred stops: ticked in its form, and their next buses under its row. */
+.placeStops { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; margin: 2px 0 4px; }
+.placeStopPick > span { display: flex; flex-direction: column; min-width: 0; }
+.placeStopPick .sub { color: var(--muted-strong); }
+.placeLive { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px; padding: 0 8px 8px; }
+.placeLiveStop {
+    display: flex; align-items: flex-start; gap: 8px; width: 100%;
+    padding: 6px 8px; border-radius: 10px; text-align: left; font-size: 0.8125rem;
+}
+.placeLiveStop:hover { background: color-mix(in srgb, var(--brand) 14%, transparent); }
+.placeLiveStop > .ico svg { width: 16px; height: 16px; margin-top: 2px; color: var(--brand-ink); }
+.placeLiveStop > span { min-width: 0; }
+.placeLiveStop .sub { color: var(--muted-strong); }
+.placeLiveTimes { display: block; color: var(--muted-strong); }
+.placeLiveTimes b { color: var(--ink); }
 
 /* An icon to pick, in the place form and a list's tools (js/icon-pick.js). */
 .iconField { display: inline-flex; align-items: center; gap: 10px; }

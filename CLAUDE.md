@@ -116,6 +116,13 @@ Every app shares one version number. Raise it in all three places together, or t
   (`js/pmtiles-lite.js`). The apps fetch it from GitHub (`flutter/lib/features/map/map_pack.dart`):
   Android draws it with `pmtiles://file://`, and the desktop's map server reads it (`pmtiles.dart`).
   Checks: `scripts/map-pack-test.cjs`, the app's `test/map_pack_test.dart` and `pmtiles_test.dart`.
+- **Preferred stops:** a place's stops (`sgbus_place_stops`, by its point; the bot's
+  `saved_places.stops`) go to `api/nav.js` as `pfrom`/`pto`, and the planner adds the best way
+  through one (`withPreferred` in `js/nav-core/router.js` and `nav_core.dart`), tagged Your stop.
+  Synced as the `stops` arrangement; a place's buses as `buses`, Settings' Preferred buses as
+  the `nav.buses` setting. Checks: `nav-preferred-stops-test.mjs`,
+  `place-stops-test.cjs`, `cli-place-stops-test.mjs`, `bot-place-stops-test.py`, the app's
+  `test/place_stops_test.dart` and `nav_core_test.dart`.
 - **Fares:** PTC's distance fare tables are in `js/ways.js`, `flutter/lib/features/nav/ways.dart`
   and `telegram-bot/src/ways.py`. Update all three at each fare review.
 - **Vendored data** is made by scripts, never edited by hand. Run them from the repo root:

@@ -4,6 +4,8 @@
 // Get Off Alert and its sound, shake to refresh, picture-in-picture, reminders); Navigate
 // (restricted areas, immigration time, cycling, shuttle buses); Help and extras (tours, the
 // terminal, uwuCoins); Achievements; and Sync. Every setting is kept under the site's own key.
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/edge_tray.dart';
@@ -164,9 +166,19 @@ class SettingsGroup extends StatefulWidget {
 class _SettingsGroupState extends State<SettingsGroup> {
   late final _name = TextEditingController(text: Store.I.get('sgbus_name') ?? '');
   late final _prefBuses = TextEditingController(text: NavWays.preferred.join(', '));
+  // Preferred buses and the fare type taken from another device by sync, shown while Settings is
+  // open; what's being typed is left be when it says the same.
+  late final StreamSubscription<String> _prefBusesSub = Store.I.changes.where((k) => k == NavWays.prefKey || k == NavWays.fareKey).listen((k) {
+    if (k == NavWays.fareKey) {
+      if (mounted) setState(() {});
+    } else if (NavWays.parseBuses(_prefBuses.text).join(' ') != NavWays.preferred.join(' ')) {
+      _prefBuses.text = NavWays.preferred.join(', ');
+    }
+  });
 
   @override
   void dispose() {
+    _prefBusesSub.cancel();
     _name.dispose();
     _prefBuses.dispose();
     super.dispose();
@@ -175,6 +187,7 @@ class _SettingsGroupState extends State<SettingsGroup> {
   @override
   void initState() {
     super.initState();
+    _prefBusesSub;
     if (widget.setting != null) WidgetsBinding.instance.addPostFrameCallback((_) => _showSetting());
   }
 

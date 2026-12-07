@@ -4,11 +4,17 @@
 // deletes it (clears Home or Work). Your own places go in the order you drag them into by their
 // handles (or hold them and drag, or Move up and Move down in their menus), under Home and Work,
 // which stay at the top. Every place is also a button under
-// Navigate's ends, and a chip on Glance, wearing its icon.
+// Navigate's ends, and a chip on Glance, wearing its icon. Its preferred buses and stops are kept by
+// its point (ways.dart); the stops are ticked in its form from those within [stopsNearM], and their
+// next buses show under its row while Places is open.
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/nav.dart';
+import '../../data/arrivals.dart';
 import '../../data/places.dart';
+import '../../data/stops.dart';
 import '../../data/store.dart';
 import '../../desktop/adaptive.dart';
 import '../../i18n/i18n.dart';
@@ -21,6 +27,11 @@ import '../../widgets/place_search.dart';
 import '../../widgets/reorder_handle.dart';
 import '../share/share_card.dart';
 import '../nav/ways.dart';
+import '../timings/stop_screen.dart';
+
+/// The stops a place's form offers to tick: those within this of it, the nearest [stopsOffered].
+const stopsNearM = 400.0;
+const stopsOffered = 12;
 
 class PlacesPage extends StatefulWidget {
   const PlacesPage({super.key});
@@ -34,7 +45,7 @@ class _PlacesPageState extends State<PlacesPage> {
   void initState() {
     super.initState();
     Store.I.changes.listen((k) {
-      if (mounted && (k == Places.key || k == 'sgbus_home' || k == 'sgbus_work')) setState(() {});
+      if (mounted && (k == Places.key || k == 'sgbus_home' || k == 'sgbus_work' || k == NavWays.placeStopsKey)) setState(() {});
     });
   }
 
@@ -59,6 +70,7 @@ class _PlacesPageState extends State<PlacesPage> {
     );
     if (ok != true) return;
     NavWays.setPlaceBuses(p.lat, p.lng, const []);
+    NavWays.setPlaceStops(p.lat, p.lng, const []);
     if (fixed) {
       Places.setFixed(p.key, null);
     } else {
@@ -85,11 +97,12 @@ class _PlacesPageState extends State<PlacesPage> {
     final own = all.where((p) => p.key.startsWith('p:')).toList();
     final canMove = own.length > 1;
     Widget card(Place p, {int? index}) {
+      final stops = p.unset ? const <String>[] : NavWays.placeStops(p.lat, p.lng);
       final row = Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: SgCard(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: ListTile(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [ListTile(
                 leading: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (index != null) ReorderHandle(index: index, name: p.name, onMove: (by) => _move(index, by), iconKey: ValueKey('handle:${p.key}')),
                   PlaceIcon.of(p.picked, p.icon, color: sg.brandInk),
@@ -122,6 +135,9 @@ class _PlacesPageState extends State<PlacesPage> {
                         },
                       )),
               ),
+              // Its preferred stops' next buses.
+              if (stops.isNotEmpty) PlaceLiveStops(key: ValueKey('live:${p.key}:${stops.join()}'), codes: stops),
+            ]),
             ),
           );
       // Held anywhere, the row drags too (on a phone, where the handle is small).
@@ -166,15 +182,19 @@ class _PlacesPageState extends State<PlacesPage> {
 /// sheet, or a dialog on the desktop.
 Future<void> editPlace(BuildContext context, [Place? p]) async {
     final fixed = p != null && (p.key == 'home' || p.key == 'work');
-    final result = await AppSheet.show<({PlacePick place, String name, String buses, String? icon})>(
+    final result = await AppSheet.show<({PlacePick place, String name, String buses, String? icon, List<String> stops})>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _PlaceForm(place: p, fixed: fixed),
     );
     if (result == null) return;
-    // Its buses go with its point: moved, they're taken off the old one.
-    if (p != null && !p.unset) NavWays.setPlaceBuses(p.lat, p.lng, const []);
+    // Its buses and stops go with its point: moved, they're taken off the old one.
+    if (p != null && !p.unset) {
+      NavWays.setPlaceBuses(p.lat, p.lng, const []);
+      NavWays.setPlaceStops(p.lat, p.lng, const []);
+    }
     NavWays.setPlaceBuses(result.place.lat, result.place.lng, NavWays.parseBuses(result.buses));
+    NavWays.setPlaceStops(result.place.lat, result.place.lng, result.stops);
     final clean = result.place.toJson();
     if (fixed) {
       Places.setFixed(p.key, clean);
@@ -211,6 +231,9 @@ class _PlaceFormState extends State<_PlaceForm> {
   late final _name = TextEditingController(text: widget.place != null && !widget.fixed && widget.place!.name != widget.place!.label ? widget.place!.name : '');
   late final _buses = TextEditingController(text: widget.place != null && !widget.place!.unset ? NavWays.placeBuses(widget.place!.lat, widget.place!.lng).join(', ') : '');
   late String? _icon = widget.place?.picked;
+  // The stops ticked, in the order the list shows them.
+  late List<String> _stops = widget.place != null && !widget.place!.unset ? NavWays.placeStops(widget.place!.lat, widget.place!.lng) : [];
+  final _stopsReady = Stops.load();
 
   @override
   void dispose() {
@@ -233,7 +256,8 @@ class _PlaceFormState extends State<_PlaceForm> {
     final title = p != null
         ? tr('places.editName', 'Edit {place}', {'place': p.name})
         : tr('places.saveNew', 'Save a new place');
-    return Padding(
+    // It scrolls: with a dozen stops to tick it can be taller than the screen.
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(title, style: Theme.of(context).textTheme.titleLarge),
@@ -242,7 +266,13 @@ class _PlaceFormState extends State<_PlaceForm> {
         OutlinedButton.icon(
           onPressed: () async {
             final got = await pickPlace(context);
-            if (got != null) setState(() => _pick = got);
+            // Somewhere else: the stops ticked were near the old point.
+            if (got != null) {
+              setState(() {
+                _pick = got;
+                _stops = [];
+              });
+            }
           },
           icon: const Icon(Icons.search),
           label: Text(_pick?.label ?? tr('places.searchOrHere', 'Search for the place, or use where you are.')),
@@ -285,15 +315,141 @@ class _PlaceFormState extends State<_PlaceForm> {
           padding: const EdgeInsets.only(top: 4),
           child: Text(tr('places.busesNote', 'Going here, Navigate marks a way on one of these as Your bus and puts it first in Best.'), style: TextStyle(color: sg.muted, fontSize: 13)),
         ),
+        // Stops you'd rather use here (ways.dart): ticked from those nearby.
+        if (_pick != null) _stopsPick(sg),
         const SizedBox(height: 12),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('places.cancel', 'Cancel'))),
           const SizedBox(width: 8),
           FilledButton(
-            onPressed: _pick == null ? null : () => Navigator.pop(context, (place: _pick!, name: _name.text, buses: _buses.text, icon: _icon)),
+            onPressed: _pick == null ? null : () => Navigator.pop(context, (place: _pick!, name: _name.text, buses: _buses.text, icon: _icon, stops: _stops)),
             child: Text(tr('places.save', 'Save')),
           ),
         ]),
+      ]),
+    );
+  }
+
+  /// The stops within [stopsNearM] of the place, nearest first, each with its name, code and walk,
+  /// to tick; any ticked further off (kept from before) after them.
+  Widget _stopsPick(SgColors sg) => FutureBuilder(
+        future: _stopsReady,
+        builder: (context, _) {
+          final pick = _pick!;
+          final near = Stops.near(pick.lat, pick.lng, limit: stopsOffered).where((n) => n.metres <= stopsNearM).toList();
+          final shown = [
+            for (final n in near) (code: n.stop.code, metres: n.metres as double?),
+            for (final c in _stops)
+              if (!near.any((n) => n.stop.code == c)) (code: c, metres: null),
+          ];
+          if (shown.isEmpty) return const SizedBox.shrink();
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            const SizedBox(height: 12),
+            Text(tr('places.stops', 'Stops you like to use here (optional)'), style: Theme.of(context).textTheme.titleSmall),
+            for (final s in shown)
+              CheckboxListTile(
+                key: ValueKey('place.stop.${s.code}'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _stops.contains(s.code),
+                onChanged: !_stops.contains(s.code) && _stops.length >= NavWays.maxStops
+                    ? null
+                    : (on) => setState(() {
+                          final ticked = {..._stops};
+                          on == true ? ticked.add(s.code) : ticked.remove(s.code);
+                          _stops = [for (final x in shown) if (ticked.contains(x.code)) x.code];
+                        }),
+                title: Text(Stops.nameOf(s.code).isNotEmpty ? Stops.nameOf(s.code) : tr('favs.stopNoName', 'Bus stop')),
+                subtitle: Text(s.metres != null ? tr('places.stopAway', '{code} · {m} m away', {'code': s.code, 'm': s.metres!.round()}) : s.code),
+              ),
+            Text(tr('places.stopsNote', 'Going from or to here, Navigate offers a way through one of these, marks it Your stop and puts it near the top in Best. Their next buses show under the place, and on Glance.'),
+                style: TextStyle(color: sg.muted, fontSize: 13)),
+          ]);
+        },
+      );
+}
+
+/// A place's preferred stops under its row, each with its next few buses soonest first, "151 3 min",
+/// fetched again every 30 seconds while it's on show. Tapping one opens its timings.
+class PlaceLiveStops extends StatefulWidget {
+  const PlaceLiveStops({super.key, required this.codes});
+  final List<String> codes;
+
+  @override
+  State<PlaceLiveStops> createState() => _PlaceLiveStopsState();
+}
+
+class _PlaceLiveStopsState extends State<PlaceLiveStops> {
+  static const _every = Duration(seconds: 30);
+  final _live = <String, Arrivals?>{}; // null: couldn't get them
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+    _timer = Timer.periodic(_every, (_) => _fetch());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _fetch() async {
+    await Stops.load();
+    final got = await Future.wait([for (final c in widget.codes) Arrivals.fetch(c).then<Arrivals?>((a) => a, onError: (_) => null)]);
+    if (!mounted) return;
+    setState(() {
+      for (final (i, c) in widget.codes.indexed) {
+        _live[c] = got[i];
+      }
+    });
+  }
+
+  String _times(String code) {
+    if (!_live.containsKey(code)) return tr('places.liveLoading', 'Getting its next buses…');
+    final a = _live[code];
+    if (a == null) return tr('places.liveFailed', "Couldn't get its next buses.");
+    final buses = [
+      for (final s in a.services)
+        if (s.buses.map((b) => b?.etaNow).whereType<int>().firstOrNull case final ms?) (no: s.serviceNo, ms: ms),
+    ]..sort((x, y) => x.ms.compareTo(y.ms));
+    if (buses.isEmpty) return tr('places.liveNone', 'No buses coming');
+    String when(int ms) => Eta.clockTimes ? Eta.clock(ms) : ms < 60000 ? tr('glance.arr', 'Arr') : '${ms ~/ 60000} ${tr('glance.min', 'min')}';
+    return [for (final b in buses.take(3)) '${b.no} ${when(b.ms)}'].join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sg = context.sg;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final code in widget.codes)
+          InkWell(
+            key: ValueKey('place.live.$code'),
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => StopScreen.open(code),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Icons.directions_bus_outlined, size: 16, color: sg.brandInk)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text.rich(TextSpan(children: [
+                      TextSpan(text: Stops.nameOf(code).isNotEmpty ? Stops.nameOf(code) : tr('favs.stopNoName', 'Bus stop'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      TextSpan(text: '  $code', style: TextStyle(color: sg.muted)),
+                    ]), style: const TextStyle(fontSize: 13)),
+                    Text(_times(code), style: TextStyle(color: sg.muted, fontSize: 13)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
       ]),
     );
   }

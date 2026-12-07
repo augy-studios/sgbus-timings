@@ -9,8 +9,10 @@
 // - Each operator's own news: SBS Transit, SMRT, Tower Transit and Go-Ahead Singapore, which
 //   run the buses, and SBS Transit and SMRT the trains as well.
 //
-// LTA's notices are read too (readDoc): a PDF's text (unpdf) or a page's, for the buses and
-// stops it names, checked against the route list so a "2026" isn't taken for a bus. A poster
+// LTA's notices are read too (textOf, matchDoc): a PDF's text (unpdf) or a page's, for the
+// buses and stops it names, checked against the route list so a "2026" isn't taken for a bus.
+// The text is kept, and matched again whenever LTA lists a new bus or stop (`sig`), as the
+// poster for one comes out before it's listed. A poster
 // of skipped stops is a table, which comes out of the PDF as its cells in order: each stop's
 // code, then the buses that skip it and for how long, written once for a run of stops that
 // share them. So each stop takes the last buses and hours written before it (stopsOf).
@@ -26,9 +28,14 @@ import { redis, storeConfigured } from "../_push/store.js";
 
 const KEY = "sgbus:notices";
 const DOC_KEY = "sgbus:notices:doc";
-// A notice's reading is kept this long, so each is fetched and read once.
+// A notice's text is kept this long, so each is fetched once. It's kept whole, not only what
+// was found in it, so it can be matched again when LTA's list of buses or stops changes: a
+// poster for a new bus or stop comes out before LTA lists it.
 const DOC_TTL_S = 90 * 24 * 3600;
-// Read at most this many new notices a run, a few at a time; the rest wait for the next.
+// The longest text kept of a notice.
+const DOC_MAX_CHARS = 100000;
+// Fetch at most this many notices a run, a few at a time; the rest wait for the next. Matching
+// one again from its kept text needs no fetch, so isn't counted.
 const DOCS_PER_RUN = 24;
 const DOCS_AT_ONCE = 4;
 // Older than this, a notice that's over isn't kept, nor news.
@@ -240,8 +247,8 @@ function stopsOf(body, known) {
   return any ? stops : null;
 }
 
-// What a notice's PDF or page says: { services, stops, codes }, by the route list (`known`).
-async function readDoc(url, known) {
+// A notice's PDF or page, as plain text.
+async function textOf(url) {
   const got = await get(url, { binary: true });
   let body;
   if (/pdf/i.test(got.type) || /\.pdf($|\?)/i.test(url)) {
@@ -251,7 +258,11 @@ async function readDoc(url, known) {
   } else {
     body = text(new TextDecoder().decode(got.bytes).replace(/<(script|style)[\s\S]*?<\/\1>/gi, " "));
   }
-  body = String(body).replace(/\s+/g, " ");
+  return String(body).replace(/\s+/g, " ").trim().slice(0, DOC_MAX_CHARS);
+}
+
+// What a notice's text says: { services, stops, codes }, by the lists of buses and stops (`known`).
+export function matchDoc(body, known) {
   const stops = stopsOf(body, known);
   const codes = [...new Set([...body.matchAll(/\b(\d{5})\b/g)].map((m) => m[1]).filter((c) => known.stops.has(c)))];
   return { services: servicesIn(body, known, stops), stops, codes };
@@ -289,8 +300,14 @@ async function knownLists(origin) {
     fetch(`${origin}/api/bus-stops`).then((r) => r.json()),
     fetch(`${origin}/api/bus-routes`).then((r) => r.json()),
   ]);
-  return { stops: new Set(stops.map((s) => s.c)), services: new Set(Object.keys(routes.services || {}).map((s) => s.toUpperCase())) };
+  const known = { stops: new Set(stops.map((s) => s.c)), services: new Set(Object.keys(routes.services || {}).map((s) => s.toUpperCase())) };
+  // Half a list would match every notice again, against too little.
+  if (known.stops.size < 1000 || known.services.size < 100) throw new Error(`the bus lists look short (${known.stops.size} stops, ${known.services.size} buses)`);
+  return known;
 }
+
+// Changes when a bus or stop is added to (or taken off) the lists, so notices are matched again.
+const signatureOf = (known) => idOf([...known.services].sort().join(",") + "|" + [...known.stops].sort().join(","));
 
 const worthReading = (n, today) => n.source === "lta" && n.kind !== "train" && (n.to == null ? !n.from || n.from >= addDays(today, -KEEP_PAST_DAYS) : n.to >= today);
 const addDays = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
@@ -302,6 +319,7 @@ export async function refreshNotices(origin, now = Date.now()) {
   const old = had || { items: [] };
   const oldById = new Map(old.items.map((n) => [n.id, n]));
   const known = await knownLists(origin);
+  const sig = signatureOf(known);
   const lists = await Promise.allSettled(Object.entries(LISTS).map(async ([source, list]) => [source, await list()]));
   const items = [];
   const failed = [];
@@ -316,30 +334,44 @@ export async function refreshNotices(origin, now = Date.now()) {
     for (const n of r.value[1]) {
       const id = idOf(n.url + n.title);
       const was = oldById.get(id);
-      items.push({ ...n, id, seen: was?.seen ?? now, services: was?.services ?? servicesInTitle(n.title, known), stops: was?.stops ?? null, codes: was?.codes ?? [], read: was?.read ?? false });
+      items.push({ ...n, id, seen: was?.seen ?? now, services: was?.services ?? servicesInTitle(n.title, known), stops: was?.stops ?? null, codes: was?.codes ?? [], read: was?.read ?? false, sig: was?.sig ?? null });
     }
   });
 
-  // Read what hasn't been, newest first, a few at a time.
-  const unread = items.filter((n) => !n.read && worthReading(n, today)).slice(0, DOCS_PER_RUN);
+  // Read what hasn't been, and match again what was read against older lists, newest first, a
+  // few at a time. What isn't read only has its title matched again.
+  const toRead = [];
+  for (const n of items) {
+    if (n.read && n.sig === sig) continue;
+    if (worthReading(n, today)) toRead.push(n);
+    // Cheap, so done each run, not only when the lists change.
+    else if (!n.read) n.services = servicesInTitle(n.title, known);
+  }
   let read = 0;
-  for (let i = 0; i < unread.length; i += DOCS_AT_ONCE) {
-    await Promise.all(unread.slice(i, i + DOCS_AT_ONCE).map(async (n) => {
+  let fetched = 0;
+  for (let i = 0; i < toRead.length; i += DOCS_AT_ONCE) {
+    await Promise.all(toRead.slice(i, i + DOCS_AT_ONCE).map(async (n) => {
       const docKey = `${DOC_KEY}:${idOf(n.url)}`;
       try {
-        let doc = JSON.parse((await kept("GET", docKey)) || "null");
-        if (!doc) {
-          doc = await readDoc(n.url, known);
-          await kept("SET", docKey, JSON.stringify(doc), "EX", String(DOC_TTL_S));
+        let body = JSON.parse((await kept("GET", docKey)) || "null")?.body;
+        // Kept before its text was (only what was found in it), or not at all: fetch it.
+        if (typeof body !== "string") {
+          if (fetched >= DOCS_PER_RUN) return;
+          fetched++;
+          body = await textOf(n.url);
+          await kept("SET", docKey, JSON.stringify({ body }), "EX", String(DOC_TTL_S));
         }
-        n.services = [...new Set([...n.services, ...doc.services])];
+        const doc = matchDoc(body, known);
+        n.services = [...new Set([...servicesInTitle(n.title, known), ...doc.services])];
         n.stops = doc.stops;
         n.codes = doc.codes;
         read++;
       } catch (err) {
         console.warn(`notices: couldn't read ${n.url}: ${err.message}`);
       }
+      // Not tried again until the lists change.
       n.read = true;
+      n.sig = sig;
     }));
   }
 

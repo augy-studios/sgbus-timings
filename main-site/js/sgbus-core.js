@@ -788,7 +788,10 @@
       const own = config().settings.customs;
       const customs = own === 'auto' ? '' : `&customs=${own}`;
       const stop = via ? `&via=${coord(via)}` : '';
-      const data = await get(`/api/nav?from=${coord(from)}&to=${coord(to)}${stop}${at}${open}${customs}`, { timeout: 60000 });
+      // The preferred stops of the places at each end, for the planner to offer a way through.
+      const prefer = preferredStopsFor(from, to);
+      const pref = `${prefer.from.length ? `&pfrom=${prefer.from.join(',')}` : ''}${prefer.to.length ? `&pto=${prefer.to.join(',')}` : ''}`;
+      const data = await get(`/api/nav?from=${coord(from)}&to=${coord(to)}${stop}${at}${open}${customs}${pref}`, { timeout: 60000 });
       if (opts.json) return out(JSON.stringify({ from, to, ...(via && { via }), ...data }, null, 2));
       // Sorted as Navigate sorts them, by --sort or the kept setting, each with its tags and fare
       // (js/ways.js, the site's own).
@@ -796,8 +799,8 @@
       const sort = opts.sort || config().settings.sort;
       if (!Ways.SORTS.includes(sort)) throw new Fail(`--sort wants ${Ways.SORTS.join(', ')}.`);
       const buses = preferredFor(to);
-      const options = Ways.order(data.options || [], sort, buses);
-      const tags = Ways.tags(options, buses);
+      const options = Ways.order(data.options || [], sort, buses, prefer);
+      const tags = Ways.tags(options, buses, prefer);
       const fareType = config().settings.fare;
       const net = host.scripts().BusNet;
       const category = (no) => (net?.isReady?.() ? net.serviceInfo(no)?.cat || null : null);
@@ -815,7 +818,7 @@
           : `~${o.minutes} min`;
         const changes = Math.max(0, rides.length - 1);
         const fare = Ways.fare(o, fareType, category);
-        const tagged = (tags.get(o) || []).map((t) => (t === 'mine' ? yellow(TAG_NAMES[t]) : green(TAG_NAMES[t]))).join(dim(', '));
+        const tagged = (tags.get(o) || []).map((t) => (t === 'mine' || t === 'stop' ? yellow(TAG_NAMES[t]) : green(TAG_NAMES[t]))).join(dim(', '));
         lines.push(`${dim(`${i + 1}.`)} ${chips}  ${time} · ${o.walkOnly ? `${Math.round(walked)} m` : `${changes ? plural(changes, 'change') : 'No change'} · ${Math.round(walked)} m walk`}${fare ? ` · ~${Ways.fareText(fare.cents)}` : ''}${o.disrupted ? red('  disrupted') : ''}${o.onemapMinutes ? dim(`  OneMap ~${o.onemapMinutes} min`) : ''}${tagged ? `  ${tagged}` : ''}`);
         // A shuttle on it that's ending, then its last buses and last trains, as the web app's
         // way cards say them.
@@ -864,9 +867,13 @@
         : `Last ${words} at ${l.lastTrain}`;
     }
 
+    // The stops `sgbus place stops` offers: those within this of the place, the nearest few.
+    const PLACE_STOPS_M = 400;
+    const PLACE_STOPS_OFFERED = 12;
+
     // Navigate's sorts, tags and fare types, as the site words them.
     const SORT_NAMES = { best: 'Best', fastest: 'Fastest', walk: 'Least walking', changes: 'Fewest changes' };
-    const TAG_NAMES = { fastest: 'Fastest', walk: 'Least walking', changes: 'Fewest changes', mine: '★ Your bus' };
+    const TAG_NAMES = { fastest: 'Fastest', walk: 'Least walking', changes: 'Fewest changes', mine: '★ Your bus', stop: '★ Your stop' };
     const FARE_NAMES = { adult: 'Adult', student: 'Student', senior: 'Senior citizen or PwD', workfare: 'Workfare' };
 
     // The buses you'd rather take going to `to`: your own, and those of each place within the
@@ -879,6 +886,21 @@
         if (p?.buses?.length && haversine(p.lat, p.lng, to.lat, to.lng) <= Ways.NEAR_PLACE_M) for (const b of p.buses) found.add(b);
       }
       return found;
+    }
+
+    // The stops you'd rather use from `from` to `to`: { from, to }, those of each place within
+    // NEAR_PLACE_M of each end (js/ways.js, preferredStopsFor).
+    function preferredStopsFor(from, to) {
+      const c = config();
+      const Ways = host.scripts().Ways;
+      const near = (end) => {
+        const found = new Set();
+        for (const p of [c.places.home, c.places.work, ...c.places.others]) {
+          if (p?.stops?.length && haversine(p.lat, p.lng, end.lat, end.lng) <= Ways.NEAR_PLACE_M) for (const code of Ways.cleanStops(p.stops)) found.add(code);
+        }
+        return [...found].slice(0, Ways.MAX_STOPS * 2);
+      };
+      return { from: near(from), to: near(to) };
     }
 
     const LINE_COLOURS = { EW: green, CG: green, NS: red, NE: magenta, CC: yellow, DT: blue, TE: paint('33;2') };
@@ -1025,14 +1047,15 @@
         const all = [['Home', c.places.home], ['Work', c.places.work], ...c.places.others.map((p) => [p.name || p.label, p])];
         const set = all.filter(([, p]) => p);
         offer(set.map(([label, p]) => ({ label: `Stops near ${label}`, words: [p.stop || 'near', ...(p.stop ? [] : [`${p.lat},${p.lng}`])] })));
-        const row = (label, p) => `${p ? numbered(set.findIndex(([, q]) => q === p), set.length) : ' '.repeat(String(set.length).length + 1)} ${pad(bold(label), 12)} ${p ? `${p.label}${p.stop ? dim(` (${p.stop})`) : ''}${p.buses?.length ? yellow(`  ★ ${p.buses.join(', ')}`) : ''}` : dim('not set')}`;
-        return out(bold('Places'), ...all.map(([label, p]) => row(label, p)), dim('Use one by its name in nav and route: sgbus nav home work'), dim('★ the buses you like to take there: sgbus place buses home 228'));
+        const row = (label, p) => `${p ? numbered(set.findIndex(([, q]) => q === p), set.length) : ' '.repeat(String(set.length).length + 1)} ${pad(bold(label), 12)} ${p ? `${p.label}${p.stop ? dim(` (${p.stop})`) : ''}${p.buses?.length ? yellow(`  ★ ${p.buses.join(', ')}`) : ''}${p.stops?.length ? cyan(`  ◆ ${p.stops.join(', ')}`) : ''}` : dim('not set')}`;
+        return out(bold('Places'), ...all.map(([label, p]) => row(label, p)), dim('Use one by its name in nav and route: sgbus nav home work'), dim('★ the buses you like to take there: sgbus place buses home 228'), dim('◆ the stops you like to use there: sgbus place stops home'));
       }
       if (op === 'set') {
         if (!name || !rest.length) throw new Fail('sgbus place set <home|work|name> <address, postal code, stop, station, lat,lng or plus code>');
         const where = await resolvePlace(rest.join(' '), 'Place');
         const p = { label: where.label, lat: where.lat, lng: where.lng, ...(where.stop && { stop: where.stop }) };
         const key = name.toLowerCase();
+        // Moved, a place keeps its buses; its stops were near where it was, so they go.
         if (key === 'home' || key === 'work') c.places[key] = { ...p, ...(c.places[key]?.buses && { buses: c.places[key].buses }) };
         else {
           // Moved, it keeps what the host knows it by (the web app's id), its icon and its place
@@ -1054,6 +1077,32 @@
         if (!p.buses.length) delete p.buses;
         saveConfig();
         return out(p.buses ? `Buses to ${p.name || name}: ${p.buses.join(', ')}` : `No buses kept for ${p.name || name}.`);
+      }
+      // The stops you'd rather use there: nav offers a way through one, tags it Your stop and
+      // puts it next in Best; Glance and Places show their next buses. With none given, the
+      // stops within 400 m to pick from, ◆ those kept; `none` clears them.
+      if (op === 'stops') {
+        const key = String(name || '').toLowerCase();
+        const p = key === 'home' || key === 'work' ? c.places[key] : c.places.others.find((o) => o.name.toLowerCase() === key);
+        if (!p) throw new Fail(name ? `There's no place ${name}: sgbus places lists them.` : 'sgbus place stops <home|work|name> [stop code ... | none]');
+        const label = key === 'home' ? 'Home' : key === 'work' ? 'Work' : p.name || name;
+        if (!rest.length) {
+          await stops();
+          const kept = new Set(p.stops || []);
+          const near = nearestStops(p.lat, p.lng, PLACE_STOPS_OFFERED).filter((x) => x.distance <= PLACE_STOPS_M);
+          const shown = [...near, ...[...kept].filter((code) => !near.some((x) => x.code === code)).map((code) => ({ code, name: stopsIndex?.[code]?.n || code, road: stopsIndex?.[code]?.road || '', distance: null }))];
+          if (!shown.length) return out(`No bus stops within ${PLACE_STOPS_M} m of ${label}.`);
+          offer(shown.map((x) => ({ label: `${x.name} (${x.code})`, words: [x.code] })));
+          return out(bold(`Stops near ${label}`), ...shown.map((x, i) => `${numbered(i, shown.length)} ${kept.has(x.code) ? cyan('◆') : ' '}${cyan(x.code)}  ${pad(x.name, 28)} ${dim(x.road)}${x.distance != null ? dim(`  ${Math.round(x.distance)} m`) : ''}`),
+            dim(`Keep some: sgbus place stops ${key} ${shown.slice(0, 2).map((x) => x.code).join(' ')}   Clear them: sgbus place stops ${key} none`));
+        }
+        const codes = rest.join(' ').toLowerCase() === 'none' ? [] : rest.join(' ').split(/[\s,]+/).filter(Boolean);
+        const bad = codes.find((code) => !/^\d{5}$/.test(code));
+        if (bad) throw new Fail(`${bad} isn't a bus stop code: five digits, such as 84009.`);
+        p.stops = host.scripts().Ways.cleanStops(codes);
+        if (!p.stops.length) delete p.stops;
+        saveConfig();
+        return out(p.stops ? `Stops at ${label}: ${p.stops.join(', ')}` : `No stops kept for ${label}.`);
       }
       if (op === 'rm') {
         const key = String(name || '').toLowerCase();
@@ -1378,6 +1427,7 @@
       '  sgbus places                    Home, Work and your own',
       '  sgbus place set <name> <where>  sgbus place set home 519599; sgbus place rm <name>',
       '  sgbus place buses <name> <bus>  the buses you like to take there: sgbus place buses home 228',
+      '  sgbus place stops <name> [stop] the stops you like to use there, or none: sgbus place stops home',
       ['  sgbus routine add <stop> <HH:MM> [--days weekdays|weekends|daily|mon,wed] [--buses 14,60,22*]', 'routines'],
       ['  sgbus routines                  list them; sgbus routine edit N [--time --days --buses --stop],', 'routines'],
       ['                                  sgbus routine rm N', 'routines'],

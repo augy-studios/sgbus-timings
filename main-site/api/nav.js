@@ -58,8 +58,8 @@ const crowdSoon = () => (process.env.LTA_ACCOUNT_KEY
 
 // The ways with a stop on the way: OneMap checks each half from when it sets off, three calls
 // a half, and the best of each are joined.
-async function viaWays(graph, from, via, to, when, own, shuttles, crowd) {
-  const { first, second, fits } = planViaFor(graph, from, via, to, when, own, shuttles, crowd);
+async function viaWays(graph, from, via, to, when, own, shuttles, crowd, prefer) {
+  const { first, second, fits } = planViaFor(graph, from, via, to, when, own, shuttles, crowd, prefer);
   const [one, two] = await Promise.all([
     checkWithOneMap(first.options, from, via, new Date(first.setOff)),
     checkWithOneMap(second.options, via, to, new Date(second.setOff)),
@@ -80,6 +80,11 @@ const LTA_LINES = {
 // Terminal, the furthest, is at 1.4955): a point outside it is a mistake, not a journey. The
 // same box as js/places.js, js/recents.js, js/history.js, js/sync.js and the bot's sync_bot.py.
 const inSingapore = ({ lat, lng }) => lat > 1.15 && lat < 1.5 && lng > 103.55 && lng < 104.1;
+
+// &pfrom= and &pto=: the preferred stops of the saved places at each end, as bus stop codes
+// with commas (js/ways.js, preferredStopsFor). Up to MAX_PREFER; anything else is ignored.
+const MAX_PREFER = 20;
+const stopCodes = (text) => [...new Set(String(text || "").split(",").filter((c) => /^\d{5}$/.test(c)))].slice(0, MAX_PREFER);
 
 function point(text) {
   const [lat, lng] = String(text || "").split(",").map(Number);
@@ -126,14 +131,15 @@ export default async function handler(req, res) {
     // &shuttles=paid: Settings' Shuttle buses on Free and paid; otherwise free ones only
     // (js/nav-core/campus.js, rideable).
     const shuttles = { paid: req.query.shuttles === "paid" };
+    const prefer = { from: stopCodes(req.query.pfrom), to: stopCodes(req.query.pto) };
     const planned = traffic ? withTraffic(graph, traffic) : graph;
     let options, checked, others, setOff;
     if (via) {
       // Walking, cycling or driving the whole way would skip the stop, so none is offered.
-      ({ options, checked, setOff } = await viaWays(planned, from, via, to, when, own, shuttles, crowd));
+      ({ options, checked, setOff } = await viaWays(planned, from, via, to, when, own, shuttles, crowd, prefer));
       others = {};
     } else {
-      const ours = planFor(planned, from, to, when, own, shuttles, crowd);
+      const ours = planFor(planned, from, to, when, own, shuttles, crowd, prefer);
       const best = ours.options.find((o) => !o.walkOnly)?.minutes ?? GUESS_MIN;
       setOff = ours.setOff;
       [{ options, checked }, others] = await Promise.all([

@@ -65,11 +65,11 @@ stop locations, arrival ETAs, load, wheelchair accessibility, and deck type.
 | `/unsub` | Stops Service Alerts |
 | `/setname` | Sets (or clears) the name the bot calls you by |
 | `/sethome`, `/setwork` | Asks for your home or work place, for the Home and Work buttons on the `/nav` and `/route` panels |
-| `/places` | Lists Home, Work and your own places; tap one to get there (`/nav`), share it as a link, rename, move or delete it, or set the buses you'd rather take there |
+| `/places` | Lists Home, Work and your own places; tap one to get there (`/nav`), share it as a link, rename, move or delete it, set the buses you'd rather take there, or tick the stops you'd rather use there, whose next buses its card then shows (`saved_places.stops`, cleared when it moves; `scripts/bot-place-stops-test.py`) |
 | `/addplace` | Asks for a new place (searched like a `/nav` end, or your location), then a name for it, or `/done` to keep it as it's called |
 | `/calendar` | Lists your calendar's events with a location for the next two weeks, each a button that plans the way there to arrive by its start; asks for the calendar's private iCal link the first time |
 | `/settings` | Lists your settings (name, birthday, home, work, routine notifications, cycling, bus times, fare type, preferred buses) with buttons to change them |
-| `/sync <code>` | Syncs with the web app or the Android app, by the code its Settings shows under Sync with the Telegram bot (also `/start sync_<code>`, from its Open the bot link): sends what the chat has, and saves what the device sends, for up to 10 minutes, through the site's `/api/sync` relay. `/sync stop` ends it. The apps' icons for your own places, and their order, are kept (`saved_places.icon` and `position`) and sent back, though the bot shows neither (`scripts/bot-place-order-test.py`) |
+| `/sync <code>` | Syncs with the web app or the Android app, by the code its Settings shows under Sync with the Telegram bot (also `/start sync_<code>`, from its Open the bot link): sends what the chat has, and saves what the device sends, for up to 10 minutes, through the site's `/api/sync` relay. `/sync stop` ends it. The apps' icons for your own places, and their order, are kept (`saved_places.icon` and `position`) and sent back, though the bot shows neither (`scripts/bot-place-order-test.py`); your places' preferred stops and buses go both ways as the `stops` and `buses` arrangements, and `/settings`' preferred buses, `/nav`'s sort and the fare type as the `nav.buses`, `nav.sort` and `nav.fare` settings |
 | `/done` | Finishes whatever multi-step flow the chat is in the middle of |
 | `/cancel` | Stops whatever multi-step flow the chat is in the middle of |
 
@@ -504,7 +504,10 @@ The ways are sorted by the chat's pick, kept in `user_settings.nav_sort`: **Best
 walking** or **Fewest changes**, with buttons under them. Each way is tagged with
 what it's best at, and **⭐ Your bus** where it rides one of the chat's preferred
 buses (`/settings`, `user_settings.pref_buses`) or one of a place's near the end
-(`/places`, `saved_places.buses`, within 400 m). Each says what it should cost by
+(`/places`, `saved_places.buses`, within 400 m), and **★ Your stop** where it gets on or off
+at one of a place's preferred stops near that end (`saved_places.stops`, sent to the site's planner
+as `pfrom` and `pto`, which adds the best way through one when none of the ways uses one), next in
+Best after Your bus. Each says what it should cost by
 card for the chat's fare type (`user_settings.fare_type`), from PTC's distance
 fares, with $1 more for adults on an express bus (`bus_services.category`); and
 a way starting on a bus, setting off soon, lists every bus straight from its stop

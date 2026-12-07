@@ -13,7 +13,7 @@ Google Play links to, is at
 ### Kept in your browser
 
 Your favourites, your name and birthday, your [places](../web/places.md) (Home,
-Work and the rest), [Your trips](../web/trips.md), your
+Work and the rest, with the buses and stops you prefer there), [Your trips](../web/trips.md), your
 [past searches](../web/past-searches.md), your calendar link or file, where
 favourites pin, and your theme are saved in your browser's storage on your device.
 They are not sent to SG Bus Timings' server, and there is no account. Clearing your
@@ -54,7 +54,8 @@ page-not-found page loads Google AdSense's script; no other page has ads.
 Sync uses a free public service from PeerJS to introduce your two devices. It
 sees the sync code and both devices' IP addresses, and each device learns the
 other's IP address. What you pick to copy (favourites, your name and birthday,
-places, trips, past searches, routines, your calendar's link and settings)
+places with their preferred stops and buses, trips, past searches, routines, your
+calendar's link and settings, your preferred buses among them)
 travels directly between the two devices, encrypted, and never through that
 service.
 
@@ -80,7 +81,10 @@ run by Upstash for SG Bus Timings. Picking **Off** deletes all of it.
 
 The places you type into **Navigate** are looked up by SG Bus Timings' server and
 OneMap's search, and the two ends of a nav are sent to the server, which asks
-OneMap's journey planner too. Nothing about you goes with them. Saved navs stay
+OneMap's journey planner too. If you've picked
+[stops you like to use](../web/places.md#stops-you-like-to-use-there) at a place
+near either end, their codes go with the ends, so the planner can find a way
+through one. Nothing about you goes with them. Saved navs stay
 in your browser, like other favourites.
 
 A Google Maps link you paste or share in is sent to the server, which opens a
@@ -253,7 +257,8 @@ To work, the bot saves, against your Telegram chat:
 - your routines, and any routine, route or nav you are part way through setting up;
 - your favourite navs, with the places at each end;
 - the name you set, your birthday, your Home and Work places and any other
-  places you've saved, and whether routine notifications are on;
+  places you've saved, with the buses and stops you prefer at each, and whether
+  routine notifications are on;
 - your calendar's private iCal link, if you've linked one with `/calendar`, and
   which of its events you've hidden. The bot reads the calendar with it each time
   you use `/calendar`, and keeps the events themselves nowhere. Which place each
