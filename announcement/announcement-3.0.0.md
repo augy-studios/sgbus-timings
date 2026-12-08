@@ -2,6 +2,7 @@
 sgbus.uwuapps.org
 
 SG Bus Timings is now on Google Play: 3.0.0 is the first release of the Android app in production there.
+Get it on Google Play: play.google.com/store/apps/details?id=org.uwuapps.sgbus
 
 Android app from Google Play:
 - Update now: Google Play downloads the new version while you carry on, and Restart to update finishes it

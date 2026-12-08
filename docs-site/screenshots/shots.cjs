@@ -66,6 +66,9 @@ const STATE = {
   sgbus_retrofit: JSON.stringify({ at: 0, trips: 0, coins: 0, feats: [] }),
   // Nor the reminder to share your trip stats (main-site/js/share-tip.js).
   sgbus_share_tip: '1',
+  // Nor the first-run window (main-site/js/first-run.js), asked again when there are no trips.
+  sgbus_first_run: 'done',
+  sgbus_first_run_again: '1',
   // Nor each page's own the first time it opens.
   sgbus_tours: JSON.stringify(['timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer', 'terminal']),
   sgbus_favs_v2: JSON.stringify([{ code: '84009', name: 'Bedok Int' }, { code: '75009', name: 'Tampines Int' }]),
@@ -763,8 +766,8 @@ async function drawConsole(browser, shots) {
   // The Android app offered in Chrome on Android.
   if (want('app-offer')) {
     const { ctx, page } = await open(browser, {
-      width: 412, height: 900, touch: true,
-      ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36',
+      width: 412, height: 900, touch: true, extra: { sgbus_gta6_offer: '1', sgbus_ikea_offer: '1' },
+      ua:'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36',
     });
     await page.waitForSelector('.app-update-notice', { timeout: 15000 }).catch(() => console.log('no bar'));
     await page.waitForTimeout(500);

@@ -84,7 +84,7 @@ const _sam = {
 };
 
 /// What a phone with everything has.
-const _features = ['listen', 'scan', 'sticker', 'lastbus', 'routines', 'nearstops', 'leavetime', 'onabus', 'card', 'sharetap', 'sharenearby', 'checkupdate', 'flag', 'update', 'pip'];
+const _features = ['listen', 'scan', 'sticker', 'lastbus', 'routines', 'nearstops', 'leavetime', 'onabus', 'card', 'sharetap', 'sharenearby', 'checkupdate', 'flag', 'update', 'pip', 'rate'];
 
 final _soon = DateTime.parse('2026-10-30T08:30:00+08:00').millisecondsSinceEpoch;
 final _card = <String, dynamic>{

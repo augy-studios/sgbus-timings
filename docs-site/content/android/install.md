@@ -43,7 +43,7 @@ Play** opens its page in the Play Store, **Download** fetches the newest version
 from GitHub, for step 2 below, and **Not now** puts it away for a month.
 
 <figure>
-<img src="/screenshots/web/android-app-offer.png" alt="A bar at the top of the website on an Android phone: Get the Android app: widgets, routines and stop reminders, even with it closed, with a How to install link, and Download and Not now buttons." width="412" height="95" loading="lazy">
+<img src="/screenshots/web/android-app-offer.png" alt="A bar at the top of the website on an Android phone: Get the Android app: widgets, routines and stop reminders, even with it closed, with a How to install link, and Google Play, Download and Not now buttons." width="412" height="113" loading="lazy">
 <figcaption>The website offering the app, in Chrome on Android.</figcaption>
 </figure>
 

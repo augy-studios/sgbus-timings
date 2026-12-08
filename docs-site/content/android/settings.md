@@ -96,7 +96,7 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 ## Help and extras
 
 <figure>
-<img src="/screenshots/android/settings-help.png" alt="Settings' Help and extras: Show me around, sgbus terminal with Open the sgbus terminal, uwuCoins, Guide, and Report a bug." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/settings-help.png" alt="Settings' Help and extras: Show me around, sgbus terminal with Open the sgbus terminal, uwuCoins, Guide, Report a bug, Get it on Google Play, and Privacy policy." width="412" height="892" loading="lazy">
 <figcaption>Help and extras.</figcaption>
 </figure>
 
