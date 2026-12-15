@@ -1,7 +1,7 @@
 // Bump on every deploy that changes anything this worker serves. The browser
 // compares this file byte for byte, so an unchanged VERSION means nobody is
 // offered the update bar and the old cache keeps answering.
-const VERSION = "v243";
+const VERSION = "v254";
 const CACHE = `sgbus-${VERSION}`;
 
 // The bigger offline map's reader (js/pmtiles-lite.js), for vectorTile below.
@@ -38,8 +38,9 @@ const ASSETS = [
   "/js/bug-report.js",
   // A coffee, asked once every six months (js/donate.js).
   "/js/donate.js",
-  // The first open's choice, Minimal or Full (js/first-run.js).
+  // The first open's choice, Minimal or Full (js/first-run.js), and the pages it's asked in (js/setup.js).
   "/js/first-run.js",
+  "/js/setup.js",
   "/js/icons.js",
   "/js/place-icons.js",
   "/js/ui.js",

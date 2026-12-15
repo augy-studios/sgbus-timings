@@ -62,6 +62,20 @@ Tap a bus stop on the timeline to see that stop's timings for your bus and the
 other buses that go straight from there to where you get off: the timeline
 closes and the page scrolls down to them, with the trip still running.
 
+Tap a station on a train ride, passed or still ahead, the first and last too, and
+its card opens as a sheet over the trip: the station's name and its lines' codes,
+how crowded each line's platforms are now with today's forecast, the next trains
+for each platform, the doors nearest the escalators, lifts and stairs, and any
+lifts out of service. It's the card [Explorer](explorer.md) shows for a station.
+The trip carries on underneath; close the sheet to go back to the timeline.
+**Show on the map**, at its foot, closes the sheet and opens Explorer on that
+station with its card open.
+
+<figure>
+<img src="/screenshots/web/trip-station-sheet.png" alt="A sheet over the trip, for MacPherson station: its codes CC10 and DT26, How crowded with a Moderate pill for CC10 and a Low one for DT26 over a strip of today's forecast, 1 lift out of service, the next Circle Line trains towards Serangoon in 2, 7 and 12 min, the doors for each way to the exit and the Downtown Line, the Downtown Line's trains towards Tampines, and a Show on the map button at the foot." width="420" height="1400" loading="lazy">
+<figcaption>A station on the timeline: its trains, crowds, doors and lifts, and Show on the map.</figcaption>
+</figure>
+
 ### Your bus's timings
 
 While you wait at the stop, a line over the bar says your bus's next three
@@ -388,8 +402,8 @@ running thins out.
 </figure>
 
 <figure>
-<img src="/screenshots/web/trip-change-ways.png" alt="The trip bar after Change here at Tanah Merah Stn Exit 2: the EW Line, about 19 min, there by 01:44, walk 2 min to Tanah Merah station, take the EW Line there, then See all ways and Cancel." width="366" height="264" loading="lazy">
-<figcaption>The ways on from that stop, each with what to do first.</figcaption>
+<img src="/screenshots/web/trip-change-ways.png" alt="The trip bar after Change here at Tanah Merah Stn Exit 2: the EW Line, about 19 min, there by 00:40, walk 2 min to Tanah Merah station, take the EW Line there; then Drive all the way, about 14 min, there by 00:35, drive from Tanah Merah Stn Exit 2; then Cycle all the way, about 33 min, there by 00:54; then See all ways and Cancel." width="366" height="518" loading="lazy">
+<figcaption>The ways on from that stop, each with what to do first, then Drive all the way and Cycle all the way.</figcaption>
 </figure>
 
 To get off somewhere else and change to another bus or train, open the timeline
@@ -398,6 +412,14 @@ every stop still ahead, so a stray tap on the timeline changes nothing;
 **Cancel** puts them away. Tap **Change here** by the stop you want, and the bar
 lists the ways on from there to where you're going, quickest first, each with
 what to do first. **Cancel** keeps the trip as it was.
+
+After the buses and trains come **Drive all the way**, and **Cycle all the way**
+if you've said you have a bike in Settings. You ride on to that stop as now, get
+off, then drive or cycle from there to where you're going. They're always
+there, even when no bus or train is running from the stop. Each says about how
+long it takes and when you'd get there, so you can weigh it against the others.
+Driving asks first whether to use Waze, as **I'm driving** does. Back to
+Navigate stays as it was, as Navigate can't show driving.
 
 Tap the one you mean to take and the trip changes from there: the ride you're
 on ends at that stop, the Get Off Alert goes off before it, and the new rides
@@ -428,9 +450,13 @@ A trip started from [Navigate](nav.md) has **Back to Navigate** beside
 **Change my way**, at the top of the timeline. It opens Navigate as it was when
 you started: the same start, end and stop on the way, with the way you picked
 open, on Bus and train or Bus only, whichever it was. Navigate opens over the
-page while the trip carries on, and it's the same screen however the trip has
-changed since. A time you picked that has passed is left out, so it plans for
-now.
+page while the trip carries on. A time you picked that has passed is left out,
+so it plans for now.
+
+Once the trip has taken another way (switched by itself, **Reroute**, a faster
+way, or **Change here**), Back to Navigate opens that way instead: from where it
+changed, to where the trip goes. **Undo** on the bar puts the first way back.
+Switching to cycling or driving leaves it as it was.
 
 ### Change destination
 

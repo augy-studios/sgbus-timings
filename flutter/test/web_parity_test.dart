@@ -10,7 +10,7 @@ import 'package:sgbus_timings/features/nav/nav_page.dart';
 import 'package:sgbus_timings/features/planner/planner.dart';
 import 'package:sgbus_timings/features/registry.dart';
 import 'package:sgbus_timings/features/timings/stop_screen.dart';
-import 'package:sgbus_timings/features/tour/tour.dart';
+import 'package:sgbus_timings/features/setup/setup.dart';
 import 'package:sgbus_timings/theme/theme.dart';
 
 import 'shots/harness.dart';
@@ -95,12 +95,12 @@ void main() {
     });
   });
 
-  testWidgets('the first open’s choice has the website’s names', (t) async {
+  testWidgets('setup’s third step has the website’s names', (t) async {
     await t.runAsync(() => stillData());
     t.view.physicalSize = const Size(412, 892) * 3;
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: Scaffold(body: firstRunPreview())));
+    await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: SetupScreen(step: 2, hasUsed: false, onEnd: () {})));
     await t.pump();
     for (final name in ['Simple (Lite)', 'Normal', 'Advanced Super App']) {
       expect(find.text(name), findsOneWidget, reason: name);

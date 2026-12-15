@@ -184,7 +184,7 @@ window.__push = (data) => { TelegramWidget.publicData = data; (window.__handlers
     // ---------- 2. taps ----------
     await own.click('#m');
     t = await text(own);
-    ok('2. tap the minutes: the time', /^Your trip to One Raffles Place \d{1,2}:\d{2} in 24 min/.test(t) && (await own.evaluate(() => window.__haptics)) === 1, t);
+    ok('2. tap the minutes: the time', /^Your trip to One Raffles Place \d{1,2}:\d{2}( [AP]M)? in 24 min/.test(t) && (await own.evaluate(() => window.__haptics)) === 1, t);
     await own.click('#m');
     ok('2. and back', /24 min arriving around/.test(await text(own)));
     await own.click('.bar [data-i="2"]');
@@ -272,7 +272,7 @@ window.__push = (data) => { TelegramWidget.publicData = data; (window.__handlers
       if (sessionStorage.getItem('seeded')) return;
       sessionStorage.setItem('seeded', '1');
       localStorage.clear();
-      localStorage.setItem('sgbus_first_run', 'done'); localStorage.setItem('sgbus_first_run_again', '1');
+      localStorage.setItem('sgbus_first_run', 'done'); localStorage.setItem('sgbus_first_run_again', '1'); localStorage.setItem('sgbus_setup', 'done');
       localStorage.setItem('sgbus_tour', 'done');
     });
     await web.route(`${ORIGIN}/**`, async (route) => {

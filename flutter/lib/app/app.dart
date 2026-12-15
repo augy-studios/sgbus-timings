@@ -141,6 +141,8 @@ class _SgBusAppState extends State<SgBusApp> with WidgetsBindingObserver {
               value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
                 statusBarColor: Colors.transparent,
                 systemNavigationBarColor: Colors.transparent,
+                // Flutter's dark style leaves the navigation bar's buttons light, for a black bar.
+                systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
               ),
               // The whole app, for a bug report's Screenshot a page, whose button floats over it
               // and so stays out of the picture; in picture-in-picture, what's wanted small

@@ -2,7 +2,6 @@
 // the logo with its text readable on it, set in time to keep or won on the wheel, and offered once.
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sgbus_timings/data/eggs_data.dart';
 import 'package:sgbus_timings/data/gta6.dart';
 import 'package:sgbus_timings/data/rewards.dart';
 import 'package:sgbus_timings/data/store.dart';
@@ -226,7 +225,7 @@ void main() {
   });
 
   group('or won on the wheel', () {
-    ({int index, int? coins, String? egg, ({List<String> secrets, EggPreset? preset})? got, String? event}) spinToEggSlice() {
+    ({int index, int? coins, String? egg, EggGot? got, String? event}) spinToEggSlice() {
       Coins.setBalance(100000);
       for (var i = 0; i < 2000; i++) {
         final r = Coins.spin()!;

@@ -13,6 +13,8 @@
 //                           (Trip.road), a train along its track, a walk along its streets.
 //   LiveMap.follow(data)    someone's shared trip (js/share.js): where they are, the way
 //                           they're going and where to, updated as their link is.
+//   LiveMap.exploreAt(pick) Explorer on a station, its card open (a trip's station sheet,
+//                           js/trip.js: Show on the map).
 //   LiveMap.explore()       Explorer, from its Edge Tray button: no way to follow, just every bus
 //                           stop and MRT and LRT station as a dot, and you, over the MRT and
 //                           LRT lines in their colours. A tap on a dot opens its card
@@ -1048,6 +1050,16 @@
   // A stop card's Show bus timings: the stop's timings on Bus timings, as a search opens them.
   const timingsAt = (code, service) => leaveBy(() => loadStop(code, { service, scroll: true }));
 
+  // Explorer on a station, its card open: a trip's station sheet's Show on the map (js/trip.js).
+  // `pick` is { kind: 'station', name, codes, lat, lng }; Explorer's own back-from-a-card way
+  // (leftFrom, below) puts the map there and opens the card.
+  function exploreAt(pick) {
+    if (pick?.kind !== 'station') return explore();
+    const open = () => { leftFrom = pick; return explore(); };
+    // Another map open: it closes first, its step in the page's history too.
+    return mode != null ? new Promise((done) => afterClose(() => done(open()))) : open();
+  }
+
   // Explorer: no way to follow, just you, every stop and every station.
   async function explore() {
     $('#mapHeading').hidden = false;
@@ -1382,6 +1394,6 @@
     });
   }
 
-  window.LiveMap = { walkTo, trip, follow, explore, traffic, updateFollow, close, openFromHash, trafficFromHash, isOpen: () => mode != null, mode: () => mode };
+  window.LiveMap = { walkTo, trip, follow, explore, exploreAt, traffic, updateFollow, close, openFromHash, trafficFromHash, isOpen: () => mode != null, mode: () => mode };
   init();
 })();

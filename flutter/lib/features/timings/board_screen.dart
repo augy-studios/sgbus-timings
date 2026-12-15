@@ -104,11 +104,13 @@ class _BoardScreenState extends State<BoardScreen> {
   Widget build(BuildContext context) {
     final now = When.clock(When.nowMs());
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F0D),
+      // Pure black, so an AMOLED screen turns those pixels off (in step with the site's .boardScreen).
+      backgroundColor: Colors.black,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
-          child: DefaultTextStyle(
+          // On the app's own font, as the page's, in white.
+          child: DefaultTextStyle.merge(
             style: const TextStyle(color: Colors.white, fontSize: 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Row(children: [

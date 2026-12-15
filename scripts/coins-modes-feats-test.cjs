@@ -1,4 +1,4 @@
-// The uwuCoins switches, the first open's Standard, the three feats from 2 November 2026 and the
+// The uwuCoins switches, the setup's Normal, the three feats from 2 November 2026 and the
 // Circle Line's way round on a trip (main-site/js/coins.js, js/first-run.js, js/eggs.js,
 // js/trip.js), in Chrome under Playwright, from this checkout.
 //
@@ -14,7 +14,8 @@
 //      word on coins are put away, the pop-ups switch too, nothing floats up, but the coins
 //      still come in; a feat's window says nothing of coins and has no Spin the wheel. On
 //      again, they're all back, with the coins earned meanwhile.
-//   3. The first open offers Minimal, Standard and Full. Standard: Glance, Service alerts,
+//   3. Setup's How much page (js/setup.js, js/first-run.js) offers Minimal, Standard and Full.
+//      Anyone who's used the app is asked once, with Keep my setup picked. Standard: Glance, Service alerts,
 //      Your trips and Explorer stay; the Edge Tray's uwuCoins, Buy Augy a Coffee and Telegram
 //      bot go; coin pop-ups off. Minimal: coin pop-ups off too.
 //   4. First to last: on a bus at 01012, then off one at 99189 on another ride: done. Ends of
@@ -43,8 +44,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 let fails = 0;
 const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ` :: ${extra}` : ''}`); if (!cond) fails++; };
 
-// `returning`: someone from before 2.10.6, asked or not, never asked again ("none"), or with a trip
-// in Your trips too ("trip").
+// `returning`: someone from before setup, who's used the app ("none"), or with a trip in Your trips
+// too ("trip"): both still asked once.
 async function site(browser, { fresh = false, returning = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 400, height: 820 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   await context.addInitScript(([fresh, returning]) => {
@@ -53,7 +54,9 @@ async function site(browser, { fresh = false, returning = null } = {}) {
       localStorage.clear();
       if (!fresh) {
         localStorage.setItem('sgbus_first_run', 'done');
-        if (!returning) localStorage.setItem('sgbus_first_run_again', '1');
+        localStorage.setItem('sgbus_first_run_again', '1');
+        // Someone from before setup (2.10.6 or later): still to be asked, once.
+        if (!returning) localStorage.setItem('sgbus_setup', 'done');
         if (returning === 'trip') localStorage.setItem('sgbus_trips', JSON.stringify([{ id: 't1', startedAt: Date.now() - 864e5, legs: [] }]));
         localStorage.setItem('sgbus_tour', 'done');
         localStorage.setItem('sgbus_tours', JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']));
@@ -121,16 +124,45 @@ const toasts = (page) => page.evaluate(() => document.querySelectorAll('.coinToa
     await context.close();
   }
 
-  // ---- 3. the first open ----
+  // ---- 2b. the egg slice once every egg's found ----
+  {
+    const { context, page, errors } = await site(browser);
+    await page.evaluate(() => { window.EventColours.due = () => null; Coins.add(1, { why: 'test' }); });
+    await page.click('#settingsBtn');
+    await page.click('[data-settings-open="help"]');
+    const note = () => page.evaluate(() => ({ hidden: document.getElementById('coinEggGone').hidden, text: document.getElementById('coinEggGone').textContent, egg: [...document.querySelectorAll('#coinWheel .coinSliceText')].map((t) => t.textContent)[0] }));
+    let n = await note();
+    ok('2b. eggs left: no note, the egg on the wheel', n.hidden && n.egg === '🥚', JSON.stringify(n));
+    await page.evaluate(() => { for (const id of Eggs.all.slice(1)) Eggs.found(id); });
+    n = await note();
+    ok('2b. one egg still missing: no note', n.hidden && n.egg === '🥚', JSON.stringify(n));
+    await page.evaluate(() => { for (const id of Eggs.all) Eggs.found(id); });
+    n = await note();
+    ok('2b. every egg found: the note says the egg slice gives 80', !n.hidden && n.text.includes('80 uwuCoins') && n.egg === '80', JSON.stringify(n));
+    await page.evaluate(() => { window.EventColours.due = () => ({ ID: 'gta6' }); Coins.add(1, { why: 'test' }); });
+    n = await note();
+    ok('2b. an event\'s colours still to win: no note, the palette on the egg slice', n.hidden && n.egg === '🎨', JSON.stringify(n));
+    ok('2b. no page errors (egg note)', errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+
+  // ---- 3. the first open: setup's third page, How much (scripts/setup-test.cjs has the rest) ----
+  const next = async (page, to) => {
+    for (let i = 0; i < 8 && await page.$('#setupRoot'); i++) {
+      if (to && (await page.textContent('#setupRoot .setupPill')).startsWith(`${to} /`)) return;
+      await page.click('#setupRoot .setupNext');
+    }
+  };
   for (const pick of ['standard', 'minimal']) {
     const { context, page, errors } = await site(browser, { fresh: true });
-    await page.waitForFunction(() => !document.getElementById('firstRunModal').classList.contains('hidden'), null, { timeout: 10000 });
+    await page.waitForSelector('#setupRoot', { timeout: 10000 });
+    await next(page, 3);
     if (pick === 'standard') {
-      const names = await page.$$eval('#firstRunForm .firstRunName', (els) => els.map((e) => e.textContent.trim()));
+      const names = await page.$$eval('#setupRoot input[name="setupAmount"] + .setupRowText strong', (els) => els.map((e) => e.textContent.trim()));
       ok('3. Simple (Lite), Normal and Advanced Super App', names.join() === 'Simple (Lite),Normal,Advanced Super App', names.join());
     }
-    await page.click(`#firstRunForm label:has(input[value="${pick}"])`);
-    await page.click('#firstRunForm .firstRunGo');
+    await page.click(`#setupRoot label:has(input[value="${pick}"])`);
+    await next(page);
     await page.waitForFunction(() => localStorage.getItem('sgbus_first_run') === 'done');
     const state = await page.evaluate(() => {
       const extra = (id) => document.querySelector(`[data-tray-extra="${id}"]`);
@@ -156,28 +188,24 @@ const toasts = (page) => page.evaluate(() => document.querySelectorAll('.coinToa
     await context.close();
   }
 
-  // ---- 3. asked again from 2.10.6: only without a trip, and only once ----
-  {
-    const { context, page, errors } = await site(browser, { returning: 'none' });
-    await page.waitForFunction(() => !document.getElementById('firstRunModal').classList.contains('hidden'), null, { timeout: 10000 });
-    ok('3. again: no trip yet, asked once more', true);
-    ok('3. again: marked as asked', await page.evaluate(() => localStorage.getItem('sgbus_first_run_again') === '1'));
-    await page.click('#firstRunForm label:has(input[value="minimal"])');
-    await page.click('#firstRunForm .firstRunGo');
-    await page.waitForFunction(() => localStorage.getItem('sgbus_first_run') === 'done');
+  // ---- 3. from setup: anyone who's used the app is asked once, with Keep my setup picked ----
+  for (const returning of ['none', 'trip']) {
+    const { context, page, errors } = await site(browser, { returning });
+    await page.waitForSelector('#setupRoot', { timeout: 10000 });
+    await next(page, 3);
+    ok(`3. again (${returning}): Keep my setup first and picked`, await page.evaluate(() => {
+      const first = document.querySelector('#setupRoot input[name="setupAmount"]');
+      return first.value === 'keep' && first.checked;
+    }));
+    await next(page);
+    await page.waitForFunction(() => localStorage.getItem('sgbus_setup') === 'done');
+    ok(`3. again (${returning}): marked as asked`, await page.evaluate(() => localStorage.getItem('sgbus_first_run_again') === '1' && localStorage.getItem('sgbus_first_run') === 'done'));
+    ok(`3. again (${returning}): nothing changed`, await page.evaluate(() => Coins.pops() === true && !MainScreen.hidden().length));
     await page.reload();
     await page.waitForFunction(() => window.MainScreen);
-    await page.waitForTimeout(2500);
-    ok('3. again: not a third time', await page.evaluate(() => document.getElementById('firstRunModal').classList.contains('hidden')));
-    ok('6. no page errors (again)', errors.length === 0, errors.join(' | '));
-    await context.close();
-  }
-  {
-    const { context, page, errors } = await site(browser, { returning: 'trip' });
-    await page.waitForTimeout(2500);
-    ok('3. again: with a trip taken, not asked', await page.evaluate(() => document.getElementById('firstRunModal').classList.contains('hidden') && localStorage.getItem('sgbus_first_run') === 'done'));
-    ok('3. again: and not later either', await page.evaluate(() => localStorage.getItem('sgbus_first_run_again') === '1'));
-    ok('6. no page errors (again, trip)', errors.length === 0, errors.join(' | '));
+    await page.waitForTimeout(1500);
+    ok(`3. again (${returning}): not a second time`, !(await page.$('#setupRoot')));
+    ok(`6. no page errors (again, ${returning})`, errors.length === 0, errors.join(' | '));
     await context.close();
   }
 

@@ -417,6 +417,8 @@ class Trip extends ChangeNotifier {
     legs = [...legs.take(waysFrom), ...ws[w]];
     seen = [...seen.take(waysFrom), ...List<Map<String, dynamic>?>.filled(ws[w].length, null)];
     way = w;
+    final o = wayOrigins;
+    if (o != null && w < o.length && o[w] != null) origin = o[w];
     final first = ws[w].indexWhere((l) => l.ride);
     leg = waysFrom + (onBoard && first != -1 ? first : 0);
     pos = 0;
@@ -458,7 +460,7 @@ class Trip extends ChangeNotifier {
         'legs': legs, 'leg': leg, 'pos': pos, 'boarded': boarded, 'alerted': alerted.toList(), 'nowAlerted': nowAlerted.toList(), 'past': past,
         'seen': List.of(seen), 'ways': ways, 'waysFrom': waysFrom, 'way': way,
         // Where it goes, for Change destination's Undo (changeTo).
-        'title': title, 'to': to, 'origin': origin,
+        'title': title, 'to': to, 'origin': origin, 'wayOrigins': wayOrigins,
       };
 
   /// The bus "On the 228?" names: the one that left, which may be one that also goes straight there.
@@ -511,8 +513,11 @@ class Trip extends ChangeNotifier {
   /// What the location's seen of each ride (data/rewards.dart, RideCheck), kept with the trip.
   List<Map<String, dynamic>?> seen = [];
   /// The Navigate screen it was started from, for Back to Navigate: { kind: "nav", from, to, via }
-  /// or { kind: "route", start, end }. Kept through every change to the trip.
+  /// or { kind: "route", start, end }. When the trip takes another way, Navigate from where it
+  /// changed on that way instead (wayOrigin); Undo puts it back.
   Map<String, Object?>? origin;
+  /// Each of Change here's [ways]' Back to Navigate, for whichever you take (_takeWay).
+  List<Map<String, Object?>?>? wayOrigins;
   /// Navigate's stop on the way, for There and back again.
   Map<String, Object?>? via;
   /// Are you walking? is asked once a trip (trip_change.dart).
@@ -717,6 +722,8 @@ class Trip extends ChangeNotifier {
     waysFrom = (s['waysFrom'] as num?)?.toInt() ?? -1;
     way = (s['way'] as num?)?.toInt() ?? 0;
     if (ways != null && (ways!.length < 2 || waysFrom < 0 || way >= ways!.length)) ways = null;
+    final wo = s['wayOrigins'];
+    wayOrigins = ways != null && wo is List && wo.length == ways!.length ? [for (final o in wo) (o as Map?)?.cast<String, Object?>()] : null;
     final a = s['anchor'];
     anchor = a is Map && a['pos'] is num && a['t'] is num ? (pos: (a['pos'] as num).toDouble(), t: (a['t'] as num).toInt()) : null;
     await _follow();
@@ -731,6 +738,7 @@ class Trip extends ChangeNotifier {
         if (ways != null) 'ways': [for (final w in ways!) [for (final l in w) l.toJson()]],
         if (ways != null) 'waysFrom': waysFrom,
         if (ways != null) 'way': way,
+        if (ways != null && wayOrigins != null) 'wayOrigins': wayOrigins,
         if (anchor != null) 'anchor': {'pos': anchor!.pos, 't': anchor!.t},
       });
 
@@ -1868,6 +1876,7 @@ class Trip extends ChangeNotifier {
     next = acrossTheCauseway(next);
     // Change here's ways are for the trip they were found for.
     ways = null;
+    wayOrigins = null;
     waysFrom = -1;
     way = 0;
     legs = [...legs.take(leg), ...next];
@@ -1887,18 +1896,23 @@ class Trip extends ChangeNotifier {
   /// Another way on from leg `j`'s `k`th stop (Change here), the ride cut short there; or with
   /// `k` null, from leg `j` as it starts. The trip as it was is kept for Undo. With [ways], every
   /// way on from there, [next] being ways[`pick`]: kept, and followed whichever you take.
-  void replanAt(int j, int? k, List<TripLeg> next, {String? note, List<List<TripLeg>>? ways, int pick = 0}) {
+  /// [origin], if given, is Back to Navigate's from now on (wayOrigin), and [origins] each of
+  /// [ways]' (Undo puts the old back).
+  void replanAt(int j, int? k, List<TripLeg> next,
+      {String? note, List<List<TripLeg>>? ways, int pick = 0, Map<String, Object?>? origin, List<Map<String, Object?>?>? origins}) {
     if (!active || next.isEmpty || j < leg || j >= legs.length) return;
     final cut = k != null && k > 0 && (j > leg || k > pos) ? legs[j].cutAt(k) : null;
     if (cut == null && j == leg) {
       replan(next, note: note);
-      _keepWays(ways, leg, pick);
+      if (origin != null) this.origin = origin;
+      _keepWays(ways, leg, pick, origins);
       return;
     }
     _before = _snapshot();
+    if (origin != null) this.origin = origin;
     next = acrossTheCauseway(next);
     legs = [...legs.take(j), ?cut, ...next];
-    _keepWays(ways, j + (cut != null ? 1 : 0), pick);
+    _keepWays(ways, j + (cut != null ? 1 : 0), pick, origins);
     _fetchRoads();
     seen = [...seen.take(j), if (cut != null) j < seen.length ? seen[j] : null, ...List<Map<String, dynamic>?>.filled(next.length, null)];
     alerted.removeWhere((i) => i >= j);
@@ -1908,18 +1922,52 @@ class Trip extends ChangeNotifier {
     _changed();
   }
 
-  void _keepWays(List<List<TripLeg>>? all, int from, int pick) {
+  void _keepWays(List<List<TripLeg>>? all, int from, int pick, [List<Map<String, Object?>?>? origins]) {
     final ws = all == null || all.length < 2 ? null : [for (var w = 0; w < all.length; w++) w == pick ? legs.sublist(from) : acrossTheCauseway(all[w])];
     ways = ws;
+    wayOrigins = ws != null && origins != null && origins.length == ws.length ? origins : null;
     waysFrom = ws == null ? -1 : from;
     way = ws == null ? 0 : pick;
     if (ws != null) _changed();
+  }
+
+  /// Back to Navigate once the trip's taken another way (Augy, 15 December 2026): Navigate from
+  /// [from], where it changed, to where the trip goes, with [option] open (or [key]: "walk" for
+  /// walking all the way). A way only to the trip's stop on the way ([upTo] short of the end, [stop]
+  /// that stop) has the stop as Navigate's, and opens on the list, as its way is only the part to
+  /// the stop. Called before the legs change. In step with the site's wayOrigin (js/trip.js).
+  Map<String, Object?> wayOrigin(NavEnd from, {Map<String, dynamic>? option, String? key, int? upTo, NavEnd? stop}) {
+    final o = origin;
+    final last = legs.last;
+    // Navigate's own end, as it had it, before the trip's.
+    final end = (o?['kind'] == 'nav' && o?['to'] is Map ? (o!['to'] as Map).cast<String, Object?>() : null) ??
+        to ??
+        {'label': last.to, 'lat': last.points.last[0], 'lng': last.points.last[1]};
+    final part = upTo != null && upTo < legs.length;
+    Object? kept;
+    if (!part && option != null) {
+      try {
+        kept = jsonDecode(jsonEncode(option));
+      } catch (_) {
+        // Not a way that can be kept: planned again, by its key.
+      }
+    }
+    return {
+      'kind': 'nav',
+      'from': from.keepJson(),
+      'to': end,
+      'via': part ? stop?.toJson() : null,
+      'when': null,
+      'way': part ? null : (option != null ? wayKey(option) : key),
+      'option': kept,
+    };
   }
 
   void undo() {
     final b = _before;
     if (!active || b == null) return;
     ways = (b['ways'] as List?)?.cast<List<TripLeg>>();
+    wayOrigins = (b['wayOrigins'] as List?)?.cast<Map<String, Object?>?>();
     waysFrom = (b['waysFrom'] as int?) ?? -1;
     way = (b['way'] as int?) ?? 0;
     legs = (b['legs'] as List).cast<TripLeg>();

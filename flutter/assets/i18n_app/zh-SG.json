@@ -12,7 +12,6 @@
   "theme.usualLook": "UwU Apps 主题",
   "migrate.done": "你之前的收藏、地点和设置都在这里。",
   "theme.youColours": "颜色",
-  "theme.youColours.phone": "手机的颜色",
   "theme.youColours.yours": "你的颜色",
   "map.locate": "以在地图上显示你的位置",
   "map.kmh": "{n} 公里/小时",
@@ -233,5 +232,14 @@
   "settings.rate_note": "在 Google Play 上给它评分。",
   "settings.getPlay": "在 Google Play 上获取",
   "settings.getPlay_note": "Google Play 会自动为你更新应用。它会直接安装在这个版本之上，并保留你的收藏和设置。",
-  "appUpdate.orPlay": "或在 Google Play 上获取"
+  "appUpdate.orPlay": "或在 Google Play 上获取",
+  "shot.title": "截屏了吗？",
+  "shot.share": "分享当前页面",
+  "settings.screenshot_ask": "截屏时",
+  "settings.screenshot_ask_note": "提供分享页面（附上截图和链接），或附上截图报告问题。",
+  "shot.subtitle": "你也许想要……",
+  "shot.shareNote": "把这个页面的截图和链接发送给家人和朋友。",
+  "shot.bugNote": "这里有问题吗？附上这个页面的截图告诉 Augy。",
+  "theme.dynamicColour": "动态配色",
+  "tripStation.showOnMap": "在地图上显示"
 }

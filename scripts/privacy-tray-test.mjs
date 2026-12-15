@@ -18,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
 let failures = 0;
 function ok(name, cond, extra = '') {
   console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra && !cond ? ` :: ${extra}` : ''}`);
@@ -55,6 +55,7 @@ const EXPLAINED = {
   USE_EXACT_ALARM: 'Alarms and reminders, run at start-up', SCHEDULE_EXACT_ALARM: 'Alarms and reminders, run at start-up', RECEIVE_BOOT_COMPLETED: 'Alarms and reminders, run at start-up',
   INTERNET: 'Internet and network state', ACCESS_NETWORK_STATE: 'Internet and network state',
   REQUEST_INSTALL_PACKAGES: 'can also install its own updates',
+  DETECT_SCREEN_CAPTURE: 'Knowing when you take a screenshot',
 };
 const QUIET = ['FOREGROUND_SERVICE', 'WAKE_LOCK', 'VIBRATE', 'MODIFY_AUDIO_SETTINGS', 'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'];
 const unexplained = asked.filter((p) => !QUIET.includes(p) && !(EXPLAINED[p] && html.includes(EXPLAINED[p])));
@@ -64,7 +65,11 @@ ok('2. the microphone isn\'t asked for, and the policy says voice goes through A
 // ---------- 2b. a way to it from every app ----------
 const PRIVACY = 'https://sgbus.uwuapps.org/privacy';
 ok('2b. website: Settings, Help and extras links it', /id="settingsPrivacy"[^>]*href="https:\/\/sgbus\.uwuapps\.org\/privacy"/.test(read('main-site/index.html')));
-ok('2b. app (Android, desktop): Settings, Help and extras links it', read('flutter/lib/features/settings/settings_screen.dart').includes(`const privacyUrl = '${PRIVACY}'`) && /ValueKey\('settings\.privacy'\)/.test(read('flutter/lib/features/settings/settings_screen.dart')));
+// The app draws its own copy (privacy_screen.dart, from assets/privacy.html), as Android hands the
+// site's links back to it: the same page, and /privacy links open it.
+ok('2b. app (Android, desktop): Settings, Help and extras opens it', /ValueKey\('settings\.privacy'\)/.test(read('flutter/lib/features/settings/settings_screen.dart'))
+  && read('flutter/lib/features/settings/settings_screen.dart').includes("AppNav.open('privacy')")
+  && read('flutter/assets/privacy.html') === html && /\^\/privacy/.test(read('flutter/lib/app/links.dart')));
 ok('2b. command line and web terminal: sgbus privacy', /case 'privacy':/.test(read('main-site/js/sgbus-core.js')) && read('main-site/js/sgbus-core.js').includes(PRIVACY));
 ok('2b. the app\'s terminal: sgbus privacy, in step', /case 'privacy':/.test(read('flutter/lib/features/terminal/core.dart')) && read('flutter/lib/features/terminal/core.dart').includes(PRIVACY));
 ok('2b. the Telegram bot: /privacy, and a button under /settings', /\^\/privacy/.test(read('telegram-bot/src/handlers/settings.py')) && read('telegram-bot/src/handlers/settings.py').includes(PRIVACY) && /Button\.url\("🔒 Privacy policy", PRIVACY_URL\)\],\n    \]\n    return rich, buttons/.test(read('telegram-bot/src/handlers/settings.py')));

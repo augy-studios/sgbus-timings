@@ -33,6 +33,7 @@ from .config import config
 from .db import db
 from .http_client import shared_client
 from .nav_view import _place_name
+from .stations import station_near
 from .route_shapes import colour_of, shapes_for_link, shapes_for_trip
 from . import coins, feats, mrt_doors, rides
 from .trip_widget import OWNER_CHAT_DATA, caption, code_version, public_data, widget_html
@@ -232,20 +233,93 @@ def _save_message(eta_id: str, chat_id: int, message_id: int, own: bool) -> None
 
 # ---------- the buttons under the widget ----------
 
+# The Stations button's lists: the rides at most, and the stations in all (Telegram's 100 buttons).
+MAX_RIDES = 4
+MAX_STATIONS = 90
+
+
+def train_rides(row) -> list:
+    """The trip's train rides, the one you're on and those ahead, each {label, route, points}.
+    From the trip as the bot follows it; a trip shared from the web app has only its rides'
+    stations (the ETA link's trains). In step with the site's js/trip.js (a station on the
+    timeline opens its card) and the app's trip timeline."""
+    if not row:
+        return []
+    last = json.loads(row["last_json"] or "{}")
+    if last.get("ended"):
+        return []
+    i = int(last.get("legIndex") or 0)
+    out = []
+    if row["trip_json"]:
+        for k, leg in enumerate((json.loads(row["trip_json"]).get("legs") or [])):
+            if k >= i and leg.get("kind") == "train" and len(leg.get("points") or []) >= 2:
+                out.append({"label": leg.get("label") or "Train", "route": str(leg.get("label") or "").split(" ")[0], "points": leg["points"]})
+    else:
+        for t in last.get("trains") or []:
+            if int(t.get("leg", -1)) >= i and len(t.get("points") or []) >= 2:
+                out.append({"label": f"{t.get('route') or 'Train'} Line", "route": str(t.get("route") or ""), "points": t["points"]})
+    return out
+
+
+def ride_stations(ride: dict) -> list:
+    """A train ride's stations in order, each {name, codes}: its stops matched to the stations
+    by where they are (stations.py). Stops that aren't a station, or the same one twice in a row,
+    are left out."""
+    out = []
+    for p in ride["points"]:
+        st = station_near(p[0], p[1], ride["route"])
+        if st and not (out and out[-1]["name"] == st["name"]):
+            out.append({"name": st["name"], "codes": list(st["codes"])})
+    return out
+
+
+def station_lists(row) -> list:
+    """What the Stations button shows: [{label, stations}], a ride each, MAX_STATIONS stations in all."""
+    out, left = [], MAX_STATIONS
+    for ride in train_rides(row)[:MAX_RIDES]:
+        sts = ride_stations(ride)[:left]
+        if sts:
+            out.append({"label": ride["label"], "stations": sts})
+            left -= len(sts)
+    return out
+
+
+def can_see(row, chat_id: int) -> bool:
+    """Whether this chat is on the trip: its owner, or following it."""
+    return bool(row) and (row["owner_chat"] == chat_id or any(m["chat_id"] == chat_id for m in messages(row["eta_id"])))
+
+
+def _stations_row(eta_id: str) -> list:
+    """The Stations button's row, if the trip has a train ride to list."""
+    try:
+        if station_lists(get_trip(eta_id)):
+            return [("🚉 Stations", make_button("trip_stations", {"eta": eta_id}))]
+    except Exception as err:  # the button is a nicety: the card goes on without it
+        print(f"[bot_trips] stations button: {err}")
+    return []
+
+
 def owner_buttons(eta_id: str, to_label: str) -> list:
     text = f"Follow my trip to {to_label} live in Telegram. Not on Telegram? {eta_url(eta_id)}"
     share = f"https://t.me/share/url?url={quote(follow_link(eta_id), safe='')}&text={quote(text, safe='')}"
-    return [
+    rows = [
         [("📤 Share this trip", {"url": share})],
         [("🔄 Refresh", make_button("trip_refresh", {"eta": eta_id})), ("🏁 End trip", make_button("trip_end", {"eta": eta_id}))],
         [("📍 Change destination", make_button("trip_dest", {"eta": eta_id}))],
     ]
+    st = _stations_row(eta_id)
+    drive = _drive_row(get_trip(eta_id))
+    # Stations and Drive the rest share a row, so the card stays short.
+    extra = [st + drive] if st or drive else []
+    return rows[:2] + extra + rows[2:]
 
 
 def follower_buttons(eta_id: str) -> list:
+    st = _stations_row(eta_id)
     return [
         [("🗺 Follow on the map", {"url": eta_url(eta_id)})],
         [("🔄 Refresh", make_button("trip_refresh", {"eta": eta_id})), ("✖️ Stop following", make_button("trip_unfollow", {"eta": eta_id}))],
+        *([st] if st else []),
     ]
 
 
@@ -542,7 +616,15 @@ async def change_trip(eta_id: str, chat_id: int, option: dict, start: dict, end:
     row = get_trip(eta_id)
     if not row or row["owner_chat"] != chat_id or row["status"] != "live" or not row["trip_json"]:
         raise TripError("That trip's over, so there's nothing to change.")
-    new = trip_parts(option, start, end)
+    return await _replace_rest(row, trip_parts(option, start, end), end, via, option, client)
+
+
+async def _replace_rest(row, new: list, end: dict, via: "dict | None", option: "dict | None", client=None, quiet_cut: bool = False) -> dict:
+    """change_trip's work: the part they're on and all after it give way to `new` (parts, as
+    trip_parts makes them), the trip ending at `end`. `option` is the /nav way they came from,
+    for its trains' doors (None for a part made here). With `quiet_cut`, a ride cut short at the
+    stop they're at sends no Get Off Alert."""
+    eta_id = row["eta_id"]
     trip = json.loads(row["trip_json"])
     last = json.loads(row["last_json"] or "{}")
     legs = trip["legs"]
@@ -586,10 +668,12 @@ async def change_trip(eta_id: str, chat_id: int, option: dict, start: dict, end:
     old_parts = _parts_of(row) or []
     done = old_parts[:i] + ([{**old_parts[i], "to": cut["to"]}] if k >= 1 and len(old_parts) > i else [])
     widget_parts = [{"kind": p["kind"], "label": p["label"], "to": p["to"]} for p in new]
-    for part, tip in zip(widget_parts, await door_tips(option, new)):
+    for part, tip in zip(widget_parts, await door_tips(option, new) if option else []):
         if tip:
             part["y"] = tip
     alerted = [j for j in json.loads(row["alerted_json"] or "[]") if j < i]
+    if quiet_cut and k >= 1:
+        alerted.append(i)
     with db:
         db.execute("UPDATE trip_widgets SET trip_json = ?, parts_json = ?, seen_json = ?, alerted_json = ?, dest_asked_at = 0 WHERE eta_id = ?",
                    (json.dumps(body), json.dumps(done + widget_parts), json.dumps(seen), json.dumps(alerted), eta_id))
@@ -598,6 +682,88 @@ async def change_trip(eta_id: str, chat_id: int, option: dict, start: dict, end:
     _shape_later(eta_id, shapes_for_trip(legs))
     await refresh(eta_id, client)
     return eta
+
+
+# ---------- Drive the rest ----------
+#
+# 🚗 Drive the rest, under the owner's card: the rest of the trip as one drive from where they are
+# to its end. In step with the site's js/trip.js (goBy) and the app's trip_change.dart.
+
+# As the site's PACE_KMH.drive and PACE_DETOUR (js/trip.js): the time of a drive with no route.
+DRIVE_KMH = 30
+DRIVE_DETOUR = 1.2
+
+
+def trip_end(row) -> "dict | None":
+    """Where the trip ends, {label, lat, lng}, from the trip the bot follows; None for a trip
+    shared from the web, which can't be changed here."""
+    if not row or not row["trip_json"]:
+        return None
+    to = (json.loads(row["trip_json"]).get("share") or {}).get("to") or {}
+    if to.get("lat") is None or to.get("lng") is None:
+        return None
+    return {"label": to.get("label") or "your stop", "lat": to["lat"], "lng": to["lng"]}
+
+
+def _drive_row(row) -> list:
+    """The 🚗 Drive the rest button's row: on the owner's card of a live trip that isn't already
+    a drive to its end."""
+    try:
+        if not trip_end(row):
+            return []
+        last = json.loads(row["last_json"] or "{}")
+        legs = json.loads(row["trip_json"]).get("legs") or []
+        if last.get("ended") or (len(legs) == 1 and legs[0].get("drive")):
+            return []
+        i = int(last.get("legIndex") or 0)
+        if i >= len(legs) - 1 and legs and legs[-1].get("drive"):
+            return []
+        return [("🚗 Drive the rest", make_button("trip_drive", {"eta": row["eta_id"]}))]
+    except Exception as err:  # the button is a nicety: the card goes on without it
+        print(f"[bot_trips] drive button: {err}")
+        return []
+
+
+def _metres(a, b) -> float:
+    kx = 111320 * math.cos(math.radians((a[0] + b[0]) / 2))
+    return math.hypot((b[1] - a[1]) * kx, (b[0] - a[0]) * 110540)
+
+
+async def drive_minutes(a: list, b: list) -> int:
+    """About how long a drive from a to b takes: the site's /api/walk by car, or the straight
+    line at DRIVE_KMH with a detour when it can't say. At least 1."""
+    minutes = None
+    try:
+        res = await shared_client().get(_site("/api/walk"), params={"from": f"{a[0]:.4f},{a[1]:.4f}", "to": f"{b[0]:.4f},{b[1]:.4f}", "mode": "drive"},
+                                        headers=_headers(), timeout=20)
+        if res.status_code == 200:
+            minutes = res.json().get("minutes")
+    except (httpx.HTTPError, ValueError) as err:
+        print(f"[bot_trips] drive time: {err}")
+    if not isinstance(minutes, (int, float)):
+        minutes = _metres(a, b) * DRIVE_DETOUR / (DRIVE_KMH * 1000 / 60)
+    return max(1, _js_round(minutes))
+
+
+def waze_url(end: dict) -> str:
+    return f"https://waze.com/ul?ll={end['lat']},{end['lng']}&navigate=yes"
+
+
+async def drive_rest(eta_id: str, chat_id: int, start: list, minutes: int, client=None) -> dict:
+    """Sends the trip on by car from `start` ([lat, lng]) to its end: the part they're on and all
+    after it become one drive part, as goBy with no stop in the site. A ride they're on is kept to
+    the stop they're at, with no Get Off Alert for it. Answers the link's new progress."""
+    row = get_trip(eta_id)
+    if not row or row["owner_chat"] != chat_id or row["status"] != "live" or not row["trip_json"]:
+        raise TripError("That trip's over, so there's nothing to change.")
+    end = trip_end(row)
+    if not end:
+        raise TripError("This trip can't be changed here.")
+    m = max(1, int(minutes))
+    leg = {"kind": "walk", "label": f"Drive, about {m} min", "to": end["label"][:120],
+           "points": [[round(float(start[0]), 6), round(float(start[1]), 6)], [end["lat"], end["lng"]]],
+           "minutes": m, "wait": 0, "walkAfter": 0, "drive": True}
+    return await _replace_rest(row, [leg], end, None, None, client, quiet_cut=True)
 
 
 # ---------- your location ----------

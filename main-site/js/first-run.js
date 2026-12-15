@@ -1,7 +1,9 @@
-// The first open's choice (help desk #3): Simple (Lite), the essentials only; Normal, most of it; or
-// Advanced Super App, everything on, as the app has always opened (their values, here and in
-// index.html: minimal, standard, full). Asked once, in a window before the welcome (js/tour.js),
-// so the welcome then shows only what's on.
+// The first open's choice (help desk #3), now the first step of Setup's third page (js/setup.js,
+// docs/setup-spec.md): Simple (Lite), the essentials only; Normal, most of it; or Advanced Super
+// App, everything on, as the app has always opened (their values: minimal, standard, full). This
+// file decides who's asked, keeps the state, and does what the pick does (apply); js/setup.js
+// draws the pages. Setup's asked once, before the welcome (js/tour.js), so the welcome then shows
+// only what's on.
 //
 // - Minimal turns off Your trips (js/main-screen.js, setShown) and every optional Edge Tray button
 //   but Explorer (script.js, setTrayExtra): the same switches as Settings, Edge Tray buttons, so
@@ -11,43 +13,43 @@
 //   setPops). In step with tour.dart's _askFirstRun.
 // - Standard (Augy, 2 November 2026) is Full less the Edge Tray's uwuCoins, Buy Augy a Coffee,
 //   Receive nearby, Telegram bot and Card value buttons (STANDARD_OFF), with coin pop-ups off.
-// - Full changes nothing. The window put away without Start (Back, a tap around it, Esc) is Full.
-// - Only someone new is asked: nothing of the app's in storage as the page loads ("sgbus" keys),
-//   checked here before anything writes. Once more for anyone else who hasn't yet taken a trip
-//   (none in Your trips, js/history.js), on the first visit from 2.10.6, Simple having changed
-//   (AGAIN_KEY, Augy, 5 December 2026). In step with tour.dart's decide. They're kept as "ask" under KEY until asked, and asked
-//   on the first visit the welcome would show, so not over a link that opened something, nor
-//   offline. Anyone who's used the app before is never asked.
-// - Settings used before then (a switch, or a sync, which brings another device's in) answers
-//   it: they're left as they are.
-// The answer isn't synced (js/sync.js): another device has its own, if it's ever new.
+// - Full, and Keep my setup, change nothing.
+// - Everyone is asked once (SETUP_KEY, "done" after; Augy, 15 December 2026), someone new and
+//   anyone who's used the app. Which of them is kept under SETUP_KEY as "new" or "used" till
+//   it's done: someone new has nothing of the app's in storage as the page loads ("sgbus" keys,
+//   checked here before anything writes); anyone else has Keep my setup picked. In step with
+//   the app's setup page. The old window's KEY is "ask" until setup's done, so everything that
+//   waits for the old window waits for this, and Setup sets KEY and AGAIN_KEY as it ends.
+// - Asked on the first visit the welcome would show, so not over a link that opened something,
+//   nor offline, nor during a trip.
+// The answer isn't synced (js/sync.js): another device has its own.
 // Plain script: exports go on window. Loaded early, just after js/offline.js.
 (function () {
   const KEY = 'sgbus_first_run';
   const AGAIN_KEY = 'sgbus_first_run_again';
-  const ID = 'firstRunModal';
+  const SETUP_KEY = 'sgbus_setup';
 
-  // "ask" until asked, "done" after. Storage that can't be read or kept asks nobody.
+  // "ask" until setup's done, "done" after. Storage that can't be read or kept asks nobody.
   let state = 'done';
+  let kind = 'used';
   try {
-    state = localStorage.getItem(KEY);
-    if (!state) {
-      // Not the words js/i18n.js has just kept, in any language but English, before this runs:
-      // they say nothing of having been here, and nobody with another language was ever asked.
-      state = Object.keys(localStorage).some((k) => k.startsWith('sgbus') && k !== 'sgbus_lang_words') ? 'done' : 'ask';
-      if (state === 'ask') localStorage.setItem(KEY, state);
-    }
-    if (!localStorage.getItem(AGAIN_KEY)) {
-      localStorage.setItem(AGAIN_KEY, '1');
-      const trips = JSON.parse(localStorage.getItem('sgbus_trips') || '[]');
-      if (state === 'done' && !(Array.isArray(trips) && trips.length)) localStorage.setItem(KEY, state = 'ask');
+    const was = localStorage.getItem(SETUP_KEY);
+    if (was !== 'done') {
+      kind = was;
+      if (kind !== 'new' && kind !== 'used') {
+        const first = localStorage.getItem(KEY);
+        // Not the words js/i18n.js has just kept, in any language but English, before this runs:
+        // they say nothing of having been here.
+        // The old window's answer, or "ask" left from a visit that never answered it, is a visit
+        // before: as the app's Tours.decide has it.
+        const before = Object.keys(localStorage).some((k) => k.startsWith('sgbus') && ![KEY, AGAIN_KEY, SETUP_KEY, 'sgbus_lang_words'].includes(k));
+        kind = first || before ? 'used' : 'new';
+        localStorage.setItem(SETUP_KEY, kind);
+      }
+      localStorage.setItem(KEY, 'ask');
+      state = 'ask';
     }
   } catch { state = 'done'; }
-
-  function done() {
-    state = 'done';
-    try { localStorage.setItem(KEY, 'done'); } catch { /* asked again next time */ }
-  }
 
   // Minimal: the pages that can be off, then the tray's optional buttons, the Android app's
   // included, all but what Simple keeps: Glance, Service alerts and Explorer.
@@ -67,53 +69,53 @@
     window.Coins?.setPops(false);
   }
 
-  let after = null;
-  let picked = null;
-
-  // Asks, if it's to be asked, and `then` runs once it's answered: true if so, false if not.
-  function ask(then) {
-    if (state !== 'ask' || !document.getElementById(ID)) return false;
-    after = then;
-    picked = null;
-    const form = document.getElementById('firstRunForm');
-    form.reset();
-    window.openModal(ID);
-    form.querySelector('input:checked').focus({ preventScroll: true });
-    return true;
+  // What a pick does: "minimal", "standard", and "full" or "keep", which change nothing. What it
+  // changes is kept as it was before the first pick, and put back before another, so going Back
+  // and picking again replaces the pick rather than adding to it (as the app's setup does).
+  let before = null;
+  const trayButtons = () => [...document.querySelectorAll('#trayExtrasPick [data-tray-show]')].map((b) => b.dataset.trayShow);
+  function snapshot() {
+    const hidden = (document.documentElement.getAttribute('data-tray-hide') || '').split(' ');
+    return {
+      pages: MainScreen.CAN_HIDE.map((id) => [id, MainScreen.shows(id)]),
+      tray: trayButtons().map((id) => [id, !hidden.includes(id)]),
+      pops: window.Coins?.pops?.(),
+    };
+  }
+  function restore(s) {
+    for (const [id, on] of s.pages) if (MainScreen.shows(id) !== on) MainScreen.setShown(id, on);
+    for (const [id, on] of s.tray) window.setTrayExtra(id, on);
+    if (s.pops !== undefined) window.Coins?.setPops(s.pops);
+  }
+  function apply(pick) {
+    if (before) restore(before);
+    else before = snapshot();
+    if (pick === 'minimal') minimal();
+    else if (pick === 'standard') standard();
   }
 
-  // However it's put away: Start's pick, or Full.
-  function closed() {
-    if (state !== 'ask') return;
-    if (picked === 'minimal') minimal();
-    else if (picked === 'standard') standard();
-    done();
+  let after = null;
+
+  // Asks, if it's to be asked and it can be now, and `then` runs once it's answered: true if
+  // so, false if not.
+  function ask(then) {
+    if (state !== 'ask' || !window.Setup || window.Offline?.on() || window.Trip?.active()) return false;
+    after = then;
+    return window.Setup.open();
+  }
+
+  // However setup ends: Skip, or the last page.
+  function finish() {
+    try {
+      localStorage.setItem(KEY, 'done');
+      localStorage.setItem(AGAIN_KEY, '1');
+      localStorage.setItem(SETUP_KEY, 'done');
+    } catch { /* asked again next time */ }
+    state = 'done';
     const then = after;
     after = null;
     if (then) setTimeout(then, 0);
   }
 
-  function init() {
-    const backdrop = document.getElementById(ID);
-    if (!backdrop) return;
-    const form = document.getElementById('firstRunForm');
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      picked = form.elements.firstRun.value;
-      window.closeModal(ID);
-    });
-    backdrop.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') window.closeModal(ID);
-    });
-    backdrop.addEventListener('modalclose', closed);
-    // Settings used first answers it.
-    document.addEventListener('click', (e) => {
-      if (state === 'ask' && e.target.closest?.('#settingsModal')) done();
-    }, true);
-  }
-
-  // Its window is in index.html above the scripts, so it's there already.
-  init();
-
-  window.FirstRun = { ask };
+  window.FirstRun = { ask, apply, finish, pending: () => state === 'ask', kind: () => kind };
 })();

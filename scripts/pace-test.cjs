@@ -56,7 +56,7 @@ async function site(browser, lang = 'en') {
       sessionStorage.setItem('seeded', '1');
       localStorage.clear();
       const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
-      set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1');
+      set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1'); set('sgbus_setup', 'done');
       set('sgbus_tour', 'done');
       set('sgbus_tours', ['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']);
       set('sgbus_start', 'timings');
@@ -175,6 +175,8 @@ const shown = (page) => page.evaluate(() => !document.getElementById('paceModal'
     await page.click('#paceDrive');
     ok('3. drive safely', (await page.textContent('#paceSafeTitle')).trim() === 'Drive safely' && (await page.textContent('#paceSafe')).includes('Pull over first'));
     await page.click('[data-pace-ride="1"]');
+    // Waze is offered first (js/waze.js); this carries on here.
+    await page.click('#wazeStay');
     await page.waitForFunction(() => Trip.legs()?.[0]?.drive);
     const legs = await page.evaluate(() => Trip.legs());
     ok('3. a drive to the bus\'s stop', legs.length === 2 && legs[0].drive === true && legs[0].label === 'Drive' && legs[0].to === 'Blk 1' && legs[0].minutes === 6 && asked.includes('drive'), JSON.stringify(legs[0]));

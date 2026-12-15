@@ -1,15 +1,17 @@
 // Settings (the site's settings window): its groups, each a screen of its own, as the site has
 // them. You (language, name, birthday, confetti, places, calendar); Pages and Edge Tray (custom
 // home, the tray's side and buttons, favourites first or last, bus times); Trips and alerts (the
-// Get Off Alert and its sound, shake to refresh, picture-in-picture, reminders); Navigate
-// (restricted areas, immigration time, cycling, shuttle buses); Help and extras (tours, the
-// terminal, uwuCoins); Achievements; and Sync. Every setting is kept under the site's own key.
+// Get Off Alert and its sound, shaking, screenshots, picture-in-picture, new versions of the
+// app, reminders); Navigate (restricted areas, immigration time, cycling, shuttle buses); Help
+// and extras (tours, the terminal, uwuCoins); Achievements; and Sync. Every setting is kept under
+// the site's own key, or the app's own for what only the app has (screenshots).
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/edge_tray.dart';
 import '../../app/nav.dart';
+import '../alerts/alerts.dart';
 import '../nav/ways.dart';
 import '../trips/live_updates.dart';
 import '../trips/trip.dart';
@@ -176,6 +178,10 @@ class _SettingsGroupState extends State<SettingsGroup> {
     }
   });
 
+  // "New versions of the app", null where the app has no such switch; asked of the phone's updater.
+  bool? _releases;
+  String? _releasesProblem;
+
   @override
   void dispose() {
     _prefBusesSub.cancel();
@@ -188,6 +194,11 @@ class _SettingsGroupState extends State<SettingsGroup> {
   void initState() {
     super.initState();
     _prefBusesSub;
+    if (widget.group == 'trips') {
+      Alerts.releases().then((on) {
+        if (mounted && on != null) setState(() => _releases = on);
+      });
+    }
     if (widget.setting != null) WidgetsBinding.instance.addPostFrameCallback((_) => _showSetting());
   }
 
@@ -483,6 +494,15 @@ class _SettingsGroupState extends State<SettingsGroup> {
             onChanged: (v) => _set('sgbus_shake_bug', v),
             note: tr('settings.shake_bug_note', 'Shake the phone hard for a moment, anywhere, to report a bug. It asks first.'),
           ),
+        // Android 14 and later say when a screenshot's taken (misc/screenshot_ask.dart).
+        if (Native.has('screenshot'))
+          Choice(
+            label: tr('settings.screenshot_ask', 'When you take a screenshot'),
+            value: _onOff('sgbus_screenshot_ask'),
+            options: _onOffOptions,
+            onChanged: (v) => _set('sgbus_screenshot_ask', v == 'on' ? null : 'off'),
+            note: tr('settings.screenshot_ask_note', 'Offers to share the page, with a picture of it and its link, or to report a bug with the picture.'),
+          ),
         if (Native.has('pip'))
           Choice(
             label: tr('settings.pictureinpicture', 'Picture-in-picture'),
@@ -492,8 +512,44 @@ class _SettingsGroupState extends State<SettingsGroup> {
             note: tr('settings.on_a_trip_or_with',
                 'On a trip or with the live map open, leaving the app shrinks it into a small window over your other apps. Off, it goes to the background like any other app, and the Get Off Alert still comes as a notification.'),
           ),
+        // New versions of the app: the same switch as Service alerts' (Alerts.releases and
+        // setReleases), kept by the phone's updater or the desktop's own.
+        if (_releases != null)
+          Choice(
+            label: tr('html.new_versions_of_the_app', 'New versions of the app'),
+            value: _releases! ? 'on' : 'off',
+            options: _onOffOptions,
+            onChanged: _setReleases,
+            note: _releasesProblem ?? _releasesNote(),
+          ),
         ?RemindersSettings.build?.call(context),
       ];
+
+  String _releasesNote() {
+    final desktop = Native.has('desktop');
+    if (!_releases!) {
+      return desktop
+          ? tr('appUpdate.desktopOff', "Off. The tray's menu still says when a new version is out.")
+          : tr('appUpdate.appOff', 'Off. While the app is open, the bar at the top still says when a new version is out.');
+    }
+    if (playBuild) return tr('alerts.releasesPlay', 'Once Google Play has it for your phone. It checks once a day.');
+    return desktop
+        ? tr('appUpdate.desktopOn', "A notification says when a new version is out. The app looks every hour while it's running, open or in the tray.")
+        : tr('appUpdate.appOn', "You'll get a notification the moment a new version is out, even with the app closed. Tap it to update.");
+  }
+
+  Future<void> _setReleases(String v) async {
+    try {
+      final now = await Alerts.setReleases(v == 'on');
+      if (!mounted) return;
+      setState(() {
+        _releasesProblem = now == null ? Alerts.deniedText() : null;
+        if (now != null) _releases = now;
+      });
+    } on NativeError catch (e) {
+      if (mounted) setState(() => _releasesProblem = e.message);
+    }
+  }
 
   List<Widget> _navigate() => [
         Choice(
@@ -576,6 +632,12 @@ class _SettingsGroupState extends State<SettingsGroup> {
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
+          title: Text(tr('setup.again', 'Set up the app again')),
+          subtitle: Text(tr('setup.againNote', 'Language, theme, how much of the app, permissions, Home and Work, and you, one step at a time.')),
+          onTap: () => AppNav.open('setup'),
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
           title: Text(tr('settings.sgbus_terminal', 'sgbus terminal')),
           trailing: TextButton(onPressed: () => AppNav.open('terminal'), child: Text(tr('settings.open_the_sgbus_terminal', 'Open the sgbus terminal'))),
         ),
@@ -607,14 +669,15 @@ class _SettingsGroupState extends State<SettingsGroup> {
             trailing: const Icon(Icons.open_in_new),
             onTap: () => Native.call('SgBus', 'playStore').catchError((_) => null),
           ),
-        // The privacy policy, as Google Play links it (the site's #settingsPrivacy).
+        // The privacy policy, as Google Play links it (the site's #settingsPrivacy), drawn in the
+        // app (privacy_screen.dart): Android hands the site's links back to the app.
         ListTile(
           key: const ValueKey('settings.privacy'),
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.lock_outline),
           title: Text(tr('settings.privacy', 'Privacy policy')),
           subtitle: Text(tr('settings.privacy_note', 'What SG Bus Timings keeps about you, where, and how to have it deleted.')),
-          onTap: () => Native.call('SgBus', 'openLink', {'url': privacyUrl}).catchError((_) => null),
+          onTap: () => AppNav.open('privacy'),
         ),
       ];
 
@@ -645,9 +708,6 @@ class RemindersSettings {
 }
 
 /// Report a problem (features/misc/bug_report.dart).
-/// SG Bus Timings' privacy policy (main-site/privacy.html), as Google Play links it.
-const privacyUrl = 'https://sgbus.uwuapps.org/privacy';
-
 class BugReportEntry {
   BugReportEntry._();
   static Widget Function(BuildContext context)? build;

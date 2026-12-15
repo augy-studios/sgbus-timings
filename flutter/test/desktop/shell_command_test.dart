@@ -37,8 +37,8 @@ void main() {
       'https://example.com/a?b=1': 'https://example.com/a?b=1',
       'example.com': 'https://example.com',
       'www.lta.gov.sg/content/ltagov/en.html': 'https://www.lta.gov.sg/content/ltagov/en.html',
-      // A page of the site the app has no screen for.
-      '$site/privacy.html': '$site/privacy.html',
+      // A page of the site the app has no screen for (it has its own privacy policy, privacy_screen.dart).
+      '$site/widget.html': '$site/widget.html',
       '10.0.0.1': 'https://10.0.0.1',
       'http://[::1]:8080/': 'http://[::1]:8080/',
       'http://[::ffff:10.0.0.1]': 'http://[::ffff:10.0.0.1]',

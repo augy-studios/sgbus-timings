@@ -123,6 +123,15 @@ Every app shares one version number. Raise it in all three places together, or t
   the `nav.buses` setting. Checks: `nav-preferred-stops-test.mjs`,
   `place-stops-test.cjs`, `cli-place-stops-test.mjs`, `bot-place-stops-test.py`, the app's
   `test/place_stops_test.dart` and `nav_core_test.dart`.
+- **Sync's relay:** a guest that can't reach the other device directly tries once more through
+  Cloudflare's relay, with keys from `api/turn.js` (`docs/CFTURN-p2p-spec.md`). `js/p2p.js` and
+  `js/sync.js`, and the app's `lib/sync/peer.dart` and `features/sync/sync.dart`, in step. The
+  page never holds a relay URL or key. Checks: `scripts/turn-test.mjs`, `sync-relay-test.cjs`.
+- **Setup pages:** the first open's six steps, for someone new and once for everyone updating
+  (`docs/setup-spec.md`): `js/setup.js` with `js/first-run.js`, and the app's
+  `lib/features/setup/setup.dart`, in step. A browser test that isn't about them seeds
+  `sgbus_setup: 'done'` beside `sgbus_first_run: 'done'`. Checks: `scripts/setup-test.cjs`, the
+  app's `test/setup_test.dart`.
 - **Fares:** PTC's distance fare tables are in `js/ways.js`, `flutter/lib/features/nav/ways.dart`
   and `telegram-bot/src/ways.py`. Update all three at each fare review.
 - **Vendored data** is made by scripts, never edited by hand. Run them from the repo root:
@@ -141,7 +150,8 @@ Every app shares one version number. Raise it in all three places together, or t
 - **Privacy policy:** `privacy.html`, at `/privacy` (Google Play links to it). When what an app
   keeps or sends changes, or the Android app asks for a new permission, change it, its date and the
   guide's `help/privacy.md` together (`scripts/privacy-tray-test.mjs` fails on an unexplained
-  permission).
+  permission). Then, from `flutter/`, `dart run tool/sync_i18n.dart`: the app draws its own copy
+  (`privacy_screen.dart`), as Android hands the site's links back to it.
 
 ## Apps (`flutter/`)
 
@@ -156,8 +166,8 @@ Every app shares one version number. Raise it in all three places together, or t
 - **Tests:** leave out `test/shots/` unless you mean to retake the guide's screenshots. In bash:
   `flutter test test/desktop test/*_test.dart`. The shots redraw the committed PNGs in
   `docs-site/public/screenshots/android/` and `desktop/`. If they ran by accident, restore those
-  two folders with `git checkout --` and delete any new PNGs there. The committed desktop set was
-  rendered on a Mac; the final one is to be rendered on Windows (`docs-site/README.md`).
+  two folders with `git checkout --` and delete any new PNGs there. Take the desktop set on
+  Windows, as the committed one was (`docs-site/README.md`).
 - **The app's own words** are in `assets/i18n_app/<language>.json`. Every key goes into all four
   languages. `test/i18n_test.dart` checks that, and that every `tr('key'` exists and the app has the
   site's words. A failing `flutter test` stops the release workflow building any desktop installer.
@@ -166,7 +176,10 @@ Every app shares one version number. Raise it in all three places together, or t
   never go on a GitHub release.
 - **Check anything native on a release build:** R8 only shrinks release builds, so a debug build
   hides what it breaks. Anything found by reflection outside the plugins needs a rule in
-  `android/app/proguard-rules.pro`.
+  `android/app/proguard-rules.pro`, and one of the app's resources looked up by name a line in
+  `res/raw/keep.xml`.
+- **Android's bars:** every screen runs under them. A new native one calls `EdgeToEdge.java`, never
+  androidx's, whose calls Google Play warns of, and keeps clear of the bars by the window's insets.
 - **Desktop installers:** never change their names, ids, registry keys, the `.msi` UpgradeCode or
   the settings folders (such as `%APPDATA%\SG Bus Timings`). They're the old Electron app's, and
   changing them stops old copies updating or loses people's settings

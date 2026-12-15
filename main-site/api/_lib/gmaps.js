@@ -7,15 +7,16 @@
 // which is looked up on OneMap, by its postal code where it has one.
 
 import { addressOf, search, titleCase } from "./onemap.js";
+import { inNavArea } from "../_nav/area.js";
 
 const LINK_RE = /(?:https?:\/\/)?(?:maps\.app\.goo\.gl\/|goo\.gl\/maps\/|(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?\/maps|maps\.google\.[a-z]{2,3}(?:\.[a-z]{2})?\/?)[^\s<>"]*/i;
 // Only Google's own hosts are fetched, so a link can't send this function anywhere else.
 const GOOGLE_HOST_RE = /^(?:maps\.app\.goo\.gl|goo\.gl|(?:www\.|maps\.|consent\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?)$/i;
 const MAX_HOPS = 5;
 const LATLNG_RE = /^\s*(?:loc:\s*)?(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/;
-// Singapore with a margin: the nav plans nowhere else. Typed coordinates and plus codes are
-// held to it too (points.js).
-export const inSingapore = (lat, lng) => lat > 1.1 && lat < 1.5 && lng > 103.55 && lng < 104.15;
+// Where the nav plans, Singapore and Johor Bahru (_nav/area.js): nowhere else. Typed coordinates
+// and plus codes are held to it too (points.js).
+export const inSingapore = (lat, lng) => inNavArea({ lat, lng });
 
 export class MapsLinkError extends Error {}
 
@@ -41,7 +42,7 @@ export async function placeFromMapsLink({ href, rest }) {
   const name = nameOf(read.name) || nameOf(read.text) || nameOf(shared);
 
   if (read.lat != null) {
-    if (!inSingapore(read.lat, read.lng)) throw new MapsLinkError("That Google Maps link points outside Singapore.");
+    if (!inSingapore(read.lat, read.lng)) throw new MapsLinkError("That Google Maps link points outside Singapore and Johor Bahru, Malaysia.");
     return { kind: "place", label: name || "Place from Google Maps", sub: "From Google Maps", lat: read.lat, lng: read.lng };
   }
 

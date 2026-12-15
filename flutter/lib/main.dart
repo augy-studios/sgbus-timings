@@ -5,10 +5,11 @@
 //
 // And from 2.5.0, SG Bus Timings for Windows, macOS and Linux: the same screens, with the
 // desktop's own parts around them (desktop/, desktop/desktop.dart has the list), where 2.0.0 to
-// 2.4.x were the site in Electron. Its other windows (the widgets, Make it yours) start here too,
+// 2.4.x were the site in Electron. Its other window (the widgets) starts here too,
 // each in an engine of its own, and draw only themselves.
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
@@ -22,7 +23,6 @@ import 'desktop/adaptive.dart';
 import 'desktop/desktop.dart';
 import 'desktop/desktop_main.dart';
 import 'desktop/host.dart';
-import 'desktop/welcome.dart';
 import 'desktop/widgets_window.dart';
 import 'features/registry.dart';
 import 'i18n/i18n.dart';
@@ -36,10 +36,12 @@ Future<void> main(List<String> args) async {
     DeskBinding.ensureInitialized();
   } else {
     WidgetsFlutterBinding.ensureInitialized();
+    // Under the phone's bars on every Android, as Android 15 and later always are. The screens keep
+    // clear of the bars themselves.
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
   if (Desktop.on) {
     await Desktop.identify(args);
-    if (Desktop.kind == 'welcome') return runWelcome(Desktop.windowArgs);
     if (Desktop.kind == 'widget') {
       await Store.open();
       return runBusWidget(Desktop.windowArgs);

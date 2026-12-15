@@ -30,6 +30,8 @@
 // All end with Directions: Navigate's Bus and train, from where you are (openNavFromHere). A
 // stop's has Show bus timings above it: the stop's timings on Bus timings, as a search opens
 // them (host.onTimings).
+// A station's card also opens as a sheet over a trip's timeline (openSheet, js/trip.js), the same
+// body, with Show on the map for its foot.
 // Plain script: exports go on window.
 (function () {
   const LAST_MIN = 30;
@@ -406,14 +408,15 @@
       (p.cross.length ? `<p class="mcNote">${ico('swap')} ${esc(I18n.t('mapCard.across', 'Across the platform: {lines}', { lines: listText(p.cross) }))}</p>` : '');
   }
 
-  async function stationCard(st) {
-    const body = frame(I18n.t('mapCard.station', '{name} station', { name: st.name }));
-    at = [st.lat, st.lng];
-    dest = { label: I18n.t('mapCard.station', '{name} station', { name: st.name }), lat: st.lat, lng: st.lng };
-    const mine = token;
+  // A station's card body (the header, how crowded it is, its lifts, the trains and the doors) drawn
+  // into `body`, for Explorer's bubble (stationCard) and the trip's sheet (openSheet) alike.
+  //   alive()   whether to go on: false once the card or sheet has gone, which stops its refreshing
+  //   place()   called after each redraw, as the card's size changes
+  //   foot      the buttons under it, as html
+  async function stationInto(st, body, { alive, place, foot }) {
     const codes = st.codes.map((c) => `<span class="lineCode" style="${lineStyle(colourOf(c))}">${esc(c)}</span>`).join('');
     const top = head(`<div class="mcTitle"><strong>${esc(st.name)}</strong><span class="mcCodes">${codes}</span>${mineHtml({ lat: st.lat, lng: st.lng })}</div>`);
-    body.innerHTML = `${top}<p class="mcNote">${esc(I18n.t('mapCard.findingDoors', 'Finding the doors…'))}</p>${foot()}`;
+    body.innerHTML = `${top}<p class="mcNote">${esc(I18n.t('mapCard.findingDoors', 'Finding the doors…'))}</p>${foot}`;
     place();
     // The doors and the trains together; the trains asked again every half a minute while the
     // card's open, the minutes counting down between.
@@ -425,30 +428,30 @@
       const slot = body.querySelector('.mcCrowdSlot');
       if (slot) { slot.innerHTML = crowd + (window.Lifts?.cardHtml(st.codes) || ''); place(); }
     };
-    window.Lifts?.load().then(() => { if (mine === token) fillCrowd(); }).catch(() => {});
+    window.Lifts?.load().then(() => { if (alive()) fillCrowd(); }).catch(() => {});
     const [, got] = await Promise.all([MrtDoors.load(), window.Trains ? Trains.load(st.codes).catch(() => null) : null]);
     trains = got;
-    if (mine !== token) return;
-    crowdNow().then((html) => { if (mine !== token) return; crowd = html; fillCrowd(); });
+    if (!alive()) return;
+    crowdNow().then((html) => { if (!alive()) return; crowd = html; fillCrowd(); });
     const slides = MrtDoors.station(st.codes);
     // Train platforms no doors page goes the way of: listed under the pages.
     const others = () => (trains?.platforms || []).filter((t) => !slides.some((p) => trainsOf(trains, p).includes(t)));
     const othersHtml = () => others().map((t) => platformTrainsHtml(trains, t)).join('');
     const keep = () => {
       const timer = setInterval(async () => {
-        if (mine !== token) return clearInterval(timer);
+        if (!alive()) return clearInterval(timer);
         const fresh = window.Trains ? await Trains.load(st.codes).catch(() => null) : null;
-        if (mine !== token) return clearInterval(timer);
+        if (!alive()) return clearInterval(timer);
         if (fresh) trains = fresh;
         redraw();
-        crowdNow().then((html) => { if (mine !== token) return; crowd = html; fillCrowd(); });
+        crowdNow().then((html) => { if (!alive()) return; crowd = html; fillCrowd(); });
       }, 15 * 1000);
     };
     let redraw = () => {};
     if (!slides.length) {
       redraw = () => {
         body.innerHTML = top + `<div class="mcCrowdSlot">${crowd}${window.Lifts?.cardHtml(st.codes) || ''}</div>` + (trains?.platforms?.length ? trainsNote(trains) + othersHtml() : '') +
-          `<p class="mcNote">${esc(I18n.t('mapCard.noDoorsStation', 'No door details for this station yet.'))}</p>${foot()}`;
+          `<p class="mcNote">${esc(I18n.t('mapCard.noDoorsStation', 'No door details for this station yet.'))}</p>${foot}`;
         place();
       };
       redraw();
@@ -462,7 +465,7 @@
       `<button class="mcArrow" type="button" data-mc-step="-1" aria-label="Previous direction">${ico('back')}</button>` +
       `<div class="mcSlide" aria-live="polite"></div>` +
       `<button class="mcArrow" type="button" data-mc-step="1" aria-label="Next direction">${ico('forward')}</button>` +
-      `</div><p class="mcCount"></p><div class="mcOthers"></div>${foot()}`;
+      `</div><p class="mcCount"></p><div class="mcOthers"></div>${foot}`;
     const slide = body.querySelector('.mcSlide');
     const show = (step = 0) => {
       i = (i + step + slides.length) % slides.length;
@@ -493,6 +496,55 @@
     keep();
   }
 
+  async function stationCard(st) {
+    const body = frame(I18n.t('mapCard.station', '{name} station', { name: st.name }));
+    at = [st.lat, st.lng];
+    dest = { label: I18n.t('mapCard.station', '{name} station', { name: st.name }), lat: st.lat, lng: st.lng };
+    const mine = token;
+    return stationInto(st, body, { alive: () => mine === token, place, foot: foot() });
+  }
+
+  // ---------- a station's sheet, over a trip ----------
+
+  // The same card as a sheet from the bottom (js/trip.js, a station on the timeline): the trip
+  // carries on underneath. No arrows to the next stations, no Directions: Show on the map instead,
+  // which closes the sheet and calls `onMap(pick)` (LiveMap.exploreAt). `pick` is { kind:
+  // 'station', name, codes, lat, lng }.
+  let sheetToken = 0;
+  let sheetBound = false;
+  function openSheet(pick, { onMap } = {}) {
+    const box = document.getElementById('stationSheet');
+    const body = document.getElementById('stationSheetBody');
+    if (!box || !body || pick?.kind !== 'station') return;
+    const mine = ++sheetToken;
+    const label = I18n.t('mapCard.station', '{name} station', { name: pick.name });
+    box.querySelector('.modal').setAttribute('aria-label', label);
+    if (!sheetBound) {
+      sheetBound = true;
+      box.addEventListener('click', (e) => {
+        if (e.target.closest('[data-mc-close]')) window.closeModal('stationSheet');
+        else if (e.target.closest('[data-mc-map]')) {
+          const go = box._onMap;
+          const to = box._pick;
+          // Closing the sheet steps the page's history back; what opens after waits for that
+          // (as js/map.js, afterClose, does), or the step would close it again.
+          const stepsBack = history.state?.modal === 'stationSheet';
+          if (stepsBack) window.addEventListener('popstate', () => setTimeout(() => go && to && go(to), 0), { once: true });
+          window.closeModal('stationSheet');
+          if (!stepsBack && go && to) go(to);
+        }
+      });
+      // Whichever way it closes (Back, Escape, the backdrop), its refreshing stops.
+      box.addEventListener('modalclose', () => { sheetToken++; });
+    }
+    box._onMap = onMap;
+    box._pick = pick;
+    const mapBtn = `<button class="btn mcGo" type="button" data-mc-map>${ico('map')} ${esc(I18n.t('mapCard.showOnMap', 'Show on the map'))}</button>`;
+    body.innerHTML = '';
+    window.openModal('stationSheet');
+    return stationInto(pick, body, { alive: () => mine === sheetToken, place: () => {}, foot: mapBtn });
+  }
+
   // ---------- opening ----------
 
   // `pick` is { kind: 'stop', code }, { kind: 'campus', key } or { kind: 'station', name, codes,
@@ -515,5 +567,5 @@
     return shown;
   }
 
-  window.MapCard = { open, close, place, isOpen: () => !!card };
+  window.MapCard = { open, close, place, openSheet, isOpen: () => !!card };
 })();

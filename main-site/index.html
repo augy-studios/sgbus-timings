@@ -994,6 +994,9 @@
                 <p class="modal-section-label" data-find="tour tutorial" data-i18n="settings.show_me_around">Show me around</p>
                 <div id="settingsTour" class="tourPicks"></div>
                 <p class="mode-note" data-i18n="settings.each_page_shows_you_around">Each page shows you around the first time you open it. Pick one to see its tour again.</p>
+                <!-- The first open's pages again (js/setup.js) -->
+                <button id="settingsSetup" class="iconBtn settingsWide" type="button" data-find="setup set up again language theme permissions"><span data-icon="settings"></span> <span data-i18n="setup.again">Set up the app again</span></button>
+                <p class="mode-note" data-i18n="setup.againNote">Language, theme, how much of the app, permissions, Home and Work, and you, one step at a time.</p>
                 <!-- The Linux app's sgbus> prompt on the page (js/terminal.js, loaded from script.js) -->
                 <p class="modal-section-label" data-find="command line linux" data-i18n="settings.sgbus_terminal">sgbus terminal</p>
                 <button id="settingsTerminal" class="iconBtn settingsWide" type="button"><span data-icon="terminal"></span> <span data-i18n="settings.open_the_sgbus_terminal">Open the sgbus terminal</span></button>
@@ -1028,6 +1031,11 @@
                     <!-- Which event's colours the egg slice wins first: its words set by js/coins.js -->
                     <p id="coinGta6" class="mode-note" hidden></p>
                     <p id="coinFeats" class="mode-note"></p>
+                    <!-- Said once every egg is found and no event's colours are left to win: words set by js/coins.js -->
+                    <p id="coinEggGone" class="mode-note" hidden></p>
+                    <!-- Prestige, once all nine eggs are found this round (js/coins.js, js/eggs.js): words set by js/coins.js -->
+                    <button id="coinPrestigeBtn" class="iconBtn settingsWide" type="button" hidden><span data-icon="star"></span> <span class="lbl" data-i18n="coins.prestige">Prestige</span></button>
+                    <p id="coinPrestigeNote" class="mode-note" hidden></p>
                     <button id="coinAchievements" class="iconBtn settingsWide" type="button"><span data-icon="star"></span> <span data-i18n="achievements.see">See your achievements</span></button>
                     <details id="coinHistory" class="coinHistory">
                         <summary data-i18n="coins.history">History</summary>
@@ -1102,7 +1110,7 @@
                 <p class="modal-section-label" data-short="With another device or the Telegram bot" data-i18n-data-short="settings.with_another_device_or_the" data-find="code qr bot import export" data-i18n="settings.sync_with_another_device_or">Sync with another device or Telegram</p>
                 <p id="syncStatus" class="syncStatus" hidden><span class="statusDot" aria-hidden="true"></span><span id="syncStatusText" role="status"></span></p>
                 <div id="syncStart" class="syncBlock">
-                    <p class="mode-note" data-i18n="settings.favourites_places_routines_your_calendar">Favourites, places, routines, your calendar, settings and more. Show a code on one device and enter it on the other. Both need to be on the same wifi, or one joined to the other&rsquo;s hotspot. Closing Settings ends the sync.</p>
+                    <p class="mode-note" data-i18n="settings.favourites_places_routines_your_calendar">Favourites, places, routines, your calendar, settings and more. Show a code on one device and enter it on the other. The same wifi, or one joined to the other&rsquo;s hotspot, works best. Closing Settings ends the sync.</p>
                     <button id="syncHostBtn" class="btn" type="button"><span data-icon="sync"></span> <span data-i18n="settings.show_a_code_on_this">Show a code on this device</span></button>
                     <div class="settingsRow">
                         <input id="syncCodeInput" class="input settingsInput syncCodeInput" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" data-i18n-placeholder="settings.or_enter_the_other_devices" placeholder="Or enter the other device&rsquo;s code" data-i18n-aria-label="settings.code_from_the_other_device" aria-label="Code from the other device" />
@@ -1644,35 +1652,6 @@
         </div>
     </div>
 
-    <!-- The first open's choice, Minimal or Full, before the welcome: js/first-run.js -->
-    <div id="firstRunModal" class="modal-backdrop hidden">
-        <form class="modal glass" id="firstRunForm" role="dialog" aria-modal="true" aria-labelledby="firstRunTitle" aria-describedby="firstRunNote">
-            <div class="modal-head">
-                <h2 data-i18n="html.welcome_to_sg_bus_timings" id="firstRunTitle">Welcome to SG Bus Timings</h2>
-            </div>
-            <fieldset class="firstRunPick">
-                <legend data-i18n="html.start_with_how_much" class="modal-section-label">Start with everything, most of it, or just the essentials?</legend>
-                <label class="firstRunOption">
-                    <input type="radio" name="firstRun" value="minimal" />
-                    <span data-i18n="html.minimal" class="firstRunName">Simple (Lite)</span>
-                    <span data-i18n="html.just_bus_timings_favourites_navigate" class="firstRunWhat">Just Glance, Bus timings, Favourites, Navigate, Places, Service alerts and Explorer. The rest is switched off.</span>
-                </label>
-                <label class="firstRunOption">
-                    <input type="radio" name="firstRun" value="standard" />
-                    <span data-i18n="html.standard" class="firstRunName">Normal</span>
-                    <span data-i18n="html.standard_what" class="firstRunWhat">Everything but a few extras: no uwuCoins, Buy Augy a Coffee, Receive nearby, Telegram bot or Card value buttons in the Edge Tray.</span>
-                </label>
-                <label class="firstRunOption">
-                    <input type="radio" name="firstRun" value="full" checked />
-                    <span data-i18n="html.full_2" class="firstRunName">Advanced Super App</span>
-                    <span data-i18n="html.everything_on_glance_service_alerts" class="firstRunWhat">Everything on: Glance, Service alerts, Your trips and every Edge Tray button too.</span>
-                </label>
-            </fieldset>
-            <p data-i18n="html.you_can_change_this_any" class="mode-note" id="firstRunNote">You can change this any time in Settings, Edge Tray buttons.</p>
-            <button data-i18n="planner.start" class="btn firstRunGo" type="submit">Start</button>
-        </form>
-    </div>
-
     <!-- Theme Picker Modal -->
     <div class="modal-backdrop hidden" id="themeModal">
         <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="themeModalTitle">
@@ -1753,11 +1732,11 @@
             <!-- Your phone's colours: in the Android app on Android 12 and later (js/colours.js,
                  SgBusPlugin.phoneColours): Material You's, for the whole app -->
             <section id="phoneColours" class="customColours" aria-labelledby="phoneColoursTitle" hidden>
-                <p class="modal-section-label" id="phoneColoursTitle" data-i18n="phoneColours.title">Your phone&rsquo;s colours</p>
+                <p class="modal-section-label" id="phoneColoursTitle" data-i18n="phoneColours.title">Dynamic Colour</p>
                 <p class="mode-note" data-i18n="phoneColours.note">The whole app in your phone&rsquo;s own colours, from its wallpaper, as Android&rsquo;s apps have them. They change when your wallpaper does.</p>
                 <div id="phoneSwatches" class="phoneSwatches" aria-hidden="true"></div>
                 <div class="tripActions">
-                    <button id="phoneColoursOn" class="btn" type="button" data-i18n="phoneColours.on">Use my phone&rsquo;s colours</button>
+                    <button id="phoneColoursOn" class="btn" type="button" data-i18n="phoneColours.on">Use Dynamic Colour</button>
                     <button id="phoneColoursOff" class="iconBtn" type="button" data-i18n="colours.reset" hidden>Back to the usual colours</button>
                 </div>
             </section>
@@ -1765,7 +1744,7 @@
                  the way Android's own apps are, in whichever colours are on -->
             <section id="materialLook" class="customColours" aria-labelledby="materialLookTitle" hidden>
                 <p class="modal-section-label" id="materialLookTitle" data-i18n="material.title">Material You</p>
-                <p class="mode-note" data-i18n="material.note">The whole app redrawn the way Android&rsquo;s own apps are: your phone&rsquo;s font, solid cards, rounder corners, pill-shaped buttons, windows that come up from the bottom, and a ripple where you tap. It goes with any colours, and best with Your phone&rsquo;s colours.</p>
+                <p class="mode-note" data-i18n="material.note">The whole app redrawn the way Android&rsquo;s own apps are: your phone&rsquo;s font, solid cards, rounder corners, pill-shaped buttons, windows that come up from the bottom, and a ripple where you tap. It goes with any colours, and best with Dynamic Colour.</p>
                 <div class="tripActions">
                     <button id="materialOn" class="btn" type="button" data-i18n="material.on">Use the Material You look</button>
                     <button id="materialOff" class="iconBtn" type="button" data-i18n="material.off" hidden>Back to the usual look</button>
@@ -1895,6 +1874,14 @@
         </div>
     </div>
 
+    <!-- A station on a trip's timeline: its card as a sheet over the trip, the same as Explorer's
+         (js/map-card.js, openSheet; js/trip.js). Its Show on the map opens Explorer there. -->
+    <div id="stationSheet" class="modal-backdrop hidden">
+        <div class="modal glass stationSheet" role="dialog" aria-modal="true" aria-label="Station">
+            <div id="stationSheetBody" class="mcBody"></div>
+        </div>
+    </div>
+
     <!-- First, so it sees every fetch (js/offline.js) -->
     <script src="/js/offline.js"></script>
     <!-- Languages: i18n/<lang>.json, English until another is added (js/i18n.js) -->
@@ -1959,6 +1946,7 @@
     <script src="/js/main-screen.js"></script>
     <script src="/js/glance.js"></script>
     <script src="/js/tour.js"></script>
+    <script src="/js/setup.js"></script>
     <script src="/js/share-tip.js"></script>
     <script src="/js/recap.js"></script>
     <script src="/js/waze.js"></script>

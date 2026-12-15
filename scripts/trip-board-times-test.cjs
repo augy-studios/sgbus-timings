@@ -58,7 +58,7 @@ const LEGS = [
     const context = await browser.newContext({ viewport: { width: 400, height: 860 }, geolocation: { latitude: STOP[0], longitude: STOP[1], accuracy: 20 }, permissions: ['geolocation'], serviceWorkers: 'block' });
     if (lang) await context.addInitScript((l) => localStorage.setItem('sgbus_lang', l), lang);
     await context.addInitScript(() => { localStorage.setItem('sgbus_gta6_offer', '1'); localStorage.setItem('sgbus_ikea_offer', '1');
-      localStorage.setItem('sgbus_tour', 'done');
+      localStorage.setItem('sgbus_tour', 'done'); localStorage.setItem('sgbus_first_run', 'done'); localStorage.setItem('sgbus_setup', 'done');
       localStorage.setItem('sgbus_tours', JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']));
     });
     await context.route(`${ORIGIN}/**`, async (route) => {
@@ -115,7 +115,7 @@ const LEGS = [
     ok('3. the 190\'s opens its stop\'s timings for the 190', opened?.code === '54339' && opened.service === '190', JSON.stringify(opened));
 
     answer = { status: 500 };
-    await page.clock.runFor(70e3);
+    await page.clock.runFor(90e3);
     m = await mine(page);
     ok('4. no answer for a while: the line goes', m.hidden, m.text);
 

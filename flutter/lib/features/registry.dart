@@ -36,6 +36,8 @@ import 'trips/trip_change.dart';
 import 'trips/trip_watch.dart';
 import 'trips/trips_page.dart';
 import '../data/stops.dart';
+import 'settings/privacy_screen.dart';
+import 'setup/setup.dart';
 import 'settings/settings_screen.dart';
 import 'settings/theme_screen.dart';
 import 'timings/board_screen.dart';
@@ -120,9 +122,11 @@ void registerFeatures() {
   registerOfflineShare();
   registerCard();
   registerShared();
+  Setup.register();
   registerMisc();
   registerExtras();
   SyncScreen.register();
+  PrivacyScreen.register();
   TerminalScreen.register();
   registerCampus();
   AppNav.register('tours', (_) => AppNav.push(Builder(builder: (c) => SgScaffold(

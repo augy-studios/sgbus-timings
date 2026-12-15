@@ -535,7 +535,8 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     final a = _another;
     final made = a?.way == null ? null : tripFromNav(a!.way!, a.from, a.to);
     if (a == null || made == null || made.legs.isEmpty) return;
-    Trip.I.replanAt(a.j, a.k, _withRest(made.legs, a.upTo), note: note);
+    final origin = Trip.I.wayOrigin(a.from, option: a.way, upTo: a.upTo, stop: a.to);
+    Trip.I.replanAt(a.j, a.k, _withRest(made.legs, a.upTo), note: note, origin: origin);
     _another = null;
     _faster = null;
     notifyListeners();
@@ -619,7 +620,7 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
   static const _fasterFromMin = 10;
 
   /// Getting a bike out and parking it again.
-  static const _bikeExtraMin = 2;
+  static const bikeExtraMin = 2;
 
   ({NavEnd from, NavEnd to, int j, int? k, double reach, String kind, Map<String, dynamic>? way, int minutes, int saves, String why, int upTo, bool via})? _faster;
   ({int at, int saves})? _fasterKept;
@@ -739,7 +740,7 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     final walk = ((byFoot?['walk'] as Map?)?['minutes'] as num?)?.toDouble();
     final cycle = ((byFoot?['cycle'] as Map?)?['minutes'] as num?)?.toDouble();
     if (walk != null) picks.add((kind: 'walk', way: null, minutes: reach + walk));
-    if (cycle != null && Store.I.get('sgbus_bike') == 'on') picks.add((kind: 'cycle', way: null, minutes: reach + cycle + _bikeExtraMin));
+    if (cycle != null && Store.I.get('sgbus_bike') == 'on') picks.add((kind: 'cycle', way: null, minutes: reach + cycle + bikeExtraMin));
     if (Trip.I.id != id || !identical(Trip.I.legs, legs)) return;
     picks.sort((a, b) => a.minutes.compareTo(b.minutes));
     final best = picks.firstOrNull;
@@ -787,7 +788,13 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     final title = f.k != null ? tr('trip.changedFaster', 'Changed at {stop} for a faster way.', {'stop': f.from.label}) : tr('trip.reroutedFaster', 'Rerouted to a faster way.');
     _faster = null;
     _switchKey = null;
-    Trip.I.replanAt(f.j, f.k, _withRest(legs, f.upTo), note: '$title ${tr('trip.now', 'Now: {now}', {'now': now})}');
+    // Back to Navigate on it: a way, or walking all the way (Navigate's own walk); cycling has none.
+    final origin = f.kind == 'way'
+        ? Trip.I.wayOrigin(f.from, option: f.way, upTo: f.upTo, stop: f.to)
+        : f.kind == 'walk'
+            ? Trip.I.wayOrigin(f.from, key: 'walk', upTo: f.upTo, stop: f.to)
+            : null;
+    Trip.I.replanAt(f.j, f.k, _withRest(legs, f.upTo), note: '$title ${tr('trip.now', 'Now: {now}', {'now': now})}', origin: origin);
     notifyListeners();
   }
 

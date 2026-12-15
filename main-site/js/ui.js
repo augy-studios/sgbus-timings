@@ -328,7 +328,7 @@
   // Settings, the first open's choice, the tour, the terminal, the flag-down screen and the
   // departures board have theirs, and run first (they're on document; this is on window). In a
   // text field, Esc is the field's (clearing it, closing its suggestions).
-  var OWN_ESC = { settingsModal: 1, firstRunModal: 1 };
+  var OWN_ESC = { settingsModal: 1 };
   window.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || e.defaultPrevented || document.body.classList.contains("touring")) return;
     var t = e.target;
@@ -474,7 +474,7 @@
     if (!hinted) {
       setTimeout(function () {
         var tray = document.getElementById("trayButtons");
-        // Not over a window, such as the first open's choice (js/first-run.js): next time.
+        // Not over a window, such as the first open's setup (js/setup.js): next time.
         if (!tray || document.body.classList.contains("modal-open")) return;
         try { localStorage.setItem(HINT_KEY, "1"); } catch (e) { /* shown again next time */ }
         showTip(tray, I18n.t('ui.holdTip', 'Tip: press and hold a button to see what it does.'), 5000);

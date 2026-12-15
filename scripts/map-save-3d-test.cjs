@@ -64,7 +64,8 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
 let offline = false;
 const hitsOffline = [];
 const server = http.createServer((req, res) => {
-  if (offline && req.url !== '/sw.js') hitsOffline.push(req.url);
+  // Chrome reads the service worker again, with the script it imports, to look for an update.
+  if (offline && !['/sw.js', '/js/pmtiles-lite.js'].includes(req.url)) hitsOffline.push(req.url);
   const url = new URL(req.url, ORIGIN);
   const json = (status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
   if (url.pathname === '/api/bus-stops') return json(200, STOPS);
@@ -103,7 +104,7 @@ const server = http.createServer((req, res) => {
       localStorage.clear();
       const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
       set('sgbus_test_seeded', '1');
-      set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1');
+      set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1'); set('sgbus_setup', 'done');
       set('sgbus_tour', 'done');
       set('sgbus_tours', ['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']);
       set('sgbus_start', 'timings');

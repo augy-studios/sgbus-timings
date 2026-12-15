@@ -25,6 +25,7 @@ straight to one.
 | **Home, Work and your places** | **Open Places** opens [Places](places.md), where Home, Work and your other places are set. |
 | **Calendar** | **Calendar settings** links your calendar: see [Calendar](calendar.md). |
 | **sgbus terminal** | **Open the sgbus terminal** opens the Linux app's `sgbus>` prompt, full screen: see [The sgbus terminal](terminal.md). |
+| **Set up the app again** | In **Help and extras**: opens the first open's pages again, at step 1: language, theme, how much of the app, permissions, Home and Work, and you. See [Setting the app up](main-screen.md#setting-the-app-up). |
 | **Report a bug** | In **Help and extras**: tell Augy what went wrong, and it reaches him on Telegram. See [Report a bug](#report-a-bug). |
 | **Privacy policy** | In **Help and extras**: opens the [privacy policy](https://sgbus.uwuapps.org/privacy), what SG Bus Timings keeps about you, where, and how to have it deleted. See also [Privacy and your data](../help/privacy.md). |
 | **uwuCoins** | In **Help and extras**: your coins and the wheel to spin them on. See [uwuCoins](uwucoins.md). |

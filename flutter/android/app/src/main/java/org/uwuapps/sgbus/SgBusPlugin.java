@@ -37,6 +37,8 @@
  *   shareImage({ data, name, title, text })  a PNG (base64 `data`) through Android's share
  *                            sheet, as a file in the app's cache shared by FileProvider
  *                            (res/xml/share_paths.xml): your trip stats' picture
+ *   "screenshot" events      a screenshot of the app was just taken ("screenshot" in features,
+ *                            Android 14 and later): that alone, never the picture
  *   setPlaces({ home, work })  Home and Work from Places, each { label, lat, lng, url } or
  *                            null, for Bus home and Bus to work (PlaceShortcuts) (2.1.0)
  *   listen()                 Android's own speech screen, for searching by voice: { text },
@@ -223,6 +225,9 @@ public class SgBusPlugin extends Plugin {
         // 3.0.0
         features.put("rate"); // playStore
         if (BuildConfig.PLAY) features.put("review"); // askReview, Play's in-app review card
+        // A "screenshot" event when one's taken of the app (MainActivity's ScreenshotWatch):
+        // Android 14 and later only, which tell an app without its seeing the picture.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) features.put("screenshot");
         out.put("features", features);
         out.put("android", Build.VERSION.SDK_INT);
         out.put("lang", appLanguage());
@@ -631,6 +636,14 @@ public class SgBusPlugin extends Plugin {
         JSObject out = new JSObject();
         out.put("active", active);
         plugin.notifyListeners("pip", out);
+    }
+
+    // A screenshot of the app was just taken (MainActivity, Android 14 and later): the Dart side
+    // offers to share the page or report a bug (features/misc/extras.dart, ScreenshotAsk). Android
+    // says only that one was taken, never what's in it.
+    static void onScreenshot() {
+        SgBusPlugin plugin = sPlugin.get();
+        if (plugin != null) plugin.notifyListeners("screenshot", new JSObject());
     }
 
     static void onPipAction(String action) {

@@ -1,9 +1,12 @@
 // Sync (the site's js/sync.js): favourites, and everything else of yours, with another device or
 // the Telegram bot. With another device, one shows a code (with a link and a QR code of it) and
 // the other enters it; PeerJS's broker introduces the two, then everything goes straight between
-// them over a WebRTC data channel, STUN only (sync/peer.dart), so both have to be on the same
-// network. With the bot, this phone shows a code and the bot's /sync takes it, through the site's
-// relay. Once connected, each side sees the other's and ticks which to import or send. Copying
+// them over a WebRTC data channel, STUN only (sync/peer.dart). When that can't open, as between
+// two different networks, the guest tries once more through Cloudflare's relay, with short-lived
+// keys from the site's api/turn.js (docs/CFTURN-p2p-spec.md); the relay only passes on the
+// encrypted channel, and if it's unavailable the guest says it couldn't reach the other device
+// (in step with js/sync.js). With the bot, this phone shows a code and the bot's /sync takes it,
+// through the site's relay. Once connected, each side sees the other's and ticks which to import or send. Copying
 // only adds, except where there's only one of a thing (your name, your calendar's link, a
 // setting): taking the other's replaces this one's. Nothing is ever removed.
 //
@@ -95,6 +98,9 @@ final _kinds = <_Kind>[
   // uwuCoins: this phone's balance, as { id, balance }; taking it adds it to yours, as on the web
   // (js/sync.js, kind coins) and in the bot's /sync.
   _Kind('coins', 'coins', () => tr('sync.kind.coins', 'uwuCoins'), (c) => 'coins:${(c as Map)['id']}=${c['balance']}'),
+  // Easter eggs, feats and Prestige: one item, { level, eggs, ever, feats }; taking it merges, never
+  // takes away (Feats.mergeSync). In step with the site's js/sync.js, kind eggs. Not the bot's.
+  _Kind('eggs', 'eggs', () => tr('sync.kind.eggs', 'Easter eggs and feats'), (e) => Feats.syncKey(e as Map)),
 ];
 
 const _legacyKinds = ['profile', 'stop', 'bus', 'route', 'nav', 'place', 'trip', 'search'];
@@ -221,7 +227,7 @@ List<Map<String, String>> _ownSettings() => [
     ];
 
 List<String> _ownKinds() => [
-      ..._legacyKinds, 'calendar', 'stopbus', 'favlist', 'coins', 'arrange:places', 'arrange:lists', 'arrange:stops', 'arrange:buses',
+      ..._legacyKinds, 'calendar', 'stopbus', 'favlist', 'coins', 'eggs', 'arrange:places', 'arrange:lists', 'arrange:stops', 'arrange:buses',
       if (Native.has('routines')) 'routine',
       if (Native.has('lastbus')) 'lastbus',
       for (final f in _settings.keys) if (_here(f)) 'setting:$f',
@@ -286,6 +292,7 @@ Map<String, List<Object?>> ownFavs() {
     'calendar': Calendar.syncList(),
     'settings': _ownSettings(),
     'coins': Coins.syncList(),
+    'eggs': Feats.syncList(),
     'arrange': _ownArrange(),
   };
 }
@@ -303,7 +310,7 @@ Map<String, List<Object?>>? cleanFavs(Object? raw) {
   String text(Object? v, [int max = 80]) => v is String ? (v.length > max ? v.substring(0, max) : v) : '';
   final seen = <String>{};
   bool once(String k) => seen.add(k);
-  bool place(Object? p) => p is Map && p['lat'] is num && p['lng'] is num && (p['lat'] as num) > 1.15 && (p['lat'] as num) < 1.5 && (p['lng'] as num) > 103.55 && (p['lng'] as num) < 104.1;
+  bool place(Object? p) => p is Map && p['lat'] is num && p['lng'] is num && (p['lat'] as num) > 1.15 && (p['lat'] as num) < 1.62 && (p['lng'] as num) > 103.55 && (p['lng'] as num) < 104.1;
   Map<String, Object?> pl(Map p) => {'label': text(p['label']).isNotEmpty ? text(p['label']) : 'Place', 'lat': p['lat'], 'lng': p['lng']};
   final busRe = RegExp(r'^[0-9A-Z]{1,5}$');
   return {
@@ -402,6 +409,9 @@ Map<String, List<Object?>>? cleanFavs(Object? raw) {
         if (c['id'] is String && RegExp(r'^[\w-]{4,40}$').hasMatch(c['id'] as String) && c['balance'] is int && (c['balance'] as int) > 0 && (c['balance'] as int) <= 10000000)
           {'id': c['id'], 'balance': c['balance']},
     ].take(1).toList(),
+    'eggs': [
+      for (final e in list(raw['eggs']).whereType<Map>().take(1)) ?Feats.syncClean(e),
+    ],
     'arrange': [
       for (final a in list(raw['arrange']).whereType<Map>())
         if (_arrangeOk(a) && once('arrange:${a['field']}')) {'field': a['field'], 'value': a['value']},
@@ -477,6 +487,8 @@ int mergeFavs(Map<String, List<Object?>> favs) {
           Coins.add(item['balance'] as int, info: {'why': 'sync'});
           added++;
         }
+      case 'eggs':
+        if (Feats.mergeSync(item as Map)) added++;
       case 'setting':
         _settings['${(item as Map)['field']}']!.set('${item['value']}');
         added++;
@@ -577,8 +589,13 @@ int mergeFavs(Map<String, List<Object?>> favs) {
 // ---------- the screen ----------
 
 class SyncScreen extends StatefulWidget {
-  const SyncScreen({super.key, this.code});
+  const SyncScreen({super.key, this.code, this.preview});
   final String? code;
+
+  /// For the guide's screenshots only: draws the screen as a guest in this state ('another-route'
+  /// or 'relay') without connecting. Normal use leaves it null.
+  @visibleForTesting
+  final String? preview;
 
   static void register() => AppNav.register('sync', (a) => AppNav.push(SyncScreen(code: a['code'] as String?), name: 'sync', address: a['code'] is String ? '#sync/${a['code']}' : null));
 
@@ -605,6 +622,17 @@ class _SyncScreenState extends State<SyncScreen> {
   final Map<int, Timer> _pending = {};
   int _lastId = 0;
   bool _retriedTaken = false;
+  bool _relay = false; // a guest trying, or connected, through the relay attempt
+  bool _relayed = false; // its channel does go through the relay
+  int _attempt = 0; // counts a guest's attempts, so a late answer from an old one is ignored
+  Future<List<Map<String, dynamic>>?>? _prefetch; // the relay's servers, fetched while a slow direct attempt runs
+  Timer? _prefetchTimer;
+
+  // The code that last needed the relay, for this run of the app only (the site keeps it in
+  // sessionStorage), so coming back to it goes straight through the relay.
+  static String _relayCode = '';
+  // How long a direct attempt runs before the relay's keys are fetched, ready in case it fails.
+  static const _prefetchAfter = Duration(seconds: 5);
 
   @override
   void initState() {
@@ -612,10 +640,55 @@ class _SyncScreenState extends State<SyncScreen> {
     if (widget.code != null) {
       _statusText = tr('sync.tapConnect', 'Tap Connect to sync with the device showing this code.');
     }
+    if (widget.preview != null) _showPreview(widget.preview!);
+  }
+
+  void _showPreview(String which) {
+    _role = 'guest';
+    _relay = true;
+    if (which == 'eggs') {
+      // The guide's look at the other device's Easter eggs and feats (Prestige), straight through.
+      _relay = false;
+      _status = 'connected';
+      int day(int d) => DateTime.utc(2026, 12, d).millisecondsSinceEpoch;
+      _theirs = {
+        'stops': [
+          {'code': '01012', 'name': 'Hotel Grand Pacific'},
+        ],
+        'eggs': [
+          {
+            'level': 2,
+            'eggs': {'lines': day(10), 'up': day(11), 'ktm': day(12), 'first': day(13)},
+            'ever': {for (final (i, id) in Feats.ids.indexed) id: day(1 + i)},
+            'feats': {'ktm': day(2), 'loop': day(5), 'hundred': day(9)},
+          },
+        ],
+      };
+      _statusText = tr('sync.connectedDevice', 'Connected to the other device.');
+      _tone = 'ok';
+      return;
+    }
+    if (which == 'relay') {
+      _status = 'connected';
+      _relayed = true;
+      _theirs = {
+        'stops': [
+          {'code': '01012', 'name': 'Hotel Grand Pacific'},
+          {'code': '83139', 'name': 'Bef Orchard Stn'},
+        ],
+        'buses': ['15', '190'],
+      };
+
+    } else {
+      _status = 'connecting';
+    }
+    _statusText = which == 'relay' ? tr('sync.connectedRelay', 'Connected to the other device, through a relay.') : tr('sync.anotherRoute', 'Trying another route…');
+    _tone = which == 'relay' ? 'ok' : 'busy';
   }
 
   @override
   void dispose() {
+    _relayCode = '';
     _end(bye: true, quiet: true);
     _input.dispose();
     super.dispose();
@@ -640,10 +713,15 @@ class _SyncScreenState extends State<SyncScreen> {
     _picked['import']!.clear();
     _picked['export']!.clear();
     _note = '';
+    _relay = false;
+    _relayed = false;
   }
 
   void _end({bool bye = false, String text = '', String tone = 'busy', bool quiet = false}) {
     final host = _host, guest = _guest, bot = _bot;
+    _prefetchTimer?.cancel();
+    _prefetch = null;
+    _attempt++;
     _host = null;
     _guest = null;
     _bot = null;
@@ -659,6 +737,8 @@ class _SyncScreenState extends State<SyncScreen> {
     }
     _pending.clear();
     _role = null;
+    _relay = false;
+    _relayed = false;
     _status = 'idle';
     _theirs = null;
     if (!quiet && mounted) _say(text, tone);
@@ -732,25 +812,81 @@ class _SyncScreenState extends State<SyncScreen> {
     setState(() => _begin('guest'));
     Store.I.put(_lastKey, code);
     _input.text = code;
-    final guest = PeerGuest((status, {message, taken = false}) {
-      if (!mounted || _guest == null) return;
+    _render();
+    // A code that needed the relay last time skips the direct attempt.
+    await _joinAttempt(code, _relayCode == code ? 'relay' : 'direct');
+  }
+
+  // One attempt at reaching the device showing `code`: 'direct' is STUN only, as ever; 'relay' adds
+  // Cloudflare's relay servers. A direct attempt that's unreachable is followed by one relay
+  // attempt, never more, and the status stays Connecting between the two (in step with js/sync.js).
+  Future<void> _joinAttempt(String code, String mode) async {
+    final attempt = ++_attempt;
+    final old = _guest;
+    _guest = null;
+    old?.hangUp();
+    _prefetchTimer?.cancel();
+    _relay = mode == 'relay';
+    _relayed = false;
+
+    List<Map<String, dynamic>>? iceServers; // left out: STUN only
+    if (_relay) {
+      _status = 'connecting';
+      _render();
+      final fetch = _prefetch ?? P2P.getRelayIceServers();
+      iceServers = await fetch;
+      _prefetch = null;
+      if (attempt != _attempt || !mounted || _role != 'guest') return; // cancelled meanwhile
+      // The relay is switched off or unreachable: said as it was before there was one.
+      if (iceServers == null) {
+        setState(() => _end(text: _unreachableText(), tone: 'error'));
+        return;
+      }
+    }
+
+    late final PeerGuest guest;
+    guest = PeerGuest((status, {message, taken = false}) {
+      if (!mounted || _guest != guest) return;
+      if (status == 'connecting' && !_relay) {
+        // The relay's servers fetched while a slow direct attempt still runs, ready if it fails.
+        _prefetchTimer?.cancel();
+        _prefetchTimer = Timer(_prefetchAfter, () {
+          if (_guest == guest && !_relay && _status == 'connecting') _prefetch = P2P.getRelayIceServers();
+        });
+      }
       if (status == 'dropped') {
         setState(() => _end(text: tr('sync.lost', 'Lost the connection to the other device. Tap Connect to try again.'), tone: 'warn'));
       } else if (status == 'unreachable') {
-        setState(() => _end(
-            text: tr('sync.unreachable',
-                'Could not reach the other device. Both have to be on the same network: join the same wifi, or turn on a hotspot on one and join it from the other. Check the code is still the one on screen.'),
-            tone: 'error'));
+        if (!_relay) {
+          _joinAttempt(code, 'relay');
+        } else {
+          setState(() => _end(text: _unreachableText(), tone: 'error'));
+        }
       } else if (status == 'error') {
         setState(() => _end(text: message ?? '', tone: 'error'));
       } else {
+        if (status == 'connected') {
+          _prefetchTimer?.cancel();
+          _relayCode = _relay ? code : '';
+          // Whether the channel actually goes through the relay: ICE still picks a direct pair
+          // when one works.
+          if (_relay) {
+            P2P.isRelayed(guest.link).then((relayed) {
+              if (!mounted || _guest != guest || _status != 'connected') return;
+              _relayed = relayed;
+              _render();
+            });
+          }
+        }
         _onStatus(status);
       }
     }, _onMessage);
     _guest = guest;
-    _render();
-    await guest.connect(code);
+    await guest.connect(code, iceServers: iceServers, timeout: _relay ? P2P.relayTimeout : P2P.connectTimeout);
   }
+
+  String _unreachableText() => tr('sync.unreachable',
+      'Could not reach the other device. Try joining the same wifi, or turn on a hotspot on one and join it from the other. Check the code is still the one on screen.');
 
   void _onStatus(String status) {
     final was = _status;
@@ -817,9 +953,9 @@ class _SyncScreenState extends State<SyncScreen> {
     } else if (_role == 'bot' && _status == 'waiting') {
       _say(tr('sync.waitBot', 'Waiting for the Telegram bot. Tap Open the bot, or send it the command below. On a computer, scan the QR code with your phone.'), 'warn');
     } else if (_role != null && _status == 'connecting') {
-      _say(hosting ? tr('sync.gettingCode', 'Getting the code ready…') : tr('sync.connecting', 'Connecting to the other device…'));
+      _say(hosting ? tr('sync.gettingCode', 'Getting the code ready…') : _relay ? tr('sync.anotherRoute', 'Trying another route…') : tr('sync.connecting', 'Connecting to the other device…'));
     } else if (_status == 'connected') {
-      _say(_role == 'bot' ? tr('sync.connectedBot', 'Connected to the Telegram bot.') : tr('sync.connectedDevice', 'Connected to the other device.'), 'ok');
+      _say(_role == 'bot' ? tr('sync.connectedBot', 'Connected to the Telegram bot.') : _relayed ? tr('sync.connectedRelay', 'Connected to the other device, through a relay.') : tr('sync.connectedDevice', 'Connected to the other device.'), 'ok');
     } else {
       setState(() {});
     }
@@ -887,6 +1023,7 @@ class _SyncScreenState extends State<SyncScreen> {
       'lastbus' => tr('sync.lastAt', 'Last {no} at {stop}', {'no': m['service'], 'stop': nameOf(m['code'], m['name'])}),
       'calendar' => tr('sync.calendarLink', 'Your calendar’s link'),
       'coins' => tr('sync.coinsN', '{n} uwuCoins', {'n': m['balance']}),
+      'eggs' => tr('sync.kind.eggs', 'Easter eggs and feats'),
       'setting' => _settings['${m['field']}']?.label() ?? '${m['field']}',
       'arrange' => m['field'] == 'places'
           ? tr('sync.arrangePlaces', 'Your places’ order and icons')
@@ -919,6 +1056,11 @@ class _SyncScreenState extends State<SyncScreen> {
       'lastbus' => '${m['code']}',
       'calendar' => '${m['url']}'.replaceFirst(RegExp(r'^(\w+://[^/]+).*$'), r'$1/…'),
       'coins' => tr('sync.coinsSub', 'Taking them adds them to yours'),
+      'eggs' => tr('sync.eggsSub', '★ Prestige {level} · {eggs} of 9 Easter eggs · {feats} of 9 feats', {
+          'level': m['level'],
+          'eggs': (m['eggs'] as Map).length,
+          'feats': (m['feats'] as Map).length,
+        }),
       'setting' => _settings['${m['field']}']?.text?.call('${m['value']}') ?? '${m['value']}',
       // The lists by name, in order; places by how many, as their names are the other's.
       'arrange' => m['field'] == 'lists'
@@ -948,7 +1090,7 @@ class _SyncScreenState extends State<SyncScreen> {
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
         Text(
             tr('settings.favourites_places_routines_your_calendar',
-                'Favourites, places, routines, your calendar, settings and more. Show a code on one device and enter it on the other. Both need to be on the same wifi, or one joined to the other’s hotspot. Closing Settings ends the sync.'),
+                'Favourites, places, routines, your calendar, settings and more. Show a code on one device and enter it on the other. The same wifi, or one joined to the other’s hotspot, works best. Closing Settings ends the sync.'),
             style: TextStyle(color: sg.muted)),
         const SizedBox(height: 12),
         if (_statusText.isNotEmpty)
@@ -1023,7 +1165,10 @@ class _SyncScreenState extends State<SyncScreen> {
             child: Wrap(spacing: 8, children: [
               if (_role == 'host' && !connected) TextButton(onPressed: () => _newCode(), child: Text(tr('settings.new_code', 'New code'))),
               OutlinedButton(
-                onPressed: () => setState(() => _end(bye: true)),
+                onPressed: () {
+                  _relayCode = '';
+                  setState(() => _end(bye: true));
+                },
                 child: Text(connected ? tr('sync.disconnect', 'Disconnect') : hosting ? tr('settings.stop', 'Stop') : tr('common.cancel', 'Cancel')),
               ),
             ]),

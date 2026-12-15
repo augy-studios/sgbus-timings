@@ -45,7 +45,7 @@ class _ThemeScreenState extends State<ThemeScreen> {
     final sg = context.sg;
     final yc = look.yourColours;
     final unlocked = EggsData.coloursUnlocked();
-    final found = EggsData.found();
+    final found = EggsData.everFound(); // across Prestige rounds
     final modeNote = look.modePreference == 'time'
         ? (AppLook.daylight() ? tr('theme.note.light', 'Following the clock. Currently light.') : tr('theme.note.dark', 'Following the clock. Currently dark.'))
         : null;
@@ -99,7 +99,7 @@ class _ThemeScreenState extends State<ThemeScreen> {
             label: tr('theme.youColours', 'Colours'),
             value: look.youColours,
             options: [
-              ('phone', look.deskLook ? tr('desktop.theme.computerColours', "Your computer's") : tr('theme.youColours.phone', 'Your phone’s')),
+              ('phone', look.deskLook ? tr('desktop.theme.computerColours', "Your computer's") : tr('theme.dynamicColour', 'Dynamic Colour')),
               // Just "GTA VI" here, so the three choices fit on one line on a phone; the swatch and
               // the notes keep its whole name.
               if (Gta6.canPick) (AppLook.gta6, 'GTA VI'),

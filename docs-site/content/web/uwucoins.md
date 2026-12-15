@@ -65,7 +65,7 @@ Two switches in Settings' **Help and extras**:
 - **Coin pop-ups** off stops the coin floating up after a trip, and the window
   for coins from past trips. The coins still come in.
 
-Simple (Lite) and Normal, the first time the app opens, start with the pop-ups off.
+Simple (Lite) and Normal, picked in [setup](main-screen.md#setting-the-app-up), start with the pop-ups off.
 
 ## Trips from before uwuCoins
 
@@ -111,10 +111,40 @@ never counted twice, and nor are trips another device syncs to this one later.
 
 The wheel is in [Settings](settings.md), **Help and extras**, and it works like
 gacha: a spin costs 75 uwuCoins and lands on one of eight slices at random: an **Easter egg** you haven't found
-yet, or more coins, up to 150. Once you've found every egg, its slice is coins
-too. Under the wheel, how many feats you've done, eggs you've found and event
+yet, or more coins, up to 150. Once you've found every egg, the wheel has none left, and
+the slice that was the egg gives 80 uwuCoins instead, with a line under the wheel to say so. Under the wheel, how many feats you've done, eggs you've found and event
 colours you have, and **See your achievements**. The event colours are GTA VI's
 and the IKEA shuttle's.
+
+<figure>
+<img src="/screenshots/web/settings-coins-no-egg.png" alt="uwuCoins with every Easter egg found: 230 uwuCoins, the wheel's top slice 80, Spin for 75, 9 of 9 Easter eggs found, under it You've found every Easter egg, so the wheel has none left. Its egg slice gives 80 uwuCoins instead, then a Prestige button with its note, All nine found. Prestige to put them back on the wheel, and See your achievements." width="358" height="716" loading="lazy">
+<figcaption>Every egg found: the egg slice gives 80 uwuCoins, and Prestige is offered.</figcaption>
+</figure>
+
+### Prestige
+
+Found all nine eggs? The page under the wheel offers **Prestige**. It asks first:
+**Confirm prestige?**, saying you’ll lose the nine eggs but keep their colours, and that a
+random feat is done for you. **Cancel** changes nothing. If you go ahead:
+
+- The nine eggs go back on the wheel, to win again, and the egg slice is an egg once more.
+- You keep what they unlocked: [Your colours](settings.md) and every egg's colour preset.
+- A feat you haven't done yet is done for you, picked at random, and its 100 uwuCoins come with it.
+  If every feat is done already, you get 100 uwuCoins instead.
+- Your level goes up by one. From level 1 it shows as **★ Prestige 1** beside the eggs count,
+  at the top of Achievements, and on the card you share.
+
+An egg you win again has its colours already, so it gives 80 uwuCoins instead.
+Each round, the eggs count starts again at 0 of 9. Prestige as often as you like.
+
+Easter eggs, feats and your Prestige level go through [Sync](sync.md) as one item,
+**Easter eggs and feats**. Taking it never takes anything away: you keep the higher level, every egg
+and feat from both devices, and no uwuCoins are paid again for a feat that arrives that way.
+
+<figure>
+<img src="/screenshots/web/settings-coins-prestige.png" alt="uwuCoins after a Prestige: 430 uwuCoins, the wheel with the egg slice back at the top, Spin for 75, the line Prestige 1! Ends of the island is done for you, then how it works, ★ Prestige 1, 1 of 9 feats done, 0 of 9 Easter eggs found and 0 of 2 event colours found, See your achievements, and History." width="358" height="608" loading="lazy">
+<figcaption>After a Prestige: the level, and the egg back on the wheel.</figcaption>
+</figure>
 
 If you didn't set [GTA VI's colours](settings.md#brand-colour) by 14 December, or the
 IKEA shuttle's by 31 December, the egg slice shows a palette and wins them first, GTA

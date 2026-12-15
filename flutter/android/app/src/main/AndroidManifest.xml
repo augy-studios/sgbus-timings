@@ -28,6 +28,11 @@
          moment (EarBeep). Granted with the app: nothing is asked. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
+    <!-- Knowing a screenshot was just taken of the app, to offer to share the page or report a
+         bug (MainActivity's ScreenshotWatch). Android 14 and later; granted with the app, and it
+         says only that one was taken, never what's in it. -->
+    <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
+
     <!-- The phone's calendar, for Navigate's Calendar tab (PhoneCalendarPlugin). Asked for only
          when you choose it. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />

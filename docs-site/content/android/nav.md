@@ -59,13 +59,23 @@ take it off. Your time there isn't counted, so add what you'll spend there.
 
 ### Across the Causeway
 
-Both ends are in Singapore, or at the stops in Johor Bahru its buses cross to: the Johor Bahru
-checkpoint, JB Sentral and Larkin Terminal.
+Both ends are in Singapore or Johor Bahru, Malaysia. Buses reach Johor Bahru at the Johor Bahru
+checkpoint, JB Sentral and Larkin Terminal, and the way there ends at the stop nearest your end.
 
 Crossing, everyone gets off at Woodlands to clear Singapore's immigration, rides any bus
 across, clears Malaysia's, and gets on again (the other way round coming back). Each way across
 counts time for that, as a step of its own: about 15 minutes when it's quiet and up to an hour
 at the rush. Set your own in [Settings](settings.md#navigate), **Immigration time**.
+
+<figure>
+<img src="/screenshots/android/nav-johor.png" alt="Navigate from Bedok Mall to JB City Square: 6 ways to get there, Best first, the fastest by the East-West, Circle and North-South Lines then bus 950, about 119 min with 3 changes and 405 m walk, then East-West, North-South and the 950." width="412" height="892" loading="lazy">
+<figcaption>Bedok Mall to JB City Square, in Johor Bahru.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/android/nav-johor-way.png" alt="The quickest way, further down: leave Marsiling station by Exit B for Opp Marsiling Stn, bus 950 for 5 stops to JB Sentral Bus Ter with its live timings, then a step of its own: get off at W'lands Checkpt and clear Singapore's immigration, ride any bus across to Johor Bahru Checkpt and clear Malaysia's, then get on again, about 15 min for both, by the time of day; and a walk of about 258 m to JB City Square." width="412" height="1100" loading="lazy">
+<figcaption>Crossing at Woodlands, as a step of its own.</figcaption>
+</figure>
 
 ## Pick a time
 

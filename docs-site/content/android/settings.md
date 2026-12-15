@@ -62,8 +62,8 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 ## Trips and alerts
 
 <figure>
-<img src="/screenshots/android/settings-trips.png" alt="Settings' Trips and alerts: Get Off Alert on a trip, Shake to refresh and Picture-in-picture, each On or Off, then Reminders with switches for Time to leave and On a bus?, and Last bus reminders." width="412" height="892" loading="lazy">
-<figcaption>Trips and alerts, with the reminders under them.</figcaption>
+<img src="/screenshots/android/settings-trips.png" alt="Settings' Trips and alerts: Get Off Alert on a trip, Shake to refresh, Shake to report a bug, When you take a screenshot and Picture-in-picture, each On or Off with a line saying what it does." width="412" height="892" loading="lazy">
+<figcaption>Trips and alerts, with New versions of the app and the reminders further down.</figcaption>
 </figure>
 
 | Setting | What it does |
@@ -74,7 +74,9 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 | **Spoken stops** | **Off** (the default) or **On**: on a trip, each stop is said as it comes, and the Get Off Alert too, in earphones or hearing aids only. See [Spoken stops](get-off-alert.md#spoken-stops). |
 | **Shake to refresh** | A firm shake refreshes the timings on screen. |
 | **Shake to report a bug** | A hard shake, anywhere, asks **Report a bug?** first. See [Report a bug](#report-a-bug). |
+| **When you take a screenshot** | Android 14 and later: **On** (the default) or **Off**. A screenshot of the app offers to share the page or report a bug. See [After a screenshot](#after-a-screenshot). |
 | **Picture-in-picture** | Whether leaving the app on a trip or the live map shrinks it into a small window. See [Picture-in-picture](picture-in-picture.md). |
+| **New versions of the app** | **On** or **Off**: a notification when a new version is out. The same switch as in [Service alerts](service-alerts.md). See [Updates](updates.md). |
 | **Time to leave**, **"On a bus?"**, **Last bus reminders** | See [Reminders](reminders.md). |
 
 ## Navigate
@@ -96,12 +98,13 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 ## Help and extras
 
 <figure>
-<img src="/screenshots/android/settings-help.png" alt="Settings' Help and extras: Show me around, sgbus terminal with Open the sgbus terminal, uwuCoins, Guide, Report a bug, Get it on Google Play, and Privacy policy." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/settings-help.png" alt="Settings' Help and extras: Show me around, Set up the app again, sgbus terminal with Open the sgbus terminal, uwuCoins, Guide, Report a bug, Get it on Google Play, and Privacy policy." width="412" height="892" loading="lazy">
 <figcaption>Help and extras.</figcaption>
 </figure>
 
 | Setting | What it does |
 |---|---|
+| **Set up the app again** | The [setup pages](setup.md) again, from step 1, with everything as it is now. |
 | **Show me around** | Each page's [tour](main-screen.md#the-tours), to see again. |
 | **sgbus terminal** | **Open the sgbus terminal**: see [The sgbus terminal](terminal.md). |
 | **uwuCoins** | Your coins and the wheel. See [uwuCoins](uwucoins.md). |
@@ -109,7 +112,14 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 | **Report a bug** | See [Report a bug](#report-a-bug). |
 | **Love SG Bus Timings?** | In the app from Google Play: opens the app's page in the Play Store, to rate it. |
 | **Get it on Google Play** | In the app from GitHub: opens the app's page in the Play Store. It installs over this copy and keeps everything you've saved. See [Install the app](install.md#github-or-google-play). |
-| **Privacy policy** | Opens the [privacy policy](https://sgbus.uwuapps.org/privacy) in your browser. See also [Privacy and your data](../help/privacy.md). |
+| **Privacy policy** | Shows the [privacy policy](https://sgbus.uwuapps.org/privacy) in the app, the same as the website's. See also [Privacy and your data](../help/privacy.md). |
+
+<figure>
+<img src="/screenshots/android/privacy.png" alt="The privacy policy in the app: its title, Last updated date, the opening paragraph with its links, and the In short box." width="412" height="892" loading="lazy">
+<figcaption>The privacy policy, in the app. Tap a section in its contents to go to it.</figcaption>
+</figure>
+
+A link to the site's privacy policy opens it in the app too.
 
 ## Achievements
 
@@ -176,3 +186,21 @@ refreshes them. **Shake to report a bug** in [Trips and alerts](#trips-and-alert
 
 Offline, what you've typed stays here to send once you're back online. Or use **Email it
 instead**.
+
+### After a screenshot
+
+<figure>
+<img src="/screenshots/android/screenshot-ask.png" alt="A sheet over the home page: Took a screenshot? You might want to…, then Share the current page, Send a picture of this page, with its link, to family and friends, and Report a bug, Something wrong here? Tell Augy, with a picture of this page." width="412" height="892" loading="lazy">
+<figcaption>After a screenshot.</figcaption>
+</figure>
+
+On Android 14 and later, taking a screenshot of the app brings up **Took a screenshot?** from the
+bottom of the screen. The app draws its own picture of the page as you took it: Android never
+shows it your screenshot.
+
+- **Share the current page** sends that picture and the page's link through Android's share
+  sheet. A stop, a bus or a train station has its own link; other pages share the site's.
+- **Report a bug** opens Report a bug with the picture already among its pictures.
+
+Swipe it down or tap above it to leave it, and your screenshot is saved as usual either way. **When you
+take a screenshot** in [Trips and alerts](#trips-and-alerts) turns it off.

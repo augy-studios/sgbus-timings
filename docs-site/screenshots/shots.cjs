@@ -14,8 +14,7 @@
 // timings made up (stillArrivals) for the buses its routes have running then, so a shot comes
 // out the same whenever it's taken. The groups after "help desk #13" are always taken still, as
 // are 2.3.0's: coins, colours, shuttles, nav-shuttle and shuttle-setting, past-trips, and the
-// secret pages': eggs, secrets, material and console. 2 November 2026's (coins-switch, first-run,
-// feats-new, bug-pictures, trip-ccl) need no live data at all. 3 November 2026's (nav-exits,
+// secret pages': eggs, secrets, material and console. 2 November 2026's (coins-switch, feats-new, bug-pictures, trip-ccl) need no live data at all. 3 November 2026's (nav-exits,
 // nav-save-stop, bug-whole) are always still too.
 const path = require('path');
 let chromium;
@@ -69,6 +68,8 @@ const STATE = {
   // Nor the first-run window (main-site/js/first-run.js), asked again when there are no trips.
   sgbus_first_run: 'done',
   sgbus_first_run_again: '1',
+  // Nor setup's pages (main-site/js/setup.js), except in the setup group.
+  sgbus_setup: 'done',
   // Nor each page's own the first time it opens.
   sgbus_tours: JSON.stringify(['timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer', 'terminal']),
   sgbus_favs_v2: JSON.stringify([{ code: '84009', name: 'Bedok Int' }, { code: '75009', name: 'Tampines Int' }]),
@@ -1280,8 +1281,10 @@ async function drawConsole(browser, shots) {
     await bar(page, 'trip-switched.png');
     await ctx.close();
 
-    // Change here: the timeline's stops, and the ways on from one.
-    ({ ctx, page } = await open(browser, { width: 390, height: 844, touch: true, geo: bedokGeo }));
+    // Change here: the timeline's stops, and the ways on from one, with Drive and Cycle all the
+    // way after them (a bike set, a made-up time for each by car and by bike).
+    ({ ctx, page } = await open(browser, { width: 390, height: 844, touch: true, geo: bedokGeo, extra: { sgbus_bike: 'on' } }));
+    await ctx.route(/\/api\/walk\?/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ minutes: new URL(r.request().url()).searchParams.get('mode') === 'drive' ? 14 : 31 }) }));
     ride = await liveRide(page);
     nav = liveNav(ride);
     nav.options[1].legs[1].traffic = undefined;
@@ -1306,6 +1309,7 @@ async function drawConsole(browser, shots) {
     const atTanahMerah = page.locator('.tlStop', { hasText: 'Tanah Merah' }).locator('[data-tl-change]');
     await ((await atTanahMerah.count()) ? atTanahMerah.first() : page.locator('[data-tl-change]').nth(3)).click();
     await page.waitForSelector('.tripChangeWay', { timeout: 20000 }).catch(() => console.log('no ways on'));
+    await page.mouse.move(0, 0);
     await page.waitForTimeout(800);
     await bar(page, 'trip-change-ways.png');
     // The way picked: the trip changed, with Undo.
@@ -1715,6 +1719,37 @@ async function drawConsole(browser, shots) {
     await el(page, '[data-settings-group="achievements"]', 'settings-achievements.png');
     await ctx.close();
   }
+  // coins-no-egg: every Easter egg found (main-site/js/coins.js's #coinEggGone), so the wheel's egg
+  // slice gives coins and the note under it says why, with Prestige offered under it; the event
+  // colours already theirs. Always still.
+  if (want('coins-no-egg')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 1400, extra: { sgbus_coins: JSON.stringify({ balance: 230, log: [], spins: 1 }) }, still: true });
+    await page.evaluate(() => { window.EventColours.due = () => null; for (const id of Eggs.all) Eggs.found(id); });
+    await settingsGroup(page, 'help');
+    await page.waitForTimeout(500);
+    await page.evaluate(() => { document.querySelectorAll('.modal:not(.hidden)').forEach((m) => window.closeModal && m.id && window.closeModal(m.id)); });
+    await page.waitForTimeout(300);
+    await el(page, '#coinsBox', 'settings-coins-no-egg.png');
+    await ctx.close();
+  }
+  // coins-prestige: after a prestige (main-site/js/eggs.js, Eggs.prestige): the level beside the
+  // eggs count, the egg slot back on the wheel, and what it did said under the wheel. The button
+  // pressed for real, with the feat picked as the last one not done. Always still.
+  if (want('coins-prestige')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 1400, extra: { sgbus_coins: JSON.stringify({ balance: 330, log: [], spins: 1 }) }, still: true });
+    page.on('dialog', (d) => d.accept());
+    await page.evaluate(() => { window.EventColours.due = () => null; for (const id of Eggs.all) Eggs.found(id); });
+    await settingsGroup(page, 'help');
+    await page.waitForTimeout(500);
+    await page.evaluate(() => { window.__random = Math.random; Math.random = () => 0.99; });
+    await page.click('#coinPrestigeBtn');
+    await page.evaluate(() => { Math.random = window.__random; });
+    await page.waitForTimeout(500);
+    await page.evaluate(() => { window.Confetti?.stop?.(); document.getElementById('coinsBox').scrollIntoView({ block: 'start' }); });
+    await page.waitForTimeout(800);
+    await el(page, '#coinsBox', 'settings-coins-prestige.png');
+    await ctx.close();
+  }
   // past-trips: trips from before uwuCoins (main-site/js/retrofit.js), as Your trips kept them in
   // October, each seen boarding by the location: the window saying what they earned, Achievements
   // after, simulatePastTrips() in the console, and the celebration for someone whose past trips
@@ -2084,13 +2119,38 @@ async function drawConsole(browser, shots) {
     console.log('wrote settings-coins-switches.png', Math.round(box.width), Math.round(box.height));
     await ctx.close();
   }
-  if (want('first-run')) {
-    const { ctx, page } = await open(browser, { width: 420, height: 900, extra: { sgbus_first_run: 'ask' } });
-    await page.waitForFunction(() => !document.getElementById('firstRunModal').classList.contains('hidden'), null, { timeout: 15000 });
-    await page.click('#firstRunForm label:has(input[value="standard"])');
-    await blur(page);
-    await page.waitForTimeout(300);
-    await el(page, '#firstRunForm', 'first-run-modes.png');
+  if (want('setup')) {
+    // Setup's pages (main-site/js/setup.js) for someone new: the shots are the whole screen.
+    const { ctx, page } = await open(browser, { width: 420, height: 900, extra: { sgbus_first_run: 'ask', sgbus_setup: 'new', sgbus_name: null, sgbus_home: null, sgbus_work: null } });
+    // A headless browser says Notifications are refused; a new phone's browser hasn't been asked.
+    await ctx.addInitScript(() => { Object.defineProperty(Notification, 'permission', { get: () => 'default' }); });
+    await page.reload();
+    await page.waitForSelector('#setupRoot', { timeout: 15000 });
+    await page.waitForTimeout(500);
+    const shot = async (name) => {
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: OUT + name });
+      console.log('wrote', name);
+    };
+    await shot('setup-language.png');
+    await page.click('#setupRoot .setupNext');
+    await page.click('#setupRoot .setupBrand[data-theme-id="not-green-2"]');
+    await shot('setup-theme.png');
+    await page.click('#setupRoot .setupNext');
+    await shot('setup-amount.png');
+    await page.click('#setupRoot .setupNext');
+    await shot('setup-permissions.png');
+    // Home and Work: Home set to Bedok Mall, as the app's setup-places has it; Work not set.
+    await page.click('#setupRoot .setupNext');
+    await page.evaluate(() => LS.setPlace('home', { label: 'Bedok Mall', lat: 1.324736, lng: 103.929256 }));
+    await shot('setup-places.png');
+    // About you: Sam, and a birthday that isn't today (no confetti). The date field writes it as
+    // the browser's own language does: LANG=en_GB.UTF-8 gives Singapore's 14/03/2001.
+    await page.click('#setupRoot .setupNext');
+    await page.fill('#setupName', 'Sam');
+    await page.fill('#setupBirthday', '2001-03-14');
+    await shot('setup-you.png');
     await ctx.close();
   }
   if (want('feats-new')) {
@@ -2216,6 +2276,56 @@ async function drawConsole(browser, shots) {
     await page.click('#tripToggle');
     await page.waitForTimeout(1200);
     await el(page, '#tripBar', 'trip-ccl.png');
+    await ctx.close();
+  }
+  // trip-station: a station on a trip's timeline opened as a sheet over the trip (main-site/js/trip.js,
+  // openStation; js/map-card.js, openSheet): MacPherson, on the Circle Line from Paya Lebar. Always
+  // still, with made-up trains, crowd, lifts and doors, never the live ones.
+  if (want('trip-station')) {
+    const fs = require('fs');
+    const rail = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/rail-stations.json'), 'utf8')).stations;
+    const st = ['CC9', 'CC10', 'CC11', 'CC12', 'CC13'].map((c) => rail.find((x) => x.codes.includes(c)));
+    const day = '2026-10-30';
+    const start = Date.parse(`${day}T00:00:00+08:00`);
+    const now = Math.round((STILL_AT.getTime() - start) / 1000);
+    // Every 5 minutes till just before midnight, so the last train is a late one.
+    const run = (m) => Array.from({ length: Math.floor((86340 - now - m * 60) / 300) }, (_, i) => [now + (m + i * 5) * 60, 0, 0, 0]);
+    // MacPherson's Circle Line platform, towards Serangoon (its next station), and the Downtown
+    // Line's towards Tampines, as /api/trains has them.
+    const trains = { day, start, now, live: false, feedAt: null, platforms: [
+      { id: 'CC10_A', code: 'CC10', name: 'MacPherson', line: 'CC', colour: '#FA9E0D', platform: 'A', heads: ['Serangoon'], ways: [['CC13']], trains: run(2), first: [19281, 0] },
+      { id: 'DT26_B', code: 'DT26', name: 'MacPherson', line: 'DT', colour: '#0354A6', platform: 'B', heads: ['Tampines'], ways: [['DT27']], trains: run(4), first: [20563, 0] },
+    ] };
+    const crowd = { at: STILL_AT.getTime() - 3 * 60000, stations: { CC10: 'm', DT26: 'l' } };
+    const forecast = 'l'.repeat(14) + 'mmhhhm' + 'l'.repeat(16) + 'mmhhm' + 'l'.repeat(7);
+    const lifts = { at: STILL_AT.getTime(), lifts: [{ codes: ['CC10', 'DT26'], station: 'MacPherson', id: 'B2L01', desc: 'Exit A street level \u2013 concourse' }] };
+    const doors = fs.readFileSync(path.join(ROOT, '../scripts/fixtures/mrt-doors-sample.json'), 'utf8');
+    const { ctx, page } = await open(browser, { width: 420, height: 1400, still: true, touch: true });
+    const json = (body) => ({ status: 200, contentType: 'application/json', body: typeof body === 'string' ? body : JSON.stringify(body) });
+    await ctx.route(/\/api\/trains\?/, (r) => r.fulfill(json(trains)));
+    await ctx.route(/\/api\/crowd\?|\/api\/crowd$/, (r) => r.fulfill(json(crowd)));
+    await ctx.route(/\/api\/crowd-forecast\?/, (r) => {
+      const codes = (new URL(r.request().url()).searchParams.get('codes') || '').split(',').filter(Boolean);
+      r.fulfill(json({ day, stations: Object.fromEntries(codes.map((c) => [c, forecast])) }));
+    });
+    await ctx.route(/\/api\/lifts$/, (r) => r.fulfill(json(lifts)));
+    await ctx.route(/\/api\/mrt-doors$/, (r) => r.fulfill(json(doors)));
+    await page.evaluate((st) => {
+      Trip.start({ title: 'To Serangoon', legs: [{ kind: 'train', label: 'CC Line', route: 'CC', color: '#fa9e0d', to: st[4].name, points: st.map((x) => [x.lat, x.lng]), names: st.map((x) => x.name), minutes: 10, wait: 2 }], to: { label: st[4].name, lat: st[4].lat, lng: st[4].lng } });
+    }, st);
+    await page.waitForTimeout(800);
+    await page.click('#tripToggle');
+    await page.waitForTimeout(800);
+    await page.click('#tripTimeline [data-tl-station$=",1"]');
+    await page.waitForSelector('#stationSheetBody .crowdBox', { timeout: 20000 }).catch(() => console.log('no crowd'));
+    await page.waitForSelector('#stationSheetBody .mcDir', { timeout: 20000 }).catch(() => console.log('no trains'));
+    await page.waitForTimeout(1200);
+    await blur(page);
+    // The whole sheet, down to Show on the map, not scrolled inside its 85% of the screen.
+    await page.evaluate(() => { document.querySelector('#stationSheet .modal').style.maxHeight = 'none'; });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: OUT + 'trip-station-sheet.png' });
+    console.log('wrote trip-station-sheet.png 420 1400');
     await ctx.close();
   }
   // A place's form, in its own window since 22 November 2026 (main-site/js/places.js): Save a
@@ -2680,6 +2790,76 @@ async function drawConsole(browser, shots) {
       console.log('wrote recap-page.png 360 640');
     }
     await ctx.close();
+  }
+  // 14 December 2026: Sync's relay fallback. No real WebRTC: a fake P2P.Guest stands in, and
+  // /api/turn answers with a made-up relay. The joining device's direct attempt is unreachable,
+  // so it retries through the relay ("Trying another route…"); the second shot goes on to connect.
+  // 15 December 2026, `sync-eggs`: the same, connected straight to the other device, which sends
+  // its Easter eggs and feats (js/eggs.js, Prestige): ★ Prestige 2, 4 of 9 eggs, 3 of 9 feats.
+  if (want('sync-relay') || want('sync-eggs')) {
+    const modes = [...(want('sync-relay') ? [['route', 'sync-another-route.png'], ['relay', 'sync-relay.png']] : []), ...(want('sync-eggs') ? [['eggs', 'sync-eggs.png']] : [])];
+    for (const [mode, name] of modes) {
+      const { ctx, page } = await open(browser, { width: 460, height: 1300, still: true });
+      await page.route('**/api/turn', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ iceServers: [{ urls: ['turn:turn.example.invalid:3478?transport=udp'], username: 'u', credential: 'c' }], ttl: 14400 }) }));
+      await settingsGroup(page, 'sync');
+      await page.evaluate((mode) => {
+        const favs = {
+          profile: [],
+          stops: [{ code: '43009', name: 'Marine Pde Stn' }, { code: '52009', name: 'Paya Lebar Stn' }],
+          buses: ['196', '33'],
+          routes: [], navs: [], trips: [], searches: [],
+          places: [{ key: 'place', name: 'Gym', label: 'ActiveSG Bedok Sport Centre', lat: 1.3306, lng: 103.9328, icon: '' }],
+        };
+        const day = (d) => Date.UTC(2026, 11, d);
+        if (mode === 'eggs') {
+          favs.eggs = [{
+            level: 2,
+            eggs: { lines: day(10), up: day(11), ktm: day(12), first: day(13) },
+            ever: Object.fromEntries(Eggs.all.map((id, i) => [id, day(1 + i)])),
+            feats: { ktm: day(2), loop: day(5), hundred: day(9) },
+          }];
+        }
+        class FakeGuest extends EventTarget {
+          constructor() { super(); this.status = 'idle'; this.link = {}; }
+          set(status) { this.status = status; this.dispatchEvent(new CustomEvent('status', { detail: { status } })); }
+          async connect(code, metadata, opts = {}) {
+            this.set('connecting');
+            if (!opts.iceServers && mode !== 'eggs') { setTimeout(() => this.set('unreachable'), 150); return; }
+            if (mode === 'route') return; // the relay attempt keeps connecting
+            setTimeout(() => {
+              this.set('connected');
+              setTimeout(() => this.dispatchEvent(new CustomEvent('message', { detail: { message: { type: 'favs', favs, kinds: ['stop', 'bus', 'place', ...(mode === 'eggs' ? ['eggs'] : [])] } } })), 200);
+            }, 300);
+          }
+          send() {} close() {} leave() {}
+        }
+        P2P.Guest = FakeGuest;
+        P2P.isRelayed = async () => mode !== 'eggs';
+      }, mode);
+      await page.evaluate(() => joinSync('BX7K2P'));
+      await page.waitForFunction((t) => document.querySelector('#syncStatusText')?.textContent === t, mode === 'route' ? 'Trying another route…' : mode === 'eggs' ? 'Connected to the other device.' : 'Connected to the other device, through a relay.', { timeout: 10000 });
+      if (mode !== 'route') await page.waitForSelector('#syncList .syncItem', { timeout: 10000 });
+      await blur(page);
+      await page.waitForTimeout(1200);
+      if (mode !== 'route') await page.evaluate(() => { const a = document.querySelector('#syncAll'); a.checked = true; a.dispatchEvent(new Event('change', { bubbles: true })); });
+      // Scrolled to the status, then a little back, so the window's sticky header stays out of it.
+      await page.evaluate(() => {
+        const e = document.querySelector('#syncStatus');
+        e.scrollIntoView({ block: 'start' });
+        let n = e.parentElement;
+        while (n && n.scrollHeight <= n.clientHeight + 1) n = n.parentElement;
+        if (n) n.scrollTop = Math.max(0, n.scrollTop - 90);
+      });
+      await page.waitForTimeout(600);
+      const top = await page.locator('#syncStatus').boundingBox();
+      const last = await page.locator(mode === 'route' ? '#syncControls' : '#syncGo').boundingBox() || top;
+      const sec = await page.locator('#syncStatus').evaluate((e) => { const b = e.parentElement.getBoundingClientRect(); return { x: b.x, width: b.width }; });
+      const y = top.y - 16;
+      const h = last.y + last.height + 16 - y;
+      await page.screenshot({ path: OUT + name, clip: { x: sec.x - 16, y, width: sec.width + 32, height: h } });
+      console.log('wrote', name, Math.round(sec.width + 32), Math.round(h));
+      await ctx.close();
+    }
   }
   await browser.close();
 })();

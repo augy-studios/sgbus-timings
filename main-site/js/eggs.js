@@ -35,6 +35,17 @@
 // has it. The greeting-and-Settings trick that unlocked it is gone with it, and what it or an egg
 // unlocked before (PHONE_KEY, MATERIAL_KEY) is let go of (settle).
 //
+// Prestige (Augy, 15 December 2026, docs/prestige-spec.md): once all nine eggs are found, the
+// uwuCoins page offers it (js/coins.js). Prestige puts the eggs back on the wheel to be won
+// again, and a feat not done yet is done for the person. EGGS_KEY is the eggs found this round
+// (the wheel's egg slot, the count, "every egg found"); EVER_KEY is every egg ever found, the
+// union of all rounds, and what an egg unlocks (Your colours, its preset) reads that, so
+// emptying EGGS_KEY loses nothing, and settle never takes a secret away. PRESTIGE_KEY is the
+// level. An egg won again, already in EVER_KEY, gives EGG_AGAIN_COINS instead. In step with the
+// app (flutter/lib/data/rewards.dart, features/coins/coins.dart). Sync carries it all as one item
+// (syncList, merge, js/sync.js, kind eggs): nothing taken away, no coins paid for a feat that
+// comes that way.
+//
 // Kept under FEATS_KEY and EGGS_KEY as { id: when }. Your colours unlocked is UNLOCKED_KEY, as
 // it was when riding every line unlocked it. Riding every line before there were eggs counts as
 // that feat done and its egg found. A feat is said once (TOLD_KEY) in #eggModal, or for `lines`
@@ -51,15 +62,19 @@
 // and trips (tripDone) to the team; nothing here is synced otherwise.
 //
 // Window.Eggs = { feat(id), found(id), progress(), rides(record), tripDone(trip), pastTrip(trip),
-// gather(fn), feats(), list(), has(secret), presets(), name(id), doneOn(id), showShared(data), all }. Past trips, from before
+// gather(fn), feats(), list(), ever(), level(), canPrestige(), prestige(), has(secret), presets(), name(id), doneOn(id), showShared(data), all }. Past trips, from before
 // uwuCoins, do their feats once (js/retrofit.js: pastTrip, inside gather). The console's
 // simulateEgg(id) does a feat, and simulateEgg(id, 'egg') finds an egg, for a look;
-// simulateHelp() lists every simulate command (these, simulateCoins in js/coins.js, simulateRide
+// simulateHelp() lists every simulate command (these, simulatePrestige, simulateCoins in js/coins.js, simulateRide
 // in js/rides.js, simulatePastTrips in js/retrofit.js, simulateAllLines in js/celebrate.js).
 // Plain script: exports go on window.
 (function () {
   const FEATS_KEY = 'sgbus_feats';
   const EGGS_KEY = 'sgbus_eggs';
+  const EVER_KEY = 'sgbus_eggs_ever';
+  const PRESTIGE_KEY = 'sgbus_prestige';
+  // An egg won again after a prestige (js/coins.js).
+  const EGG_AGAIN_COINS = 80;
   const UNLOCKED_KEY = 'sgbus_colours_unlocked'; // js/rides.js
   // What Material You's two secrets were kept under, before they were the Android app's own.
   const PHONE_KEY = 'sgbus_phone_colours_unlocked';
@@ -117,7 +132,7 @@
 
   // { id: when }, of the feats done or the eggs found. Every line ridden when it unlocked Your
   // colours by itself counts as both.
-  const legacy = () => !get(EGGS_KEY) && !get(FEATS_KEY) && !!get(UNLOCKED_KEY);
+  const legacy = () => !get(EGGS_KEY) && !get(EVER_KEY) && !get(FEATS_KEY) && !!get(UNLOCKED_KEY);
   function read(key) {
     const v = readJson(key, {});
     const out = v && typeof v === 'object' ? v : {};
@@ -130,7 +145,26 @@
     const at = Number(read(FEATS_KEY)[id]);
     return at > 0 ? new Date(at).toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' }) : null;
   };
+  // The eggs found this round.
   const list = () => IDS.filter((id) => read(EGGS_KEY)[id]);
+  // Every egg ever found, all rounds: EVER_KEY, and this round's too, for anyone from before
+  // prestige (written back by migrate).
+  function everMap() {
+    const v = readJson(EVER_KEY, {});
+    const out = v && typeof v === 'object' ? { ...v } : {};
+    const now = readJson(EGGS_KEY, {});
+    if (now && typeof now === 'object') for (const id of Object.keys(now)) if (!out[id]) out[id] = now[id];
+    if (!Object.keys(out).length && legacy()) out.lines = Number(get(UNLOCKED_KEY)) || Date.now();
+    return out;
+  }
+  const ever = () => IDS.filter((id) => everMap()[id]);
+  function migrate() {
+    const all = everMap();
+    if (JSON.stringify(readJson(EVER_KEY, null)) !== JSON.stringify(all) && Object.keys(all).length) put(EVER_KEY, JSON.stringify(all));
+  }
+  // The prestige level: 0 until the first.
+  const level = () => Math.max(0, Math.floor(Number(get(PRESTIGE_KEY)) || 0));
+  const canPrestige = () => list().length === IDS.length;
 
   // ---------- the secrets ----------
 
@@ -145,14 +179,16 @@
   // The secrets still locked.
   const locked = () => Object.keys(SECRETS).filter((s) => !has(s));
 
-  // As many secrets unlocked as there are eggs found. Returns the ones unlocked now.
+  // As many secrets unlocked as there are eggs ever found (all rounds, so a prestige takes
+  // nothing away; settle never locks one). Returns the ones unlocked now.
   function settle() {
+    migrate();
     // Material You's old unlocks, from an egg or the trick: it's the Android app's own now.
     put(PHONE_KEY, null);
     put(MATERIAL_KEY, null);
     const got = [];
     const unlockedCount = () => Object.keys(SECRETS).filter(has).length;
-    while (unlockedCount() < list().length) {
+    while (unlockedCount() < ever().length) {
       const left = locked();
       if (!left.length) break;
       const pick = left[Math.floor(Math.random() * left.length)];
@@ -163,8 +199,8 @@
     return got;
   }
 
-  // The presets of the eggs found, for Your colours.
-  const presets = () => list().map((id) => EGGS[id].preset).filter(Boolean);
+  // The presets of the eggs ever found, for Your colours.
+  const presets = () => ever().map((id) => EGGS[id].preset).filter(Boolean);
 
   // What was unlocked, in words.
   function unlockedText(secrets) {
@@ -176,12 +212,23 @@
 
   // ---------- an egg found, by the wheel ----------
 
-  // Returns { secrets, preset } for the wheel to say, or null if it was found already.
+  // Returns { secrets, preset } for the wheel to say, or null if it was found already this
+  // round. An egg found again after a prestige (already in EVER_KEY) comes back { again: true }:
+  // its colours are already yours, so the wheel gives EGG_AGAIN_COINS instead (js/coins.js).
   function found(id) {
     if (!EGGS[id] || read(EGGS_KEY)[id]) return null;
+    migrate();
+    const again = !!everMap()[id];
     const all = read(EGGS_KEY);
     all[id] = Date.now();
     put(EGGS_KEY, JSON.stringify(all));
+    if (again) {
+      window.dispatchEvent(new CustomEvent('eggs:found', { detail: { id, secrets: [], again: true } }));
+      return { secrets: [], preset: null, again: true };
+    }
+    const ever = everMap();
+    ever[id] = all[id];
+    put(EVER_KEY, JSON.stringify(ever));
     const secrets = settle();
     secrets.forEach(tell);
     window.dispatchEvent(new CustomEvent('eggs:found', { detail: { id, secrets } }));
@@ -190,6 +237,7 @@
 
   // What an egg brought, in words, for the wheel's result.
   function prizeText(id, got) {
+    if (got?.again) return tr('coins.eggAgain', 'Its colours are already yours. Here’s {coins} uwuCoins for finding it again.', { coins: EGG_AGAIN_COINS });
     const lines = [];
     if (got?.secrets?.length) lines.push(tr('eggs.unlockedSecret', 'You’ve unlocked a secret: {what}', { what: unlockedText(got.secrets) }));
     if (got?.preset) {
@@ -198,6 +246,82 @@
         : tr('eggs.presetLater', 'It also comes with a preset, {name}, for when Your colours is unlocked.', { name: got.preset.name() }));
     }
     return lines.join(' ');
+  }
+
+  // ---------- Sync (js/sync.js, kind eggs) ----------
+
+  // This device's one item: { level, eggs, ever, feats }, or none while there's nothing yet.
+  function syncList() {
+    const item = { level: level(), eggs: read(EGGS_KEY), ever: everMap(), feats: read(FEATS_KEY) };
+    return item.level || Object.keys(item.ever).length || Object.keys(item.feats).length ? [item] : [];
+  }
+  // What it says, with no dates: the same on both devices once each has the other's.
+  const syncKey = (e) => `eggs:${e.level}:${Object.keys(e.ever).sort()}:${Object.keys(e.eggs).sort()}:${Object.keys(e.feats).sort()}`;
+  // An item from the other device, checked: known ids with dates, a whole level. Or null.
+  function syncClean(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const map = (v) => {
+      const out = {};
+      if (v && typeof v === 'object') for (const id of IDS) if (Number(v[id]) > 0) out[id] = Number(v[id]);
+      return out;
+    };
+    const lvl = Math.floor(Number(raw.level));
+    const item = { level: Number.isFinite(lvl) ? Math.min(Math.max(lvl, 0), 1000) : 0, eggs: map(raw.eggs), ever: map(raw.ever), feats: map(raw.feats) };
+    return item.level || Object.keys(item.ever).length || Object.keys(item.feats).length || Object.keys(item.eggs).length ? item : null;
+  }
+  // Taking the other device's: nothing taken away. Returns whether anything changed.
+  //   ever, feats  both together, each the earlier date. A feat new here is done without its coins
+  //                (each device's balance syncs as its own) and not said.
+  //   level        the higher
+  //   eggs         this round: the higher level's; on the same level, both together
+  // Then what the eggs unlock is settled from `ever`.
+  function merge(raw) {
+    const item = syncClean(raw);
+    if (!item) return false;
+    const before = JSON.stringify([level(), read(EGGS_KEY), everMap(), read(FEATS_KEY)]);
+    const union = (a, b) => {
+      const out = { ...a };
+      for (const [id, at] of Object.entries(b)) out[id] = out[id] ? Math.min(out[id], at) : at;
+      return out;
+    };
+    const mine = level();
+    const feats = read(FEATS_KEY);
+    for (const id of Object.keys(item.feats)) if (!feats[id]) tell(`feat:${id}`);
+    put(FEATS_KEY, JSON.stringify(union(feats, item.feats)));
+    put(EVER_KEY, JSON.stringify(union(union(everMap(), item.ever), item.eggs)));
+    const eggs = item.level > mine ? item.eggs : item.level < mine ? read(EGGS_KEY) : union(read(EGGS_KEY), item.eggs);
+    put(EGGS_KEY, JSON.stringify(eggs));
+    put(PRESTIGE_KEY, String(Math.max(mine, item.level)));
+    migrate();
+    settle();
+    const changed = before !== JSON.stringify([level(), read(EGGS_KEY), everMap(), read(FEATS_KEY)]);
+    if (changed) window.dispatchEvent(new CustomEvent('eggs:synced'));
+    return changed;
+  }
+
+  // ---------- Prestige ----------
+
+  // All nine found this round: the eggs go back on the wheel, what they unlocked stays (EVER_KEY),
+  // the level goes up, and a feat not done yet is done, picked at random, with its coins as a feat
+  // gives them (feat). With every feat done, FEAT_COINS come with the reason `prestige`. Returns
+  // { level, feat, coins }, or null while there are eggs left to find.
+  function prestige() {
+    if (!canPrestige()) return null;
+    migrate();
+    put(EGGS_KEY, JSON.stringify({}));
+    put(PRESTIGE_KEY, String(level() + 1));
+    const left = IDS.filter((id) => !read(FEATS_KEY)[id]);
+    let done = null;
+    if (left.length) {
+      done = left[Math.floor(Math.random() * left.length)];
+      // Said by the prestige's own message (js/coins.js), not a window over it.
+      tell(`feat:${done}`);
+      feat(done);
+    } else {
+      window.Coins?.add(FEAT_COINS, { why: 'prestige' });
+    }
+    window.dispatchEvent(new CustomEvent('eggs:prestige', { detail: { level: level(), feat: done } }));
+    return { level: level(), feat: done, coins: FEAT_COINS };
   }
 
   // ---------- a feat done ----------
@@ -275,7 +399,7 @@
   function progress() {
     const rec = window.RideCheck?.record() || { lines: {}, buses: {} };
     const done = read(FEATS_KEY);
-    const eggs = read(EGGS_KEY);
+    const eggs = everMap();
     return IDS.map((id) => {
       const e = EGGS[id];
       let have = done[id] ? 1 : 0;
@@ -324,6 +448,7 @@
         `</li>`;
     }).join('');
     document.getElementById('achievementsEggs').textContent = [
+      level() > 0 && `★ ${tr('coins.prestigeLevel', 'Prestige {n}', { n: level() })}`,
       tr('eggs.count', '{n} of {all} Easter eggs found', { n: list().length, all: IDS.length }),
       window.EventColours && tr('eggs.eventCount', '{n} of {all} event colours found', { n: EventColours.found().length, all: EventColours.all.length }),
     ].filter(Boolean).join(' · ');
@@ -442,8 +567,9 @@
   }
 
   function init() {
+    migrate();
     renderAchievements();
-    for (const ev of ['eggs:feat', 'eggs:found', 'eggs:unlocked', 'eventcolours:change']) window.addEventListener(ev, renderAchievements);
+    for (const ev of ['eggs:feat', 'eggs:found', 'eggs:prestige', 'eggs:synced', 'eggs:unlocked', 'eventcolours:change']) window.addEventListener(ev, renderAchievements);
     // Opened: brought up to date, rides counted since included.
     document.querySelector('[data-settings-open="achievements"]')?.addEventListener('click', renderAchievements);
     document.getElementById('coinAchievements')?.addEventListener('click', renderAchievements);
@@ -490,7 +616,7 @@
   const EGG_HELP = `simulateEgg(id) does a feat, with its window and ${FEAT_COINS} uwuCoins; simulateEgg(id, 'egg') finds its Easter egg, as the wheel would. ids: ${IDS.join(', ')}. simulateEgg('all') does every feat, simulateEgg('all', 'egg') finds every egg, simulateEgg('undo') takes every feat, egg and secret away again (not the coins), simulateEgg('help') shows this.`;
   window.simulateEgg = (id, what) => {
     if (id === 'undo') {
-      for (const k of [FEATS_KEY, EGGS_KEY, UNLOCKED_KEY, PHONE_KEY, MATERIAL_KEY, TOLD_KEY, TEAM_FEATS_KEY]) put(k, null);
+      for (const k of [FEATS_KEY, EGGS_KEY, EVER_KEY, PRESTIGE_KEY, UNLOCKED_KEY, PHONE_KEY, MATERIAL_KEY, TOLD_KEY, TEAM_FEATS_KEY]) put(k, null);
       window.Colours?.paint(null);
       window.dispatchEvent(new Event('eggs:unlocked'));
       return 'undone';
@@ -511,12 +637,26 @@
     return feat(id) ? 'done' : 'already done';
   };
 
+  // simulatePrestige(): every egg found, so the uwuCoins page offers Prestige. Not the feats, and
+  // never the coins. Prestige itself is the button's, as a person would press it.
+  window.simulatePrestige = (what) => {
+    if (what === 'help') return 'simulatePrestige() finds all nine Easter eggs, so the uwuCoins page offers Prestige. simulatePrestige(\'go\') does the prestige itself, with no question. simulateEgg(\'undo\') takes it all away again.';
+    if (what === 'go') {
+      IDS.forEach((e) => found(e));
+      const r = prestige();
+      return r ? `Prestige ${r.level}: ${r.feat ? `${EGGS[r.feat].name()} done` : `+${FEAT_COINS} uwuCoins`}` : 'not yet';
+    }
+    const got = IDS.filter((e) => found(e));
+    return got.length ? `found: ${got.map((e) => EGGS[e].name()).join('; ')}. ${list().length} of ${IDS.length} Easter eggs found: Prestige is offered on the uwuCoins page.` : 'every egg found already';
+  };
+
   // Every simulate command, in one place, as lines in the console.
   window.simulateHelp = () => console.log([
     "simulateEgg('ktm')            a feat done: its window and 100 uwuCoins",
     "simulateEgg('ktm', 'egg')     its Easter egg found, as the wheel would",
     "simulateEgg('all')            every feat done (or 'all', 'egg': every egg found)",
     "simulateEgg('undo')           feats, eggs and secrets taken away (not the coins)",
+    "simulatePrestige()            all nine eggs found, so Prestige is offered ('go' does it)",
     "simulateCoins(500)            500 uwuCoins more (a minus takes them away)",
     "simulateCoins('set', 1000)    exactly 1000 uwuCoins",
     "simulatePastTrips()           what your trips from before uwuCoins earned",
@@ -526,7 +666,7 @@
     "Each says more with 'help', such as simulateCoins('help').",
   ].join('\n'));
 
-  window.Eggs = { feat, found, progress, renderAchievements, prizeText, rides, rideDone, tripDone, pastTrip, gather, feats, list, has, presets, settle, name: (id) => EGGS[id]?.name() || id, doneOn, showShared, all: IDS, KTM, FEAT_COINS,
+  window.Eggs = { feat, found, progress, renderAchievements, prizeText, rides, rideDone, tripDone, pastTrip, gather, feats, list, ever, level, canPrestige, prestige, syncList, syncKey, syncClean, merge, has, presets, settle, name: (id) => EGGS[id]?.name() || id, doneOn, showShared, all: IDS, KTM, FEAT_COINS, EGG_AGAIN_COINS,
     // For js/team.js, which works out a team run's feats by the same rules.
     rideMarks, metres, goal: (id) => EGGS[id]?.goal() || '', buses: (id) => EGGS[id]?.buses || null, FIRST_LAST, ENDS: Object.keys(ENDS),
     RULES: { LOOP_M, LOOP_AWAY_M, LONG_MS, KTM_M, HUNDRED } };

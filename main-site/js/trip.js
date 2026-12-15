@@ -112,9 +112,12 @@
 //
 // Back to Navigate, beside Change my way, opens the Navigate screen the trip was started from,
 // `origin`: { kind: "nav", from, to, via, when, way } for Bus and train (js/nav.js, `way` its
-// wayKey), or { kind: "route", start, end, journey, when } for Bus only (js/planner.js). It's
-// kept through every change to the trip, as those change its legs, not where it began
-// (openTripOrigin, js/nav.js). A trip started anywhere else has none, and no button.
+// wayKey), or { kind: "route", start, end, journey, when } for Bus only (js/planner.js)
+// (openTripOrigin, js/nav.js). A trip started anywhere else has none, and no button. When the
+// trip takes another way (switched by itself, Reroute, a faster way, Change here, or the other
+// of Change here's ways you board), it's Navigate from where it changed to where the trip goes,
+// on that way (wayOrigin, Augy, 15 December 2026); Undo puts it back. I'm cycling and I'm
+// driving keep it as it was, as Navigate has no way of theirs to open.
 //
 // Change destination, beside Change my way, opens Navigate from where you are for a new place to
 // go; a way picked there with Go this way becomes the trip from here, still the one trip, to the
@@ -1520,6 +1523,7 @@
     if (trip.left) trip.left.length = Math.min(trip.left.length, from);
     trip.legs = [...trip.legs.slice(0, from), ...legs];
     trip.way = w;
+    trip.origin = trip.wayOrigins?.[w] ?? trip.origin;
     const first = legs.findIndex((l) => !isWalk(l));
     trip.leg = from + (onBoard && first !== -1 ? first : 0);
     trip.times[trip.leg] = { start: now };
@@ -1880,6 +1884,20 @@
   // A way's legs to `g` (goal), then the trip as it was from there.
   const withRest = (legs, g) => [...legs, ...trip.legs.slice(g.upTo)];
 
+  // Back to Navigate once the trip's taken another way: Navigate from `from`, where it changed,
+  // to where the trip goes, with `key` (the way's wayKey, js/nav.js) open. A way only to the
+  // trip's stop on the way (`g`, goal) has the stop as Navigate's, and opens on the list, as its
+  // key is only of the part to the stop. Called before the trip's legs change. In step with the
+  // app's Trip.wayOrigin (features/trips/trip.dart).
+  function wayOrigin(key, from, g) {
+    if (!from) return trip.origin ?? null;
+    // Navigate's own end, as it had it, before the trip's.
+    const end = (trip.origin?.kind === "nav" ? trip.origin.to : null) || trip.to || tripEnd();
+    const part = g.upTo < trip.legs.length;
+    return { kind: "nav", from, to: end, via: part ? g.to : null, when: null, way: part ? null : key };
+  }
+  const keyOf = (o) => (typeof wayKey === "function" ? wayKey(o) : null);
+
   // The ride a way takes, as "bus:59@84031", to tell it from the lost ones.
   const rideKey = (mode, route, code) => `${mode}:${String(route).toUpperCase()}@${code || ""}`;
 
@@ -1970,13 +1988,15 @@
     if (!another?.way || typeof tripFromNav !== "function") return;
     const next = tripFromNav(another.way, another.to, another.from);
     if (!next.legs.length) return;
-    replan(another.j, another.k, withRest(next.legs, { upTo: another.upTo ?? trip.legs.length }), note);
+    const g = { to: another.to, upTo: another.upTo ?? trip.legs.length };
+    const origin = wayOrigin(keyOf(another.way), another.from, g);
+    replan(another.j, another.k, withRest(next.legs, g), note, { before: () => { trip.origin = origin; } });
   }
 
   // ---------- switched by itself ----------
 
   // What a trip is, for putting it back as it was (Undo).
-  const SNAPSHOT = ["legs", "alerted", "nowAlerted", "past", "readied", "lastWarned", "roads", "times", "left", "leg", "at", "pos", "anchor", "boarded", "moves", "legStartedAt", "ways", "waysFrom", "way", "busTrack", "boardAsk", "to", "title", "origin", "seen"];
+  const SNAPSHOT = ["legs", "alerted", "nowAlerted", "past", "readied", "lastWarned", "roads", "times", "left", "leg", "at", "pos", "anchor", "boarded", "moves", "legStartedAt", "ways", "waysFrom", "way", "busTrack", "boardAsk", "to", "title", "origin", "wayOrigins", "seen"];
 
   function autoSwitch(words) {
     const reason = words.map((w) => w.text).join(" ");
@@ -2039,6 +2059,7 @@
     trip.legs = [...trip.legs.slice(0, j), ...cut, ...legs];
     const keep = ways?.length >= 2;
     trip.ways = keep ? ways.map((w, i) => (i === pick ? trip.legs.slice(n) : w)) : null;
+    if (!keep) trip.wayOrigins = null;
     trip.waysFrom = keep ? n : -1;
     trip.way = keep ? pick : 0;
     if (!cut.length) {
@@ -2322,7 +2343,10 @@
     const now = f.kind === "way" ? `${firstStep(f.way)}.`
       : f.via ? (f.kind === "cycle" ? I18n.t("trip.cycleToStop", "Cycle to {place}, ~{m} min.", { place: f.to.label, m }) : I18n.t("trip.walkToStop", "Walk to {place}, ~{m} min.", { place: f.to.label, m }))
         : f.kind === "cycle" ? I18n.t("trip.cycleRest", "Cycle the rest of the way, ~{m} min.", { m }) : I18n.t("trip.walkRestMin", "Walk the rest of the way, ~{m} min.", { m });
-    replan(f.j, f.k, legs, { title: f.k != null ? I18n.t("trip.changedFaster", "Changed at {stop} for a faster way.", { stop: f.from.label }) : I18n.t("trip.reroutedFaster", "Rerouted to a faster way."), reason: "", now });
+    // Back to Navigate on it: a way, or walking all the way (Navigate's own walk); cycling has none.
+    const key = f.kind === "way" ? keyOf(f.way) : f.kind === "walk" ? "walk" : undefined;
+    const origin = key === undefined ? trip.origin : wayOrigin(key, f.from, f);
+    replan(f.j, f.k, legs, { title: f.k != null ? I18n.t("trip.changedFaster", "Changed at {stop} for a faster way.", { stop: f.from.label }) : I18n.t("trip.reroutedFaster", "Rerouted to a faster way."), reason: "", now }, { before: () => { trip.origin = origin; } });
   }
 
   // ---------- are you walking? ----------
@@ -2452,6 +2476,11 @@
     const asked = (changing = { j, k, from, to, upTo: g.upTo, ways: null });
     setExpanded(false);
     render();
+    // Driving (and cycling, with a bike set) all the way on from there, looked for beside the ways.
+    const foot = (mode) => footMinutes(mode, from, to).then((m) => {
+      if (changing === asked) asked[mode] = m + (mode === "cycle" ? BIKE_EXTRA_MIN : 0);
+    });
+    const feet = Promise.all([foot("drive"), LS.getBike() ? foot("cycle") : null]);
     try {
       const data = await fetchWays(from, to);
       if (changing !== asked) return;
@@ -2466,6 +2495,8 @@
       changing.ways = [];
       changing.failed = true;
     }
+    await feet;
+    if (changing !== asked) return;
     render();
   }
 
@@ -2476,15 +2507,51 @@
     const o = changing?.ways?.[i];
     if (!o || typeof tripFromNav !== "function") return;
     const all = [];
+    // Each way's Back to Navigate, for whichever you take (takeWay).
+    const origins = [];
     let pick = -1;
     changing.ways.forEach((way, w) => {
       const legs = tripFromNav(way, changing.to, changing.from).legs;
       if (!legs.length) return;
       if (w === i) pick = all.length;
       all.push(withRest(legs, changing));
+      origins.push(wayOrigin(keyOf(way), changing.from, changing));
     });
     if (pick === -1) return;
-    replan(changing.j, changing.k, all[pick], { title: I18n.t("trip.changedAt", "Changed at {stop}.", { stop: changing.from.label }), reason: "", now: `${firstStep(o)}.` }, { ways: all, pick });
+    replan(changing.j, changing.k, all[pick], { title: I18n.t("trip.changedAt", "Changed at {stop}.", { stop: changing.from.label }), reason: "", now: `${firstStep(o)}.` }, {
+      ways: all, pick, before: () => { trip.origin = origins[pick]; trip.wayOrigins = origins; },
+    });
+  }
+
+  // Minutes from a to b by car or bike: the route's (api/walk), or the straight line at PACE_KMH
+  // without one. Never fails.
+  async function footMinutes(mode, a, b) {
+    try {
+      const r = await fetch(`/api/walk?from=${a.lat.toFixed(4)},${a.lng.toFixed(4)}&to=${b.lat.toFixed(4)},${b.lng.toFixed(4)}&mode=${mode}`);
+      const m = r.ok ? (await r.json()).minutes : null;
+      if (m != null) return m;
+    } catch {}
+    return (metres([a.lat, a.lng], [b.lat, b.lng]) * PACE_DETOUR) / ((PACE_KMH[mode] * 1000) / 60);
+  }
+
+  // Drive (or cycle) all the way: on to the stop as now, off there, then by car (or bike) to where
+  // the trip goes. Back to Navigate stays as it was (it can't show driving). Driving asks about
+  // Waze first, as the pace modal does (paceGo). In step with the app's trip_change.dart /
+  // trip_timeline.dart and the bot's bot_trips.py.
+  function takeChangeFoot(mode) {
+    const c = changing;
+    const minutes = c?.[mode];
+    if (!c || minutes == null) return;
+    const go = () => {
+      if (changing !== c || !trip) return;
+      const m = Math.max(1, Math.round(minutes));
+      replan(c.j, c.k, withRest([footLeg(c.from, c.to, minutes, mode)], c), {
+        title: I18n.t("trip.changedAt", "Changed at {stop}.", { stop: c.from.label }), reason: "",
+        now: mode === "drive" ? I18n.t("trip.driveRest", "Drive the rest of the way, ~{m} min.", { m }) : I18n.t("trip.cycleRest", "Cycle the rest of the way, ~{m} min.", { m }),
+      });
+    };
+    if (mode !== "drive" || !window.Waze) return go();
+    Waze.ask(c.to).then((ok) => { if (ok) go(); });
   }
 
   function renderChange() {
@@ -2500,7 +2567,13 @@
         ? (changing.ways.length > 1 ? `<p>${esc(I18n.t("trip.changeAny", "Pick one to go on with. The trip follows whichever of these you take."))}</p>` : "") + changing.ways.map((o, i) => `<button type="button" class="tripChangeWay" data-trip-change="${i}">` +
           `<b>${esc(o.walkOnly ? I18n.t("trip.walkRest", "Walk the rest of the way") : ridesText(o))}</b><span>~${o.minutes} min${esc(byClock(o))}. ${esc(firstStep(o))}.</span></button>`).join("")
         : `<p>${esc(changing.failed ? I18n.t("trip.changeFailed", "Couldn't find the ways on just now.") : I18n.t("trip.changeNone", "No other way on by bus or train is running from there now."))}</p>`;
-    box.innerHTML = head + body +
+    // After the ways by bus and train: all the way by car, and by bike with one set.
+    const foot = (mode, all, from) => changing.ways != null && changing[mode] != null
+      ? `<button type="button" class="tripChangeWay" data-trip-change="${mode}"><b>${esc(all)}</b>` +
+        `<span>~${Math.max(1, Math.round(changing[mode]))} min${esc(byClock({ minutes: Math.max(1, Math.round(changing[mode])) }))}. ${esc(from)}.</span></button>` : "";
+    const feet = foot("drive", I18n.t("trip.driveAllWay", "Drive all the way"), I18n.t("trip.driveFrom", "Drive from {stop}", { stop: changing.from.label })) +
+      (LS.getBike() ? foot("cycle", I18n.t("trip.cycleAllWay", "Cycle all the way"), I18n.t("trip.cycleFrom", "Cycle from {stop}", { stop: changing.from.label })) : "");
+    box.innerHTML = head + body + feet +
       `<div class="tripChangeActions"><button type="button" class="iconBtn" data-trip-change="all">${esc(I18n.t("trip.seeAllWays", "See all ways"))}</button>` +
       `<button type="button" class="iconBtn" data-trip-change="cancel">${esc(I18n.t("common.cancel", "Cancel"))}</button></div>`;
   }
@@ -3747,9 +3820,12 @@
             const code = codes?.[i] || null;
             const buses = code ? busesAt(leg, code) : "";
             const which = buses.includes(",") ? I18n.t("trip.busesList", "buses {list}", { list: buses.split(",").join(", ") }) : leg.label;
+            // A station on a train ride, passed or ahead: its card, as a sheet (openStation).
             const name = code
               ? `<button type="button" class="tlName tlGo" data-tl-stop="${esc(code)}" data-tl-bus="${esc(buses)}" title="${esc(I18n.t("trip.timingsHere", "Timings for {which} here", { which }))}">${esc(stopName(leg, i))}</button>`
-              : `<span class="tlName">${esc(stopName(leg, i))}</span>`;
+              : leg.kind === "train"
+                ? `<button type="button" class="tlName tlGo" data-tl-station="${trip.leg + k},${i}" aria-haspopup="dialog" title="${esc(I18n.t("trip.stationCard", "{name} station: trains, doors and crowds", { name: stopName(leg, i) }))}">${esc(stopName(leg, i))}</button>`
+                : `<span class="tlName">${esc(stopName(leg, i))}</span>`;
             // Change here: a stop still ahead on a ride, to get off at and go on another way, once
             // Change my way's been tapped.
             const ahead = choosingChange && !isWalk(leg) && i > 0 && (k > 0 || i > Math.floor(target()));
@@ -3776,6 +3852,39 @@
     geo = null;
     passedUpTo = null;
     kick();
+  }
+
+  // A station of a train ride on the timeline: its card as a sheet over the trip (js/map-card.js,
+  // openSheet), which carries on underneath. The station is the nearest to the ride's point, from
+  // the rail data Explorer uses. Show on the map opens Explorer there (LiveMap.exploreAt).
+  let railStations = null;
+  const STATION_NEAR_M = 300;
+  async function openStation(j, k) {
+    const leg = trip?.legs[j];
+    const pt = leg?.points[k];
+    if (!pt || leg.kind !== "train" || !window.MapCard?.openSheet) return;
+    railStations ??= fetch("/data/rail-stations.json")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("no stations"))))
+      .then((d) => d.stations || [])
+      .catch(() => { railStations = null; return []; });
+    const list = await railStations;
+    const rad = Math.PI / 180;
+    const metres = (s) => {
+      const dy = (s.lat - pt[0]) * 111320;
+      const dx = (s.lng - pt[1]) * 111320 * Math.cos(pt[0] * rad);
+      return Math.hypot(dx, dy);
+    };
+    let best = null;
+    let bestM = STATION_NEAR_M;
+    for (const s of list) {
+      const m = metres(s);
+      if (m < bestM) [best, bestM] = [s, m];
+    }
+    if (!best) return;
+    MapCard.openSheet(
+      { kind: "station", name: best.name, codes: best.codes, lat: best.lat, lng: best.lng },
+      { onMap: (pick) => { setExpanded(false); window.LiveMap?.exploreAt(pick); } },
+    );
   }
 
   // Change here's ways on, on the timeline: each way's rides and minutes, the one the trip shows
@@ -3989,6 +4098,11 @@
         const [j, k] = change.dataset.tlChange.split(",").map(Number);
         return changeAt(j, k);
       }
+      const stn = e.target.closest("[data-tl-station]");
+      if (stn) {
+        const [j, k] = stn.dataset.tlStation.split(",").map(Number);
+        return openStation(j, k);
+      }
       const go = e.target.closest("[data-tl-stop]");
       if (!go || typeof window.loadStop !== "function") return;
       setExpanded(false);
@@ -4057,6 +4171,7 @@
       if (what == null) return;
       if (what === "all") seeAllWays(changing?.from, changing?.to);
       else if (what === "cancel") changing = null;
+      else if (what === "drive" || what === "cycle") return takeChangeFoot(what);
       else return takeChange(Number(what));
       if (what === "cancel") render();
     });

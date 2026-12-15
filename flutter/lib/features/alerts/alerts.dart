@@ -252,6 +252,29 @@ class Alerts {
     return done.future.timeout(const Duration(seconds: 20));
   }
 
+  /// What to say when notifications are off for the app: where to turn them on, Android's settings
+  /// on a phone, the computer's own on the desktop.
+  static String deniedText() => Native.has('desktop')
+      ? tr('desktop.alerts.denied', "Notifications are off for SG Bus Timings. Turn them on in your computer's notification settings, then pick again.")
+      : tr('alerts.problem.appDenied', "Notifications are off for SG Bus Timings. Turn them on in Android's settings for the app, then pick again.");
+
+  /// Whether "New versions of the app" is on, or null where the app has no such switch.
+  static Future<bool?> releases() async {
+    if (!Native.has('releases')) return null;
+    try {
+      return (await Native.call('SgBus', 'releases'))?['on'] == true;
+    } on NativeError {
+      return null;
+    }
+  }
+
+  /// Turns "New versions of the app" on or off, for Service alerts and Settings alike. Turning it on
+  /// asks for notifications first: null means they were refused, and nothing changed.
+  static Future<bool?> setReleases(bool on) async {
+    if (on && await permission(ask: true) != 'granted') return null;
+    return (await Native.call('SgBus', 'setReleases', {'on': on}))?['on'] == true;
+  }
+
   /// "granted", "denied" or "prompt".
   static Future<String> permission({bool ask = false}) async {
     final now = '${(await Native.call('PushNotifications', 'checkPermissions'))?['receive']}';
@@ -549,21 +572,19 @@ class _AlertsPageState extends State<AlertsPage> {
 
   /// What to say when notifications are off for the app: where to turn them on, Android's settings
   /// on a phone, the computer's own on the desktop.
-  String _deniedText() => Native.has('desktop')
-      ? tr('desktop.alerts.denied', "Notifications are off for SG Bus Timings. Turn them on in your computer's notification settings, then pick again.")
-      : tr('alerts.problem.appDenied', "Notifications are off for SG Bus Timings. Turn them on in Android's settings for the app, then pick again.");
+  String _deniedText() => Alerts.deniedText();
 
   /// New versions of the app, on or off: the phone's updater, or on the desktop the app's own
   /// (desktop/updater.dart, through the bridge's setReleases). Turning it on asks for notifications
   /// first.
   Future<void> _setReleases(bool on) async {
     try {
-      if (on && await Alerts.permission(ask: true) != 'granted') {
+      final now = await Alerts.setReleases(on);
+      if (now == null) {
         setState(() => _problem = _deniedText());
-        return;
+      } else {
+        setState(() => _releases = now);
       }
-      final r = await Native.call('SgBus', 'setReleases', {'on': on});
-      setState(() => _releases = r?['on'] == true);
     } on NativeError catch (e) {
       setState(() => _problem = e.message);
     }

@@ -4,7 +4,10 @@ LTA gives no live train times otherwise, so these are the timetable's, and say s
 
 A station search ("Tampines MRT") offers them with a button above its bus stops
 (handlers/search.py); the button's message lists each platform's next trains, with Refresh,
-under how crowded each line is now and today's forecast (crowd.py).
+under how crowded each line is now and today's forecast (crowd.py), the lifts out of service
+(lifts.py) and the doors to stand at for the way out (mrt_doors.py). A live trip's Stations button
+(bot_trips.py) lists its train rides' stations, each opening this message. In step with the site's
+js/trip.js (a station on the timeline opens its card).
 
 Keep in step with main-site/js/trains.js, which reads the same answer."""
 
@@ -17,6 +20,7 @@ from telethon import Button
 
 from . import crowd as crowd_levels
 from . import lifts as lift_list
+from . import mrt_doors
 from .buttons import make_button
 from .config import config
 from .format import escape_md
@@ -84,9 +88,10 @@ def last_train_ms(data: dict, platform: dict) -> "float | None":
     return data["start"] + runs[-1][0] * 1000 if runs else None
 
 
-def trains_text(data: "dict | None", name: str, now_ms: "float | None" = None, crowd: "list | None" = None, lifts: "list | None" = None) -> dict:
+def trains_text(data: "dict | None", name: str, now_ms: "float | None" = None, crowd: "list | None" = None, lifts: "list | None" = None, doors: "list | None" = None) -> dict:
     """The message for a station's trains, as {markdown, fallback}. `crowd`: its crowd lines
-    (crowd.station_lines), first; `lifts`: its lifts out of service (lifts.station_lines), next."""
+    (crowd.station_lines), first; `lifts`: its lifts out of service (lifts.station_lines), next; `doors`: the doors to stand at
+    (mrt_doors.station_lines), after them."""
     now_ms = now_ms if now_ms is not None else time.time() * 1000
     title = f"Trains at {name}"
     crowd_md, crowd_plain = [], []
@@ -96,6 +101,9 @@ def trains_text(data: "dict | None", name: str, now_ms: "float | None" = None, c
     if lifts:
         crowd_md += ["", f"**{escape_md(lifts[0])}**", *(escape_md(x) for x in lifts[1:])]
         crowd_plain += ["", *lifts]
+    if doors:
+        crowd_md += ["", f"**{escape_md(doors[0])}**", *(escape_md(x) for x in doors[1:])]
+        crowd_plain += ["", *doors]
     if not data or not data.get("platforms"):
         text = "Couldn't get the train times. Try again in a moment."
         return {"markdown": "\n".join([f"**{escape_md(title)}**", *crowd_md, "", escape_md(text)]), "fallback": "\n".join([title, *crowd_plain, "", text])}
@@ -149,8 +157,10 @@ def trains_button_label(name: str) -> str:
 
 async def build_trains_view(codes: list, name: str):
     """The message and its Refresh button for a station's trains."""
-    data, now, forecast, lifts_out = await asyncio.gather(fetch_trains(codes), crowd_levels.fetch_now(), crowd_levels.fetch_forecast(codes), lift_list.fetch_lifts())
-    rich = trains_text(data, name, crowd=crowd_levels.station_lines(codes, now, forecast), lifts=lift_list.station_lines(lifts_out, codes))
+    data, now, forecast, lifts_out, have_doors = await asyncio.gather(
+        fetch_trains(codes), crowd_levels.fetch_now(), crowd_levels.fetch_forecast(codes), lift_list.fetch_lifts(), mrt_doors.load())
+    rich = trains_text(data, name, crowd=crowd_levels.station_lines(codes, now, forecast), lifts=lift_list.station_lines(lifts_out, codes),
+                       doors=mrt_doors.station_lines(codes, name) if have_doors else None)
     buttons = [[Button.inline("🔄 Refresh", make_button("trains_refresh", {"codes": codes, "name": name}))]]
     return rich, buttons
 

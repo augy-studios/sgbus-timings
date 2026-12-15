@@ -90,8 +90,8 @@ async function navAnswer() {
   if (fixed) return fixed;
   const when = { mode: 'leave', ms: Date.parse('2026-10-28T09:00:00+08:00') };
   if (ROUTES && FIX) {
-    const { buildGraph } = await import(path.join(__dirname, '../main-site/js/nav-core/network.js'));
-    const { planFor } = await import(path.join(__dirname, '../main-site/js/nav-core/plan.js'));
+    const { buildGraph } = await import(require('url').pathToFileURL(path.join(__dirname, '../main-site/js/nav-core/network.js')).href);
+    const { planFor } = await import(require('url').pathToFileURL(path.join(__dirname, '../main-site/js/nav-core/plan.js')).href);
     const rail = JSON.parse(fs.readFileSync(path.join(__dirname, '../main-site/data/rail.json'), 'utf8'));
     const { options } = planFor(buildGraph(rail, STOPS, ROUTES), FROM, TO, when, null);
     return { options, onemap: false, alerts: { lines: [] }, when, traffic: null, others: {} };
@@ -129,7 +129,7 @@ async function navAnswer() {
       sessionStorage.setItem('seeded', '1');
       localStorage.clear();
       const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
-      set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1');
+      set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1'); set('sgbus_setup', 'done');
       set('sgbus_tour', 'done');
       // The event colours' one-off windows (js/gta6.js), already offered, so none covers the page.
       set('sgbus_gta6_offer', '1');

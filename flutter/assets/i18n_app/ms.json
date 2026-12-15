@@ -12,7 +12,6 @@
   "theme.usualLook": "Tema UwU Apps",
   "migrate.done": "Kegemaran, tempat dan tetapan anda dari sebelum ini ada di sini.",
   "theme.youColours": "Warna",
-  "theme.youColours.phone": "Telefon anda",
   "theme.youColours.yours": "Warna anda",
   "map.locate": "untuk menunjukkan di mana anda berada pada peta",
   "map.kmh": "{n} km/j",
@@ -233,5 +232,14 @@
   "settings.rate_note": "Beri penilaian di Google Play.",
   "settings.getPlay": "Dapatkan di Google Play",
   "settings.getPlay_note": "Google Play mengemas kini aplikasi untuk anda. Ia dipasang di atas salinan ini, dan menyimpan kegemaran serta tetapan anda.",
-  "appUpdate.orPlay": "Atau dapatkan di Google Play"
+  "appUpdate.orPlay": "Atau dapatkan di Google Play",
+  "shot.title": "Ambil tangkapan skrin?",
+  "shot.share": "Kongsi halaman semasa",
+  "settings.screenshot_ask": "Apabila anda mengambil tangkapan skrin",
+  "settings.screenshot_ask_note": "Menawarkan untuk berkongsi halaman, dengan gambar dan pautannya, atau melaporkan pepijat dengan gambar itu.",
+  "shot.subtitle": "Anda mungkin mahu…",
+  "shot.shareNote": "Hantar gambar halaman ini, dengan pautannya, kepada keluarga dan rakan.",
+  "shot.bugNote": "Ada yang tidak kena di sini? Beritahu Augy, dengan gambar halaman ini.",
+  "theme.dynamicColour": "Warna Dinamik",
+  "tripStation.showOnMap": "Tunjuk di peta"
 }

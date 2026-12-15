@@ -51,3 +51,20 @@ def station_label(station: dict) -> str:
 def station_points(station: dict) -> list:
     """Where to measure from: each exit, or the station itself where none are known."""
     return station["exits"] or [[station["lat"], station["lng"]]]
+
+
+def station_near(lat: float, lng: float, route: str = "", within_m: float = 250) -> "dict | None":
+    """The station at a point (a stop of a trip's train ride): the nearest one within `within_m`
+    metres, a station on the ride's line (`route`, "EW") first. None where there's none."""
+    import math
+    cos = math.cos(math.radians(lat))
+    best = None
+    for st in STATIONS:
+        d = math.hypot((st["lat"] - lat) * 111320, (st["lng"] - lng) * 111320 * cos)
+        if d > within_m:
+            continue
+        on = bool(route) and any(c.startswith(route) and c[len(route):].isdigit() for c in st["codes"])
+        key = (not on, d)
+        if best is None or key < best[0]:
+            best = (key, st)
+    return best[1] if best else None

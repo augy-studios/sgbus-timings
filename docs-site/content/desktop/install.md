@@ -130,35 +130,46 @@ sudo rm /etc/apt/sources.list.d/sgbus-timings.list /etc/apt/keyrings/sgbus-timin
 ## The first time it opens
 
 It opens with a small window that checks for a newer version (see
-[Updates](#updates)), then the app, maximised, with **Make it yours** in front.
+[Updates](#updates)), then the app, maximised, with the setup pages in it.
 It needs the internet that first time: without it, the app says **No connection**,
 with **Try again**.
 
 ### Make it yours
 
+The first time the app opens, a few pages in its window set it up, one step at a time, in a
+centred column. Anyone updating from an earlier version sees them once too, with what they have
+picked already:
+
 <figure>
-<img src="/screenshots/desktop/setup.png" alt="The Make SG Bus Timings yours window: a pale green welcome panel on the left with the app's icon, Bus timings, Navigate and Service alerts, and on the right rows for Language (Automatic), Start when I sign in (on), Follow system theme (off), Theme (Light) and Brand colour, with Classic picked and the blue System accent swatch last, then Get started at the bottom." width="940" height="660" loading="lazy">
-<figcaption>Make it yours. The last swatch, System accent, is your computer's own accent colour.</figcaption>
+<img src="/screenshots/desktop/setup.png" alt="The setup pages in the desktop app&#39;s window, under its title bar and beside its rail: step 2 of 6, Theme, with System default, Dark, Light, which is picked, and Time-based, a Use system accent colour switch, off, and the brand colour cards, Classic picked; Skip at the top, and Back, the dots and Next at the bottom." width="1280" height="940" loading="lazy">
+<figcaption>The second step, Theme.</figcaption>
+</figure>
+
+1. **App language**: **System default** (your computer's) or one of the four.
+2. **Theme**: **System default**, **Dark**, **Light** or **Time-based**; **Use system accent colour**,
+   your computer's own, where the app can read it; or a **Brand colour** of the
+   [theme's](../android/theme.md#the-uwu-apps-theme). With [Your colours](../web/secret-features.md)
+   on, they wait until you turn those off.
+3. **How much of the app?**: Simple (Lite), Normal or Advanced Super App, or **Keep my setup** if you've used it before.
+4. **Permissions** (optional): **Location** and **Notifications**, each with **Allow**, and **Start when I sign in**.
+5. **Home and Work** (optional).
+6. **About you** (optional): your name and birthday.
+
+<figure>
+<img src="/screenshots/desktop/setup-dark.png" alt="The same step in dark mode with Use system accent colour on: the title bar, the step, the switch and Next in Windows&#39; blue, and no brand colours to pick." width="1280" height="940" loading="lazy">
+<figcaption>Dark, in the computer's own accent colour. It shows each choice as you pick it.</figcaption>
 </figure>
 
 <figure>
-<img src="/screenshots/desktop/setup-dark.png" alt="The same window with Theme set to Dark and System accent picked: the welcome panel and Get started in the computer's blue, and Your computer's own accent colour under Brand colour." width="940" height="660" loading="lazy">
-<figcaption>It shows each choice as you pick it.</figcaption>
+<img src="/screenshots/desktop/setup-permissions.png" alt="Step 4 of 6, Permissions, marked Optional: Location and Notifications, each with what it&#39;s for and an Allow button, and a Start when I sign in switch, which is on." width="1280" height="940" loading="lazy">
+<figcaption>Permissions, with Start when I sign in.</figcaption>
 </figure>
 
-The first time the app opens, it lets you set it up in one go:
-
-- **Language**, or **Automatic** for your computer's.
-- **Start when I sign in**.
-- **Follow system theme**, for your computer's light or dark, or a **Theme** of your own: **Light**, **Dark** or **Time-based**.
-- **Brand colour**, one of the [theme's](../android/theme.md#the-uwu-apps-theme), or
-  **System accent**, your computer's own accent colour, where the app can read it.
-  With [Your colours](../web/secret-features.md) on, they wait until you turn those off.
-
-The window shows each choice as you pick it, and **Get started** opens the app
-with them. Closing it changes nothing. To see it again, pick **Make it yours…**
+Each choice shows as you pick it. **Skip** ends it at once, and **Get started** ends it on the last
+page; **Back**, or Esc, goes to the page before. The steps are described with the phone's in
+[Setting up the app](../android/setup.md). To see them again, pick **Make it yours…**
 in the [tray's menu](tray-and-widgets.md#the-tray), or in the
-[command bar](window.md#the-command-bar).
+[command bar](window.md#the-command-bar), or **Set up the app again** in Settings.
 
 ## Updates
 
@@ -196,8 +207,8 @@ How it updates depends on how you installed it:
 
 Your favourites and settings stay.
 
-To stop the notifications about new versions, open [Service alerts](../android/service-alerts.md)
-and turn off **New versions of the app**. It's on to start with. The tray's menu
+To stop the notifications about new versions, open [Service alerts](../android/service-alerts.md),
+or Settings' **Trips and alerts**, and turn off **New versions of the app**. It's on to start with. The tray's menu
 still offers the update, and so does the title bar's green button once one has
 downloaded and is ready to install.
 
@@ -220,7 +231,7 @@ The first time the new app opens, it brings across everything the old one kept:
 your favourites, places, past searches, trips, uwuCoins, settings and theme, and
 the desktop app's own choices: the window's size, **Start when I sign in**, your
 desktop widgets and where they were (kept while widgets are off), the tray countdown, and your Make it yours
-picks, so that window doesn't ask again. It reads them once, and leaves the old
+picks (the setup pages are shown once more, whatever you picked there). It reads them once, and leaves the old
 app's copy where it was.
 
 > [!WARNING]

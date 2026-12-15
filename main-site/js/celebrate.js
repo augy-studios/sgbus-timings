@@ -369,7 +369,7 @@
   // storage and nothing else, as anything typed in its console is; no link, message or sync
   // can call it, and nothing on the page shows it.
   // js/eggs.js's and js/colours.js's: all put back by undo.
-  const KEYS = ['sgbus_feats', 'sgbus_eggs', 'sgbus_colours_unlocked', 'sgbus_phone_colours_unlocked', 'sgbus_eggs_told', 'sgbus_colours'];
+  const KEYS = ['sgbus_feats', 'sgbus_eggs', 'sgbus_eggs_ever', 'sgbus_prestige', 'sgbus_colours_unlocked', 'sgbus_phone_colours_unlocked', 'sgbus_eggs_told', 'sgbus_colours'];
   const SIM_KEY = 'sgbus_colours_simulated';
   const AS = { '3d': 'scene', scene: 'scene', flat: 'flat', low: 'flat', plain: 'plain', nowebgl: 'plain' };
   const HELP = "simulateAllLines() plays the every-line celebration as a preview (nothing saved). Options: '3d', 'flat' (low-memory phones) or 'plain' (no WebGL); { unlock: true, as: 'flat' } marks the feat done too; 'undo' takes it away again; 'help' shows this.";

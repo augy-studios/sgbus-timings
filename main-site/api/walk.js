@@ -11,24 +11,24 @@
 // The ends are rounded to about 10 m, so routes from much the same place share Vercel's cache.
 
 import { footRoute } from "./_lib/foot.js";
+import { inNavArea } from "./_nav/area.js";
 import { rateLimited, storeConfigured } from "./_push/store.js";
 
 const RATE_LIMIT = 60; // routes per IP per minute
-const SG = { lat: [1.1, 1.5], lng: [103.5, 104.2] };
 
 function parsePoint(v) {
   const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(String(v || ""));
   if (!m) return null;
   const lat = Math.round(Number(m[1]) * 1e4) / 1e4;
   const lng = Math.round(Number(m[2]) * 1e4) / 1e4;
-  if (lat < SG.lat[0] || lat > SG.lat[1] || lng < SG.lng[0] || lng > SG.lng[1]) return null;
-  return { lat, lng };
+  // Singapore or Johor Bahru, where the nav plans (_nav/area.js).
+  return inNavArea({ lat, lng }) ? { lat, lng } : null;
 }
 
 export default async function handler(req, res) {
   const from = parsePoint(req.query.from);
   const to = parsePoint(req.query.to);
-  if (!from || !to) return res.status(400).json({ error: "from and to must be lat,lng in Singapore" });
+  if (!from || !to) return res.status(400).json({ error: "from and to must be lat,lng in Singapore or Johor Bahru, Malaysia" });
 
   // Not the Telegram bot's, which draws each live trip's map along the walks from its one address
   // (telegram-bot/src/route_shapes.py).

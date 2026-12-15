@@ -7,7 +7,7 @@ The app has two looks, picked in **Theme**, the palette at the foot of the
 [Edge Tray](main-screen.md#the-edge-tray).
 
 <figure>
-<img src="/screenshots/android/theme.png" alt="The app's Theme: a Material You switch, on, with Turn off for the UwU Apps theme under it, then Colours with Your phone's, GTA VI and IKEA, each event's note on how to keep it, Mode, High contrast, and Your colours' colour wheel." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/theme.png" alt="The app's Theme: a Material You switch, on, with Turn off for the UwU Apps theme under it, then Colours with Dynamic Colour, GTA VI and IKEA, each event's note on how to keep it, Mode, High contrast, and Your colours' colour wheel." width="412" height="892" loading="lazy">
 <figcaption>Theme, with the Material You switch at the top.</figcaption>
 </figure>
 
@@ -15,8 +15,9 @@ The app has two looks, picked in **Theme**, the palette at the foot of the
 
 **Material You**, the one the app opens in, is the whole app drawn the way Android's own
 apps are: your phone's own fonts (Google Sans on a Pixel, your maker's, or the font you've
-chosen elsewhere), the colours of your wallpaper on Android 12 and later, solid cards, pill
-buttons and sheets that slide up from the bottom. On older Android it's in the app's green.
+chosen elsewhere), the colours of your wallpaper on Android 12 and later (Android calls this
+**Dynamic Colour**, and it's the first of the **Colours**), solid cards, pill buttons and sheets
+that slide up from the bottom. On older Android it's in the app's green.
 
 <figure>
 <img src="/screenshots/android/stop.png" alt="Bedok Int's timings in Material You, in solid tonal cards." width="412" height="892" loading="lazy">

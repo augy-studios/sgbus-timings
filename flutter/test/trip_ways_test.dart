@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sgbus_timings/data/location.dart';
 import 'package:sgbus_timings/data/store.dart';
 import 'package:sgbus_timings/data/when.dart';
+import 'package:sgbus_timings/features/nav/nav_page.dart';
 import 'package:sgbus_timings/features/trips/trip.dart';
 import 'package:sgbus_timings/native/native_bridge.dart';
 
@@ -162,6 +163,68 @@ void main() {
     _change();
     Trip.I.replan([_bus('X', _east)]);
     expect(Trip.I.ways, isNull);
+  });
+
+  // Back to Navigate once the trip's taken another way (Trip.wayOrigin): that way, from where it
+  // changed, to where the trip goes; Undo puts the old back.
+  group('Back to Navigate', () {
+    const home = {'label': 'Home', 'lat': 1.33, 'lng': 103.81};
+    final first = {'kind': 'nav', 'from': {'label': 'Start', 'lat': 1.30, 'lng': 103.80}, 'to': home, 'via': null, 'when': null, 'way': 'bus:1@N0'};
+    final s3 = NavEnd('S3', _at[0], _at[1]);
+    void changeWithOrigins() {
+      final ways = [[_bus('E', _east)], [_bus('W', _west)]];
+      final origins = [Trip.I.wayOrigin(s3, key: 'bus:E@S3'), Trip.I.wayOrigin(s3, key: 'bus:W@S3')];
+      Trip.I.replanAt(0, 3, ways[0], ways: ways, pick: 0, origin: origins[0], origins: origins);
+    }
+
+    test('follows the way taken, from where it changed, and Undo puts it back', () async {
+      await _start();
+      Trip.I.origin = first;
+      _rideToChange();
+      changeWithOrigins();
+      expect(Trip.I.origin?['way'], 'bus:E@S3');
+      expect((Trip.I.origin?['from'] as Map)['label'], 'S3');
+      expect(Trip.I.origin?['to'], home, reason: 'still where the trip goes');
+      _later(60);
+      _good(_at);
+      Trip.I.takeWay(1);
+      expect(Trip.I.origin?['way'], 'bus:W@S3', reason: 'the other way, taken');
+      Trip.I.undo();
+      expect(Trip.I.origin?['way'], 'bus:E@S3');
+    });
+
+    test('Undo of the change: the way it was started on', () async {
+      await _start();
+      Trip.I.origin = first;
+      _rideToChange();
+      changeWithOrigins();
+      Trip.I.undo();
+      expect(Trip.I.origin?['way'], 'bus:1@N0');
+    });
+
+    test('a way only to the stop on the way has it as Navigate\'s, and opens on the list', () async {
+      await _start();
+      Trip.I.origin = first;
+      final o = Trip.I.wayOrigin(s3, key: 'bus:E@S3', upTo: 0, stop: const NavEnd('The stop', 1.31, 103.82));
+      expect(o['way'], isNull);
+      expect((o['via'] as Map)['label'], 'The stop');
+      expect(o['to'], home);
+    });
+
+    test('with no Navigate to go back to, it goes to where the trip ends', () async {
+      await _start();
+      final o = Trip.I.wayOrigin(s3, key: 'bus:E@S3');
+      expect((o['to'] as Map)['label'], 'End 1');
+      expect(o['way'], 'bus:E@S3');
+    });
+
+    test('kept with the trip', () async {
+      await _start();
+      changeWithOrigins();
+      final kept = Store.I.map(Trip.savedKey);
+      expect((kept['wayOrigins'] as List).length, 2);
+      expect((kept['origin'] as Map)['way'], 'bus:E@S3');
+    });
   });
 
   test('kept with the trip', () async {

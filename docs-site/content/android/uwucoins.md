@@ -28,9 +28,46 @@ Some trips are feats, worth 100 more, once each. A coin floats up as they come i
 ## Spin the wheel
 
 Tap the gold coin, or open [Settings](settings.md#help-and-extras), **Help and extras**, **uwuCoins**. **Spin** costs 75 uwuCoins and
-lands on one of eight slices at random: an **Easter egg** you haven't found yet, or more coins. Once you've found every egg, its slice
-is coins too. Under the wheel, how many feats you've done, Easter eggs you've found and event colours you have: GTA VI's and
+lands on one of eight slices at random: an **Easter egg** you haven't found yet, or more coins. Once you've found every egg, the wheel has none left, and
+the slice that was the egg gives 80 uwuCoins instead, with a line under the wheel to say so. Under the wheel, how many feats you've done, Easter eggs you've found and event colours you have: GTA VI's and
 the IKEA shuttle's.
+
+<figure>
+<img src="/screenshots/android/coins-no-egg.png" alt="uwuCoins with every Easter egg found: the wheel's top slice says 80, 9 of 9 Easter eggs found, a note and a Prestige button, and under them, You've found every Easter egg, so the wheel has none left. Its egg slice gives 80 uwuCoins instead." width="412" height="960" loading="lazy">
+<figcaption>Every egg found: the egg slice gives 80 uwuCoins until you Prestige.</figcaption>
+</figure>
+
+### Prestige
+
+Once all nine Easter eggs are found, a **Prestige** button, with a short note, shows under the line that counts them. Tap it and the app asks first: **Confirm prestige?**, saying you’ll lose the nine eggs but keep their colours, and that a random feat is done for you. Choose **Prestige**, or **Cancel** to change nothing.
+
+<figure>
+<img src="/screenshots/android/coins-prestige-ask.png" alt="The question over the uwuCoins page: Confirm prestige? You'll lose all 9 eggs but you get to keep their colours, so you get to earn the eggs again. You'll be granted completion on 1 random feat. Buttons Cancel and Prestige." width="412" height="960" loading="lazy">
+<figcaption>Prestige asks first.</figcaption>
+</figure>
+
+Prestige:
+
+- puts the nine eggs back on the wheel, to win again, and the count goes back to 0 of 9;
+- keeps what the eggs gave you: Your colours and every preset stay;
+- does a feat you haven't done yet, chosen at random, with its 100 uwuCoins as usual. If you've done every feat, you get 100 uwuCoins instead;
+- raises your level by one. It shows as **★ Prestige 1** beside the eggs count, at the top of [Achievements](#achievements), and on the card you share from there.
+
+The page says what it did. You can Prestige again each time you find all nine.
+
+An egg you win again says that its colours are already yours, and gives 80 uwuCoins for finding it again. History lists that as **An Easter egg found again**, and the Prestige coins as **Prestige**.
+
+Your eggs, feats and Prestige level go through [Sync](sync.md) as **Easter eggs and feats**. Taking them never takes anything away: you keep the higher level, and every egg and feat from both phones. A feat you get that way isn't paid for twice.
+
+<figure>
+<img src="/screenshots/android/coins-prestige.png" alt="uwuCoins after a Prestige: 1 of 9 feats done, 0 of 9 Easter eggs found, ★ Prestige 1 and 0 of 2 event colours found, and the wheel's egg slice back on the wheel." width="412" height="960" loading="lazy">
+<figcaption>After a Prestige: the egg is back on the wheel.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/android/achievements-prestige.png" alt="Achievements after a Prestige: 1 of 9 feats done, 0 of 9 Easter eggs found and ★ Prestige 1 at the top, There and back again done, and each feat's Easter egg still marked found." width="412" height="892" loading="lazy">
+<figcaption>Achievements shows your level at the top. Each feat's egg stays marked found.</figcaption>
+</figure>
 
 If you didn't set [GTA VI's colours](theme.md#gta-vi-colours) by 14 December, or [the IKEA shuttle's](theme.md#ikea-colours) by
 31 December, the egg slice shows a palette and wins them first, GTA VI's then the IKEA shuttle's, before any more eggs, and stays that
@@ -60,6 +97,7 @@ prize until you've won them.
 - **Trips from before uwuCoins**: how many, and what they earned.
 - **A spin of the wheel**: the 75 it cost.
 - **Won on the wheel**: the coins, Easter egg or colours it won.
+- **Prestige**, and **An Easter egg found again**: the 100 or 80 uwuCoins they gave.
 
 **All**, **Earned** and **Spent** narrow the list, and it says how much you've earned and spent. It keeps your last 2,000, on this phone, as your coins are. A trip with no name kept and no longer in [Your trips](trips.md) says **A trip**.
 

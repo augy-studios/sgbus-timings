@@ -1,7 +1,7 @@
 // The desktop app's start, in the order the Electron app had it (main.js): a copy started only to
 // hand another UwU app's link on does that and quits; then the update window (which may install
-// an update and restart before anything else opens), then the app, hidden, with Make it yours in
-// front of it the first time; the tray, the widgets and the checks that run while it's open.
+// an update and restart before anything else opens), then the app, hidden, with the setup pages in
+// it the first time; the tray, the widgets and the checks that run while it's open.
 // main.dart calls each part around its own start.
 //
 // The main window stays hidden until the app's first frame is drawn, so it never flashes white
@@ -28,10 +28,12 @@ import 'glance.dart';
 import 'links.dart';
 import 'location.dart';
 import 'notify.dart';
+import 'settings.dart';
 import 'splash.dart';
 import 'tray.dart';
 import 'updater.dart';
 import 'welcome.dart';
+import '../features/setup/setup.dart';
 import 'widget_process.dart';
 import 'widgets_window.dart';
 
@@ -57,6 +59,16 @@ class DeskStart {
       if (Store.I.get(AppLook.lookKey) == null) AppLook.I.materialYou = false;
     }
     await DeskTheme.init();
+    // What only the desktop has in the setup pages (features/setup/setup.dart).
+    Setup.desktop = SetupDesktop(
+      systemAccent: DeskTheme.systemAccent,
+      setSystemAccent: DeskTheme.setSystemAccent,
+      startsAtLogin: Desktop.startsAtLogin,
+      setStartAtLogin: (on) async {
+        await Desktop.setStartAtLogin(on);
+        DeskSettings.write({'loginChosen': true});
+      },
+    );
   }
 
   /// Started only to carry another UwU app's link (desktop-features-spec §10): a uwu:// link for
@@ -91,7 +103,7 @@ class DeskStart {
     runApp(const _SplashApp());
     w.show();
     await Updater.startup();
-    // Hidden again: the app's window comes back at its own size, after Make it yours if it's due.
+    // Hidden again: the app's window comes back at its own size, with the setup pages in it if they're due.
     w.hide();
   }
 
@@ -150,17 +162,8 @@ class DeskStart {
     // Shown only once the app's first frame is drawn, so the window never flashes white.
     // At most 2 s: a window that draws nothing (no screen, say) still shows.
     await WidgetsBinding.instance.endOfFrame.timeout(const Duration(seconds: 2), onTimeout: () {});
-    if (Welcome.due) {
-      // Make it yours comes first, the once; the window then, unless a link's brought it up. Its
-      // window is an engine of its own, so it waits for this one to stop drawing, as the widgets
-      // do (DeskWidgets.restore: two engines starting to draw at once crash on Windows).
-      await DeskWidgets.quiet();
-      await Welcome.open(() {
-        if (!Desktop.shown) Desktop.firstShow();
-      });
-    } else {
-      Desktop.firstShow();
-    }
+    // The setup pages (features/setup/setup.dart) open in this window, once the app's shown.
+    Desktop.firstShow();
     await DeskWidgets.restore();
   }
 
@@ -183,7 +186,7 @@ class DeskStart {
     }
   }
 
-  /// What the other windows (Make it yours, the widgets) ask the main window over the
+  /// What the other windows (the widgets) ask the main window over the
   /// `sgbus/main` channel.
   static Future<Object?> _fromWindows(MethodCall call) async {
     final a = call.arguments is Map ? Map<String, Object?>.from(call.arguments as Map) : <String, Object?>{};
@@ -192,9 +195,6 @@ class DeskStart {
       case 'open-hash':
         final hash = '${a['hash'] ?? ''}';
         if (RegExp(r'^#[\w/.,~-]*$').hasMatch(hash)) Desktop.show(hash);
-        return true;
-      case 'welcome-finish':
-        await Welcome.finish(a);
         return true;
     }
     return null;

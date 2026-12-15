@@ -1,7 +1,11 @@
 // The feats and their Easter eggs (the site's js/eggs.js EGGS): each feat's words, and the
 // preset each egg adds to Your colours. Found eggs are sgbus_eggs, { id: when }; Your colours is
-// unlocked (sgbus_colours_unlocked) by an egg, as on the site. Material You is no longer one of
+// unlocked (sgbus_colours_unlocked) by an egg, as on the site. Prestige (docs/prestige-spec.md, in
+// step with the site's js/eggs.js): sgbus_eggs is the eggs found this round, emptied by a Prestige;
+// sgbus_eggs_ever is every egg ever found, which what an egg unlocks reads; sgbus_prestige the level. Material You is no longer one of
 // the eggs' secrets: in the Android app it's simply on (theme/theme.dart).
+import 'dart:math' as math;
+
 import '../i18n/i18n.dart';
 import 'store.dart';
 
@@ -26,6 +30,8 @@ class EggsData {
   EggsData._();
   static const featsKey = 'sgbus_feats';
   static const eggsKey = 'sgbus_eggs';
+  static const everKey = 'sgbus_eggs_ever';
+  static const prestigeKey = 'sgbus_prestige';
   static const unlockedKey = 'sgbus_colours_unlocked';
 
   static final all = <EggDef>[
@@ -87,5 +93,18 @@ class EggsData {
   static List<String> found() => [for (final e in all) if (_read(eggsKey)[e.id] != null) e.id];
   static List<String> feats() => [for (final e in all) if (_read(featsKey)[e.id] != null) e.id];
   static bool coloursUnlocked() => Store.I.get(unlockedKey) != null;
-  static List<EggPreset> presets() => [for (final id in found()) if (byId(id)?.preset != null) byId(id)!.preset!];
+
+  /// Every egg ever found, across rounds: sgbus_eggs_ever, with this round's too, so one not yet
+  /// copied over (found before Prestige) counts.
+  static List<String> everFound() {
+    final ever = Store.I.map(everKey);
+    final now = found();
+    return [for (final e in all) if (ever[e.id] != null || now.contains(e.id)) e.id];
+  }
+
+  /// The Prestige level: 0 until the first.
+  static int prestige() => math.max(0, int.tryParse(Store.I.get(prestigeKey) ?? '') ?? 0);
+
+  /// The presets of the eggs ever found: kept when a Prestige empties sgbus_eggs.
+  static List<EggPreset> presets() => [for (final id in everFound()) if (byId(id)?.preset != null) byId(id)!.preset!];
 }

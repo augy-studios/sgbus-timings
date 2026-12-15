@@ -18,7 +18,11 @@
 // A feat is worth Eggs.FEAT_COINS, once.
 //
 // The wheel: SPIN_COST a spin, and SLOTS, each as likely as the others. The egg slot gives an egg
-// not found yet, at random (Eggs.found); once every egg's found, it's coins instead. While an
+// not found yet this round, at random (Eggs.found); once every egg's found, it's coins instead,
+// and the page offers Prestige (Augy, 15 December 2026, docs/prestige-spec.md): the eggs go back
+// on the wheel, a feat not done is done for you (js/eggs.js, Eggs.prestige). An egg won again,
+// whose colours are already yours, gives EGG_AGAIN_COINS (Eggs.EGG_AGAIN_COINS), as why eggAgain.
+// In step with the app (flutter/lib/data/rewards.dart, features/coins/coins.dart). While an
 // event's colours are the wheel's to give (js/gta6.js: GTA VI's, then the IKEA shuttle's), it
 // gives those first.
 //
@@ -31,6 +35,7 @@
 //   trip      trip (its id), name, parts (forTrip's)   feat      feat, team?, past?
 //   past      trips (how many)                         spin      a spin paid for
 //   wheel     coins won on the wheel                   egg, gta6, ikea  a prize won there: n 0, egg
+//   prestige  a prestige with every feat done already  eggAgain  an egg won again (its coins)
 //   simulated from the console
 //
 // Window.Coins = { balance(), add(n, { why }, { quiet }), tripDone(trip), tripPart(trip),
@@ -227,6 +232,7 @@
 
   // ---------- the wheel ----------
 
+  // The eggs not found this round (Eggs.list): after a prestige, all nine again.
   const eggsLeft = () => (window.Eggs ? Eggs.all.filter((id) => !Eggs.list().includes(id)) : []);
   // The event whose colours the egg slice gives now, or null.
   const eventDue = () => window.EventColours?.due() || null;
@@ -274,7 +280,7 @@
       const left = eggsLeft();
       egg = left[Math.floor(Math.random() * left.length)];
       got = Eggs.found(egg);
-      prize({ why: 'egg', egg });
+      eggPrize(egg, got);
     } else {
       const w = read();
       if (holding) held = slot.coins;
@@ -283,6 +289,15 @@
       write(w);
     }
     return { index, slot, egg, got };
+  }
+
+  // An egg won: its entry in History, or for one already ever found (a prestige's second round) the
+  // coins that come instead, as eggAgain.
+  function eggPrize(egg, got) {
+    if (got?.again) {
+      if (holding) held = Eggs.EGG_AGAIN_COINS;
+      add(Eggs.EGG_AGAIN_COINS, { why: 'eggAgain', egg }, { quiet: true });
+    } else prize({ why: 'egg', egg });
   }
 
   // The wheel as an SVG: a slice a slot, an egg or the coins it gives.
@@ -317,13 +332,28 @@
     const feats = window.Eggs?.feats() || [];
     const eggs = window.Eggs?.list() || [];
     const due = eventDue();
+    const lvl = window.Eggs?.level() || 0;
+    // Prestige, once all nine are found this round (Eggs.canPrestige).
+    const canPrestige = !!window.Eggs?.canPrestige();
+    $('coinPrestigeBtn').hidden = !canPrestige;
+    $('coinPrestigeNote').hidden = !canPrestige;
+    if (canPrestige) {
+      $('coinPrestigeNote').textContent = tr('coins.prestigeNote', 'All nine found. Prestige to put them back on the wheel: you keep their colours, and a feat you haven’t done is done for you.');
+      $('coinPrestigeBtn').querySelector('.lbl').textContent = tr('coins.prestige', 'Prestige');
+    }
     $('coinGta6').hidden = !due;
     if (due) $('coinGta6').textContent = eventWords(due.ID).due;
     $('coinFeats').textContent = [
+      lvl > 0 && `★ ${tr('coins.prestigeLevel', 'Prestige {n}', { n: lvl })}`,
       tr('eggs.featCount', '{n} of {all} feats done', { n: feats.length, all: window.Eggs?.all.length || 6 }),
       tr('eggs.count', '{n} of {all} Easter eggs found', { n: eggs.length, all: window.Eggs?.all.length || 6 }),
       window.EventColours && tr('eggs.eventCount', '{n} of {all} event colours found', { n: EventColours.found().length, all: EventColours.all.length }),
     ].filter(Boolean).join(' · ');
+    // The egg slice's coins, once there's no egg or colours left for it to give (slotNow). In step
+    // with features/coins/coins.dart.
+    const gone = !!window.Eggs && !eggsLeft().length && !due;
+    $('coinEggGone').hidden = !gone;
+    if (gone) $('coinEggGone').textContent = tr('coins.eggGone', 'You’ve found every Easter egg, so the wheel has none left. Its egg slice gives {n} uwuCoins instead.', { n: EGG_GONE_COINS });
     renderHistory();
   }
 
@@ -372,6 +402,8 @@
       case 'gta6': case 'ikea': return { what: eventWords(e.why).log, more: '' };
       case 'simulated': return { what: tr('coins.log.simulated', 'Added from the console'), more: '' };
       case 'sync': return { what: tr('coins.log.sync', 'Added by sync'), more: '' };
+      case 'prestige': return { what: tr('coins.log.prestige', 'Prestige'), more: '' };
+      case 'eggAgain': return { what: tr('coins.log.eggAgain', 'An Easter egg found again'), more: window.Eggs?.name(e.egg) || '' };
       case 'egglink': return { what: tr('coins.log.eggLink', 'From an Easter egg link'), more: '' };
       default: return { what: tr('coins.log.other', 'uwuCoins'), more: '' };
     }
@@ -458,6 +490,28 @@
     }
   }
 
+  // Prestige's button: asks first, then does it (Eggs.prestige) and says what it did in the
+  // wheel's result line.
+  function doPrestige() {
+    if (!window.Eggs?.canPrestige()) return;
+    // Every feat done: no feat to grant, the coins instead (Eggs.prestige). In step with the app's
+    // coins.dart.
+    const allDone = Eggs.feats().length >= Eggs.all.length;
+    const text = allDone
+      ? tr('coins.prestigeAskAllDone', 'You’ll lose all 9 eggs but you get to keep their colours, so you get to earn the eggs again. Every feat’s done already, so you’ll get {coins} uwuCoins instead.', { coins: Eggs.FEAT_COINS })
+      : tr('coins.prestigeAskText', 'You’ll lose all 9 eggs but you get to keep their colours, so you get to earn the eggs again. You’ll be granted completion on 1 random feat.');
+    if (!confirm(`${tr('coins.prestigeAsk', 'Confirm prestige?')}\n\n${text}`)) return;
+    const r = Eggs.prestige();
+    if (!r) return;
+    const out = $('coinResult');
+    out.hidden = false;
+    out.textContent = r.feat
+      ? tr('coins.prestigeDone', 'Prestige {n}! {feat} is done for you.', { n: r.level, feat: Eggs.name(r.feat) })
+      : tr('coins.prestigeAllDone', 'Prestige {n}! Every feat’s done already, so here’s {coins} uwuCoins.', { n: r.level, coins: r.coins });
+    window.Confetti?.burst?.();
+    render();
+  }
+
   function doSpin() {
     holding = true;
     const r = spin();
@@ -512,6 +566,7 @@
 
   function init() {
     $('coinSpin')?.addEventListener('click', doSpin);
+    $('coinPrestigeBtn')?.addEventListener('click', doPrestige);
     // Achievements, Settings' group of their own (js/eggs.js).
     $('coinAchievements')?.addEventListener('click', () => window.openSettingsGroup?.('achievements'));
     $('coinsBtn')?.addEventListener('click', open);
@@ -530,7 +585,7 @@
     document.querySelectorAll('[data-coins-show]').forEach((b) => b.addEventListener('click', () => setShown(b.dataset.coinsShow === 'on')));
     document.querySelectorAll('[data-coins-pops]').forEach((b) => b.addEventListener('click', () => setPops(b.dataset.coinsPops === 'on')));
     applyShown();
-    for (const ev of ['coins:change', 'eggs:found', 'eggs:feat', 'eventcolours:change']) window.addEventListener(ev, () => { if (!spinning) render(); });
+    for (const ev of ['coins:change', 'eggs:found', 'eggs:feat', 'eggs:prestige', 'eggs:synced', 'eventcolours:change']) window.addEventListener(ev, () => { if (!spinning) render(); });
     render();
   }
 
@@ -594,7 +649,7 @@
       const left = eggsLeft();
       const egg = left[Math.floor(Math.random() * left.length)];
       const got = Eggs.found(egg);
-      prize({ why: 'egg', egg });
+      eggPrize(egg, got);
       out = { egg, got, slot: { egg: true } };
     } else {
       add(EGG_GONE_COINS, { why: 'egglink' }, { quiet: true });

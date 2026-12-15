@@ -59,6 +59,13 @@ calendar's link and settings, your preferred buses among them)
 travels directly between the two devices, encrypted, and never through that
 service.
 
+If the two devices cannot reach each other directly, the joining one tries a
+relay run by Cloudflare. The relay carries the same encrypted connection:
+Cloudflare sees both devices' IP addresses and how much passes, never what you
+copy. The other device then sees Cloudflare's address, not yours. A relay is only
+used when the direct way fails, with short-lived keys from SG Bus Timings'
+server.
+
 Syncing with the Telegram bot is different: the bot can't connect to your
 device directly, so what's copied either way passes through SG Bus Timings'
 server. It's held there, in the same database as Service Alerts, for 10 minutes
@@ -195,6 +202,12 @@ privacy policy. A stop or station named is searched for on our server, as one ty
 On a trip it keeps your location coming with the screen off, for the trip only: it
 isn't sent anywhere the website wouldn't send it. The app from Google Play asks for
 your location only while you use it, never **All the time**.
+
+On Android 14 and later, the app is told when you take a screenshot of it, so it can offer to
+share the page or report a bug. Android says only that one was taken: the app never sees the
+screenshot or your photos. It draws its own picture of the page, which stays on the phone unless
+you share it or send it with a [bug report](#bug-reports). **When you take a screenshot**, in
+Settings' Trips and alerts, turns it off.
 
 **Card value** reads the value, expiry and number of the card you hold to the
 phone, shows them, and forgets them. Nothing is written to the card, and nothing

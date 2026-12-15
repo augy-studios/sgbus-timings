@@ -72,7 +72,7 @@ const way = (no, pts) => ({
     await context.addInitScript(() => {
       localStorage.setItem('sgbus_gta6_offer', '1');
       localStorage.setItem('sgbus_ikea_offer', '1');
-      localStorage.setItem('sgbus_tour', 'done');
+      localStorage.setItem('sgbus_tour', 'done'); localStorage.setItem('sgbus_first_run', 'done'); localStorage.setItem('sgbus_setup', 'done');
       localStorage.setItem('sgbus_tours', JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']));
     });
     await context.route(`${ORIGIN}/**`, async (route) => {

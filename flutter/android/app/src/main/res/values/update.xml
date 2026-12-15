@@ -40,7 +40,15 @@
         <item name="colorOnSurfaceInverse">@color/update_inverse_on_surface</item>
         <item name="colorPrimaryInverse">@color/update_inverse_primary</item>
         <item name="android:windowBackground">@color/update_surface</item>
+        <!-- Edge to edge (EdgeToEdge.java): the page shows through the bars. -->
+        <item name="android:statusBarColor">@color/update_status_bar</item>
+        <item name="android:navigationBarColor">@color/update_navigation_bar</item>
     </style>
+
+    <color name="update_status_bar">@android:color/transparent</color>
+    <!-- Dark before Android 8.0, whose navigation bar's icons are always light; clear from there
+         (values-v26). -->
+    <color name="update_navigation_bar">#801B1B1B</color>
 
     <color name="update_primary">#3C6939</color>
     <color name="update_on_primary">#FFFFFF</color>

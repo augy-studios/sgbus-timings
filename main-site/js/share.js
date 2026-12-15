@@ -162,7 +162,9 @@
     if (!done.length || (id && !done.includes(id))) return;
     const n = done.length;
     const all = Eggs.all.length;
-    const count = I18n.t('eggs.featCount', '{n} of {all} feats done', { n, all });
+    const featCount = I18n.t('eggs.featCount', '{n} of {all} feats done', { n, all });
+    // From Prestige 1, its level beside the count.
+    const count = Eggs.level() > 0 ? `★ ${I18n.t('coins.prestigeLevel', 'Prestige {n}', { n: Eggs.level() })} · ${featCount}` : featCount;
     showCard({
       heading: id ? I18n.t('share.feat.heading', 'Share this feat') : I18n.t('share.feats.heading', 'Share your achievements'),
       name: id ? Eggs.name(id) : count,

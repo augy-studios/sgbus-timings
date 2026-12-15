@@ -3,7 +3,7 @@
 // site (docs/desktop-features-spec.md lists each one):
 //
 // - the update window at launch, and updating itself (splash.dart, updater.dart);
-// - Make it yours, the first window, and from the tray's menu after that (welcome.dart);
+// - Make it yours, the setup pages in this window, the first time and from the tray's menu (features/setup/setup.dart);
 // - a tray icon (the menu bar on macOS): closing the window keeps the app running there, so
 //   Service Alerts still come, checked every minute (alerts_poll.dart, notify.dart);
 // - its own title bar: back, forward, reload, the command bar (search and links), copy, screenshots,
@@ -63,7 +63,7 @@ class Desktop {
   /// How the app names itself to the servers it asks (BeaconDB, GitHub).
   static String get userAgent => 'SGBusTimingsDesktop/$appVersion (+$site)';
 
-  /// What this engine's window is: 'main', 'widget' or 'welcome', with its arguments.
+  /// What this engine's window is: 'main' or 'widget', with its arguments.
   static String kind = 'main';
   static Map<String, Object?> windowArgs = const {};
 

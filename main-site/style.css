@@ -3258,6 +3258,8 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
     -webkit-backdrop-filter: none;
 }
 .settingsWide { justify-content: center; }
+/* Prestige (js/coins.js): a little room under the note that every egg is found. */
+#coinPrestigeBtn { margin-top: 8px; }
 
 /* The buttons under each end: Home, Work, then every other place, in one row that scrolls
    sideways when there are more than fit. */
@@ -3568,7 +3570,8 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
     display: flex;
     flex-direction: column;
     padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-    background: #0b0f0c;
+    /* Pure black, so an AMOLED screen turns those pixels off. */
+    background: #000;
     color: #f2f2e6;
     font-variant-numeric: tabular-nums;
 }
@@ -3915,29 +3918,138 @@ body.touring { overflow: hidden; }
     .tourHole { transition: none; }
     .tourLine { animation: none; stroke-dashoffset: 0; }
 }
-/* The first open's choice, Minimal or Full (js/first-run.js): a card for each, the one picked
-   in the brand fill, as the mode buttons are. */
-.firstRunPick { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
-.firstRunPick legend { padding: 0; margin-bottom: 8px; }
-.firstRunOption {
-    position: relative;
+/* Setup, the first open's pages (js/setup.js): a full page in the theme's own colours, a pill with
+   the step and Skip on top, a tinted icon, the title and a line, the choices on a panel, and
+   Back, the dots and Next at the bottom. Under the windows (z-index 50), so Places' form opens
+   over it. A centred column on a wide screen. */
+body.setup-open { overflow: hidden; }
+.setup {
+    position: fixed;
+    inset: 0;
+    z-index: 49;
+    display: flex;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--ink);
+}
+.setupCol {
+    width: 100%;
+    max-width: 560px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: max(14px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
+    gap: 14px;
+    min-height: 0;
+}
+.setupTop { display: flex; align-items: center; justify-content: space-between; }
+.setupPill {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--brand-fill-strong);
+    color: var(--on-brand);
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+.setupSkip { border: 0; background: none; color: var(--brand-ink); font: inherit; font-weight: 600; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.setupHead { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.setupIcon {
+    width: 100px;
+    height: 100px;
+    border-radius: 28px;
     display: grid;
-    gap: 2px;
+    place-items: center;
+    background: var(--brand-fill);
+    color: var(--on-brand);
+}
+.setupIcon svg { width: 48px; height: 48px; }
+.setupTitleRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.setupTitleRow h2 { margin: 0; font-size: 1.5rem; }
+.setupOpt { font-size: 0.75rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--surface-strong); border: 1px solid var(--surface-border); color: var(--muted-strong); }
+.setupOpt[hidden] { display: none; }
+.setupSub { margin: 0; color: var(--muted-strong); max-width: 42ch; }
+.setupPanel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px;
+    border-radius: 24px;
+    background: var(--surface-strong);
+    border: 1px solid var(--surface-border);
+}
+.setupGroup { display: grid; gap: 8px; }
+.setupRow {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
     padding: 12px 14px;
     border-radius: 14px;
     background: var(--surface);
     border: 1px solid var(--surface-border);
-    color: var(--ink);
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
 }
-.firstRunOption input { position: absolute; opacity: 0; pointer-events: none; }
-.firstRunName { font-weight: 700; }
-.firstRunWhat { font-size: 0.85rem; color: var(--muted-strong); }
-.firstRunOption:has(input:checked) { background: var(--brand-fill); color: var(--on-brand); }
-.firstRunOption:has(input:checked) .firstRunWhat { color: inherit; }
-.firstRunOption:has(input:focus-visible) { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
-.firstRunGo { width: 100%; }
+.setupRow input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
+.setupRowText { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.setupNote { font-size: 0.85rem; color: var(--muted-strong); overflow-wrap: anywhere; }
+.setupRadio { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--muted-strong); display: grid; place-items: center; }
+.setupRow:has(input:checked) { background: var(--brand-fill); color: var(--on-brand); }
+.setupRow:has(input:checked) .setupNote { color: inherit; }
+.setupRow:has(input:checked) .setupRadio { border-color: var(--on-brand); }
+.setupRow:has(input:checked) .setupRadio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--on-brand); }
+.setupRow:has(input:focus-visible) { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+.setupPerm, .setupRow[data-place] { cursor: default; }
+.setupAllow { flex: none; padding: 8px 16px; }
+.setupAllowed { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ok); }
+.setupAllowed .ico { display: inline-flex; width: 18px; height: 18px; }
+.setupAllowed svg { width: 100%; height: 100%; }
+.setupLabel { margin: 16px 2px 8px; font-weight: 700; font-size: 0.9rem; color: var(--brand-ink); }
+.setupFields .setupLabel { margin: 0 2px 6px; display: block; }
+.setupField { display: block; }
+.setupField .input { width: 100%; box-sizing: border-box; }
+.setupBrands { display: flex; gap: 10px; overflow-x: auto; padding: 6px 6px 12px; margin: -4px -4px 0; scroll-snap-type: x proximity; }
+.setupBrand {
+    flex: none;
+    width: 120px;
+    height: 140px;
+    display: grid;
+    align-content: space-between;
+    justify-items: start;
+    padding: 12px;
+    border-radius: 20px;
+    border: 2px solid transparent;
+    background: color-mix(in srgb, var(--c) 70%, var(--surface-strong));
+    color: var(--on-brand);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    scroll-snap-align: start;
+}
+.setupBrand[aria-pressed="true"] { border-color: var(--brand-ink); box-shadow: 0 0 0 2px var(--brand-ink); }
+.setupBrand:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 3px; }
+.setupBrandDot { width: 36px; height: 36px; border-radius: 50%; background: var(--dot, var(--c)); border: 1px solid rgba(0, 0, 0, 0.2); }
+.setupBrandName { font-weight: 700; font-size: 0.85rem; line-height: 1.2; }
+.setupBar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.setupBack {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 1px solid var(--surface-border);
+    background: var(--surface-strong);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+.setupBack[hidden] { display: none; }
+.setupBack svg { width: 22px; height: 22px; }
+.setupDots { flex: 1; display: flex; justify-content: center; gap: 6px; }
+.setupBack[hidden] + .setupDots { margin-left: 48px; }
+.setupDot { width: 8px; height: 8px; border-radius: 999px; background: var(--muted-strong); opacity: 0.45; transition: width 0.2s ease; }
+.setupDot.on { width: 24px; opacity: 1; background: var(--brand-ink); }
+.setupNext { border-radius: 999px; padding: 12px 24px; min-width: 96px; }
+.setupSkip:focus-visible, .setupBack:focus-visible, .setupNext:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .setupDot { transition: none; } }
 
 /* ----------- The sgbus terminal (js/terminal.js) -----------
    The Linux app's sgbus> prompt, with a terminal's look in either theme: dark, monospace, and
@@ -4184,6 +4296,20 @@ body.touring { overflow: hidden; }
 .mcNote { margin: 0; font-size: 0.8125rem; color: var(--muted-strong); display: flex; align-items: center; gap: 6px; }
 .mcNote .ico svg { width: 16px; height: 16px; }
 .mcGo { align-self: stretch; justify-content: center; }
+/* A station's card as a sheet over a trip (js/map-card.js, openSheet): the card's body, in the
+   modal's own box. */
+.stationSheet {
+    padding: 0;
+    max-width: 420px;
+    /* The glass colour over the page's own, so the trip doesn't show through (as the bubble's). */
+    background: linear-gradient(var(--surface-strong), var(--surface-strong)), var(--bg);
+}
+.stationSheet .mcBody { max-height: none; overflow: visible; }
+.stationSheet .mcClose:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (forced-colors: active) {
+    .stationSheet { border: 1px solid CanvasText; }
+    .stationSheet .lineCode { border: 1px solid CanvasText; }
+}
 /* NUS's and NTU's campus shuttles at a stop (js/campus.js): in a stop's card on the map and under
    its live buses in Bus timings. Each route's pill in its colour, with what its timetable says;
    kept apart from the live buses, and said to be scheduled. */
@@ -4656,7 +4782,7 @@ body.coins-hidden #coinsBtn { display: none !important; }
 /* Pink: the main buttons. */
 :root[data-color-theme="gta-6"]:not([data-contrast="more"]):not([data-custom-colours]) .btn { --brand-fill: #ff2b90; --brand-fill-strong: #ff4cb9; }
 /* Orange: what's picked. */
-:root[data-color-theme="gta-6"]:not([data-contrast="more"]):not([data-custom-colours]) :is(.tab.active, .mode-btn.active, .recentTab.active, .glass-btn[role="tab"][aria-selected="true"], .glanceMenuItem.active, .firstRunOption:has(input:checked), .swatch.active) {
+:root[data-color-theme="gta-6"]:not([data-contrast="more"]):not([data-custom-colours]) :is(.tab.active, .mode-btn.active, .recentTab.active, .glass-btn[role="tab"][aria-selected="true"], .glanceMenuItem.active, .setupRow:has(input:checked), .swatch.active) {
     --brand-fill: #e6953e;
     --brand-fill-strong: #f0aa5c;
 }

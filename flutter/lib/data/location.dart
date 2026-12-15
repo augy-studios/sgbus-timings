@@ -108,6 +108,21 @@ class Locate {
     return p == LocationPermission.always || p == LocationPermission.whileInUse;
   }
 
+  /// Asks for Android's location permission (only while in use: a trip asks for the background
+  /// one when it's first started), or sends the person to the app's settings once it's been
+  /// refused for good. Whether it's allowed now. For setup's Permissions.
+  static Future<bool> askPermission() async {
+    if (fake != null || fakeError != null || fallback != null) return true;
+    try {
+      var p = await Geolocator.checkPermission();
+      if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
+      if (p == LocationPermission.deniedForever) Native.call('SgBus', 'openSettings', {'what': 'app'}).catchError((_) => null);
+      return p == LocationPermission.always || p == LocationPermission.whileInUse;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Where the phone is. `ask` is a tap's: it may ask for the permission and to turn Location on;
   /// otherwise it only looks if both are already so. `toDo` ends the sentence on what it's for.
   static Future<Fix> here({bool ask = true, String Function()? toDo, Duration maxAge = const Duration(seconds: 30)}) async {

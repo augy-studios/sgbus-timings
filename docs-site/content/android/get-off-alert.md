@@ -85,6 +85,16 @@ after a change too, so you can see when it's coming before you get there.
 At the top, the **map** button shows the trip on the [live map](live-map.md#your-trip-on-a-map), the **share**
 button sends your [live progress](sharing.md#share-my-eta), and the **stop** button ends the trip.
 
+Tap a station on a train ride, any of them, the first and last too, and its card opens over the trip: how
+crowded it is, any lift out of service, the next trains for each platform, and the doors to use. Drag it down
+to close it. **Show on the map** at its foot opens [Explorer](live-map.md) on that station, its card open. A
+bus stop on the timeline still opens its timings.
+
+<figure>
+<img src="/screenshots/android/trip-station-sheet.png" alt="A sheet over the trip To Tiong Bahru, opened from Outram Park on the timeline: its name, the codes EW16, NE3 and TE17, How crowded with a Moderate pill and today's forecast strip, 1 lift out of service, the next trains towards Pasir Ris at 2, 4 and 6 min, and the doors for the escalators, lift and stairs, with arrows to the other platform." width="412" height="892" loading="lazy">
+<figcaption>A station on the timeline, opened over the trip.</figcaption>
+</figure>
+
 While you wait at the stop for a bus, it also lists the other buses that go straight to the same stop: **Also
 direct:**.
 
@@ -251,11 +261,26 @@ To get off somewhere else, open the trip's screen and tap **Change my way**. **C
 ahead, so a stray tap changes nothing. Tap one by the stop you want, and a sheet lists the ways on from there, quickest
 first. Tap one and the trip changes from there, with **Undo** to put it back.
 
+After the ways by bus or train, the sheet offers **Drive all the way**: ride to that stop, get off, then drive from
+there to where the trip goes. It's there even when no way by bus or train was found. With a bike set in
+[Settings](settings.md), **Cycle all the way** is there too. Each shows its minutes and when you'd be there, worked out
+the same way as the others, so you can compare them. Driving asks whether to use Waze first; closing that
+question changes nothing. **Undo** puts the trip back.
+
+<figure>
+<img src="/screenshots/android/trip-change-drive.png" alt="Change at Outram Park: ways by the EW Line and by bus, then Drive all the way, about 8 min, and Cycle all the way, about 10 min." width="412" height="892" loading="lazy">
+<figcaption>Change here: Drive all the way and Cycle all the way, after the ways by bus or train.</figcaption>
+</figure>
+
 ### Back to Navigate
 
 A trip started from Navigate has **Back to Navigate** beside **Change my way**. It opens the way you picked, part by part, as it
 was when you started, on Bus and train or Bus only, with its live timings brought up to date. **All ways** goes on to the rest. The
 trip carries on. A time you picked that has passed is left out, so it plans for now.
+
+Once the trip has taken another way (switched by itself, **Reroute**, a faster way, or **Change here**), Back to Navigate opens
+that way instead: from where it changed, to where the trip goes. **Undo** on the bar puts the first way back. Switching to
+cycling or driving leaves it as it was.
 
 ### Change destination
 

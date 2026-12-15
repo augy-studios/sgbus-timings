@@ -28,7 +28,7 @@ The menu has:
 - **Open SG Bus Timings**, **Service alerts** and **Navigate**.
 - **Add a Bus timings widget**, which is off for now: see
   [Bus timings widgets](#bus-timings-widgets).
-- **Make it yours…**, the [first window](install.md#make-it-yours) again.
+- **Make it yours…**, the [setup pages](install.md#make-it-yours) again.
 - **Check for updates…**: a notification says what it found, even if you're up
   to date.
 - **Start when I sign in**, ticked while it does.

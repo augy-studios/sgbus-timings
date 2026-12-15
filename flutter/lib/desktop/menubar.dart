@@ -27,7 +27,7 @@ import 'chrome.dart';
 import 'desktop.dart';
 import 'screenshot.dart';
 import 'updater.dart';
-import 'welcome.dart';
+import '../features/setup/setup.dart';
 import 'widgets_window.dart';
 
 /// The shortcuts and the Mac's menus. Everything is static: there is one main window.
@@ -105,7 +105,7 @@ class DeskMenus {
           PlatformMenuItemGroup(members: _provided(PlatformProvidedMenuItemType.about)),
           PlatformMenuItemGroup(members: [
             PlatformMenuItem(label: tr('desktop.menu.settings', 'Settings…'), shortcut: _cmd(LogicalKeyboardKey.comma), onSelected: _settings),
-            PlatformMenuItem(label: tr('desktop.tray.makeItYours', 'Make it yours…'), onSelected: () => Welcome.open()),
+            PlatformMenuItem(label: tr('desktop.tray.makeItYours', 'Make it yours…'), onSelected: () => Setup.openAgain()),
             if (ready != null)
               PlatformMenuItem(label: tr('desktop.tray.restart', 'Restart to update to {v}', {'v': ready}), onSelected: Updater.restartToUpdate)
             else

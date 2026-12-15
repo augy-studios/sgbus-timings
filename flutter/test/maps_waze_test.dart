@@ -1,13 +1,12 @@
 // Directions and driving (the site's script.js MAP_APPS and js/waze.js, checked by
 // scripts/maps-waze-test.cjs): Google Maps beside Citymapper, walking to the point itself; and
 // driving asks "Drive with Waze?" first, Open Waze opening it there, Stay here carrying on, closed
-// doing nothing. And Settings' Help and extras has the privacy policy.
+// doing nothing. (Settings' privacy policy is test/privacy_test.dart's.)
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sgbus_timings/app/links.dart';
 import 'package:sgbus_timings/app/nav.dart';
 import 'package:sgbus_timings/data/store.dart';
-import 'package:sgbus_timings/features/settings/settings_screen.dart';
 import 'package:sgbus_timings/native/native_bridge.dart';
 import 'package:sgbus_timings/theme/theme.dart';
 import 'package:sgbus_timings/widgets/waze.dart';
@@ -65,18 +64,5 @@ void main() {
   testWidgets('closed: neither', (t) async {
     expect(await ask(t, null), isNull);
     expect(_opened, isEmpty);
-  });
-
-  testWidgets('Settings, Help and extras: the privacy policy, opening its page', (t) async {
-    t.view.physicalSize = const Size(412, 2400);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(navigatorKey: AppNav.navigatorKey, theme: AppLook.I.theme(Brightness.light), home: const SettingsGroup(group: 'help')));
-    await t.pumpAndSettle();
-    expect(find.text('Privacy policy'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('settings.privacy')));
-    await t.pumpAndSettle();
-    expect(_opened, [privacyUrl]);
-    expect(privacyUrl, 'https://sgbus.uwuapps.org/privacy');
   });
 }

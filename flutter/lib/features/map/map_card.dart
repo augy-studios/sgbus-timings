@@ -84,16 +84,6 @@ class _MapCardBubbleState extends State<MapCardBubble> {
   final _key = GlobalKey();
   Size _size = const Size(300, 200);
   Map<String, List<double>>? _etas;
-  int _page = 0;
-  // A station's trains, asked for again every 15 seconds while the card's open.
-  TrainsData? _trains;
-  Timer? _trainsTick;
-
-  Future<void> _loadTrains() async {
-    final got = await Trains.load(widget.pick.codes).catchError((_) => null);
-    if (mounted && got != null) setState(() => _trains = got);
-  }
-
 // ---------- the arrows to the stops and stations next door (map_hop.dart) ----------
   List<HopTarget> _hops = const [];
   List<double> _hopDegs = const [];
@@ -235,48 +225,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
-    _trainsTick?.cancel();
     super.dispose();
-  }
-
-  /// The train platforms going the way a doors page does: its line's code, and its next station
-  /// the first a train calls at, or its end where a train goes.
-  List<TrainPlatform> _trainsOf(Platform s) {
-    final data = _trains;
-    if (data == null || s.last) return const [];
-    return [
-      for (final t in data.platforms)
-        if (t.code == s.code && (t.ways.any((w) => w.isNotEmpty && Mrt.stationName(w.first) == s.next) || (s.next == null && t.heads.contains(s.towards)))) t,
-    ];
-  }
-
-  /// A platform no doors page has: its line and way, then its trains.
-  Widget _platformTrains(TrainPlatform t) => Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            _code(t.code),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tr('mapCard.towards', 'Towards {to}', {'to': t.heads.join(' · ')}), style: const TextStyle(fontWeight: FontWeight.w700)),
-                if (t.platform.isNotEmpty) Text(tr('trains.platform', 'Platform {p}', {'p': t.platform}), style: TextStyle(color: context.sg.muted, fontSize: 13)),
-              ]),
-            ),
-          ]),
-          TrainsCompact(data: _trains!, platform: t, on: Color.alphaBlend(context.sg.surfaceStrong, context.sg.bg)),
-        ]),
-      );
-
-  Widget _trainsNote() {
-    final data = _trains;
-    if (data == null) return const SizedBox.shrink();
-    final text = data.usual
-        ? tr('trains.usualNote', 'Offline: LTA’s usual timetable for today. Works or a disruption may change it.')
-        : data.live
-            ? tr('trains.liveNote', 'Live: LTA reports a disruption here. Changed and cancelled trains are marked.')
-            : tr('mapCard.trainsTimetable', 'Train times are LTA’s timetable.');
-    return Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(text, style: TextStyle(color: context.sg.muted, fontSize: 13)));
   }
 
   @override
@@ -298,10 +247,6 @@ class _MapCardBubbleState extends State<MapCardBubble> {
       }).catchError((_) {});
     } else if (widget.pick.kind == 'campus') {
       // Nothing to fetch: the shuttles' times come from the timetable.
-    } else {
-      if (!MrtDoors.ready) MrtDoors.load().then((_) => mounted ? setState(() {}) : null);
-      _loadTrains();
-      _trainsTick = Timer.periodic(const Duration(seconds: 15), (_) => _loadTrains());
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     _loadHops();
@@ -389,27 +334,6 @@ class _MapCardBubbleState extends State<MapCardBubble> {
       );
   }
 
-  // Yours, under a card's name (the site's mineHtml, js/map-card.js): the place you saved here,
-  // with its icon, or else a list this stop is in that wears an icon.
-  Widget _mine({String? code, double? lat, double? lng}) {
-    final sg = context.sg;
-    Widget line(Widget icon, String name) => Padding(
-          padding: const EdgeInsets.only(top: 3),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            icon,
-            const SizedBox(width: 6),
-            Flexible(child: Text(name, style: TextStyle(color: sg.brandInk, fontWeight: FontWeight.w600, fontSize: 13))),
-          ]),
-        );
-    final place = Places.at(lat: lat, lng: lng, stop: code, within: code != null ? 40 : 150);
-    if (place != null) return line(PlaceIcon.of(place.picked, place.icon, size: 16, color: sg.brandInk), place.name);
-    if (code == null) return const SizedBox.shrink();
-    for (final l in Favs.I.lists()) {
-      if (l.icon != null && l.items.any((k) => k == 'stop:$code' || k.startsWith('stopbus:$code/'))) return line(LucideIcon(l.icon!, size: 16, color: sg.brandInk), l.name);
-    }
-    return const SizedBox.shrink();
-  }
-
   Widget _head(List<Widget> children) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ...children,
         IconButton(visualDensity: VisualDensity.compact, tooltip: tr('common.close', 'Close'), onPressed: widget.onClose, icon: const Icon(Icons.close, size: 20)),
@@ -419,6 +343,16 @@ class _MapCardBubbleState extends State<MapCardBubble> {
         padding: const EdgeInsets.only(top: 8, right: 6),
         child: SizedBox(width: double.infinity, child: FilledButton.tonalIcon(onPressed: onTap, icon: Icon(icon, size: 18), label: Text(label))),
       );
+
+  Widget _station() {
+    final p = widget.pick;
+    final name = tr('mapCard.station', '{name} station', {'name': p.name});
+    return StationCardBody(
+      pick: p,
+      onClose: widget.onClose,
+      foot: [_button(Icons.directions, tr('stop.tool.directions', 'Directions'), () => widget.onDirections(name, p.lat!, p.lng!))],
+    );
+  }
 
   Widget _stop() {
     final sg = context.sg;
@@ -447,7 +381,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(s?.name.isNotEmpty == true ? s!.name : tr('favs.stopNoName', 'Bus stop'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               if (s?.road.isNotEmpty == true) Text(s!.road, style: TextStyle(color: sg.muted, fontSize: 13)),
-              _mine(code: code, lat: s?.lat, lng: s?.lng),
+              mapCardMine(context, code: code, lat: s?.lat, lng: s?.lng),
             ]),
           ),
         ),
@@ -544,6 +478,189 @@ class _MapCardBubbleState extends State<MapCardBubble> {
     );
   }
 
+}
+
+/// The bubble's tail, on the dot: under the card, or over it when the card's below the dot.
+class _Tail extends CustomPainter {
+  _Tail(this.x, this.below, this.colour);
+  final double x;
+  final bool below;
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Path();
+    if (below) {
+      p
+        ..moveTo(x - 10, 1)
+        ..lineTo(x, -12)
+        ..lineTo(x + 10, 1);
+    } else {
+      p
+        ..moveTo(x - 10, size.height - 1)
+        ..lineTo(x, size.height + 12)
+        ..lineTo(x + 10, size.height - 1);
+    }
+    canvas.drawPath(p, Paint()..color = colour);
+  }
+
+  @override
+  bool shouldRepaint(_Tail old) => old.x != x || old.below != below || old.colour != colour;
+}
+
+/// An arrow's circle in several colours, split as the map's interchange pills are (the site's
+/// pillCanvas and hopSplit): equal shares, each boundary leaning right by 0.4 of the height over its
+/// height.
+class HopSplit extends CustomPainter {
+  HopSplit(this.colours);
+  final List<Color> colours;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final seg = w / colours.length;
+    final lean = h * 0.2;
+    for (var i = 0; i < colours.length; i++) {
+      final x0 = i == 0 ? -h : i * seg;
+      final x1 = i == colours.length - 1 ? w + h : (i + 1) * seg + 0.5;
+      canvas.drawPath(
+        Path()
+          ..moveTo(x0 + lean, 0)
+          ..lineTo(x1 + lean, 0)
+          ..lineTo(x1 - lean, h)
+          ..lineTo(x0 - lean, h)
+          ..close(),
+        Paint()..color = colours[i],
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(HopSplit old) => !listEquals(old.colours, colours);
+}
+
+// Yours, under a card's name (the site's mineHtml, js/map-card.js): the place you saved here,
+// with its icon, or else a list this stop is in that wears an icon.
+Widget mapCardMine(BuildContext context, {String? code, double? lat, double? lng}) {
+  final sg = context.sg;
+  Widget line(Widget icon, String name) => Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          icon,
+          const SizedBox(width: 6),
+          Flexible(child: Text(name, style: TextStyle(color: sg.brandInk, fontWeight: FontWeight.w600, fontSize: 13))),
+        ]),
+      );
+  final place = Places.at(lat: lat, lng: lng, stop: code, within: code != null ? 40 : 150);
+  if (place != null) return line(PlaceIcon.of(place.picked, place.icon, size: 16, color: sg.brandInk), place.name);
+  if (code == null) return const SizedBox.shrink();
+  for (final l in Favs.I.lists()) {
+    if (l.icon != null && l.items.any((k) => k == 'stop:$code' || k.startsWith('stopbus:$code/'))) return line(LucideIcon(l.icon!, size: 16, color: sg.brandInk), l.name);
+  }
+  return const SizedBox.shrink();
+}
+
+/// A line's code in its colour, as a small tag.
+Widget lineCodeChip(String c) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: lineColour(c), borderRadius: BorderRadius.circular(6)),
+      child: Text(c, style: TextStyle(color: inkOn(lineColour(c)), fontWeight: FontWeight.w700, fontSize: 12)),
+    );
+
+/// A station's card content: its name and line codes, how crowded each line is with today's
+/// forecast, its lifts out of service, then a page for each platform (trains, then doors), ending
+/// in [foot]. Explorer's bubble and a trip's station sheet (features/trips/trip_station_sheet.dart)
+/// both draw it; the site's js/map-card.js stationHtml. It asks for its trains again every 15
+/// seconds while it's up.
+class StationCardBody extends StatefulWidget {
+  const StationCardBody({super.key, required this.pick, required this.onClose, this.foot = const []});
+  final MapPick pick; // a station's: name, codes, lat, lng
+  final VoidCallback onClose;
+  final List<Widget> foot;
+
+  @override
+  State<StationCardBody> createState() => _StationCardBodyState();
+}
+
+class _StationCardBodyState extends State<StationCardBody> {
+  int _page = 0;
+  TrainsData? _trains;
+  Timer? _trainsTick;
+
+  Future<void> _loadTrains() async {
+    final got = await Trains.load(widget.pick.codes).catchError((_) => null);
+    if (mounted && got != null) setState(() => _trains = got);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (!MrtDoors.ready) MrtDoors.load().then((_) => mounted ? setState(() {}) : null).catchError((_) {});
+    _loadTrains();
+    _trainsTick = Timer.periodic(const Duration(seconds: 15), (_) => _loadTrains());
+  }
+
+  @override
+  void didUpdateWidget(StationCardBody old) {
+    super.didUpdateWidget(old);
+    if (!listEquals(old.pick.codes, widget.pick.codes)) {
+      _page = 0;
+      _trains = null;
+      _loadTrains();
+    }
+  }
+
+  @override
+  void dispose() {
+    _trainsTick?.cancel();
+    super.dispose();
+  }
+
+  Widget _head(List<Widget> children) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ...children,
+        IconButton(visualDensity: VisualDensity.compact, tooltip: tr('common.close', 'Close'), onPressed: widget.onClose, icon: const Icon(Icons.close, size: 20)),
+      ]);
+
+  /// The train platforms going the way a doors page does: its line's code, and its next station
+  /// the first a train calls at, or its end where a train goes.
+  List<TrainPlatform> _trainsOf(Platform s) {
+    final data = _trains;
+    if (data == null || s.last) return const [];
+    return [
+      for (final t in data.platforms)
+        if (t.code == s.code && (t.ways.any((w) => w.isNotEmpty && Mrt.stationName(w.first) == s.next) || (s.next == null && t.heads.contains(s.towards)))) t,
+    ];
+  }
+
+  /// A platform no doors page has: its line and way, then its trains.
+  Widget _platformTrains(TrainPlatform t) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            _code(t.code),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('mapCard.towards', 'Towards {to}', {'to': t.heads.join(' · ')}), style: const TextStyle(fontWeight: FontWeight.w700)),
+                if (t.platform.isNotEmpty) Text(tr('trains.platform', 'Platform {p}', {'p': t.platform}), style: TextStyle(color: context.sg.muted, fontSize: 13)),
+              ]),
+            ),
+          ]),
+          TrainsCompact(data: _trains!, platform: t, on: Color.alphaBlend(context.sg.surfaceStrong, context.sg.bg)),
+        ]),
+      );
+
+  Widget _trainsNote() {
+    final data = _trains;
+    if (data == null) return const SizedBox.shrink();
+    final text = data.usual
+        ? tr('trains.usualNote', 'Offline: LTA’s usual timetable for today. Works or a disruption may change it.')
+        : data.live
+            ? tr('trains.liveNote', 'Live: LTA reports a disruption here. Changed and cancelled trains are marked.')
+            : tr('mapCard.trainsTimetable', 'Train times are LTA’s timetable.');
+    return Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(text, style: TextStyle(color: context.sg.muted, fontSize: 13)));
+  }
+
   String _lead(String x) {
     if (x == 'Exit') return tr('mapCard.theExit', 'the exit');
     final toward = RegExp(r'^(.*\b(?:Line|LRT)) towards (.+)$').firstMatch(x);
@@ -553,7 +670,8 @@ class _MapCardBubbleState extends State<MapCardBubble> {
 
   String _and(List<String> xs) => xs.length < 2 ? xs.join() : '${xs.sublist(0, xs.length - 1).join(', ')}${tr('trip.and', ' and ')}${xs.last}';
 
-  Widget _station() {
+  @override
+  Widget build(BuildContext context) {
     final sg = context.sg;
     final p = widget.pick;
     final name = tr('mapCard.station', '{name} station', {'name': p.name});
@@ -652,7 +770,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
               Text(p.name!, semanticsLabel: name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               const SizedBox(height: 4),
               Wrap(spacing: 4, runSpacing: 4, children: [for (final c in p.codes) _code(c)]),
-              _mine(lat: p.lat, lng: p.lng),
+              mapCardMine(context, lat: p.lat, lng: p.lng),
             ]),
           ),
         ),
@@ -663,72 +781,9 @@ class _MapCardBubbleState extends State<MapCardBubble> {
       // Its lifts out of service (data/lifts.dart).
       LiftsBox(codes: p.codes.join('/')),
       body,
-      _button(Icons.directions, tr('stop.tool.directions', 'Directions'), () => widget.onDirections(name, p.lat!, p.lng!)),
+      ...widget.foot,
     ]);
   }
 
-  Widget _code(String c) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(color: lineColour(c), borderRadius: BorderRadius.circular(6)),
-        child: Text(c, style: TextStyle(color: inkOn(lineColour(c)), fontWeight: FontWeight.w700, fontSize: 12)),
-      );
-}
-
-/// The bubble's tail, on the dot: under the card, or over it when the card's below the dot.
-class _Tail extends CustomPainter {
-  _Tail(this.x, this.below, this.colour);
-  final double x;
-  final bool below;
-  final Color colour;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Path();
-    if (below) {
-      p
-        ..moveTo(x - 10, 1)
-        ..lineTo(x, -12)
-        ..lineTo(x + 10, 1);
-    } else {
-      p
-        ..moveTo(x - 10, size.height - 1)
-        ..lineTo(x, size.height + 12)
-        ..lineTo(x + 10, size.height - 1);
-    }
-    canvas.drawPath(p, Paint()..color = colour);
-  }
-
-  @override
-  bool shouldRepaint(_Tail old) => old.x != x || old.below != below || old.colour != colour;
-}
-
-/// An arrow's circle in several colours, split as the map's interchange pills are (the site's
-/// pillCanvas and hopSplit): equal shares, each boundary leaning right by 0.4 of the height over its
-/// height.
-class HopSplit extends CustomPainter {
-  HopSplit(this.colours);
-  final List<Color> colours;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final seg = w / colours.length;
-    final lean = h * 0.2;
-    for (var i = 0; i < colours.length; i++) {
-      final x0 = i == 0 ? -h : i * seg;
-      final x1 = i == colours.length - 1 ? w + h : (i + 1) * seg + 0.5;
-      canvas.drawPath(
-        Path()
-          ..moveTo(x0 + lean, 0)
-          ..lineTo(x1 + lean, 0)
-          ..lineTo(x1 - lean, h)
-          ..lineTo(x0 - lean, h)
-          ..close(),
-        Paint()..color = colours[i],
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(HopSplit old) => !listEquals(old.colours, colours);
+  Widget _code(String c) => lineCodeChip(c);
 }

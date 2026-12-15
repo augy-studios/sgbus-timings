@@ -3,7 +3,8 @@
   SG Bus Timings' privacy policy, at sgbus.uwuapps.org/privacy (vercel.json's rewrite): the page
   Google Play's listing links to. One page of its own, with nothing to load from anywhere else and
   no analytics. In step with the guide's fuller help/privacy.md (docs-site/content): when what the
-  apps keep or send changes, change both, and the "Last updated" date here.
+  apps keep or send changes, change both, and the "Last updated" date here. The app draws its own
+  copy (flutter/assets/privacy.html, by flutter/tool/sync_i18n.dart): Android hands it this link.
 -->
 <html lang="en-GB">
 <head>
@@ -66,7 +67,7 @@
   </header>
 
   <main class="wrap">
-    <p class="meta">Last updated: 8 December 2026</p>
+    <p class="meta">Last updated: 14 December 2026</p>
 
     <p>This policy covers SG Bus Timings in all its forms: the website and web app at
     <a href="https://sgbus.uwuapps.org/">sgbus.uwuapps.org</a>, the Android app (on Google Play and
@@ -111,7 +112,10 @@
     routines and reminders; your calendar link or file; and your settings. Clearing the app's data, uninstalling
     it, or clearing the site's data in your browser deletes them.</p>
     <p>Sync copies what you pick between two of your devices directly, encrypted. A free public service run by
-    PeerJS introduces the two devices and sees both devices' IP addresses, but not what's copied. Syncing with
+    PeerJS introduces the two devices and sees both devices' IP addresses, but not what's copied. If the two
+    devices can't reach each other directly, the joining one tries a relay run by Cloudflare, which passes on
+    the same encrypted connection: Cloudflare sees both devices' IP addresses and how much passes, never what's
+    copied, and the other device sees Cloudflare's address instead of yours. Syncing with
     the Telegram bot passes what you pick through our server, held for at most 10 minutes.</p>
 
     <h2 id="location">2. Your location</h2>
@@ -143,6 +147,7 @@
           <tr><td>Physical activity</td><td>Telling walking from riding on a trip, and "On a bus?" reminders. Read on the phone, never sent.</td></tr>
           <tr><td>Notifications</td><td>The Get Off Alert, Service Alerts, reminders and routines.</td></tr>
           <tr><td>Camera</td><td>Scanning a bus stop's code. Pictures are read on the phone and not kept or sent.</td></tr>
+          <tr><td>Knowing when you take a screenshot</td><td>Android 14 and later: offering to share the page or report a bug when you take a screenshot of the app. Android tells the app only that one was taken, never what's in it, and the app reads none of your pictures. The app draws its own picture of the page, which goes nowhere unless you share it or send it with a bug report. Turn it off in Settings, Trips and alerts.</td></tr>
           <tr><td>Calendar</td><td>Navigate's Calendar tab, only if you choose "Use this phone's calendar": the next two weeks' events with a location are read on the phone and not kept or sent. Only each event's location is searched for, as a place typed into Navigate is.</td></tr>
           <tr><td>NFC</td><td>Reading a travel card's value, expiry and number to show you (nothing is written, kept or sent), and Offline Sharing by tapping phones or an NFC sticker.</td></tr>
           <tr><td>Nearby devices (Bluetooth and Wi-Fi)</td><td>Receive nearby and Offline Sharing between two phones, directly, with no internet; and the Get Off Alert's beeps in a Bluetooth earpiece.</td></tr>
@@ -203,7 +208,7 @@
       <li><strong>OpenStreetMap</strong> and <strong>OneMap</strong> map tiles, <strong>Open-Meteo</strong>
         and <strong>NEA</strong> for weather, and <strong>OpenStreetMap Germany</strong>'s router when OneMap's
         is down: they see your IP address and the part of the map or forecast asked for.</li>
-      <li><strong>PeerJS</strong> for Sync, as above; <strong>Telegram</strong> for the bot and for bug reports;
+      <li><strong>PeerJS</strong> and <strong>Cloudflare</strong> (its relay, when needed) for Sync, as above; <strong>Telegram</strong> for the bot and for bug reports;
         <strong>GitHub</strong> for app downloads, update checks and the bigger offline map (Malaysia, Singapore
         and Brunei: the website fetches it through SG Bus Timings' server, the apps from GitHub itself);
         <strong>Stripe</strong> if you choose to buy Augy a coffee; your browser's voice, if you turn on Spoken

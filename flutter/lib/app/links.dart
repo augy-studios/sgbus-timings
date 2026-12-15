@@ -64,6 +64,7 @@ class Links {
   static final _routeRe = RegExp('^route\\/(\\d{5}|-)\\/(\\d{5}|-)${When.hashReSource}\$');
   static const _navEnd = r'(-|here|-?[\d.]+,-?[\d.]+(?:~[^/]*)?)';
   static const _navVia = r'(?:\/via\/(-?[\d.]+,-?[\d.]+(?:~[^/]*)?))?';
+  static final _privacy = RegExp(r'^/privacy(?:\.html)?/?$');
   static final _navRe = RegExp('^nav\\/$_navEnd\\/$_navEnd$_navVia${When.hashReSource}\$');
 
   /// Opens one of the site's addresses on its screen. False if it isn't one of the app's.
@@ -73,6 +74,8 @@ class Links {
     if (u.host.isNotEmpty && u.host != 'sgbus.uwuapps.org') return false;
     final short = RegExp(r'^/(?:go|trip|eta|feat|egg)/([a-z0-9]{10})$').firstMatch(u.path);
     if (short != null) return AppNav.open('share', {'id': short[1]});
+    // The privacy policy, which the app draws itself (features/settings/privacy_screen.dart).
+    if (_privacy.hasMatch(u.path)) return AppNav.open('privacy');
     // Something shared into the app: Navigate's To.
     final shared = ['title', 'text', 'url'].map((k) => u.queryParameters[k]?.trim()).whereType<String>().where((s) => s.isNotEmpty).toList();
     if (shared.isNotEmpty) return AppNav.open('navShared', {'text': shared.join('\n')});
@@ -187,10 +190,10 @@ class Links {
   }
 
   /// Whether the app has a screen for a site address: the home page (with or without a #
-  /// address or something shared into it), or one of the site's short links.
+  /// address or something shared into it), one of the site's short links, or the privacy policy.
   static bool appHas(Uri url) {
     const home = {'', '/', '/index.html'};
-    return home.contains(url.path) || RegExp(r'^/(?:go|trip|eta|feat|egg)/[a-z0-9]{10}$').hasMatch(url.path);
+    return home.contains(url.path) || RegExp(r'^/(?:go|trip|eta|feat|egg)/[a-z0-9]{10}$').hasMatch(url.path) || _privacy.hasMatch(url.path);
   }
 
   /// What the desktop's command bar makes of [typed]: an address to open in the app or in the

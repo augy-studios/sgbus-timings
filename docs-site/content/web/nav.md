@@ -67,8 +67,8 @@ Either end can be a point on the map:
 - **A plus code**, the code Google Maps shows for a place without an address,
   whole (`6PH57RQ8+X2`) or short (`7RQ8+X2`).
 
-Outside Singapore and the stops across the Causeway, it says so rather than
-suggesting nothing.
+Outside Singapore and Johor Bahru, Malaysia, it says so rather than suggesting
+nothing.
 
 ### Across the Causeway
 
@@ -77,8 +77,9 @@ suggesting nothing.
 <figcaption>Changi Airport to Larkin Terminal in Johor Bahru, every way ending on the 170.</figcaption>
 </figure>
 
-Both ends are in Singapore, or at the stops in Johor Bahru its buses cross the
-Causeway to: the Johor Bahru checkpoint, JB Sentral and Larkin Terminal. A
+Both ends are in Singapore or Johor Bahru, Malaysia. Buses reach Johor Bahru at
+the Johor Bahru checkpoint, JB Sentral and Larkin Terminal, and the way there
+ends at the stop nearest your end. A
 journey across the border has a **MyICA** button on the trip bar once it's
 started: see [Get Off Alert](get-off-alert.md).
 
@@ -146,7 +147,7 @@ Maps, or on a Google Maps link in another app such as Telegram, tap **Share** an
 pick **SG Bus Timings**. Navigate opens with the place in **To**; tap the pin by
 **From** to go there from where you are.
 
-A link to somewhere outside Singapore, or one with no place in it, says so under
+A link to somewhere outside Singapore and Johor Bahru, or one with no place in it, says so under
 the box.
 
 ## Pick a time

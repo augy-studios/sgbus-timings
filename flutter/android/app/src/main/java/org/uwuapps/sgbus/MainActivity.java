@@ -25,6 +25,8 @@
  */
 package org.uwuapps.sgbus;
 
+import android.app.Activity;
+import android.app.Activity.ScreenCaptureCallback;
 import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
@@ -148,12 +150,47 @@ public class MainActivity extends AppCompatActivity implements FlutterEngineConf
     protected void onStart() {
         super.onStart();
         mBridge.onStart();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ScreenshotWatch.start(this);
     }
 
     @Override
     protected void onStop() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ScreenshotWatch.stop(this);
         mBridge.onStop();
         super.onStop();
+    }
+
+    // A screenshot taken while the app's on screen (Android 14 and later, with the
+    // DETECT_SCREEN_CAPTURE permission, granted without asking): Android says only that one was
+    // taken, and SgBusPlugin passes that on as a "screenshot" event. Android calls back only
+    // while the activity is started, and it's let go on stop.
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private static final class ScreenshotWatch {
+        private static final ScreenCaptureCallback CALLBACK = SgBusPlugin::onScreenshot;
+        // The activity it's on: a new one can start before the old one stops.
+        private static java.lang.ref.WeakReference<Activity> sOn = new java.lang.ref.WeakReference<>(null);
+
+        static void start(Activity activity) {
+            Activity was = sOn.get();
+            if (was == activity) return;
+            if (was != null) stop(was);
+            try {
+                activity.registerScreenCaptureCallback(activity.getMainExecutor(), CALLBACK);
+                sOn = new java.lang.ref.WeakReference<>(activity);
+            } catch (SecurityException e) {
+                // Without the permission (it's in the manifest, so never): no event.
+            }
+        }
+
+        static void stop(Activity activity) {
+            if (sOn.get() != activity) return;
+            sOn = new java.lang.ref.WeakReference<>(null);
+            try {
+                activity.unregisterScreenCaptureCallback(CALLBACK);
+            } catch (RuntimeException e) {
+                // Already let go.
+            }
+        }
     }
 
     @Override

@@ -3,7 +3,8 @@
 // how far along it is and its Share once done; the window that says a feat's done, with
 // confetti; and for every MRT and LRT line ridden, the celebration: the whole network in its
 // lines' colours, tilted and turning slowly, a gold trophy over it and confetti falling.
-// The rules and the coins are data/rewards.dart's.
+// The rules and the coins are data/rewards.dart's. Prestige (docs/prestige-spec.md) is in step with
+// the site's js/eggs.js and js/coins.js.
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -27,6 +28,9 @@ import '../share/share_card.dart';
 String _eventCount() =>
     tr('eggs.eventCount', '{n} of {all} event colours found', {'n': EventColours.found().length, 'all': EventColours.all.length});
 
+/// "★ Prestige 2", once the level is 1 or more.
+String _prestigeLevel() => '★ ${tr('coins.prestigeLevel', 'Prestige {n}', {'n': Feats.prestigeLevel})}';
+
 String _eggName(String id) => EggsData.byId(id)?.name() ?? id;
 
 /// An event's colours as won, in History, and in the line under the wheel while they're its to give.
@@ -43,9 +47,13 @@ String _eggName(String id) => EggsData.byId(id)?.name() ?? id;
       );
 
 /// What an Easter egg link gave, in words (features/share/shared.dart): (title, more).
-(String, String) eggLinkWords(({int? coins, String? egg, ({List<String> secrets, EggPreset? preset})? got, String? event}) r) {
+(String, String) eggLinkWords(({int? coins, String? egg, EggGot? got, String? event}) r) {
   if (r.event != null) return (_eventWords(r.event!).won, tr('coins.wonGta6More', 'They’re yours to keep. Pick them in Theme.'));
   if (r.egg != null) {
+    // Found in an earlier round: its colours are yours already, so the coins.
+    if (r.got?.again == true) {
+      return (tr('coins.wonEgg', 'An Easter egg: {name}!', {'name': _eggName(r.egg!)}), tr('coins.eggAgain', 'Its colours are already yours. Here’s {coins} uwuCoins for finding it again.', {'coins': r.coins ?? Coins.eggGoneCoins}));
+    }
     final lines = <String>[];
     if (r.got?.secrets.isNotEmpty == true) {
       lines.add(tr('eggs.unlockedSecret', 'You’ve unlocked a secret: {what}', {'what': tr('eggs.got.colours', 'Your colours: pick one colour, and the app makes the whole theme from it.')}));
@@ -242,6 +250,10 @@ class _CoinsScreenState extends State<CoinsScreen> with SingleTickerProviderStat
         _result = _eventWords(r.event!).won;
         _resultMore = tr('coins.wonGta6More', 'They’re yours to keep. Pick them in Theme.');
         _confetti = true;
+      } else if (r.egg != null && r.got?.again == true) {
+        _result = tr('coins.wonEgg', 'An Easter egg: {name}!', {'name': _eggName(r.egg!)});
+        _resultMore = tr('coins.eggAgain', 'Its colours are already yours. Here’s {coins} uwuCoins for finding it again.', {'coins': r.coins ?? Coins.eggGoneCoins});
+        _confetti = true;
       } else if (r.egg != null) {
         _result = tr('coins.wonEgg', 'An Easter egg: {name}!', {'name': _eggName(r.egg!)});
         final lines = <String>[];
@@ -260,6 +272,36 @@ class _CoinsScreenState extends State<CoinsScreen> with SingleTickerProviderStat
         _result = tr('coins.wonCoins', '{n} uwuCoins!', {'n': r.coins});
         _resultMore = null;
       }
+    });
+  }
+
+  String? _prestigeSaid;
+
+  /// Asks first, then Prestige (Feats.prestige), and says what it did on the page.
+  Future<void> _prestige() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('coins.prestigeAsk', 'Confirm prestige?')),
+        // Every feat done: no feat to grant, the coins instead (Feats.prestige). In step with the
+        // site's js/coins.js.
+        content: Text(Feats.done().length >= Feats.ids.length
+            ? tr('coins.prestigeAskAllDone', 'You’ll lose all 9 eggs but you get to keep their colours, so you get to earn the eggs again. Every feat’s done already, so you’ll get {coins} uwuCoins instead.', {'coins': Feats.featCoins})
+            : tr('coins.prestigeAskText', 'You’ll lose all 9 eggs but you get to keep their colours, so you get to earn the eggs again. You’ll be granted completion on 1 random feat.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('places.cancel', 'Cancel'))),
+          FilledButton(key: const ValueKey('prestigeYes'), onPressed: () => Navigator.pop(c, true), child: Text(tr('coins.prestige', 'Prestige'))),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final r = Feats.prestige();
+    if (r == null) return;
+    setState(() {
+      _prestigeSaid = r.feat != null
+          ? tr('coins.prestigeDone', 'Prestige {n}! {feat} is done for you.', {'n': r.level, 'feat': _eggName(r.feat!)})
+          : tr('coins.prestigeAllDone', 'Prestige {n}! Every feat’s done already, so here’s {coins} uwuCoins.', {'n': r.level, 'coins': r.coins});
+      _confetti = true;
     });
   }
 
@@ -343,9 +385,39 @@ class _CoinsScreenState extends State<CoinsScreen> with SingleTickerProviderStat
                     [
                       tr('eggs.featCount', '{n} of {all} feats done', {'n': Feats.done().length, 'all': EggsData.all.length}),
                       tr('eggs.count', '{n} of {all} Easter eggs found', {'n': Feats.eggs().length, 'all': EggsData.all.length}),
+                      if (Feats.prestigeLevel > 0) _prestigeLevel(),
                       _eventCount(),
                     ].join(' · '),
+                    key: const ValueKey('eggCount'),
                     style: TextStyle(color: sg.muted)),
+                // All nine found this round: Prestige puts them back on the wheel.
+                if (Feats.canPrestige) ...[
+                  const SizedBox(height: 6),
+                  Text(tr('coins.prestigeNote', 'All nine found. Prestige to put them back on the wheel: you keep their colours, and a feat you haven’t done is done for you.'), style: TextStyle(color: sg.muted)),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FilledButton.tonalIcon(
+                      key: const ValueKey('prestige'),
+                      onPressed: _spinning ? null : _prestige,
+                      icon: const Icon(Icons.star_outline),
+                      label: Text(tr('coins.prestige', 'Prestige')),
+                    ),
+                  ),
+                ],
+                if (_prestigeSaid != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Semantics(liveRegion: true, child: Text(_prestigeSaid!, key: const ValueKey('prestigeSaid'), style: const TextStyle(fontWeight: FontWeight.w700))),
+                  ),
+                // Once every egg is found and no event's colours are left: the egg slice's coins (Coins.slotNow).
+                if (Coins.eggsLeft().isEmpty && EventColours.due == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                        tr('coins.eggGone', 'You’ve found every Easter egg, so the wheel has none left. Its egg slice gives {n} uwuCoins instead.', {'n': Coins.eggGoneCoins}),
+                        style: TextStyle(color: sg.muted)),
+                  ),
                 const SizedBox(height: 6),
                 Text(
                     tr('coins.how',
@@ -440,6 +512,10 @@ class _CoinsScreenState extends State<CoinsScreen> with SingleTickerProviderStat
       return (what: tr('coins.log.simulated', 'Added from the console'), more: '');
     case 'sync':
       return (what: tr('coins.log.sync', 'Added by sync'), more: '');
+    case 'prestige':
+      return (what: tr('coins.log.prestige', 'Prestige'), more: '');
+    case 'eggAgain':
+      return (what: tr('coins.log.eggAgain', 'An Easter egg found again'), more: _eggName('${e['egg']}'));
     case 'egglink':
       return (what: tr('coins.log.eggLink', 'From an Easter egg link'), more: '');
     default:
@@ -605,12 +681,14 @@ class AchievementsScreen extends StatelessWidget {
     final done = Feats.done();
     if (done.isEmpty || (id != null && !done.contains(id))) return;
     final count = tr('eggs.featCount', '{n} of {all} feats done', {'n': done.length, 'all': EggsData.all.length});
+    // From Prestige 1, the level beside the feats count (the site's Share.feat).
+    final withLevel = Feats.prestigeLevel > 0 ? '$count · ${_prestigeLevel()}' : count;
     ShareCard.show(
       context,
       ShareCard(
         heading: id != null ? tr('share.feat.heading', 'Share this feat') : tr('share.feats.heading', 'Share your achievements'),
-        name: id != null ? _eggName(id) : count,
-        sub: id != null ? count : done.map(_eggName).join(' · '),
+        name: id != null ? _eggName(id) : withLevel,
+        sub: id != null ? withLevel : done.map(_eggName).join(' · '),
         kind: 'feat',
         data: {'feat': id, 'done': done, 'name': Store.I.get('sgbus_name'), 'on': id != null ? Feats.doneOn(id) : null},
         text: id != null
@@ -634,7 +712,13 @@ class AchievementsScreen extends StatelessWidget {
             ],
             body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
               Text(tr('eggs.featCount', '{n} of {all} feats done', {'n': done, 'all': all.length}), style: Theme.of(context).textTheme.titleMedium),
-              Text('${tr('eggs.count', '{n} of {all} Easter eggs found', {'n': Feats.eggs().length, 'all': EggsData.all.length})} · ${_eventCount()}', style: TextStyle(color: sg.muted)),
+              Text(
+                  [
+                    tr('eggs.count', '{n} of {all} Easter eggs found', {'n': Feats.eggs().length, 'all': EggsData.all.length}),
+                    if (Feats.prestigeLevel > 0) _prestigeLevel(),
+                    _eventCount(),
+                  ].join(' · '),
+                  style: TextStyle(color: sg.muted)),
               const SizedBox(height: 8),
               for (final a in all)
                 Padding(

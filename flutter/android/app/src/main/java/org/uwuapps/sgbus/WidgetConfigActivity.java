@@ -25,6 +25,10 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -42,6 +46,7 @@ public class WidgetConfigActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         Bundle extras = getIntent().getExtras();
         if (extras != null) mId = extras.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
         // Backing out of a new widget's setup leaves no widget.
@@ -146,6 +151,15 @@ public class WidgetConfigActivity extends Activity {
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(box);
+        // Edge to edge: the page scrolls under the bars, its words, boxes and buttons clear of them,
+        // the keyboard and the camera.
+        scroll.setClipToPadding(false);
+        ViewCompat.setOnApplyWindowInsetsListener(scroll, (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                    | WindowInsetsCompat.Type.ime());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
         return scroll;
     }
 

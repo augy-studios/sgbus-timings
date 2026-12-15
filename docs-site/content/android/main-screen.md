@@ -9,19 +9,14 @@ buttons down the side.
 
 ## Simple (Lite), Normal or Advanced Super App
 
-<figure>
-<img src="/screenshots/android/first-run.png" alt="Welcome to SG Bus Timings: Start with everything, most of it, or just the essentials? Simple (Lite), Normal, which is picked, and Advanced Super App, each saying what it leaves out, a note that this can be changed in Settings, Edge Tray buttons, and a Start button." width="412" height="892" loading="lazy">
-<figcaption>The first time the app opens.</figcaption>
-</figure>
-
-The first time the app opens, it asks how much to start with:
+The first time the app opens, [setup](setup.md) asks how much to start with, in its third step:
 
 - **Simple (Lite)**: just Glance, Bus timings, Favourites, Navigate, Places, Service alerts and
   [Explorer](explorer.md), with the Edge Tray's Check for app updates. The rest is switched off.
 - **Normal**: everything but a few extras. The Edge Tray has no uwuCoins, Buy
   Augy a Coffee, Receive nearby, Telegram bot or Card value buttons.
 - **Advanced Super App**: everything on: Glance, Service alerts, Your trips and every Edge Tray
-  button. Putting the window away without **Start** is the same as picking this.
+  button. Skipping setup before that step is the same as picking this.
 
 Change any of it later in [Settings](settings.md), **Pages and Edge Tray**,
 **Edge Tray buttons**.

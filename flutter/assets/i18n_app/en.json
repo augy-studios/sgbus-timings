@@ -12,7 +12,6 @@
   "theme.usualLook": "UwU Apps theme",
   "migrate.done": "Your favourites, places and settings are here from before.",
   "theme.youColours": "Colours",
-  "theme.youColours.phone": "Your phone’s",
   "theme.youColours.yours": "Your colours",
   "map.locate": "to show where you are on the map",
   "map.kmh": "{n} km/h",
@@ -233,5 +232,14 @@
   "settings.rate_note": "Rate it on Google Play.",
   "settings.getPlay": "Get it on Google Play",
   "settings.getPlay_note": "Google Play keeps the app up to date for you. It installs over this copy, and keeps your favourites and settings.",
-  "appUpdate.orPlay": "Or get it on Google Play"
+  "appUpdate.orPlay": "Or get it on Google Play",
+  "shot.title": "Took a screenshot?",
+  "shot.share": "Share the current page",
+  "settings.screenshot_ask": "When you take a screenshot",
+  "settings.screenshot_ask_note": "Offers to share the page, with a picture of it and its link, or to report a bug with the picture.",
+  "shot.subtitle": "You might want to…",
+  "shot.shareNote": "Send a picture of this page, with its link, to family and friends.",
+  "shot.bugNote": "Something wrong here? Tell Augy, with a picture of this page.",
+  "theme.dynamicColour": "Dynamic Colour",
+  "tripStation.showOnMap": "Show on the map"
 }

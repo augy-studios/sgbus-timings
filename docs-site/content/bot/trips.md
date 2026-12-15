@@ -45,6 +45,30 @@ The card shows:
 The trip moves on by itself, minute by minute: by the clock, and by where LTA
 says your bus is.
 
+### Stations
+
+A trip with a train ride on it has a **🚉 Stations** button under the card. Tap it
+and the bot lists the stations of the train ride you're on and of those still
+ahead, a button for each. Tap a station and it sends that station's card:
+
+- **How crowded** it is now, and when it's busiest today.
+- **The next trains** on each platform, from the timetable.
+- **Which doors to stand at** on each platform, to be nearest the way out.
+- **Lifts out of service** there, if any.
+
+<figure>
+<img src="/screenshots/bot/trip-stations.png" alt="The bot&#39;s message after Stations: EW Line, tap a station for its crowd, next trains, doors and lifts, with a button for each station from Paya Lebar to Raffles Place." width="400" height="263" loading="lazy">
+<figcaption>The stations of the ride, a button for each.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/bot/trip-station-card.png" alt="The bot&#39;s card for Paya Lebar: High now on EW8 and busiest today around 08:00, the doors to stand at for the escalators, lift and stairs each way, then the next four trains towards Pasir Ris and towards Tuas Link, with the last train of the day, and a Refresh button." width="400" height="688" loading="lazy">
+<figcaption>A station's card.</figcaption>
+</figure>
+
+Anyone following your trip gets the button too. As on [the web app](../web/trips.md),
+where a station on the trip's timeline opens its card.
+
 ### Your location
 
 Your location keeps the trip exact. When the trip starts, the bot asks for it:
@@ -86,6 +110,26 @@ It's still the one trip: the card and its link show the new place, and getting
 there counts as arriving, with its [uwuCoins](coins.md) in full. On a bus or
 train, the ride ends at the stop you're at or have just passed, and counts as
 ridden that far. Sending /nav again plans a trip of its own.
+
+### Drive the rest
+
+Taking the car for the rest of the way? Tap **🚗 Drive the rest** under the card.
+Only you see it, not those following. The bot says how long the drive from where
+you are to the end of your trip takes, about, and gives you three buttons:
+
+- **🚗 Switch to driving**, to change the rest of your trip into one drive. The
+  card shows **Drive** to your destination. The rides you were due to take are
+  dropped, so their Get Off Alerts stop.
+- **Open in Waze**, for turn-by-turn directions to your destination.
+- **Cancel**, to carry on as you were.
+
+<figure>
+<img src="/screenshots/bot/trip-drive.png" alt="The bot&#39;s message: Drive the rest of the way, about 18 min, to One Raffles Place, with three buttons: Switch to driving, Open in Waze and Cancel." width="400" height="220" loading="lazy">
+<figcaption>Drive the rest asks first.</figcaption>
+</figure>
+
+The time is for the road. If the bot can't work it out, it guesses from the straight
+line.
 
 ### End it
 

@@ -12,7 +12,10 @@
 // at 01012 and 99189; 100 rides; off a train at the island's four ends. sgbus_feats.
 //
 // Eggs: the uwuCoins wheel's prizes, one for each feat (sgbus_eggs). The first egg found
-// unlocks Your colours (sgbus_colours_unlocked); each egg but `lines` adds a preset to it.
+// unlocks Your colours (sgbus_colours_unlocked); each egg but `lines` adds a preset to it. Prestige,
+// once all nine are found: the eggs go back on the wheel (sgbus_eggs emptied, every egg ever found
+// kept in sgbus_eggs_ever), the level is sgbus_prestige, and a feat not done is done (docs/prestige-spec.md,
+// in step with the site's js/eggs.js and js/coins.js).
 //
 // Coins: a trip taken with the Get Off Alert to the end, with a real ride on it, earns 5, and 1
 // for every 2 km ridden (up to 30), 3 a change, 4 for each bus operator and train operator, 2 for
@@ -29,6 +32,9 @@ import 'network.dart';
 import 'store.dart';
 import 'when.dart';
 import 'eggs_data.dart';
+
+/// What an egg found brought: secrets unlocked, a preset, or `again` (found in an earlier round).
+typedef EggGot = ({List<String> secrets, EggPreset? preset, bool again});
 
 /// What the screens hear: a feat done, coins in, a secret unlocked.
 class Rewards extends ChangeNotifier {
@@ -302,11 +308,55 @@ class Feats {
 
   static bool get coloursUnlocked => Store.I.get(EggsData.unlockedKey) != null;
 
+  static int get prestigeLevel => EggsData.prestige();
+
+  /// Prestige is offered once all nine eggs are found this round.
+  static bool get canPrestige => eggs().length >= ids.length;
+
+  static void _keepEver() {
+    final ever = Store.I.map(EggsData.everKey);
+    final now = _read(EggsData.eggsKey);
+    var more = false;
+    for (final e in now.entries) {
+      if (ever[e.key] == null) {
+        ever[e.key] = e.value;
+        more = true;
+      }
+    }
+    if (more || Store.I.get(EggsData.everKey) == null) Store.I.putJson(EggsData.everKey, ever);
+  }
+
+  /// Prestige: this round's eggs into sgbus_eggs_ever and sgbus_eggs emptied, the level up one, and
+  /// a feat not done yet (at random) done as a feat is, or 100 uwuCoins (reason `prestige`) if
+  /// every feat is done. Null unless all nine eggs are found. In step with the site's Eggs.prestige.
+  static ({int level, String? feat, int coins})? prestige() {
+    if (!canPrestige) return null;
+    _keepEver();
+    Store.I.putJson(EggsData.eggsKey, <String, dynamic>{});
+    final level = prestigeLevel + 1;
+    Store.I.put(EggsData.prestigeKey, '$level');
+    final left = ids.where((id) => !done().contains(id)).toList();
+    String? feat;
+    var coins = 0;
+    if (left.isNotEmpty) {
+      feat = left[Coins._rnd.nextInt(left.length)];
+      Rewards.I.changed();
+      // Told already: the page says it, so no feat window over it (as the site's Eggs.prestige).
+      Feats.feat(feat, quiet: true);
+    } else {
+      coins = featCoins;
+      Coins.add(coins, info: {'why': 'prestige', 'level': level});
+    }
+    Rewards.I.changed();
+    return (level: level, feat: feat, coins: coins);
+  }
+
   /// As many secrets unlocked as there are eggs found; the ones unlocked now.
   static List<String> settle() {
     Store.I.put(phoneKey, null);
     Store.I.put(materialKey, null);
-    if (!coloursUnlocked && eggs().isNotEmpty) {
+    if (Store.I.get(EggsData.everKey) == null && eggs().isNotEmpty) _keepEver();
+    if (!coloursUnlocked && EggsData.everFound().isNotEmpty) {
       Store.I.put(EggsData.unlockedKey, '${When.nowMs()}');
       Rewards.I.changed();
       return ['colours'];
@@ -314,16 +364,103 @@ class Feats {
     return const [];
   }
 
-  /// An egg found, by the wheel: what it brought, or null if it was found already.
-  static ({List<String> secrets, EggPreset? preset})? found(String id) {
+  // ---------- sync (kind eggs) ----------
+
+  /// This device's eggs, feats and Prestige, as the one item Sync offers: nothing if it has none.
+  static List<Map<String, Object?>> syncList() {
+    final item = {
+      'level': prestigeLevel,
+      'eggs': _read(EggsData.eggsKey),
+      'ever': {for (final id in EggsData.everFound()) id: _read(EggsData.eggsKey)[id] ?? Store.I.map(EggsData.everKey)[id]},
+      'feats': _read(EggsData.featsKey),
+    };
+    final any = prestigeLevel > 0 || (item['ever'] as Map).isNotEmpty || (item['feats'] as Map).isNotEmpty;
+    return any ? [item] : [];
+  }
+
+  /// An item from the other device, checked: known ids with whole-number dates, the level 0 to 999.
+  static Map<String, Object?>? syncClean(Map raw) {
+    Map<String, int> dates(Object? v) => {
+          if (v is Map)
+            for (final id in ids)
+              if (v[id] is num && (v[id] as num).isFinite && (v[id] as num) > 0) id: (v[id] as num).toInt(),
+        };
+    final level = raw['level'];
+    if (level is! num || !level.isFinite || level < 0 || level > 999) return null;
+    final c = {'level': level.toInt(), 'eggs': dates(raw['eggs']), 'ever': dates(raw['ever']), 'feats': dates(raw['feats'])};
+    // Every egg found this round is one ever found.
+    for (final e in (c['eggs'] as Map<String, int>).entries) {
+      (c['ever'] as Map<String, int>).putIfAbsent(e.key, () => e.value);
+    }
+    return c;
+  }
+
+  /// What identifies an item: the same eggs, feats and level are the same item, whatever the dates.
+  static String syncKey(Map item) {
+    String of(Object? m) => (((m as Map?)?.keys.map((k) => '$k').toList() ?? <String>[])..sort()).join(',');
+    return 'eggs:${item['level']}|${of(item['eggs'])}|${of(item['ever'])}|${of(item['feats'])}';
+  }
+
+  /// Taking the other device's item: merges, never takes away. `ever` and `feats` together (each
+  /// keeping the earlier date; a feat new here is marked done with no 100 uwuCoins, as coins sync
+  /// as each device's balance, and isn't said), the level the higher, this round's eggs the higher
+  /// level's, or both together on the same level; then what the eggs unlock settles from `ever`.
+  /// True if anything changed. In step with the site's js/sync.js, kind eggs.
+  static bool mergeSync(Map theirs) {
+    final mine = syncList().firstOrNull ?? {'level': 0, 'eggs': <String, dynamic>{}, 'ever': <String, dynamic>{}, 'feats': <String, dynamic>{}};
+    Map<String, dynamic> union(Map a, Map b) {
+      final out = <String, dynamic>{...a};
+      b.forEach((k, v) {
+        final was = out[k] as num?;
+        out['$k'] = was == null ? v : math.min(was, v as num);
+      });
+      return out;
+    }
+
+    final before = syncKey(mine);
+    final myLevel = mine['level'] as int, theirLevel = (theirs['level'] as num).toInt();
+    final eggs = theirLevel > myLevel
+        ? Map<String, dynamic>.from(theirs['eggs'] as Map)
+        : theirLevel == myLevel
+            ? union(mine['eggs'] as Map, theirs['eggs'] as Map)
+            : Map<String, dynamic>.from(mine['eggs'] as Map);
+    final ever = union(union(mine['ever'] as Map, theirs['ever'] as Map), eggs);
+    final myFeats = mine['feats'] as Map;
+    final feats = union(myFeats, theirs['feats'] as Map);
+    final level = math.max(myLevel, theirLevel);
+    Store.I.putJson(EggsData.eggsKey, eggs);
+    Store.I.putJson(EggsData.everKey, ever);
+    Store.I.putJson(EggsData.featsKey, feats);
+    if (level > 0) Store.I.put(EggsData.prestigeKey, '$level');
+    for (final id in feats.keys) {
+      if (!myFeats.containsKey(id)) tell('feat:$id');
+    }
+    settle().forEach(tell);
+    Rewards.I.changed();
+    return syncKey({'level': level, 'eggs': eggs, 'ever': ever, 'feats': feats}) != before;
+  }
+
+  /// An egg found, by the wheel: what it brought, or null if it was found already this round. One
+  /// found in an earlier round (sgbus_eggs_ever) brings nothing new but [Coins.eggGoneCoins]
+  /// uwuCoins (reason `eggAgain`), and is `again`.
+  static EggGot? found(String id) {
     final def = EggsData.byId(id);
     if (def == null || _read(EggsData.eggsKey)[id] != null) return null;
-    final all = _read(EggsData.eggsKey)..[id] = When.nowMs();
+    _keepEver();
+    final again = Store.I.map(EggsData.everKey)[id] != null;
+    final now = When.nowMs();
+    final all = _read(EggsData.eggsKey)..[id] = now;
     Store.I.putJson(EggsData.eggsKey, all);
+    if (again) {
+      Coins.add(Coins.eggGoneCoins, info: {'why': 'eggAgain', 'egg': id}, quiet: true);
+      Rewards.I.changed();
+      return (secrets: const <String>[], preset: null, again: true);
+    }
+    Store.I.putJson(EggsData.everKey, {...Store.I.map(EggsData.everKey), id: now});
     final secrets = settle();
     secrets.forEach(tell);
     Rewards.I.changed();
-    return (secrets: secrets, preset: def.preset);
+    return (secrets: secrets, preset: def.preset, again: false);
   }
 
   static Map<String, dynamic> teamFeats() => Store.I.map(teamFeatsKey);
@@ -447,7 +584,7 @@ class Feats {
   static List<({String id, String name, String how, bool done, int have, int need, bool egg, String? team})> progress() {
     final rec = RideCheck.record();
     final doneMap = _read(EggsData.featsKey);
-    final eggMap = _read(EggsData.eggsKey);
+    final everMap = EggsData.everFound();
     final m = marks();
     return [
       for (final e in EggsData.all)
@@ -478,7 +615,7 @@ class Feats {
             done: isDone,
             have: have,
             need: need,
-            egg: eggMap[e.id] != null,
+            egg: everMap.contains(e.id),
             team: isDone ? ((teamFeats()[e.id] as Map?)?['team'] as String?) : null,
           );
         }(),
@@ -651,7 +788,7 @@ class Coins {
 
   /// A spin: the coins taken, a slot picked, and what it won given (`event`: the id of the event
   /// whose colours it won); null without enough coins.
-  static ({int index, int? coins, String? egg, ({List<String> secrets, EggPreset? preset})? got, String? event})? spin() {
+  static ({int index, int? coins, String? egg, EggGot? got, String? event})? spin() {
     final v = _read();
     if ((v['balance'] as int) < spinCost) return null;
     v['balance'] = (v['balance'] as int) - spinCost;
@@ -670,6 +807,7 @@ class Coins {
       final left = eggsLeft();
       final egg = left[_rnd.nextInt(left.length)];
       final got = Feats.found(egg);
+      if (got?.again == true) return (index: index, coins: eggGoneCoins, egg: egg, got: got, event: null);
       _prize({'why': 'egg', 'egg': egg});
       return (index: index, coins: null, egg: egg, got: got, event: null);
     }
@@ -700,7 +838,7 @@ class Coins {
   /// An Easter egg link opened here, once it's used up on the server (features/share/shared.dart):
   /// the wheel's egg slot's prize, as js/coins.js's redeemEgg: an event's colours while they're
   /// due, else an egg not found yet, else [eggGoneCoins].
-  static ({int? coins, String? egg, ({List<String> secrets, EggPreset? preset})? got, String? event}) eggLinkPrize() {
+  static ({int? coins, String? egg, EggGot? got, String? event}) eggLinkPrize() {
     final ev = EventColours.due;
     if (ev != null) {
       ev.claim('egglink');
@@ -711,6 +849,7 @@ class Coins {
     if (left.isNotEmpty) {
       final egg = left[_rnd.nextInt(left.length)];
       final got = Feats.found(egg);
+      if (got?.again == true) return (coins: eggGoneCoins, egg: egg, got: got, event: null);
       _prize({'why': 'egg', 'egg': egg});
       return (coins: null, egg: egg, got: got, event: null);
     }

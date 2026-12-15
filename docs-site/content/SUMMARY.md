@@ -57,6 +57,7 @@ than about three taps to reach goes under Advanced.
 * [The Android app](android/overview.md)
 * [Install the app](android/install.md)
 * [Your main screen](android/main-screen.md)
+* [Setting up the app](android/setup.md)
 * [Find a bus stop](android/search.md)
 * [Live timings](android/timings.md)
 * [Bus routes](android/bus-routes.md)

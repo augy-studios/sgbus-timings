@@ -116,7 +116,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
           _note = '';
         });
       } on ApiError catch (e) {
-        // Coordinates or a plus code outside Singapore: said, rather than an empty list.
+        // Coordinates or a plus code outside Singapore and Johor Bahru: said, rather than an empty list.
         if (mine != _token || !mounted) return;
         setState(() {
           _found = [];

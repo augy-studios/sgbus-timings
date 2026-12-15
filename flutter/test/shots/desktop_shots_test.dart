@@ -1,7 +1,7 @@
 // The guide's screenshots of the Windows, Mac and Linux app (docs-site/public/screenshots/desktop/,
 // shown by docs-site/content/desktop/), drawn by Flutter's own test renderer from the same fixed
 // data as the Android app's (harness.dart: the clock stopped at STILL_AT, the stops and routes
-// from test/fixtures/, made-up timings): Make it yours, the update window, the main window with a
+// from test/fixtures/, made-up timings): the setup pages, the update window, the main window with a
 // stop in its detail pane, the command bar open, a right-click menu, a dialog and a side panel,
 // the computer's own look (Fluent 2 and the frosted glass; Tahoe needs a Mac's vibrancy and
 // font, so it's taken on a Mac), and a Bus timings widget.
@@ -10,19 +10,20 @@
 // desktop host's other features, Native.fake), the site's look with compact controls (as
 // desk_theme.dart sets them), the title bar, rail and panes around the shell (DeskChrome.wrap,
 // as app/app.dart does), and Flutter told it's on this computer's system, not Android
-// (TargetPlatformVariant), for its paddings and fonts. Make it yours, the update window and the
+// (TargetPlatformVariant), for its paddings and fonts. The update window and the
 // widget are their own windows' screens, drawn with the fixed state their screenshot options
 // take.
 //
 // What the operating system draws (the Mac's menu bar and traffic lights, the tray and its menu,
 // the Jump List, the Dock, notifications) isn't Flutter's, so it can't be drawn here. On a Mac
 // the title bar leaves the traffic lights' room empty, as the app does, and shows ⌘ shortcuts;
-// on Windows and Linux it draws its own Minimise, Maximise and Close and shows Ctrl. The current
-// set was rendered on a Mac; for the final set, run this file on Windows (window buttons on the
-// right, Ctrl shortcuts, and Segoe UI for the windows without a font of their own).
+// on Windows and Linux it draws its own Minimise, Maximise and Close and shows Ctrl. The committed
+// set is Windows' (window buttons on the right, Ctrl shortcuts, and Segoe UI for the windows
+// without a font of their own), so take new ones there.
 //
 //   flutter test test/shots/desktop_shots_test.dart                   every shot
 //   SHOTS=window,menu flutter test test/shots/desktop_shots_test.dart   only those
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -34,7 +35,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sgbus_timings/app/nav.dart';
 import 'package:sgbus_timings/app/pages.dart';
 import 'package:sgbus_timings/app/shell.dart';
-import 'package:sgbus_timings/data/gta6.dart';
+import 'package:sgbus_timings/data/store.dart';
 import 'package:sgbus_timings/data/when.dart';
 import 'package:sgbus_timings/desktop/adaptive.dart';
 import 'package:sgbus_timings/desktop/chrome.dart';
@@ -43,7 +44,7 @@ import 'package:sgbus_timings/desktop/desk_theme.dart';
 import 'package:sgbus_timings/desktop/desktop.dart';
 import 'package:sgbus_timings/desktop/splash.dart';
 import 'package:sgbus_timings/desktop/updater.dart';
-import 'package:sgbus_timings/desktop/welcome.dart';
+import 'package:sgbus_timings/features/setup/setup.dart';
 import 'package:sgbus_timings/desktop/widgets_window.dart';
 import 'package:sgbus_timings/features/glance/glance_page.dart';
 import 'package:sgbus_timings/features/registry.dart';
@@ -100,8 +101,8 @@ const _sam = {
   'sgbus_recents': '[{"kind":"stop","label":"Bedok Int","sub":"84009","code":"84009","at":1793320000000},{"kind":"bus","label":"Bus 196","code":"196","at":1793310000000}]',
 };
 
-/// Windows' own blue, the accent colour a new Windows computer has, for Make it yours' System
-/// accent swatch.
+/// Windows' own blue, the accent colour a new Windows computer has, for the setup
+/// pages' Use system accent colour.
 const _windowsBlue = 0xFF0078D4;
 
 /// The system's own font, by the name Flutter asks for it on each system, and its files on this
@@ -113,7 +114,7 @@ final (String, List<String>) _systemFont = switch (_platform) {
 };
 
 /// Loads the fonts: the Android shots' (harness.dart), and the system's own font, which the
-/// update window, Make it yours and the widgets use (they have no font of their own, so Flutter
+/// update window and the widgets use (they have no font of their own, so Flutter
 /// asks for the system's by name). Where its files aren't there, Roboto stands in.
 Future<void> _loadFonts() async {
   await loadFonts();
@@ -226,7 +227,7 @@ Future<void> _draw(WidgetTester t, String name, Widget Function() build, {requir
   File('${_out.path}/$name.png').writeAsBytesSync(bytes!);
 }
 
-/// Writing whose style names no font (the update window's lines, Make it yours' drop-downs) is
+/// Writing whose style names no font (the update window's lines) is
 /// drawn by a computer in its own font, but by the test renderer as blank boxes, and no font
 /// loaded can change that. So each such piece of writing under [root] is given the system's font
 /// by name, as the computer would draw it; writing that names a font keeps it. Done to what's
@@ -286,14 +287,6 @@ Future<void> _rightClick(WidgetTester t, Finder at, {bool bottomLeft = false}) a
   await settle(t);
 }
 
-/// Make it yours' brand colours, as the main window sends them (welcome.dart's Welcome.current):
-/// GTA VI only while it can be picked.
-List<WelcomeColour> _colours() => [
-      for (final s in AppLook.swatches)
-        if (s.id != AppLook.gta6 || Gta6.canPick)
-          WelcomeColour(s.id, s.label(), s.hex, dot: s.dot?.map((c) => c.toARGB32()).toList(), locked: s.id == AppLook.gta6 && !Gta6.canPick),
-    ];
-
 /// The update window's "Downloading update", 31 of 85 MB along, with Later (updater.dart's
 /// words for it).
 SplashStatus _downloading() => SplashStatus(
@@ -326,21 +319,48 @@ WidgetData _widgetTimes() {
 void main() {
   setUpAll(_loadFonts);
 
-  testWidgets('desktop: Make it yours and the update window', variant: _onDesktop, timeout: _t, (t) async {
+  testWidgets('desktop: the setup pages and the update window', variant: _onDesktop, timeout: _t, (t) async {
     await _ready(t);
-    const welcome = Size(940, 660);
-    // Light, Classic picked, the computer's accent colour offered after the brand colours.
-    await _shot(t, 'setup', size: welcome, () => WelcomeApp(
-          state: WelcomeState(mode: 'light', colours: _colours(), systemColour: _windowsBlue),
-          brightness: Brightness.light,
-          onFinish: (_) async {},
-        ));
-    // Dark, with System accent picked: the welcome panel and Get started in Windows' blue.
-    await _shot(t, 'setup-dark', size: welcome, () => WelcomeApp(
-          state: WelcomeState(mode: 'dark', colours: _colours(), systemColour: _windowsBlue, systemAccent: true),
-          brightness: Brightness.dark,
-          onFinish: (_) async {},
-        ));
+    // The setup pages (features/setup/setup.dart) over the main window, as the app opens them the
+    // first time and from Make it yours: Theme in light, with Classic picked, and in dark with the
+    // computer's accent colour on, then Permissions, with Start when I sign in, which only the
+    // desktop has. Tall enough for the whole of Theme, its brand colours included.
+    const setup = Size(1280, 940);
+    final accent = ValueNotifier(false);
+    Setup.desktop = SetupDesktop(
+      systemAccent: accent,
+      setSystemAccent: (_) async {},
+      startsAtLogin: () async => true,
+      setStartAtLogin: (_) async {},
+    );
+    Setup.locationAllowed = () async => false;
+    final mode = AppLook.I.modePreference;
+    void plain() {
+      accent.value = false;
+      AppLook.I.accentOverride = null;
+      AppLook.I.modePreference = mode;
+    }
+
+    addTearDown(() {
+      Setup.desktop = null;
+      Setup.locationAllowed = null;
+      plain();
+    });
+    for (final (name, step, b) in [('setup', 2, Brightness.light), ('setup-dark', 2, Brightness.dark), ('setup-permissions', 4, Brightness.light)]) {
+      final dark = b == Brightness.dark;
+      accent.value = dark;
+      AppLook.I.accentOverride = dark ? const Color(_windowsBlue) : null;
+      AppLook.I.modePreference = dark ? 'dark' : 'light';
+      await _shot(t, name, size: setup, () => _mainWindow(b), then: (t) async {
+        Store.I.put(Setup.stepKey, '$step');
+        unawaited(Setup.show(again: false));
+        await settle(t);
+      });
+      // Closed, so the next one opens.
+      if (Setup.open) AppNav.nav?.pop();
+      await settle(t);
+    }
+    plain();
     const update = Size(300, 360);
     for (final b in Brightness.values) {
       await _shot(t, b == Brightness.dark ? 'update-dark' : 'update', size: update,

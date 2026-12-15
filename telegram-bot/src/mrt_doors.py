@@ -169,6 +169,37 @@ def compact(leg: dict, nxt: "dict | None" = None) -> "list | None":
     return [head, 0, rows, at]
 
 
+def station_lines(codes: list, name: str = "") -> list:
+    """A station's doors for its card (trains.py), a line a platform, in words: "NS17 towards
+    Jurong East: door 8, 9, 16 escalators; door 13 lift". The doors to stand at to be nearest
+    the way out, as Navigate's door panel gives for getting off there; the station's exits are
+    what each row leads to. [] where the station isn't in the data."""
+    if not _platforms:
+        return []
+    want = {str(c).upper() for c in codes or []}
+    mine = [p for p in _platforms if p["c"].upper() in want] or (
+        [p for p in _platforms if _norm(p.get("n")) == _norm(name)] if name else [])
+    lines, seen = [], set()
+    for p in sorted(mine, key=lambda p: (p["l"], p["d"])):
+        rows = _rows([f for f in p.get("f") or [] if _leads_out(f)], p["l"])
+        if not rows:
+            continue
+        end = max((q for q in _platforms if q["d"] == p["d"]), key=lambda q: q["o"])
+        way = f" towards {end['n']}" if end["n"] != p["n"] else ""
+        parts = []
+        for r in rows[:4]:
+            doors = ", ".join(str(n) for n in r["doors"][:6])
+            parts.append(f"door {doors} {WHAT.get(r['t'], r['t'])}" + (f" to {_and(r['places'][:3])}" if r["places"] else ""))
+        line = f"{p['c']}{way}: " + "; ".join(parts)
+        if line not in seen:
+            seen.add(line)
+            lines.append(line)
+    if not lines:
+        return []
+    at = next((NUMBER_AT[_number_at(p)] for p in mine if _number_at(p)), None)
+    return ["Doors to stand at for the way out", *lines[:8], *([f"The door number is {at}."] if at else [])]
+
+
 def from_tip(text: str) -> "list | None":
     """A tip (tip, as trips from before the doors were drawn kept them) read back into what
     compact gives: the bot wrote it, so it reads back exactly. None for anything else."""

@@ -72,6 +72,15 @@ Future<void> loadFonts() async {
   // The wheel's egg and palette, as Android's own emoji.
   if (File('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf').existsSync()) await _font('Noto Color Emoji', ['/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf']);
   await _font('monospace', [fonts.mono]);
+  // Chinese and Tamil, for the languages' names in their own scripts (setup's first step), as a
+  // phone's own fonts draw them: Noto's, where the computer has them (fonts-noto-cjk, fonts-noto-core).
+  const noto = '/usr/share/fonts';
+  if (File('$noto/opentype/noto/NotoSansCJK-Regular.ttc').existsSync()) {
+    await _font('Noto Sans CJK SC', ['$noto/opentype/noto/NotoSansCJK-Regular.ttc', '$noto/opentype/noto/NotoSansCJK-Bold.ttc']);
+  }
+  if (File('$noto/truetype/noto/NotoSansTamil-Regular.ttf').existsSync()) {
+    await _font('Noto Sans Tamil', ['$noto/truetype/noto/NotoSansTamil-Regular.ttf', '$noto/truetype/noto/NotoSansTamil-Bold.ttf']);
+  }
 }
 
 /// The computer's own fonts that stand in for the phone's fallback fonts: a regular and a bold
@@ -202,7 +211,17 @@ Future<void> stillData({Map<String, String> state = const {}, String lang = 'en'
       case '/notices':
         return _json('notices');
       case '/nav':
-        return _json('nav');
+        // To JB City Square: Bedok Mall to Johor Bahru, planned with main-site's own router
+        // (js/nav-core) over the live stops and routes at STILL_AT, crossing at Woodlands.
+        // To Tiong Bahru (the Change here shot, from Outram Park): just the walk, about 1.3 km.
+        if ((u.queryParameters['to'] ?? '').startsWith('1.286')) {
+          return {
+            'options': [
+              {'minutes': 17, 'mix': '', 'routes': [], 'walkOnly': true, 'legs': [{'mode': 'walk', 'metres': 1320, 'minutes': 17, 'to': {'kind': 'place'}}]},
+            ],
+          };
+        }
+        return (u.queryParameters['to'] ?? '').startsWith('1.46154') ? _json('nav-johor') : _json('nav');
       case '/mrt-doors':
         return _json('mrt-doors');
       case '/trains':

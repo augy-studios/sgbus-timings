@@ -75,9 +75,10 @@ every device, as long as you are using the same Telegram account.
 
 ## Sync will not connect
 
-Both devices must be on the same wifi, or one on the other's hotspot. Work,
-school and hotel wifi often stop devices from reaching each other; use a
-hotspot. The full list of messages and fixes is in
+Sync tries the direct way, then a relay, so different networks usually work. If
+you still see "Could not reach the other device", put both devices on the same
+wifi, or turn on a hotspot on one and join it from the other. Work, school, hotel
+and guest wifi can block both routes. Switching to mobile data is not a fix. The full list of messages and fixes is in
 [Sync between devices](../web/sync.md#if-it-will-not-connect).
 
 ## The app looks out of date

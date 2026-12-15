@@ -106,9 +106,11 @@ const TRIPS = [
   async function open({ trips = TRIPS, fixed, offered } = {}) {
     const context = await browser.newContext({ viewport: { width: 400, height: 860 }, serviceWorkers: 'block', acceptDownloads: true });
     await context.addInitScript(({ trips, offered }) => {
+      // Windows' Chrome has a share sheet of its own, which a test can't press: downloads instead.
+      navigator.canShare = () => false;
       if (!sessionStorage.getItem('seeded')) {
         sessionStorage.setItem('seeded', '1');
-        for (const [k, v] of Object.entries({ sgbus_gta6_offer: '1', sgbus_ikea_offer: '1', sgbus_share_tip: '1', sgbus_tour: 'done', sgbus_hold_hint: '1',
+        for (const [k, v] of Object.entries({ sgbus_gta6_offer: '1', sgbus_ikea_offer: '1', sgbus_share_tip: '1', sgbus_tour: 'done', sgbus_hold_hint: '1', sgbus_first_run: 'done', sgbus_setup: 'done',
           sgbus_tours: JSON.stringify(['glance', 'timings', 'favs', 'nav', 'alerts', 'trips', 'places', 'explorer']), sgbus_trips: JSON.stringify(trips) })) localStorage.setItem(k, v);
         if (offered) localStorage.setItem('sgbus_recap_offer', offered);
       }

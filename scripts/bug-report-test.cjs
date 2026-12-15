@@ -105,7 +105,7 @@ async function api() {
   // Redis on (it's read as the module loads), for the hour's limits.
   process.env.KV_REST_API_URL = REDIS;
   process.env.KV_REST_API_TOKEN = 'redis-test-token';
-  const { default: handler } = await import(path.join(__dirname, '../main-site/api/bug-report.js'));
+  const { default: handler } = await import(require('url').pathToFileURL(path.join(__dirname, '../main-site/api/bug-report.js')).href);
 
   delete process.env.BUG_REPORT_BOT_TOKEN;
   delete process.env.BUG_REPORT_CHAT_ID;
@@ -151,7 +151,7 @@ async function api() {
   ok('4. what was typed under its heading, escaped, a line a line', md.includes('## What went wrong\n\nThe \\<b\\>timings\\</b\\> for 84009 show "Arr" forever \\& never change.  \nSteps: open it, wait.'), JSON.stringify(md));
   ok('4. no pictures, no media', !('media' in (rich(rm) || {})) && !/tg:\/\/photo/.test(md));
   ok('4. no token in the message', !md.includes(TOKEN));
-  const { escapeMd } = await import(path.join(__dirname, '../main-site/api/bug-report.js'));
+  const { escapeMd } = await import(require('url').pathToFileURL(path.join(__dirname, '../main-site/api/bug-report.js')).href);
   ok('4. Markdown, HTML and Rich Markdown\'s own marks escaped', escapeMd('*b* _i_ `c` [l](u) <u> ==m== ||s|| $x$ #h a|b \\') === '\\*b\\* \\_i\\_ \\`c\\` \\[l\\]\\(u\\) \\<u\\> \\=\\=m\\=\\= \\|\\|s\\|\\| \\$x\\$ \\#h a\\|b \\\\', escapeMd('*b* _i_ `c` [l](u) <u> ==m== ||s|| $x$ #h a|b \\'));
   ok('4. a line that would be a list isn\'t', escapeMd('- a\n+ b\n 2. c\n3) d\n-5 stays') === '\\- a\n\\+ b\n 2\\. c\n3\\) d\n-5 stays', JSON.stringify(escapeMd('- a\n+ b\n 2. c\n3) d\n-5 stays')));
   sent.length = 0;
@@ -219,7 +219,7 @@ async function api() {
   telegram = () => ({ status: 200, body: { ok: true } });
 
   // Several chats.
-  const { chats } = await import(path.join(__dirname, '../main-site/api/bug-report.js'));
+  const { chats } = await import(require('url').pathToFileURL(path.join(__dirname, '../main-site/api/bug-report.js')).href);
   ok('9. read from commas, spaces and new lines', JSON.stringify(chats('424242, -1001234567890/17\n@sgbus_reports  -4012345678')) === JSON.stringify([
     { chat_id: '424242' }, { chat_id: '-1001234567890', message_thread_id: 17 }, { chat_id: '@sgbus_reports' }, { chat_id: '-4012345678' },
   ]), JSON.stringify(chats('424242, -1001234567890/17\n@sgbus_reports  -4012345678')));
@@ -295,7 +295,7 @@ async function api() {
   console.error = error2;
   // 11. Report IDs and whole-page screenshots.
   telegram = () => ({ status: 200, body: { ok: true, result: { message_id: 77 } } });
-  const { reportId, fullShots } = await import(path.join(__dirname, '../main-site/api/bug-report.js'));
+  const { reportId, fullShots } = await import(require('url').pathToFileURL(path.join(__dirname, '../main-site/api/bug-report.js')).href);
   ok('11. an ID is the day in Singapore and four letters', reportId(new Date('2026-11-02T17:30:00Z'), () => [0, 1, 2, 30]) === '20261103-234Z', reportId(new Date('2026-11-02T17:30:00Z'), () => [0, 1, 2, 30]));
   const ids = new Set(Array.from({ length: 200 }, () => reportId()));
   ok('11. none of 0, O, 1, I or L, and 200 in a row all different', [...ids].every((x) => /^\d{8}-[2-9A-HJKMNP-Z]{4}$/.test(x)) && ids.size === 200);
@@ -340,7 +340,7 @@ async function form(handler) {
     sessionStorage.setItem('seeded', '1');
     localStorage.clear();
     const set = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
-    set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1');
+    set('sgbus_first_run', 'done'); set('sgbus_first_run_again', '1'); set('sgbus_setup', 'done');
     set('sgbus_tour', 'done');
     // The one-off windows (js/gta6.js, js/share-tip.js), already offered: they'd come up once the
     // page is quiet, over the form.

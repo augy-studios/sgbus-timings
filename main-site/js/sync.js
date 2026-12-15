@@ -3,8 +3,11 @@
 //
 // With another device, one shows a code (with a link and a QR code of it) and the other enters
 // it. PeerJS's public broker introduces the two, then everything goes straight from one to the
-// other over a WebRTC data channel, STUN only (js/p2p.js; STUN-p2p-spec.md in the repo root
-// says why). So both have to be on the same network, or one on the other's hotspot.
+// other over a WebRTC data channel, STUN only (js/p2p.js; docs/STUN-p2p-spec.md says why). When
+// that can't open, as between two different networks, the guest tries once more through
+// Cloudflare's relay, with short-lived keys from api/turn.js (docs/CFTURN-p2p-spec.md). The relay
+// only passes on the encrypted channel. If it's switched off or unreachable, the guest says it
+// couldn't reach the other device, as it did before there was one.
 //
 // With the Telegram bot, this device shows a code and the bot's /sync takes it: the bot can't
 // join a WebRTC channel, so the same messages go through the site's server instead
@@ -33,6 +36,11 @@
 
 const SYNC_HOST_KEY = 'sgbus_sync_host_code';
 const SYNC_LAST_KEY = 'sgbus_sync_last_code';
+// The code that last needed the relay, for this tab only (sessionStorage), so coming back to it
+// goes straight through the relay rather than spending 15 seconds failing the direct way first.
+const SYNC_RELAY_KEY = 'sgbus_sync_relay_code';
+// How long a direct attempt runs before the relay's keys are fetched, ready in case it fails.
+const SYNC_PREFETCH_MS = 5000;
 
 // More than anybody saves, and it keeps one message to tens of kilobytes.
 const SYNC_MAX_ITEMS = 500;
@@ -88,6 +96,11 @@ const FAV_KINDS = [
   // (Coins.syncId). Taking it adds that balance to yours (Augy, 10 November 2026): taken again
   // later, it's added again. The bot's /coins is the same.
   { kind: 'coins', list: 'coins', label: I18n.t('sync.kind.coins', 'uwuCoins'), key: (c) => `coins:${c.id}=${c.balance}` },
+  // Easter eggs, feats and prestige (js/eggs.js; docs/prestige-spec.md): one item a device,
+  // { level, eggs, ever, feats }, keyed by what's in it (Eggs.syncKey). Taking it merges and
+  // takes nothing away (Eggs.merge); a feat new here is done without its coins. The bot keeps no
+  // eggs, so it never says it keeps this kind. In step with the app's sync (flutter/lib/sync/).
+  { kind: 'eggs', list: 'eggs', label: I18n.t('sync.kind.eggs', 'Easter eggs and feats'), key: (e) => Eggs.syncKey(e) },
 ];
 
 // What a device from before `kinds` keeps.
@@ -265,7 +278,7 @@ function ownSettings() {
 // The kinds this device keeps, for the other side to offer only those.
 function ownKinds() {
   return [
-    ...LEGACY_KINDS, 'calendar', 'stopbus', 'favlist', 'coins', ...ARRANGE_FIELDS.map((f) => `arrange:${f}`),
+    ...LEGACY_KINDS, 'calendar', 'stopbus', 'favlist', 'coins', 'eggs', ...ARRANGE_FIELDS.map((f) => `arrange:${f}`),
     ...(Reminders.has('routines') ? ['routine'] : []),
     ...(Reminders.has('lastbus') ? ['lastbus'] : []),
     ...Object.keys(SYNC_SETTINGS).filter(settingHere).map((field) => `setting:${field}`),
@@ -305,6 +318,11 @@ const sync = {
   lastId: 0,
   retriedTaken: false,
   droppedCode: '',   // a guest's code whose channel dropped, to reconnect on return
+  relay: false,      // a guest trying, or connected, through the relay attempt
+  relayed: false,    // its channel does go through the relay (not every relay attempt's does)
+  attempt: 0,        // counts a guest's attempts, so a late answer from an old one is ignored
+  prefetch: null,    // the relay's servers being fetched while a slow direct attempt runs
+  prefetchTimer: 0,
   wakeLock: null,
 };
 
@@ -412,6 +430,17 @@ function writeSyncKey(key, value) {
   } catch { /* private mode: codes just aren't remembered */ }
 }
 
+// This tab's sessionStorage, which can throw (storage switched off).
+function readSessionKey(key) {
+  try { return sessionStorage.getItem(key) || ''; } catch { return ''; }
+}
+function writeSessionKey(key, value) {
+  try {
+    if (value) sessionStorage.setItem(key, value);
+    else sessionStorage.removeItem(key);
+  } catch {}
+}
+
 const syncLink = (code) => `${location.origin}/#sync/${code}`;
 
 // ---- Favourites ----
@@ -434,7 +463,7 @@ function ownFavs() {
     stopBuses: LS.getFavStopBuses(), favLists: LS.getFavLists().map((l) => ({ name: l.name, items: l.items, ...(window.PlaceIcons?.has(l.icon) && { icon: l.icon }) })),
     places: Places.syncList(), trips: TripHistory.list().slice(0, SYNC_MAX_ITEMS), searches: Recents.syncList(),
     routines: Reminders.syncRoutines(), lastbus: Reminders.syncLastBus(), calendar: Calendar.syncList(),
-    settings: ownSettings(), coins: window.Coins?.syncList() || [], arrange: ownArrange(),
+    settings: ownSettings(), coins: window.Coins?.syncList() || [], eggs: window.Eggs?.syncList() || [], arrange: ownArrange(),
   };
 }
 
@@ -463,9 +492,9 @@ function cleanFavs(raw) {
   const text = (v) => (typeof v === 'string' ? v.slice(0, 80) : '');
   const seen = new Set();
   const once = (key) => !seen.has(key) && !!seen.add(key);
-  // A nav's end: a label and a point in Singapore, or at a stop in Johor Bahru (api/nav.js).
+  // A nav's end: a label and a point in Singapore or Johor Bahru (api/_nav/area.js, in step).
   const isPlace = (p) => p && typeof p === 'object' && Number.isFinite(p.lat) && Number.isFinite(p.lng)
-    && p.lat > 1.15 && p.lat < 1.5 && p.lng > 103.55 && p.lng < 104.1;
+    && p.lat > 1.15 && p.lat < 1.62 && p.lng > 103.55 && p.lng < 104.1;
   const place = (p) => ({ label: text(p.label) || 'Place', lat: p.lat, lng: p.lng });
 
   return {
@@ -526,6 +555,10 @@ function cleanFavs(raw) {
       .filter((c) => typeof c?.id === 'string' && /^[\w-]{4,40}$/.test(c.id) && Number.isInteger(c.balance) && c.balance > 0 && c.balance <= 1e7)
       .slice(0, 1)
       .map((c) => ({ id: c.id, balance: c.balance })),
+    eggs: list(raw.eggs)
+      .slice(0, 1)
+      .map((e) => window.Eggs?.syncClean(e))
+      .filter((e) => e && once(Eggs.syncKey(e))),
     arrange: list(raw.arrange)
       .filter((a) => arrangeOk(a) && once(`arrange:${a.field}`))
       .map((a) => ({ field: a.field, value: a.value })),
@@ -574,6 +607,10 @@ function mergeFavs(favs) {
         Coins.add(item.balance, { why: 'sync' });
         added++;
       }
+      continue;
+    }
+    if (kind === 'eggs') {
+      if (window.Eggs?.merge(item)) added++;
       continue;
     }
     if (kind === 'setting') {
@@ -674,6 +711,8 @@ function beginSession(role) {
   sync.theirs = null;
   sync.theirKinds = LEGACY_KINDS;
   sync.droppedCode = '';
+  sync.relay = false;
+  sync.relayed = false;
   sync.tab = 'import';
   sync.picked.import.clear();
   sync.picked.export.clear();
@@ -694,6 +733,9 @@ function endSession({ bye = false, text = '', tone = 'busy' } = {}) {
   }
   for (const timer of sync.pending.values()) clearTimeout(timer);
   sync.pending.clear();
+  clearTimeout(sync.prefetchTimer);
+  sync.prefetch = null;
+  sync.attempt++;
   sync.role = null;
   sync.status = 'idle';
   sync.theirs = null;
@@ -705,6 +747,7 @@ function endSession({ bye = false, text = '', tone = 'busy' } = {}) {
 // Stop, Cancel or Disconnect, or Settings closing.
 function stopSync() {
   sync.droppedCode = '';
+  writeSessionKey(SYNC_RELAY_KEY, '');
   if (sync.role) endSession({ bye: true });
 }
 
@@ -802,7 +845,9 @@ async function newHostCode(note = '') {
   if (note) showSyncNote(note);
 }
 
-async function joinSync(input) {
+// `forceRelay` skips the direct attempt, for testing the relay from the console:
+// joinSync('BCDFGH', { forceRelay: true }).
+async function joinSync(input, { forceRelay = false } = {}) {
   const code = P2P.normaliseCode(input);
   if (!P2P.isValidCode(code)) {
     showSyncStatus(I18n.t('sync.codeIs', "The code is the {n} letters and numbers on the other device's screen.", { n: P2P.CODE_LENGTH }), 'error');
@@ -813,37 +858,90 @@ async function joinSync(input) {
   beginSession('guest');
   writeSyncKey(SYNC_LAST_KEY, code);
   $('#syncCodeInput').value = code;
+  renderSync();
+  revealSync();
+
+  // A code that needed the relay last time skips the direct attempt.
+  const relayFirst = forceRelay || readSessionKey(SYNC_RELAY_KEY) === code;
+  await joinAttempt(code, relayFirst ? 'relay' : 'direct');
+}
+
+// One attempt at reaching the device showing `code`: 'direct' is STUN only, as ever; 'relay' adds
+// Cloudflare's relay servers. A direct attempt that's unreachable is followed by one relay attempt,
+// never more, and the status stays Connecting between the two.
+async function joinAttempt(code, mode) {
+  const attempt = ++sync.attempt;
+  const old = sync.conn;
+  sync.conn = null;
+  old?.close();
+  clearTimeout(sync.prefetchTimer);
+  sync.relay = mode === 'relay';
+  sync.relayed = false;
+
+  let iceServers; // left out: STUN only
+  if (sync.relay) {
+    sync.status = 'connecting';
+    renderSync();
+    iceServers = await (sync.prefetch || P2P.getRelayIceServers());
+    sync.prefetch = null;
+    if (attempt !== sync.attempt || sync.role !== 'guest') return; // cancelled meanwhile
+    // The relay is switched off or unreachable: said as it was before there was one.
+    if (!iceServers) {
+      endSession({ text: unreachableText(), tone: 'error' });
+      return;
+    }
+  }
 
   const guest = new P2P.Guest();
   sync.conn = guest;
   guest.addEventListener('status', ({ detail }) => {
     if (sync.conn !== guest) return;
     const { status } = detail;
+    if (status === 'connecting' && !sync.relay) {
+      // The relay's servers fetched while a slow direct attempt still runs, ready if it fails.
+      clearTimeout(sync.prefetchTimer);
+      sync.prefetchTimer = setTimeout(() => {
+        if (sync.conn === guest && !sync.relay && guest.status === 'connecting') sync.prefetch = P2P.getRelayIceServers();
+      }, SYNC_PREFETCH_MS);
+    }
     if (status === 'dropped') {
       endSession({ text: I18n.t('sync.lost', 'Lost the connection to the other device. Tap Connect to try again.'), tone: 'warn' });
       sync.droppedCode = code;
     } else if (status === 'unreachable') {
-      endSession({
-        text: I18n.t('sync.unreachable', 'Could not reach the other device. Both have to be on the same network: join the same wifi, or turn on a hotspot on one and join it from the other. Check the code is still the one on screen.'),
-        tone: 'error',
-      });
+      if (!sync.relay) joinAttempt(code, 'relay');
+      else endSession({ text: unreachableText(), tone: 'error' });
     } else if (status === 'error') {
       endSession({ text: detail.message, tone: 'error' });
     } else {
+      if (status === 'connected') {
+        clearTimeout(sync.prefetchTimer);
+        writeSessionKey(SYNC_RELAY_KEY, sync.relay ? code : '');
+        // Whether the channel actually goes through the relay: ICE still picks a direct pair
+        // when one works.
+        if (sync.relay) {
+          P2P.isRelayed(guest.link).then((relayed) => {
+            if (sync.conn !== guest || sync.status !== 'connected') return;
+            sync.relayed = relayed;
+            renderSync();
+          });
+        }
+      }
       onSyncStatus(status);
     }
   });
   guest.addEventListener('message', ({ detail }) => {
     if (sync.conn === guest) onSyncMessage(detail.message);
   });
-  renderSync();
-  revealSync();
 
   try {
-    await guest.connect(code);
+    await guest.connect(code, undefined, { iceServers, timeoutMs: sync.relay ? P2P.RELAY_TIMEOUT_MS : undefined });
   } catch {
     if (sync.conn === guest) endSession({ text: I18n.t('sync.couldNotLoad', 'Could not load syncing. Check your connection.'), tone: 'error' });
   }
+}
+
+function unreachableText() {
+  return I18n.t('sync.unreachable', 'Could not reach the other device. Try joining the same wifi, or turn on a hotspot on one and join it from the other. Check the code is still the one on screen.');
 }
 
 function onSyncStatus(status) {
@@ -1041,9 +1139,9 @@ function renderSync() {
   } else if (role === 'bot' && status === 'waiting') {
     showSyncStatus(I18n.t('sync.waitBot', 'Waiting for the Telegram bot. Tap Open the bot, or send it the command below. On a computer, scan the QR code with your phone.'), 'warn');
   } else if (role && status === 'connecting') {
-    showSyncStatus(hosting ? I18n.t('sync.gettingCode', 'Getting the code ready…') : I18n.t('sync.connecting', 'Connecting to the other device…'), 'busy');
+    showSyncStatus(hosting ? I18n.t('sync.gettingCode', 'Getting the code ready…') : sync.relay ? I18n.t('sync.anotherRoute', 'Trying another route…') : I18n.t('sync.connecting', 'Connecting to the other device…'), 'busy');
   } else if (connected) {
-    showSyncStatus(role === 'bot' ? I18n.t('sync.connectedBot', 'Connected to the Telegram bot.') : I18n.t('sync.connectedDevice', 'Connected to the other device.'), 'ok');
+    showSyncStatus(role === 'bot' ? I18n.t('sync.connectedBot', 'Connected to the Telegram bot.') : sync.relayed ? I18n.t('sync.connectedRelay', 'Connected to the other device, through a relay.') : I18n.t('sync.connectedDevice', 'Connected to the other device.'), 'ok');
   }
 
   renderSyncList();
@@ -1063,6 +1161,7 @@ function favTitle(kind, item) {
   if (kind === 'lastbus') return I18n.t('sync.lastAt', 'Last {no} at {stop}', { no: item.service, stop: nameOf(item.code) || item.name || item.code });
   if (kind === 'calendar') return I18n.t('sync.calendarLink', 'Your calendar’s link');
   if (kind === 'coins') return I18n.t('sync.coinsN', '{n} uwuCoins', { n: item.balance });
+  if (kind === 'eggs') return I18n.t('sync.kind.eggs', 'Easter eggs and feats');
   if (kind === 'setting') return SYNC_SETTINGS[item.field].label;
   if (kind === 'arrange') return item.field === 'places' ? I18n.t('sync.arrangePlaces', 'Your places’ order and icons') : item.field === 'stops' ? I18n.t('sync.arrangeStops', 'Your places’ preferred stops') : item.field === 'buses' ? I18n.t('sync.arrangeBuses', 'Your places’ buses') : I18n.t('sync.arrangeLists', 'Your lists’ order and icons');
   return `${nameOf(item.start) || item.startName || item.start} → ${nameOf(item.end) || item.endName || item.end}`;
@@ -1111,6 +1210,7 @@ function favSubtitle(kind, item) {
   // Enough of the link to tell which, not the private part.
   if (kind === 'calendar') return item.url.replace(/^(\w+:\/\/[^/]+).*$/, '$1/…');
   if (kind === 'coins') return I18n.t('sync.coinsSub', 'Taking them adds them to yours');
+  if (kind === 'eggs') return I18n.t('sync.eggsSub', '★ Prestige {level} · {eggs} of 9 Easter eggs · {feats} of 9 feats', { level: item.level, eggs: Object.keys(item.eggs).length, feats: Object.keys(item.feats).length });
   if (kind === 'setting') return SYNC_SETTINGS[item.field].text(item.value);
   if (kind === 'arrange') return arrangeText(item);
   return `${item.start} → ${item.end}`;

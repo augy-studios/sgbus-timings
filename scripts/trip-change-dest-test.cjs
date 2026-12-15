@@ -3,7 +3,8 @@
 // sends the trip there from here. It stays the one trip: a new title and end, Your trips and the
 // shared link with them, the ride you were on cut short at the stop you'd passed and kept as
 // ridden to there, and getting to the new place counts as arriving, its uwuCoins in full, once.
-// Undo puts the trip back as it was. The page runs in Chrome under Playwright, from this
+// Undo puts the trip back as it was. And once the trip takes another way (Change here),
+// Back to Navigate opens that way, from where it changed, and Undo puts the first back. The page runs in Chrome under Playwright, from this
 // checkout, with the phone's location and the clock moved along by hand, as a trip would.
 //
 //   node scripts/trip-change-dest-test.cjs
@@ -62,10 +63,12 @@ function tripLegs(stops) {
   const browser = await playwright.chromium.launch({ headless: true, ...(process.env.CHROME && { executablePath: process.env.CHROME }) });
   const errors = [];
 
-  async function setUp(at) {
+  // `nav`, if given, is what /api/nav answers.
+  async function setUp(at, nav = null) {
     const context = await browser.newContext({ geolocation: { latitude: at[0], longitude: at[1], accuracy: 20 }, permissions: ['geolocation'], serviceWorkers: 'block' });
     await context.route(`${ORIGIN}/**`, async (route) => {
       const url = new URL(route.request().url());
+      if (nav && url.pathname === '/api/nav') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(nav) });
       if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
       const file = path.join(SITE, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
       if (!file.startsWith(SITE) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return route.fulfill({ status: 404, body: '' });
@@ -214,6 +217,41 @@ function tripLegs(stops) {
     await page.evaluate(([legs, to]) => Trip.changeTo({ title: 'To Somewhere new', legs, to }), [tripLegs(more), newEnd]);
     const s = await page.evaluate(() => ({ legs: Trip.legs().map((l) => l.points[0]), leg: Trip.progress().legIndex }));
     ok('not on a ride yet: the new way from its start', s.leg === 0 && s.legs.length === 2, JSON.stringify(s));
+    await page.evaluate(() => Trip.stop());
+    await context.close();
+  }
+
+  // ---- 5. Back to Navigate follows the way the trip takes, and Undo puts it back ----
+  {
+    // Two ways on from the third station, Change here's: by the CC or the DT (made up; not the EW,
+    // the train being left, which Change here leaves out).
+    const line = (route) => ({ ...navWay(more), legs: [{ ...navWay(more).legs[0], route }] });
+    const { context, page } = await setUp(stops[0].at, { options: [line('DT'), line('CC')] });
+    const legs = tripLegs(stops);
+    const home = { label: 'Home', lat: legs[1].points[1][0], lng: legs[1].points[1][1] };
+    const first = { kind: 'nav', from: { label: 'Start', lat: stops[0].at[0], lng: stops[0].at[1] }, to: home, via: null, when: null, way: `train:EW@${stops[0].name}` };
+    await page.evaluate(([l, to, origin]) => Trip.start({ title: 'To Home', legs: l, to, origin }), [legs, home, first]);
+    await rideOn(page, context, legs[0], 1);
+    // Where Back to Navigate goes, without opening it.
+    await page.evaluate(() => { window.openTripOrigin = (o) => { window.wentBack = o; }; });
+    const back = async () => {
+      await page.evaluate(() => { window.wentBack = null; if (!document.querySelector('[data-tl-origin]')) document.querySelector('#tripBar .tripBarInner').click(); });
+      await page.evaluate(() => document.querySelector('[data-tl-origin]').click());
+      return page.evaluate(() => window.wentBack);
+    };
+    ok('5. before: the way the trip was started on', (await back())?.way === first.way);
+    await page.evaluate(() => { if (!document.querySelector('[data-tl-change-mode="on"]')) document.querySelector('#tripBar .tripBarInner').click(); });
+    await page.evaluate(() => document.querySelector('[data-tl-change-mode="on"]').click());
+    await page.evaluate(() => document.querySelector('[data-tl-change="0,2"]').click());
+    await page.waitForFunction(() => document.querySelector('[data-trip-change="1"]'));
+    await page.evaluate(() => document.querySelector('[data-trip-change="1"]').click());
+    await wait(page, 1000);
+    const o = await back();
+    ok('5. after Change here: the way taken, from the stop changed at, to where the trip goes',
+      o?.kind === 'nav' && o.way === `train:CC@${more[0].name}` && o.from?.label === more[0].name && o.to?.label === 'Home' && !o.via, JSON.stringify(o));
+    await page.evaluate(() => { if (!document.querySelector('[data-trip-switched="undo"]')) document.querySelector('#tripBar .tripBarInner').click(); });
+    await page.evaluate(() => document.querySelector('[data-trip-switched="undo"]').click());
+    ok('5. Undo: the way the trip was started on again', (await back())?.way === first.way);
     await page.evaluate(() => Trip.stop());
     await context.close();
   }

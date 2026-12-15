@@ -242,6 +242,14 @@ that on a release build, as a debug one isn't shrunk. A crash's names come back 
 `mapping.txt`: Play gets it inside the bundle, and the APK's is kept beside it in
 `release/<version>/`.
 
+Resources nothing uses are taken out as well (`shrinkResources`). One looked up by name looks unused,
+so it needs a line in `android/app/src/main/res/raw/keep.xml`, as Firebase's values have.
+
+Every screen runs under the phone's status and navigation bars, as Android 15 makes apps do:
+`main.dart` asks Flutter for it, and the native screens (the updater, the widget's setup) call
+`EdgeToEdge.java`. It does what androidx's does without `Window.setStatusBarColor` and
+`setNavigationBarColor`, which Android 15 deprecated and Play Console warns of.
+
 On Linux or macOS, `flutter build apk --release --target-platform android-arm,android-arm64`
 here, and `android/gradlew :wear:assembleRelease`.
 

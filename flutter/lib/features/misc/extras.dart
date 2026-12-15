@@ -20,6 +20,8 @@
 // (sgbus_shake_bug). A shake is judged once the phone's still, so a violent one on a stop's
 // timings asks rather than refreshing them first.
 //
+// A screenshot (Android 14 and later) offers to share the page or report a bug: screenshot_ask.dart.
+//
 // Asking for a coffee (js/donate.js), once every six months: a small window with the Edge
 // Tray's Buy Augy a Coffee link and Not now. Never in the first weeks (open on minDays
 // different days, the first minAgeDays ago), and never on top of anything: not on a trip,
@@ -49,6 +51,7 @@ import '../trips/recap.dart';
 import '../trips/trip.dart';
 import '../trips/trips_page.dart';
 import 'misc.dart' show BugReport;
+import 'screenshot_ask.dart';
 
 void registerExtras() {
   Pip.start();
@@ -56,6 +59,7 @@ void registerExtras() {
   ShareTip.start();
   RecapNudge.start(() => EventOffer.quiet() && !EventOffer._offeredNow && !ShareTip._offeredNow);
   Shake.start();
+  ScreenshotAsk.start();
   Donate.start();
 }
 

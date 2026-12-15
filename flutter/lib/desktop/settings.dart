@@ -4,14 +4,14 @@
 // different keys never undo each other. A failed read is an empty map and a failed write is
 // ignored. Nothing secret is ever kept here.
 //
-// Only the main window writes it: the other windows (widgets, Make it yours) run their own engines
+// Only the main window writes it: the other windows (widgets) run their own engines
 // and ask the main window over the 'sgbus/main' channel instead (desktop_main.dart).
 //
 // Keys, and the files that write them: bounds, maximized, trayHintShown (desktop.dart);
-// loginChosen (desktop.dart, tray.dart, welcome.dart); updateNotices (host.dart; updater.dart only
-// reads it); setupDone, pendingLook (welcome.dart); useSystemAccent (welcome.dart, from Make it
-// yours, and desk_theme.dart's setSystemAccent, from Settings' Theme; desk_theme.dart reads it at
-// start); platformLook, the computer's own look (desk_theme.dart's setLook, from Settings' Theme);
+// loginChosen (desktop.dart, tray.dart); updateNotices (host.dart; updater.dart only
+// reads it); setupDone (the Electron app's, no longer read), pendingLook (welcome.dart);
+// useSystemAccent (desk_theme.dart's setSystemAccent, from Settings' Theme and the setup pages;
+// desk_theme.dart reads it at start); platformLook, the computer's own look (desk_theme.dart's setLook, from Settings' Theme);
 // widgets (widgets_window.dart); trayStop (glance.dart, also through host.dart's
 // SgBus.setTrayStop), favourites (glance.dart); linkHandoff (links.dart).
 import 'dart:convert';

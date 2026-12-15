@@ -9,7 +9,7 @@ publish_to: 'none'
 # app, 2.0.0 to 2.3.1 (4 to 26) the Capacitor one, and from 2.4.0 (27) this Flutter one. The
 # watch app (android/wear/) and the desktop installers (installers/) read it here too, and
 # lib/app/version.dart's appVersion and cli/package.json's version are raised to the same.
-version: 3.0.0+71
+version: 3.1.0+73
 
 environment:
   sdk: ^3.13.0
@@ -64,6 +64,9 @@ flutter:
     # The site's own words, in each of its languages: copied from main-site/i18n/ by
     # tool/sync_i18n.dart, and checked to match by test/i18n_test.dart.
     - assets/i18n/
+    # The site's privacy policy (main-site/privacy.html), drawn by features/settings/
+    # privacy_screen.dart: copied by tool/sync_i18n.dart, checked by test/privacy_test.dart.
+    - assets/privacy.html
     # The few words only the app says (Back twice, Material You's switch).
     - assets/i18n_app/
     # SimplyGo's logo on its Edge Tray button, as the site's.

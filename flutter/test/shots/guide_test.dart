@@ -7,7 +7,9 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sgbus_timings/data/lifts.dart';
 import 'package:sgbus_timings/data/places.dart';
+import 'package:sgbus_timings/data/rewards.dart';
 import 'package:sgbus_timings/features/trips/live_updates.dart';
 import 'package:sgbus_timings/features/nav/ways.dart';
 import 'package:sgbus_timings/api/api.dart';
@@ -30,13 +32,16 @@ import 'package:sgbus_timings/features/map/live_map.dart';
 import 'package:sgbus_timings/features/misc/magic_cup.dart';
 import 'package:sgbus_timings/features/misc/extras.dart';
 import 'package:sgbus_timings/features/misc/misc.dart';
+import 'package:sgbus_timings/features/misc/screenshot_ask.dart';
 import 'package:sgbus_timings/features/nav/nav_page.dart';
 import 'package:sgbus_timings/features/places/places_page.dart';
 import 'package:sgbus_timings/features/planner/planner.dart';
 import 'package:sgbus_timings/features/reminders/exact_alarms.dart';
 import 'package:sgbus_timings/features/reminders/reminders.dart';
+import 'package:sgbus_timings/features/settings/privacy_screen.dart';
 import 'package:sgbus_timings/features/settings/settings_screen.dart';
 import 'package:sgbus_timings/features/settings/theme_screen.dart';
+import 'package:sgbus_timings/features/setup/setup.dart';
 import 'package:sgbus_timings/features/share/offline_share.dart';
 import 'package:sgbus_timings/features/share/share_card.dart';
 import 'package:sgbus_timings/features/sync/sync.dart';
@@ -50,6 +55,7 @@ import 'package:sgbus_timings/features/timings/timings_page.dart';
 import 'package:sgbus_timings/features/tour/tour.dart';
 import 'package:sgbus_timings/features/trips/recap.dart';
 import 'package:sgbus_timings/features/trips/trip.dart';
+import 'package:sgbus_timings/features/trips/trip_change.dart';
 import 'package:sgbus_timings/features/trips/trip_watch.dart';
 import 'package:sgbus_timings/features/trips/trips_page.dart';
 import 'package:sgbus_timings/features/weather/weather.dart';
@@ -169,7 +175,6 @@ void main() {
 
   testWidgets('guide: first open', timeout: _t, (t) async {
     await _ready(t);
-    await shot(t, 'first-run', () => onPage('glance', const GlancePage()), withNav: true, then: _sheet((c) => showDialog<String>(context: c, builder: (_) => firstRunPreview())));
     await shot(t, 'tour', () => onPage('glance', const GlancePage()), withNav: true, then: (t) async {
       Store.I.put('sgbus_tour', null);
       unawaited(Tours.start('glance'));
@@ -189,6 +194,31 @@ void main() {
     AppUpdate.latest.value = {'version': '9.9.9', 'tag': 'android-v9.9.9'};
     await shot(t, 'update-bar', () => Scaffold(body: Column(children: [const AppUpdateBar(), Expanded(child: onPage('glance', const GlancePage()))])));
     AppUpdate.latest.value = null;
+  });
+
+  // The setup pages (features/setup/setup.dart): each step, as someone new sees it, on a phone
+  // with Dynamic Colour; the theme step again with it off, for the brand colours.
+  testWidgets('guide: setup', timeout: _t, (t) async {
+    await _ready(t, {'sgbus_work': ''});
+    Store.I.put('sgbus_work', null);
+    Store.I.put('sgbus_birthday', '1998-03-14');
+    Native.fake([..._features, 'phonecolours', 'notify', 'applang'], (plugin, method, options) async {
+      if (plugin == 'PushNotifications') return {'receive': 'granted'};
+      return _answer(plugin, method, options);
+    });
+    Setup.locationAllowed = () async => false;
+    addTearDown(() => Setup.locationAllowed = null);
+    Widget page(int step) => SetupScreen(step: step, hasUsed: false, onEnd: () {});
+    await shot(t, 'setup-language', () => page(0));
+    await shot(t, 'setup-theme', () => page(1));
+    await shot(t, 'setup-theme-brand', () => page(1), material: false, then: (t) async {
+      await t.drag(find.byType(ListView).first, const Offset(0, -400));
+      await settle(t);
+    });
+    await shot(t, 'setup-amount', () => page(2));
+    await shot(t, 'setup-permissions', () => page(3));
+    await shot(t, 'setup-places', () => page(4));
+    await shot(t, 'setup-you', () => page(5));
   });
 
   testWidgets('guide: timings', timeout: _t, (t) async {
@@ -231,6 +261,25 @@ void main() {
       await t.tap(find.byTooltip('Share'));
       await settle(t);
     });
+    // Across the Causeway: Bedok Mall to JB City Square in Johor Bahru, and its quickest way,
+    // with the Woodlands crossing as a step of its own.
+    if (want('nav-johor') || want('nav-johor-way')) {
+      // No lifts out here: the fixture's are made up, and Marsiling's would read as a real one.
+      Lifts.take(const []);
+      n.to = const NavEnd('JB City Square', 1.46154, 103.76371);
+      await t.runAsync(n.run);
+      await shot(t, 'nav-johor', () => onPage('nav', const NavPage()));
+      await t.runAsync(() => n.open(n.options[0]));
+      await shot(t, 'nav-johor-way', () => onPage('nav', const NavPage()), size: const Size(412, 1100), then: (t) async {
+        // Down to the 950 across the Causeway, the Woodlands crossing and the walk at the end.
+        final cross = find.textContaining('clear Singapore');
+        await t.scrollUntilVisible(cross, 200, scrollable: find.byType(Scrollable).first);
+        Scrollable.ensureVisible(t.element(cross), alignment: 0.45);
+        await settle(t);
+      });
+      n.option = null;
+      await t.runAsync(() => Lifts.load(force: true));
+    }
     n.from = null;
     n.to = null;
     await shot(t, 'nav-empty', () => onPage('nav', const NavPage()));
@@ -250,7 +299,11 @@ void main() {
 
   testWidgets('guide: settings and reminders', timeout: _t, (t) async {
     await _ready(t);
+    // On Android 14 and later, with New versions of the app on.
+    Native.fake([..._features, 'screenshot', 'releases'], (plugin, method, options) async =>
+        method == 'releases' ? {'on': true} : _answer(plugin, method, options));
     await shot(t, 'settings-trips', () => const SettingsGroup(group: 'trips'));
+    Native.fake(_features, _answer);
     // The first trip on Android 16, with Live Updates off.
     await shot(t, 'live-updates', () => onPage('glance', const GlancePage()), withNav: true,
         then: _sheet((c) => showDialog<bool>(context: c, builder: (_) => const LiveUpdatesDialog())));
@@ -309,6 +362,50 @@ void main() {
       Shell.top.clear();
     }
 
+    // A train ride's station opened over the trip's timeline: Outram Park's card, with how crowded
+    // it is, a lift out, its trains and doors, and Show on the map at the foot.
+    if (want('trip-station-sheet')) {
+      const rail = [
+        ['Tanjong Pagar', 1.276574, 103.845884],
+        ['Outram Park', 1.280685, 103.840241],
+        ['Tiong Bahru', 1.286095, 103.827642],
+      ];
+      final train = TripLeg(
+          kind: 'train', label: 'East West Line', to: 'Tiong Bahru', points: [for (final s in rail) [s[1] as double, s[2] as double]],
+          names: [for (final s in rail) s[0] as String], minutes: 6);
+      await t.runAsync(() => Trip.I.start(title: 'To Tiong Bahru', legs: [train], to: const {'label': 'Tiong Bahru', 'lat': 1.286095, 'lng': 103.827642}));
+      Locate.fake = const Fix(1.276574, 103.845884, accuracy: 8);
+      Trip.I.onFix(const Fix(1.276574, 103.845884, accuracy: 8));
+      await shot(t, 'trip-station-sheet', () => const TripScreen(), withNav: true, then: (t) async {
+        await t.tap(find.text('Outram Park').first);
+        await settle(t);
+      });
+      await t.runAsync(() => Trip.I.stop(record: false));
+    }
+
+    // Change here at Outram Park, with a bike set: Drive all the way and Cycle all the way after the
+    // ways by bus or train.
+    if (want('trip-change-drive')) {
+      const rail = [
+        ['Tanjong Pagar', 1.276574, 103.845884],
+        ['Outram Park', 1.280685, 103.840241],
+        ['Tiong Bahru', 1.286095, 103.827642],
+      ];
+      final train = TripLeg(
+          kind: 'train', label: 'East West Line', to: 'Tiong Bahru', points: [for (final s in rail) [s[1] as double, s[2] as double]],
+          names: [for (final s in rail) s[0] as String], minutes: 6);
+      Store.I.put('sgbus_bike', 'on');
+      await t.runAsync(() => Trip.I.start(title: 'To Tiong Bahru', legs: [train], to: const {'label': 'Tiong Bahru', 'lat': 1.286095, 'lng': 103.827642}));
+      Locate.fake = const Fix(1.276574, 103.845884, accuracy: 8);
+      Trip.I.onFix(const Fix(1.276574, 103.845884, accuracy: 8));
+      await shot(t, 'trip-change-drive', () => const TripScreen(), withNav: true, then: (t) async {
+        TripChange.changeAt(AppNav.context!, 0, 1);
+        await settle(t);
+      });
+      Store.I.put('sgbus_bike', null);
+      await t.runAsync(() => Trip.I.stop(record: false));
+    }
+
     // On the bus, a stop before Tampines Int: the last call on the trip bar.
     await t.runAsync(() => Trip.I.start(title: 'To Our Tampines Hub', legs: [leg], to: const {'label': 'Our Tampines Hub', 'lat': 1.353134, 'lng': 103.940408}));
     Trip.I.boarded = true;
@@ -360,6 +457,38 @@ void main() {
     await shot(t, 'coins-ikea', () => const CoinsScreen());
     Store.I.remove('sgbus_gta6');
     When.now = () => stillAt;
+    // Every Easter egg found: the wheel's egg slice gives coins, and the note under it says why.
+    if (want('coins-no-egg')) {
+      final before = {for (final k in Store.I.keys.toList()) k: Store.I.get(k)};
+      for (final id in Feats.ids) {
+        Feats.found(id);
+      }
+      await shot(t, 'coins-no-egg', () => const CoinsScreen(), size: const Size(412, 960));
+      for (final k in Store.I.keys.toList()) {
+        if (!before.containsKey(k)) Store.I.remove(k);
+      }
+      before.forEach((k, v) => v == null ? Store.I.remove(k) : Store.I.put(k, v));
+    }
+    // After a Prestige: ★ Prestige 1, a feat done for you, and the egg slot back on the wheel.
+    if (want('coins-prestige')) {
+      final before = {for (final k in Store.I.keys.toList()) k: Store.I.get(k)};
+      for (final id in Feats.ids) {
+        Feats.found(id);
+      }
+      // Prestige's question first, over the page.
+      await shot(t, 'coins-prestige-ask', () => const CoinsScreen(), size: const Size(412, 960), then: (t) async {
+        await t.tap(find.byKey(const ValueKey('prestige')));
+        await settle(t);
+      });
+      Feats.prestige();
+      await shot(t, 'coins-prestige', () => const CoinsScreen(), size: const Size(412, 960));
+      // Achievements after it: ★ Prestige 1 at the top.
+      await shot(t, 'achievements-prestige', () => const AchievementsScreen());
+      for (final k in Store.I.keys.toList()) {
+        if (!before.containsKey(k)) Store.I.remove(k);
+      }
+      before.forEach((k, v) => v == null ? Store.I.remove(k) : Store.I.put(k, v));
+    }
     final ms = stillAt.millisecondsSinceEpoch;
     const hour = 3600000;
     Store.I.putJson('sgbus_coins', {
@@ -381,7 +510,19 @@ void main() {
     await shot(t, 'magic-cup', () => const Scaffold(body: Center(child: MagicCupView(value: 0.31, name: 'Bahasa Melayu'))), brightness: Brightness.dark);
     await shot(t, 'achievements', () => const AchievementsScreen());
     await shot(t, 'team', () => const TeamScreen());
+    // The privacy policy, drawn in the app from the site's page (read from the app's assets).
+    await shot(t, 'privacy', () => const PrivacyScreen(), then: (t) async {
+      for (var i = 0; i < 100 && find.text('In short').evaluate().isEmpty; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await t.pump();
+      }
+    });
     await shot(t, 'sync', () => const SyncScreen());
+    // The guest's second try, through the relay, and once it's through (a made-up other device).
+    await shot(t, 'sync-another-route', () => const SyncScreen(code: 'BCDFGH', preview: 'another-route'));
+    await shot(t, 'sync-relay', () => const SyncScreen(code: 'BCDFGH', preview: 'relay'));
+    // The other device's Easter eggs and feats, to take (Prestige, 15 December 2026).
+    await shot(t, 'sync-eggs', () => const SyncScreen(code: 'BCDFGH', preview: 'eggs'));
     await shot(t, 'terminal', () => const TerminalScreen(), then: (t) async {
       await t.enterText(find.byType(TextField).first, '84009');
       await t.testTextInput.receiveAction(TextInputAction.done);
@@ -456,6 +597,9 @@ void main() {
     });
     await shot(t, 'share-tip', () => onPage('trips', const TripsPage()), withNav: true, then: _sheet((c) => showDialog<void>(context: c, builder: (_) => const ShareTipWindow())));
     await shot(t, 'bug-shake', () => onPage('glance', const GlancePage()), withNav: true, then: _sheet((c) => showDialog<void>(context: c, builder: (_) => const ShakeBugWindow())));
+    // After a screenshot: the sheet from the bottom.
+    await shot(t, 'screenshot-ask', () => onPage('glance', const GlancePage()), withNav: true,
+        then: _sheet((c) => showModalBottomSheet<void>(context: c, showDragHandle: true, builder: (_) => const ScreenshotSheet())));
     await shot(t, 'waze', () => onPage('nav', const NavPage()), withNav: true, then: _sheet((c) => askWaze(c, lat: 1.357338, lng: 103.988565, place: 'Changi Airport')));
     await shot(t, 'icon-pick', () => onPage('places', const PlacesPage()), withNav: true, then: _sheet((c) => pickIcon(c, title: 'Gym', current: 'dumbbell')));
     // The same picker on its Pets and farm tab, the first of the animals', its Pixel animals and

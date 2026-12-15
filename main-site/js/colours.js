@@ -370,7 +370,7 @@
     $('colourReset').hidden = !kept;
     // Only once every line's really been ridden, not for the egg alone (the wheel can give it
     // first): there's no celebration to see again before that.
-    $('colourReplay').hidden = !(window.Eggs?.list().includes('lines') && window.Eggs.feats().includes('lines'));
+    $('colourReplay').hidden = !(window.Eggs?.ever().includes('lines') && window.Eggs.feats().includes('lines'));
   }
 
   const escape = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -425,7 +425,7 @@
   function renderEggs() {
     const box = $('eggsFound');
     if (!box || !window.Eggs) return;
-    const found = Eggs.list();
+    const found = Eggs.ever();
     box.hidden = !found.length;
     if (box.hidden) return;
     $('eggsFoundCount').textContent = tr('eggs.count', '{n} of {all} Easter eggs found', { n: found.length, all: Eggs.all.length });

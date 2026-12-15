@@ -24,6 +24,10 @@ OFF_WAY = ("📍 That's off the way you're taking, so the trip carries on as it 
            "sees where you are on the map.")
 
 
+def _station_label(s: dict) -> str:
+    return f"{s['name']} ({'/'.join(s['codes'])})"[:60]
+
+
 def _ask_button():
     return [Button.request_location("📍 Send my location", single_use=True, resize=True)]
 
@@ -149,6 +153,62 @@ async def handle_trip_callback(client, event, action: str, payload: dict) -> Non
             await event.answer(str(err)[:190], alert=True)
             return
         await event.answer("Trip ended" if ended else "This trip's over already")
+        return
+
+    # 🚉 Stations: each train ride's stations as buttons, a message a ride; a station's button
+    # sends its card (trains.py), as tapping it on the site's timeline opens it. In step with the
+    # site's js/trip.js (a station on the timeline opens its card).
+    if action == "trip_stations":
+        row = bot_trips.get_trip(eta_id)
+        if not row or row["status"] != "live" or not bot_trips.can_see(row, event.chat_id):
+            await event.answer("This trip's over already", alert=True)
+            return
+        lists = bot_trips.station_lists(row)
+        if not lists:
+            await event.answer("No train stations ahead on this trip", alert=True)
+            return
+        await event.answer()
+        for ride in lists:
+            await event.respond(
+                f"🚉 {ride['label']}: tap a station for its crowd, next trains, doors and lifts.",
+                buttons=[[Button.inline(_station_label(s), make_button("trains", {"codes": s["codes"], "name": s["name"]}))
+                          for s in ride["stations"][k:k + 2]] for k in range(0, len(ride["stations"]), 2)],
+            )
+        return
+
+    # 🚗 Drive the rest, on the owner's card: what it comes to, from where they are, to switch or
+    # not (the Switch button is trip_drive_go, Cancel is trip_keep). In step with the site's
+    # js/trip.js (goBy) and the app's trip_change.dart.
+    if action == "trip_drive":
+        row = bot_trips.get_trip(eta_id)
+        end = bot_trips.trip_end(row)
+        if not row or row["owner_chat"] != event.chat_id or row["status"] != "live" or not end:
+            await event.answer("This trip's over already", alert=True)
+            return
+        here = bot_trips.where_now(row)
+        start = [here["lat"], here["lng"]]
+        minutes = await bot_trips.drive_minutes(start, [end["lat"], end["lng"]])
+        await event.answer()
+        await event.respond(
+            f"🚗 Drive the rest of the way, about {minutes} min, to {end['label']}.",
+            # The place's name as typed: no Markdown read into it.
+            parse_mode=None,
+            buttons=[
+                [Button.inline("🚗 Switch to driving", make_button("trip_drive_go", {"eta": eta_id, "from": start, "m": minutes}))],
+                [Button.url("Open in Waze", bot_trips.waze_url(end))],
+                [Button.inline("Cancel", make_button("trip_keep", {"eta": eta_id}))],
+            ],
+        )
+        return
+
+    if action == "trip_drive_go":
+        await event.answer("Switching to driving…")
+        try:
+            await bot_trips.drive_rest(eta_id, event.chat_id, payload["from"], payload["m"], client)
+        except TripError as err:
+            await event.respond(f"⚠️ {err}")
+            return
+        await _drop_question(event, "Switched to driving.")
         return
 
     if action == "trip_unfollow":

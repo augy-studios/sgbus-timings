@@ -85,6 +85,28 @@ in for the page's location, clock and the bus's times, as `last-call` does. The 
 `guide_test.dart`'s `guide: december` (with `near-approximate`, Stops near me's note on approximate location, `trips-stories`, last year's and this year's story buttons on 5 December, `trips-stats-image`, `icon-pick-animals`, `icon-pick-pixel`, `icon-pick-plants`, `icon-pick-search` and `places-move`), `guide: search tabs` (with
 `terminal-picks`) and `guide: last call and direct buses` (`trip-waiting`, `trip-timings`).
 
+14 December 2026's `sync-relay` (Sync's Trying another route… and Connected through a relay) is
+always still: the other device and the relay are stand-ins in the page, with no WebRTC. The app's
+are `sync-another-route` and `sync-relay` in `guide_test.dart`.
+
+15 December 2026's `coins-no-egg` (the wheel once every Easter egg is found, its egg slice 80
+uwuCoins and the note under it) and `setup` (the first open's six steps; `setup-places` and
+`setup-you` too) are always still. Take `setup` with `LANG=en_GB.UTF-8`, so the birthday reads
+14/03/2001 as in Singapore, not 03/14/2001. The app's are `coins-no-egg`, and `nav-johor` and
+`nav-johor-way` (Bedok Mall to JB City Square, crossing at Woodlands) from
+`flutter/test/fixtures/nav-johor.json`, which this checkout's own router planned over the live
+stops and routes at `STILL_AT`.
+
+15 December 2026's `trip-station` (a station on a trip's timeline opened as a sheet over the trip,
+with Show on the map at its foot; `trip-station-sheet.png`) is always still: its trains, crowd,
+lifts and doors are made up in the page, never live.
+
+15 December 2026's `coins-prestige` (the uwuCoins page after a Prestige) and `sync-eggs` (Sync's
+Import tab with the other device's Easter eggs and feats, a stand-in device as for `sync-relay`)
+are always still. The website asks Prestige's question in the browser's own box, which a
+screenshot can't show, so only the app has `coins-prestige-ask`. The app's are `coins-prestige`,
+`coins-prestige-ask`, `achievements-prestige` and `sync-eggs` (`SyncScreen`'s `eggs` preview).
+
 `STILL=1` takes any group still instead: the page's clock stopped on a Friday morning
 (`STILL_AT`) and every stop's timings made up from its real routes, so a shot comes out the
 same whenever it's taken. The help desk #13 groups (`near-me`, `bug-report`, `explorer-back`,
@@ -108,11 +130,11 @@ wheel's egg and the History's emoji need Noto Color Emoji, which the harness loa
 
 The desktop app's (`public/screenshots/desktop/`, `desktop/` in `content/`) come from the same
 renderer, at 2x: from `flutter/`, `flutter test test/shots/desktop_shots_test.dart` (or
-`SHOTS=window,menu flutter test test/shots/desktop_shots_test.dart`). The current set was
-rendered on a Mac, so its title bar has an empty space where the Mac's traffic lights go, no
-window buttons, and ⌘ shortcuts. For the final set, run `flutter test
-test/shots/desktop_shots_test.dart` on Windows: the window buttons are then on the right, the
-shortcuts say Ctrl, and the windows without a font of their own get Segoe UI. What the system
+`SHOTS=window,menu flutter test test/shots/desktop_shots_test.dart`). Take them on
+Windows, as the current set was: the window buttons are on the right, the shortcuts say Ctrl, and
+the windows without a font of their own get Segoe UI (on a Mac the title bar has an empty space for
+its traffic lights instead, and ⌘ shortcuts). `setup`, `setup-dark` and `setup-permissions` are the
+setup pages over the main window, as the app opens them. What the system
 draws (the tray and its menu, the Mac's menu bar, the Jump List, the Dock, notifications) can't
 be drawn this way.
 
@@ -121,6 +143,11 @@ from the built file: `node ../cli/build.mjs`, then `node screenshots/cli-shots.c
 after it take only those (`cli-pick.png`, the list's picker, is driven in a real terminal through
 `script`). For a version already released, build in a copy of the repo instead, so its committed
 files in `release/` aren't rewritten, and point `SGBUS=` at that copy's `cli/dist/sgbus`.
+
+The bot's messages (`bot/trip-stations.png`, `trip-station-card.png` and `trip-drive.png`) are its
+real words and buttons, from its own code for a made-up trip (`screenshots/bot-shots.py`), drawn
+as plain messages, not Telegram's window: `node screenshots/bot-shots.cjs`. It needs the bot's
+requirements in Python.
 
 ### JPEG XL
 

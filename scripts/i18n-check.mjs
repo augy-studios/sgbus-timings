@@ -90,7 +90,7 @@ for (const f of readdirSync(dir).filter((n) => n.endsWith(".json") && n !== "en.
 
 // The words' revision (js/i18n.js, WORDS_REV): a hash of every language's file, so a phone's
 // kept copy of the words from before a change is never used once the site has moved on.
-const rev = createHash("sha1").update(readdirSync(dir).filter((n) => n.endsWith(".json")).sort().map((n) => readFileSync(join(dir, n), "utf8")).join("\n")).digest("hex").slice(0, 12);
+const rev = createHash("sha1").update(readdirSync(dir).filter((n) => n.endsWith(".json")).sort().map((n) => readFileSync(join(dir, n), "utf8").replace(/\r\n/g, "\n")).join("\n")).digest("hex").slice(0, 12);
 const i18nJs = join(site, "js", "i18n.js");
 const js = readFileSync(i18nJs, "utf8");
 const revRe = /var WORDS_REV = "([0-9a-f]*)";/;

@@ -29,7 +29,7 @@ export class PointError extends Error {}
 
 // { kind, label, sub, lat, lng } for coordinates or a plus code; null for anything else, to
 // be searched as usual, including a code that's still being typed or can't be placed. Throws
-// PointError, with a message for the user, only for a whole point outside Singapore.
+// PointError, with a message for the user, only for a whole point outside Singapore and Johor Bahru.
 export function findPoint(text) {
   const q = String(text).trim();
 
@@ -38,7 +38,7 @@ export function findPoint(text) {
     if ((c[1] && c[3]) || (c[4] && c[6])) return null;
     const lat = Number(c[2]) * (/s/i.test(c[1] || c[3] || "") ? -1 : 1);
     const lng = Number(c[5]) * (/w/i.test(c[4] || c[6] || "") ? -1 : 1);
-    if (!inSingapore(lat, lng)) throw new PointError("Those coordinates are outside Singapore.");
+    if (!inSingapore(lat, lng)) throw new PointError("Those coordinates are outside Singapore and Johor Bahru, Malaysia.");
     return { kind: "place", label: `${lat}, ${lng}`, sub: "Coordinates", lat, lng };
   }
 
@@ -52,7 +52,7 @@ export function findPoint(text) {
     if (area.codeLength < MIN_DIGITS) return null;
     const lat = area.latitudeCenter;
     const lng = area.longitudeCenter;
-    if (!inSingapore(lat, lng)) throw new PointError("That plus code is outside Singapore.");
+    if (!inSingapore(lat, lng)) throw new PointError("That plus code is outside Singapore and Johor Bahru, Malaysia.");
     return { kind: "place", label: typed, sub: full === typed ? "Plus code" : `Plus code ${full}`, lat, lng };
   }
 

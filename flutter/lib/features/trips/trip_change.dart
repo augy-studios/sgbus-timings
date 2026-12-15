@@ -12,6 +12,11 @@
 // picked makes the trip a ride by bike or car to its stop or station, then the trip as it was
 // from that ride on; or all the way there. Either is timed by the route there (/api/walk) and
 // opens the live map on it; the bar says so, with Undo. Closing it keeps the walk.
+//
+// Change here also offers Drive all the way, and with a bike set in Settings Cycle all the way,
+// after the bus and train ways: ride to the stop, get off, then drive (or cycle) from there to where
+// the trip goes, timed by the route (/api/walk) as the ways are, with Waze asked about first for the
+// drive. In step with the site's js/trip.js (changeAt, renderChange).
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +33,7 @@ import '../../theme/theme.dart';
 import '../../widgets/waze.dart';
 import '../nav/nav_page.dart';
 import 'trip.dart';
+import 'trip_watch.dart';
 
 class TripChange {
   TripChange._();
@@ -49,7 +55,21 @@ class TripChange {
                     : tr('trip.line', '{line} Line', {'line': l['route']})
       ].join(' → ');
 
-  static String byClock(Map o) => tr('trip.thereBy', ', there by {time}', {'time': When.clock(When.nowMs() + (((o['minutes'] as num?) ?? 0) * 60000).round())});
+  static String byClock(Map o) => clockIn((o['minutes'] as num?) ?? 0);
+
+  static String clockIn(num minutes) => tr('trip.thereBy', ', there by {time}', {'time': When.clock(When.nowMs() + (minutes * 60000).round())});
+
+  /// Minutes from `from` to `to` by `mode` ('drive' or 'cycle'): the route's (/api/walk), else the
+  /// straight line with a detour at the mode's pace. A bike adds Faster by bike's extra minutes.
+  static Future<double> modeMinutes(String mode, NavEnd from, NavEnd to) async {
+    double? m;
+    try {
+      final r = await Api.map('walk', query: {'from': from.coord(), 'to': to.coord(), 'mode': mode});
+      m = (r['minutes'] as num?)?.toDouble();
+    } catch (_) {}
+    m ??= metresAB([from.lat, from.lng], [to.lat, to.lng]) * _paceDetour / (_paceKmh[mode]! * 1000 / 60);
+    return mode == 'cycle' ? m + TripWatch.bikeExtraMin : m;
+  }
 
   /// What to do first on a way, in words: "Walk 3 min to Opp Blk 5, take Bus 12 there".
   static String firstStep(Map o) {
@@ -86,6 +106,16 @@ class TripChange {
     final legsAsked = t.legs;
     final ways = ValueNotifier<List<Map<String, dynamic>>?>(null);
     var failed = false;
+    // Minutes to drive, and to cycle with a bike set, from the stop to the end: null till known.
+    final bike = Store.I.get('sgbus_bike') == 'on';
+    final by = ValueNotifier<Map<String, double>>({});
+    for (final mode in ['drive', if (bike) 'cycle']) {
+      modeMinutes(mode, from, to).then((m) {
+        try {
+          by.value = {...by.value, mode: m};
+        } catch (_) {}
+      });
+    }
     () async {
       try {
         final customs = Store.I.get('sgbus_customs');
@@ -155,17 +185,45 @@ class TripChange {
                           if (made == null) return;
                           // Every way on, kept, the one picked first among them.
                           final all = <List<TripLeg>>[];
+                          // Each way's Back to Navigate, for whichever you take.
+                          final origins = <Map<String, Object?>?>[];
                           var pick = 0;
                           for (final w in list) {
                             final m = identical(w, o) ? made : tripFromNav(w, from, to);
                             if (m == null) continue;
                             if (identical(w, o)) pick = all.length;
                             all.add(m.legs);
+                            origins.add(Trip.I.wayOrigin(from, option: w));
                           }
-                          Trip.I.replanAt(j, k, made.legs, note: '${tr('trip.changedAt', 'Changed at {stop}.', {'stop': from.label})} ${firstStep(o)}.', ways: all, pick: pick);
+                          Trip.I.replanAt(j, k, made.legs,
+                              note: '${tr('trip.changedAt', 'Changed at {stop}.', {'stop': from.label})} ${firstStep(o)}.',
+                              ways: all, pick: pick, origin: origins[pick], origins: origins);
                         },
                       ),
                     ),
+                if (list != null)
+                  ValueListenableBuilder(
+                    valueListenable: by,
+                    builder: (context, got, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (final mode in ['drive', if (bike) 'cycle'])
+                        if (got[mode] != null)
+                          Card(
+                            key: ValueKey('trip.change.$mode'),
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              title: Text(mode == 'drive' ? tr('trip.driveAllWay', 'Drive all the way') : tr('trip.cycleAllWay', 'Cycle all the way'),
+                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                              subtitle: Text(
+                                  '~${math.max(1, got[mode]!.round())} min${clockIn(got[mode]!)}. ${mode == 'drive' ? tr('trip.driveFrom', 'Drive from {stop}', {'stop': from.label}) : tr('trip.cycleFrom', 'Cycle from {stop}', {'stop': from.label})}.',
+                                  style: TextStyle(color: sg.muted)),
+                              onTap: () {
+                                Navigator.of(context).pop();
+                                _changeBy(mode, got[mode]!, j, k, from, to, legsAsked);
+                              },
+                            ),
+                          ),
+                    ]),
+                  ),
               ]);
             },
           ),
@@ -173,6 +231,35 @@ class TripChange {
       ),
     );
     ways.dispose();
+    by.dispose();
+  }
+
+  /// Drive all the way, or Cycle all the way, from Change here's stop: ride to it as the trip does,
+  /// get off, then go from there to where the trip ends. Driving asks about Waze first (closed
+  /// unanswered, nothing changes). Back to Navigate keeps the trip's own origin: Navigate can't show
+  /// a drive. The other ways kept are let go.
+  static Future<void> _changeBy(String mode, double minutes, int j, int k, NavEnd from, NavEnd to, List<TripLeg> legsAsked) async {
+    final context = AppNav.context;
+    if (mode == 'drive' && context != null && await askWaze(context, lat: to.lat, lng: to.lng, place: to.label) == null) return;
+    final t = Trip.I;
+    // The trip changed since it was asked: nothing to change.
+    if (!identical(t.legs, legsAsked) || j < t.leg) return;
+    final drive = mode == 'drive';
+    final m = math.max(1, minutes.round());
+    final foot = TripLeg(
+      kind: 'walk',
+      label: drive ? tr('trip.foot.drive', 'Drive') : tr('trip.foot.cycle', 'Cycle'),
+      to: to.label,
+      points: [
+        [from.lat, from.lng],
+        [to.lat, to.lng],
+      ],
+      names: [from.label, to.label],
+      minutes: math.max(1, minutes),
+      foot: mode,
+    );
+    final rest = drive ? tr('trip.driveRest', 'Drive the rest of the way, ~{m} min.', {'m': m}) : tr('trip.cycleRest', 'Cycle the rest of the way, ~{m} min.', {'m': m});
+    t.replanAt(j, k, [foot], note: '${tr('trip.changedAt', 'Changed at {stop}.', {'stop': from.label})} $rest');
   }
 
   // ---------- are you walking? ----------

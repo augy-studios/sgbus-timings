@@ -1,7 +1,7 @@
 // The trip's timeline (the site's js/trip.js, buildTimeline): every part from the one you're on,
 // each a column of its stops, with a blue dot where you are, gliding between stops like a progress
 // bar as your location moves it, the line behind it filled in and the page keeping up as you pass
-// each stop. Only the part you're on has the dot. A bus stop's name opens its timings for the bus.
+// each stop. Only the part you're on has the dot. A bus stop's name opens its timings for the bus, and a station's, on a train ride, its card in a sheet (trip_station_sheet.dart).
 // With approximate location (precise turned off for the app) or none, or a minute with no good fix, each
 // stop of a ride has I'm here, which puts you there (Trip.offerHere, Trip.imHere). After a Change
 // here, till you're on one of its ways, they're listed where they begin: the trip follows whichever
@@ -17,6 +17,7 @@ import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
 import '../timings/stop_screen.dart' show StopScreen;
 import 'trip.dart';
+import 'trip_station_sheet.dart';
 
 class TripTimeline extends StatefulWidget {
   const TripTimeline({super.key, required this.changing, required this.onChangeAt});
@@ -343,7 +344,11 @@ class _LegColumnState extends State<_LegColumn> {
       KeyedSubtree(
         key: _rows[i],
         child: InkWell(
-          onTap: code == null || l.service == null ? null : () => StopScreen.open(code, service: busesAt(l, code)),
+          onTap: l.kind == 'train' && i < l.points.length
+              ? () => TripStationSheet.open(context, l.points[i]) // in step with the site's js/trip.js
+              : code == null || l.service == null
+                  ? null
+                  : () => StopScreen.open(code, service: busesAt(l, code)),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
             child: Padding(

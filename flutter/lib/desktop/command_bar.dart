@@ -30,7 +30,7 @@ import 'links.dart';
 import 'menubar.dart';
 import 'screenshot.dart';
 import 'updater.dart';
-import 'welcome.dart';
+import '../features/setup/setup.dart';
 import 'widgets_window.dart';
 
 /// One row in the command bar's list: a bus, a stop, an address or one of the app's commands.
@@ -152,7 +152,7 @@ class CommandSearch {
       command(Icons.height, tr('desktop.cmd.longShot', 'Take a long screenshot'), () => DeskShot.take(long: true)),
       command(Icons.fullscreen, tr('desktop.cmd.fullScreen', 'Full screen'), DeskChrome.toggleFullScreen, keys: Desktop.mac ? '⌃⌘F' : 'F11'),
       if (DeskWidgets.enabled) command(Icons.widgets_outlined, tr('desktop.tray.addWidget', 'Add a Bus timings widget'), DeskWidgets.add),
-      command(Icons.auto_awesome_outlined, tr('desktop.tray.makeItYours', 'Make it yours…'), () => Welcome.open()),
+      command(Icons.auto_awesome_outlined, tr('desktop.tray.makeItYours', 'Make it yours…'), () => Setup.openAgain()),
       if (ready != null) command(Icons.download, tr('desktop.tray.restart', 'Restart to update to {v}', {'v': ready}), Updater.restartToUpdate),
       if (ready == null) command(Icons.system_update_alt, tr('desktop.tray.check', 'Check for updates…'), Updater.checkNow),
     ];

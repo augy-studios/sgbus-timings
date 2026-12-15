@@ -138,14 +138,67 @@ moves to the top of the Edge Tray. Someone who mostly plans journeys can make
 
 A link to a stop, a bus or a journey still opens that.
 
-## Simple (Lite), Normal or Advanced Super App
+## Setting the app up
+
+The first time the app opens, a few full pages set it up, one step at a time. The
+step is at the top ("2 / 6"), with **Skip** beside it, which ends setup at once and
+keeps whatever you've picked so far. **Next** moves on, the round arrow (or Esc)
+goes back a step, and the last page's button is **Get started**. What you pick
+takes effect as you pick it, so the page shows it.
 
 <figure>
-<img src="/screenshots/web/first-run-modes.png" alt="Welcome to SG Bus Timings: Start with everything, most of it, or just the essentials? Simple (Lite), just Glance, Bus timings, Favourites, Navigate, Places, Service alerts and Explorer; Normal, picked, everything but a few extras; Advanced Super App, everything on. Then Start." width="396" height="484" loading="lazy">
-<figcaption>The first time the app opens.</figcaption>
+<img src="/screenshots/web/setup-language.png" alt="App language, step 1 of 6: System default, picked, English, Chinese, Bahasa Melayu and Tamil, each in its own language, and Next." width="420" height="900" loading="lazy">
+<figcaption>Step 1, App language.</figcaption>
 </figure>
 
-The first time the app opens, it asks how much to start with:
+1. **App language**: System default, or English, 中文, Bahasa Melayu or தமிழ். The page opens
+   again in the one you pick, and setup comes back at the same step.
+2. **Theme**: System default, Dark, Light or Time-based, then the **Brand colour**
+   cards, which scroll sideways.
+
+<figure>
+<img src="/screenshots/web/setup-theme.png" alt="Theme, step 2 of 6: System default, Dark, Light (picked) and Time-based, each with a note, and the brand colour cards, Not green 2 outlined." width="420" height="900" loading="lazy">
+<figcaption>Step 2, Theme.</figcaption>
+</figure>
+
+3. **How much of the app?**: Simple (Lite), Normal or Advanced Super App, as below. Someone
+   who has used the app before has **Keep my setup** first and picked, which changes nothing.
+
+<figure>
+<img src="/screenshots/web/setup-amount.png" alt="How much of the app, step 3 of 6: Simple (Lite), Normal, picked, and Advanced Super App, each saying what it leaves out." width="420" height="900" loading="lazy">
+<figcaption>Step 3, How much of the app?</figcaption>
+</figure>
+
+4. **Permissions** (optional): **Allow** for your location and notifications, each
+   saying what it's for. A browser that has neither skips this step.
+
+<figure>
+<img src="/screenshots/web/setup-permissions.png" alt="Permissions, step 4 of 6, marked Optional: Location and Notifications, each with a note and an Allow button." width="420" height="900" loading="lazy">
+<figcaption>Step 4, Permissions.</figcaption>
+</figure>
+
+5. **Home and Work** (optional): **Set** opens the place search, as [Places](places.md) does.
+
+<figure>
+<img src="/screenshots/web/setup-places.png" alt="Home and Work, step 5 of 6, marked Optional: Home, Bedok Mall, with Change, and Work, Not set, with Set." width="420" height="900" loading="lazy">
+<figcaption>Step 5, Home and Work.</figcaption>
+</figure>
+
+6. **About you** (optional): your name, for the greeting, and your birthday.
+
+<figure>
+<img src="/screenshots/web/setup-you.png" alt="About you, step 6 of 6, marked Optional: Your name, Sam, and Birthday, 14/03/2001, and Get started." width="420" height="900" loading="lazy">
+<figcaption>Step 6, About you.</figcaption>
+</figure>
+
+Someone who's used the app is shown these pages once too, on the first open after
+the update. They aren't shown over a link that opened something, while you're offline,
+or during a trip: the next open that can shows them. **Set up the app again**, in
+Settings' **Help and extras**, opens them again at step 1.
+
+### Simple (Lite), Normal or Advanced Super App
+
+Step 3 asks how much to start with:
 
 - **Simple (Lite)**: just Glance, Bus timings, Favourites, Navigate, Places, Service
   alerts and Explorer. Your trips and every other extra Edge Tray button are off,
@@ -153,7 +206,7 @@ The first time the app opens, it asks how much to start with:
 - **Normal**: everything but a few extras. The Edge Tray has no uwuCoins, Buy
   Augy a Coffee, Receive nearby, Telegram bot or Card value buttons, and the
   [coin pop-ups](uwucoins.md#hide-them) are off.
-- **Advanced Super App**: everything on, as the app always was. Closing the window is the same as picking this.
+- **Advanced Super App**: everything on, as the app always was.
 
 Any of it can be changed later in Settings' **Edge Tray buttons**, and uwuCoins
 in **Help and extras**.
@@ -165,7 +218,7 @@ in **Help and extras**.
 <figcaption>The tour's first step.</figcaption>
 </figure>
 
-The first time the app opens, a short tour shows the basics, one thing at a
+After setup, the first time the app opens, a short tour shows the basics, one thing at a
 time: the next bus, the chip and your stops on Glance, then the pages in the Edge
 Tray and Settings. **Next** moves on, and **Skip** at the top ends it.
 

@@ -34,8 +34,8 @@ A Progressive Web App (PWA) for real-time Singapore bus arrival timings.
 - Favourites are persisted in your browser's local storage
 - Favourites open in their own window from the star at the top of the Edge Tray
 - **Sync favourites with another device** (stops, buses, buses at stops, routes, navs and lists) from Settings: show a code (with a link and QR code) on one device, enter it on the other, then tick which favourites to import or export, or select all. Copying only adds, never removes, except where there's one of a thing: your name, a setting, and **Order and icons** (your places' order and icons, and your lists'), where taking the other's replaces this device's whole order and every icon (kind `arrange`, `js/sync.js`). A place or list carries its icon too
-  - Peer to peer over WebRTC, STUN only, as in [STUN-p2p-spec.md](../docs/STUN-p2p-spec.md): both devices must be on the same wifi, or one on the other's hotspot
-  - PeerJS's public broker introduces the two devices and sees their IP addresses, and each device learns the other's; the favourites themselves never pass through a server
+  - Peer to peer over WebRTC, as in [STUN-p2p-spec.md](../docs/STUN-p2p-spec.md), with a Cloudflare TURN relay as the fallback ([CFTURN-p2p-spec.md](../docs/CFTURN-p2p-spec.md)): the joining device tries the direct way first (15 s), then, after "Trying another route…", once more through the relay (up to 20 s) with short-lived keys from `api/turn.js`. A code that needed the relay is remembered for the tab (or app run). If both fail: "Could not reach the other device. Try joining the same wifi, or turn on a hotspot on one and join it from the other." Never suggest mobile data as a fix
+  - PeerJS's public broker introduces the two devices and sees their IP addresses, and each device learns the other's; the favourites themselves never pass through a server. Through the relay, Cloudflare sees both IP addresses and how much passes, never the content, and the other device sees Cloudflare's address
 
 ### The Edge Tray
 - Favourites, Navigate and Service alerts, then the Telegram bot, coffee, the guide, Settings and the theme, as a column of glass buttons fixed at the top corner of the screen (sg-psi's tray); the weather stays under the search box. There's no top bar: the greeting sits above the search box and scrolls with the page
@@ -241,6 +241,16 @@ vercel dev
 
 Copy `.env.example` to `.env.local` and set at least `LTA_ACCOUNT_KEY`, your [LTA DataMall API key](https://datamall.lta.gov.sg/content/datamall/en/request-for-api.html). Service Alerts notifications need a few more; see [SERVICE-ALERTS-SETUP.md](SERVICE-ALERTS-SETUP.md). `DATA_GOV_KEY`, a [data.gov.sg](https://data.gov.sg/) API key, is optional: without it the weather button's PSI and PM2.5 still load, at data.gov.sg's lower rate limit.
 
+### Sync's relay (`api/turn.js`)
+
+`POST /api/turn` gives a joining device short-lived Cloudflare TURN keys (`js/p2p.js`; the apps ask `https://sgbus.uwuapps.org/api/turn` with the site's `Origin`, as they send none of their own). It answers only pages on the same site, plus any origins in `TURN_ALLOWED_ORIGINS`. The page holds no relay URL or key. Full details are in [CFTURN-p2p-spec.md](../docs/CFTURN-p2p-spec.md).
+
+- **Variables:** `CF_TURN_KEY_ID` and `CF_TURN_API_TOKEN` are required for the relay (already set in Vercel). Without them, or with `TURN_DISABLED` set to anything, the function answers 503 and sync stays direct only. `TURN_ALLOWED_ORIGINS` (comma-separated, exact, no trailing slash) is optional. Set the two Cloudflare ones as team-level shared environment variables in Vercel, so they're set once for every project.
+- **Key:** in the Cloudflare dashboard, **Realtime > TURN Server**, create a key. Its token is shown once.
+- **Rate limit (the owner adds this by hand):** in the Vercel project, **Firewall > Configure > New rule**: if Request Path equals `/api/turn`, Rate Limit by IP, 30 requests per 60 seconds, Deny (429). It's the cost guard.
+- **Cost:** Cloudflare bills data sent to devices: the first 1,000 GB a month is free, then $0.05 per GB. A relayed guest uses about 80 MB an hour. Only devices that can't connect directly use the relay.
+- **Emergency stop:** delete or regenerate the TURN key (immediate; the apps fall back to direct only), or set `TURN_DISABLED` and redeploy.
+
 ### Checks
 
 From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chrome under Playwright (installed outside the repo, as the guide's screenshots need); the `.mjs` ones need no browser.
@@ -248,12 +258,14 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `i18n-check.mjs`: the language files against the site's English (`--write` rewrites `en.json` and `WORDS_REV`)
 - `nav-exits-test.mjs`: walks to and from a station's nearest exit
 - `nav-far-end-test.mjs`: Navigate reaches places far from any stop; `LIVE=1` adds a trip on the real network
+- `nav-area-test.mjs`: Navigate plans in Singapore and Johor Bahru, Malaysia, and refuses Kuala Lumpur or Batam
 - `nav-running-test.mjs`: OneMap's ways with a bus gone for the day are dropped
 - `nav-preferred-stops-test.mjs`: a place's preferred stops in Navigate: the planner's way through one (`pfrom`, `pto`, with a stop on the way too), added when no way uses one and dropped when it's much slower; Your stop's tag and its place in Best
 - `cli-place-stops-test.mjs`: the command line's `sgbus place stops` (the stops near a place to pick, set, cleared, and cleared when it moves) and ★ Your stop in `sgbus nav`, against a stand-in for the site
 - `campus-test.mjs`: shuttle bus data and timetables
 - `campus-roads-test.mjs`: every shuttle route's kept road, for its stops as they are and through each stop; needs the network
 - `shuttle-ends-test.mjs`: a shuttle that's ending (IKEA's, 31 December 2026): Discontinued, Explorer's lines and stops, Navigate before and after its last day by the trip's date, live times and the notice
+- `turn-test.mjs`: `api/turn.js` against a stand-in for Cloudflare (the same site, other websites, extra origins and their preflight, switched off, not set up, Cloudflare failing) and `js/p2p.js`'s relay fetch (STUN first, the relay's servers added, cached, none when unavailable); and that the page holds no relay URL or key
 - `team-api-test.mjs`: `api/team.js` against a stand-in for Supabase
 - `privacy-tray-test.mjs`: the privacy policy at `/privacy` (every Android permission explained, its links) and the Edge Tray's icons on the website and in the app
 - `trip-live-test.mjs`: the Get Off Alert's server half leaves a trip to the app while the app has your location
@@ -270,10 +282,12 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `trains-test.mjs`: `api/trains.js` and `api/trains-all.js`'s train times from a made-up timetable and disruption feed: which days run which trains, after midnight, interchanges, and a disruption's cancellations and delays
 - `achievements-words-test.cjs`: Achievements' feats and notes in every language
 - `auto-update-test.cjs`: a new version put in at a safe moment, and no words from before an update
+- `sync-relay-test.cjs`: Sync's relay fallback on the joining device, with a stand-in for WebRTC: one relay attempt after an unreachable direct one, Trying another route… and never Could not reach in between, through a relay said when it is, the code remembered for the tab, no relay for a wrong code, the relay unavailable or cancelled, and `forceRelay`
 - `bug-report-test.cjs`: Report a bug, and the function that sends it (stand-ins for Telegram and Redis)
 - `bus-times-test.cjs`: Settings' Bus times on every timing
 - `campus-map-test.cjs`: shuttle buses on Explorer and Bus timings
-- `coins-modes-feats-test.cjs`: the uwuCoins switches, the first open's Standard, 2 November 2026's feats and the Circle Line's way round
+- `coins-modes-feats-test.cjs`: the uwuCoins switches, setup's How much (Normal, Simple, Keep my setup), 2 November 2026's feats and the Circle Line's way round
+- `setup-test.cjs`: the first open's pages (`js/setup.js`): step 1 for someone new, each step's choices taking effect (language, theme and colour, how much, permissions, Home and Work, name and birthday), the language reload back at step 1, Skip and Get started setting `sgbus_setup`, Back and Esc, someone who's used the app with Keep my setup picked and nothing changed, not shown over a link, Set up the app again
 - `coins-widgets-test.cjs`: the bot's wheel and team run widgets and the site's side of them
 - `explore-return-test.cjs`: Explorer comes back to the stop or station you left it on
 - `feat-share-test.cjs`: sharing a feat; needs `main-site`'s packages (`npm install`) for its card

@@ -273,7 +273,7 @@ List<List<double>> discRing(List<double> at, double metres) {
 enum MapMode { walk, trip, follow, explore, traffic }
 
 class LiveMap extends StatefulWidget {
-  const LiveMap(this.mode, {super.key, this.place, this.from, this.cycle = false, this.drive = false, this.followData, this.trafficPts, this.trafficTitle, this.trafficNames, this.title});
+  const LiveMap(this.mode, {super.key, this.place, this.from, this.cycle = false, this.drive = false, this.followData, this.trafficPts, this.trafficTitle, this.trafficNames, this.title, this.startAt});
   final MapMode mode;
   final ({double lat, double lng, String label, String? code})? place;
   final ({double lat, double lng})? from;
@@ -284,6 +284,9 @@ class LiveMap extends StatefulWidget {
   final String? trafficTitle;
   final List<String>? trafficNames;
   final String? title;
+
+  /// Explorer's first card, and where it opens (exploreAt).
+  final MapPick? startAt;
 
   static const layersKey = 'sgbus_explorer_layers';
 
@@ -354,6 +357,24 @@ class LiveMap extends StatefulWidget {
   static Future<void> follow(Map<String, dynamic> data, {String? title}) => _push(LiveMap(MapMode.follow, followData: data, title: title));
   static void updateFollow(Map<String, dynamic> data) => _open?._updateFollow(data);
   static Future<void> explore() => _push(const LiveMap(MapMode.explore));
+
+  /// Explorer on [pick], its card open and the map centred there (a trip's station sheet's Show on
+  /// the map; the site's openExplorerAt, js/map.js).
+  static Future<void> exploreAt(MapPick pick) => _push(LiveMap(MapMode.explore, startAt: pick));
+
+  /// The station nearest [pt] ([lat, lng]) within 300 m, as a pick for its card, or null.
+  static MapPick? stationNear(List<double> pt) {
+    Station? best;
+    var bestM = 300.0;
+    for (final s in Stations.all ?? const <Station>[]) {
+      final m = metresAB(pt, [s.lat, s.lng]);
+      if (m < bestM) {
+        best = s;
+        bestM = m;
+      }
+    }
+    return best == null ? null : MapPick.station(best.name, best.codes, best.lat, best.lng);
+  }
   static Future<void> traffic(List<List<double>> points, {String? title, List<String>? names}) =>
       points.length < 2 ? Future.value() : _push(LiveMap(MapMode.traffic, trafficPts: points, trafficTitle: title, trafficNames: names));
 
@@ -1528,17 +1549,7 @@ class _LiveMapState extends State<LiveMap> {
   MapPick? _pickAt(TripLeg leg, int k) {
     if (leg.kind == 'bus' && leg.codes != null && leg.codes!.length == leg.points.length) return MapPick.stop(leg.codes![k]);
     if (leg.kind != 'train') return null;
-    final pt = leg.points[k];
-    Station? best;
-    var bestM = 300.0;
-    for (final s in Stations.all ?? const <Station>[]) {
-      final m = metresAB(pt, [s.lat, s.lng]);
-      if (m < bestM) {
-        best = s;
-        bestM = m;
-      }
-    }
-    return best == null ? null : MapPick.station(best.name, best.codes, best.lat, best.lng);
+    return LiveMap.stationNear(leg.points[k]);
   }
 
   Color _legColour(TripLeg leg, bool done) {
@@ -1877,7 +1888,7 @@ class _LiveMapState extends State<LiveMap> {
     ink.pois = pois;
     ink.changed();
     // Back from Bus timings or Navigate: on the stop or station it was left from, card open.
-    final back = LiveMap._leftFrom;
+    final back = widget.startAt ?? LiveMap._leftFrom;
     final at = back == null ? null : _cardLatLng(back);
     if (back != null && at != null) {
       _setFollowing(false);

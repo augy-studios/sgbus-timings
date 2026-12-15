@@ -36,6 +36,7 @@ import { lastTrains } from "./_nav/last-trains.js";
 import { getTimetable } from "./trains.js";
 import { getTraffic } from "./_lib/traffic.js";
 import { crowdNow } from "./_crowd/lta.js";
+import { inNavArea, AREA_WORDS } from "./_nav/area.js";
 
 const RATE_LIMIT = 30; // navs per IP per minute
 // A time can be picked up to a week ahead (the pickers offer seven days), and a minute or
@@ -76,11 +77,6 @@ const LTA_LINES = {
   BPL: ["BP"], STL: ["SK"], SKL: ["SK"], PTL: ["PG"], PGL: ["PG"],
 };
 
-// Singapore, roughly, and the stops in Johor Bahru its buses cross the Causeway to (Larkin
-// Terminal, the furthest, is at 1.4955): a point outside it is a mistake, not a journey. The
-// same box as js/places.js, js/recents.js, js/history.js, js/sync.js and the bot's sync_bot.py.
-const inSingapore = ({ lat, lng }) => lat > 1.15 && lat < 1.5 && lng > 103.55 && lng < 104.1;
-
 // &pfrom= and &pto=: the preferred stops of the saved places at each end, as bus stop codes
 // with commas (js/ways.js, preferredStopsFor). Up to MAX_PREFER; anything else is ignored.
 const MAX_PREFER = 20;
@@ -96,7 +92,7 @@ export default async function handler(req, res) {
   const from = point(req.query.from);
   const to = point(req.query.to);
   if (!from || !to) return res.status(400).json({ error: "from and to must be lat,lng" });
-  if (!inSingapore(from) || !inSingapore(to)) return res.status(400).json({ error: "Both ends have to be in Singapore" });
+  if (!inNavArea(from) || !inNavArea(to)) return res.status(400).json({ error: `Both ends have to be in ${AREA_WORDS}` });
   const when = readWhen(req.query.when, req.query.at);
   if (!when) return res.status(400).json({ error: "at must be a time like 2026-10-09T08:30" });
   if (when.ms < Date.now() - BEHIND_MS) return res.status(400).json({ error: "That time has already passed. Pick a later one, or Leave now." });
@@ -104,7 +100,7 @@ export default async function handler(req, res) {
   // A stop on the way, if there's one.
   const via = req.query.via ? point(req.query.via) : null;
   if (req.query.via && !via) return res.status(400).json({ error: "via must be lat,lng" });
-  if (via && !inSingapore(via)) return res.status(400).json({ error: "The stop has to be in Singapore" });
+  if (via && !inNavArea(via)) return res.status(400).json({ error: `The stop has to be in ${AREA_WORDS}` });
 
   const bot = process.env.BOT_API_TOKEN && req.headers.authorization === `Bearer ${process.env.BOT_API_TOKEN}`;
   if (!bot && storeConfigured()) {

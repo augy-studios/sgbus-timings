@@ -257,6 +257,17 @@ class BugReport extends StatefulWidget {
   @visibleForTesting
   static void clearPictures() => _Pictures.clear();
 
+  /// Opens Report a bug with [jpeg] (a data URL, pageJpeg's), a picture of [page], among its
+  /// pictures if there's room: a screenshot's Report a bug (extras.dart, ScreenshotAsk).
+  static void openWith(String? jpeg, String page) {
+    if (jpeg != null && _Pictures.shots.length < _BugReportState._maxShots) _Pictures.add(jpeg, page: page);
+    AppNav.push(const BugReport(), name: 'bug');
+  }
+
+  /// The pictures it has now, for tests.
+  @visibleForTesting
+  static List<String?> get picturePages => List.unmodifiable(_Pictures.pages);
+
   /// The whole page, as a JPEG data URL that Telegram takes as a photo: no wider than pageWidth,
   /// no taller than pageRatio times its width, with its sides adding up to at most pageSum, and
   /// about 900 KB, rougher and then smaller till it is.

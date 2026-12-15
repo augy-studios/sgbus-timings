@@ -24,3 +24,10 @@
 # has it from the bundle, and build-apk.ps1 keeps the APK's in release/<version>/.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Material's date picker comes in with the library, though nothing here opens it, and lays itself out
+# edge to edge by Window.setStatusBarColor and setNavigationBarColor, which Android 15 deprecated and
+# Google Play warns of. Its call goes, and the two go with it.
+-assumenosideeffects class com.google.android.material.internal.EdgeToEdgeUtils {
+    public static void applyEdgeToEdge(...);
+}

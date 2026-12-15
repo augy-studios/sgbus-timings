@@ -184,5 +184,30 @@ void main() {
       await t.pump();
       expect(find.text('History'), findsOneWidget);
     });
+
+    testWidgets('once every egg is found, it says the egg slice gives 80 coins', (t) async {
+      AppLook.I.materialYou = true;
+      t.view.physicalSize = const Size(412, 1400) * 3;
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      Future<void> open() async {
+        await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: const CoinsScreen()));
+        await t.pump();
+      }
+
+      final note = find.textContaining('so the wheel has none left');
+      await open();
+      expect(note, findsNothing, reason: 'eggs left');
+      for (final id in Feats.ids.skip(1)) {
+        Feats.found(id);
+      }
+      await open();
+      expect(note, findsNothing, reason: 'one egg still missing');
+      Feats.found(Feats.ids.first);
+      await open();
+      expect(note, findsOneWidget);
+      expect(find.textContaining('${Coins.eggGoneCoins} uwuCoins instead'), findsOneWidget);
+      expect(Coins.slotNow(0), 80);
+    });
   });
 }

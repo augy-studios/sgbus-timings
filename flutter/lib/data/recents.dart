@@ -110,7 +110,7 @@ class Recents {
     if (raw is! Map || !kinds.contains(raw['kind']) || raw['label'] is! String || (raw['label'] as String).trim().isEmpty) return null;
     if (raw['at'] is! num) return null;
     final lat = (raw['lat'] as num?)?.toDouble(), lng = (raw['lng'] as num?)?.toDouble();
-    final point = lat != null && lng != null && lat > 1.15 && lat < 1.5 && lng > 103.55 && lng < 104.1;
+    final point = lat != null && lng != null && lat > 1.15 && lat < 1.62 && lng > 103.55 && lng < 104.1;
     final code = raw['code'];
     final label = raw['label'] as String;
     final sub = raw['sub'] is String ? raw['sub'] as String : '';

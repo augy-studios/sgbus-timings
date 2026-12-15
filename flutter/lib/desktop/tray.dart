@@ -18,7 +18,7 @@ import 'desktop.dart';
 import 'glance.dart';
 import 'settings.dart';
 import 'updater.dart';
-import 'welcome.dart';
+import '../features/setup/setup.dart';
 import 'widgets_window.dart';
 
 /// The tray icon, its tooltip, its menu-bar text on macOS, and its menu.
@@ -114,7 +114,7 @@ class DeskTray {
     menu.addItem(_item(tr('tray.alerts', 'Service alerts'), () => Desktop.show('#alerts')));
     menu.addItem(_item(tr('tray.navigate', 'Navigate'), () => Desktop.show('#nav')));
     if (DeskWidgets.enabled) menu.addItem(_item(tr('desktop.tray.addWidget', 'Add a Bus timings widget'), DeskWidgets.add));
-    menu.addItem(_item(tr('desktop.tray.makeItYours', 'Make it yours…'), () => Welcome.open()));
+    menu.addItem(_item(tr('desktop.tray.makeItYours', 'Make it yours…'), () => Setup.openAgain()));
     menu.addSeparator();
     menu.addItem(Updater.checking.value
         ? _item(tr('desktop.tray.checking', 'Checking for updates…'), () {}, enabled: false)

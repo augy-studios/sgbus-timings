@@ -1,6 +1,9 @@
-// Host and guest pairing over PeerJS's public broker, STUN only (the site's js/p2p.js, and
-// STUN-p2p-spec.md in the repo root): the same broker, ids, ICE servers, wire and BinaryPack as
+// Host and guest pairing over PeerJS's public broker (the site's js/p2p.js, and docs/STUN-p2p-spec.md
+// and docs/CFTURN-p2p-spec.md): the same broker, ids, ICE servers, wire and BinaryPack as
 // PeerJS 1.5's, so the app syncs with the site on another device and the other way round.
+// STUN only, except that a guest whose direct attempt is unreachable tries once more through
+// Cloudflare's relay, with short-lived keys fetched at run time from the site's api/turn.js. The
+// app never holds a relay URL or key. In step with js/p2p.js.
 //
 //   The broker  wss://0.peerjs.com/peerjs?key=peerjs&id=…&token=…: OPEN once registered,
 //               ID-TAKEN, EXPIRE (the peer asked for isn't there), and OFFER, ANSWER and
@@ -28,10 +31,83 @@ class P2P {
   static const protocolVersion = 1;
   static const connectTimeout = Duration(seconds: 15);
   static const _host = '0.peerjs.com';
-  static const _ice = [
+  static const relayTimeout = Duration(seconds: 20); // the relay's allocation adds a little time
+  static const _turnEndpoint = 'https://sgbus.uwuapps.org/api/turn';
+  static const _turnFetchTimeout = Duration(seconds: 5);
+  // STUN only, unless a guest's relay attempt adds Cloudflare's.
+  static const stunServers = <Map<String, dynamic>>[
     {'urls': 'stun:stun.l.google.com:19302'},
     {'urls': 'stun:stun.cloudflare.com:3478'},
   ];
+
+  /// The HTTP client the relay's keys are fetched with; tests swap it.
+  static http.Client Function() httpClient = http.Client.new;
+  static List<Map<String, dynamic>>? _relayList;
+  static DateTime _relayUntil = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Forgets the relay's keys (for tests).
+  static void clearRelayCache() {
+    _relayList = null;
+    _relayUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  /// Whether a list has a turn: or turns: server.
+  static bool hasTurn(List<Map<String, dynamic>> iceServers) => iceServers.any((s) {
+        final u = s['urls'];
+        return (u is List ? u : [u]).any((x) => RegExp(r'^turns?:').hasMatch('$x'));
+      });
+
+  /// STUN plus Cloudflare's relay servers, or null if the relay is unavailable for any reason
+  /// (switched off, rate limited, offline, a bad answer). Kept in memory only, until 10 minutes
+  /// before it expires. The site's function answers only its own origin, which a native app
+  /// doesn't send, so the app sends the site's.
+  static Future<List<Map<String, dynamic>>?> getRelayIceServers() async {
+    if (_relayList != null && DateTime.now().isBefore(_relayUntil)) return _relayList;
+    final client = httpClient();
+    try {
+      final r = await client
+          .post(Uri.parse(_turnEndpoint), headers: {'Content-Type': 'application/json', 'Origin': 'https://sgbus.uwuapps.org'}, body: '{}')
+          .timeout(_turnFetchTimeout);
+      if (r.statusCode != 200) return null;
+      final data = jsonDecode(r.body);
+      final servers = data is Map ? data['iceServers'] : null;
+      if (servers is! List) return null;
+      final extra = [for (final s in servers) if (s is Map) Map<String, dynamic>.from(s)];
+      if (!hasTurn(extra)) return null;
+      final ttl = data is Map && data['ttl'] is num ? (data['ttl'] as num).toInt() : 0;
+      final list = [...stunServers, ...extra];
+      _relayList = list;
+      _relayUntil = DateTime.now().add(Duration(seconds: math.max(0, ttl - 600)));
+      return list;
+    } catch (_) {
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Whether a link's chosen path goes through a relay, on either side.
+  static Future<bool> isRelayed(PeerLink? link) async {
+    final pc = link?.pc;
+    if (pc == null) return false;
+    try {
+      final stats = await pc.getStats();
+      final byId = {for (final s in stats) s.id: s};
+      StatsReport? pair;
+      for (final s in stats) {
+        if (s.type == 'transport' && s.values['selectedCandidatePairId'] != null) pair = byId['${s.values['selectedCandidatePairId']}'];
+      }
+      if (pair == null) {
+        for (final s in stats) {
+          if (s.type == 'candidate-pair' && '${s.values['nominated']}' == 'true' && s.values['state'] == 'succeeded') pair = s;
+        }
+      }
+      if (pair == null) return false;
+      return ['localCandidateId', 'remoteCandidateId'].any((k) => byId['${pair!.values[k]}']?.values['candidateType'] == 'relay');
+    } catch (_) {
+      return false;
+    }
+  }
   static const _mtu = 16300;
 
   static String generateCode() {
@@ -221,7 +297,7 @@ class PeerLink {
     _closed();
   }
 
-  static Future<RTCPeerConnection> _pc() => createPeerConnection({'iceServers': P2P._ice, 'sdpSemantics': 'unified-plan'});
+  static Future<RTCPeerConnection> _pc([List<Map<String, dynamic>>? iceServers]) => createPeerConnection({'iceServers': iceServers ?? P2P.stunServers, 'sdpSemantics': 'unified-plan'});
 }
 
 /// The status a session reports: connecting, waiting, connected, dropped, unreachable, error.
@@ -306,7 +382,8 @@ class PeerGuest {
   bool _everOpened = false;
   bool _done = false;
 
-  Future<void> connect(String code) async {
+  /// `iceServers` left out is STUN only; the relay attempt passes P2P.getRelayIceServers()'s.
+  Future<void> connect(String code, {List<Map<String, dynamic>>? iceServers, Duration timeout = P2P.connectTimeout}) async {
     onStatus('connecting');
     try {
       final id = await _Broker.newId();
@@ -317,12 +394,12 @@ class PeerGuest {
       return;
     }
     // Nothing errors when ICE can't find a path; it just keeps trying.
-    _timer = Timer(P2P.connectTimeout, () {
+    _timer = Timer(timeout, () {
       if (_everOpened || _done) return;
       hangUp();
       onStatus('unreachable');
     });
-    final pc = await PeerLink._pc();
+    final pc = await PeerLink._pc(iceServers);
     final connectionId = 'dc_${P2P._token()}';
     final dst = P2P.prefix + code;
     final l = PeerLink._(dst, connectionId, pc);

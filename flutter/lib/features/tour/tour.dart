@@ -1,8 +1,9 @@
 // The first open's choice and the tours (the site's js/first-run.js and js/tour.js).
 //
-// First run: someone new (nothing of the app's kept, the WebView app's included) is asked once,
-// Simple (Lite) (the essentials only), Normal (most of it) or Advanced Super App (everything on); put away
-// without Start is Full. sgbus_first_run: "ask" until asked, "done" after.
+// First run: setup (features/setup/setup.dart) is shown once to someone new (nothing of the app's
+// kept, the WebView app's included) and to anyone updating to the first version with it; its third
+// step is the old first-run window's Simple (Lite), Normal or Advanced Super App. sgbus_first_run:
+// "ask" until setup's done, "done" after.
 //
 // Tours: a few steps over a page, each a spotlight on the real thing with a line saying what it
 // does; Next moves on, Skip ends it. Glance's is the welcome, the first time the app opens; every
@@ -19,15 +20,13 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/edge_tray.dart';
 import '../../app/nav.dart';
 import '../../app/pages.dart';
-import '../../data/rewards.dart';
 import '../../data/store.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
 import '../map/sg_map.dart';
-import '../trips/trip.dart';
+import '../setup/setup.dart';
 
 /// Marks a widget as what a tour's step lights up.
 class TourTarget extends StatefulWidget {
@@ -165,7 +164,8 @@ class Tours {
 
   /// A page's, or a view's, the first time.
   static void first(String id) {
-    if (seen(id) || _running || !steps.containsKey(id)) return;
+    // Nothing opens over setup, or while it waits (sgbus_first_run is "ask").
+    if (seen(id) || _running || !steps.containsKey(id) || Store.I.get(firstRunKey) == 'ask') return;
     Timer(const Duration(milliseconds: 600), () => start(id));
   }
 
@@ -207,94 +207,27 @@ class Tours {
   }
 
   /// As the app opens, before anything's kept: whether this is someone new. Someone who's used
-  /// the app before, here or in the WebView app (its data migrated), isn't asked, but for once:
-  /// on first opening 2.10.6, anyone who hasn't yet taken a trip (none in Your trips) is asked
-  /// again, Simple having changed (Augy, 5 December 2026). In step with js/first-run.js's AGAIN_KEY.
+  /// the app before, here or in the WebView app (its data migrated), is an updater: setup
+  /// (features/setup/setup.dart) shows them its steps once, with what they have picked. Until
+  /// setup's done, sgbus_first_run stays "ask", which the shake and screenshot questions, event
+  /// offers, the coffee window and the update bar wait for (in step with js/first-run.js).
   static void decide() {
-    if (Store.I.get(firstRunKey) == null) {
-      Store.I.put(firstRunKey, Store.I.keys.any((k) => k.startsWith('sgbus') && k != firstRunKey) ? 'done' : 'ask');
-    }
-    if (Store.I.get(againKey) != null) return;
-    Store.I.put(againKey, '1');
-    if (Store.I.get(firstRunKey) == 'done' && Store.I.list(Trip.tripsKey).isEmpty) Store.I.put(firstRunKey, 'ask');
+    final had = Store.I.get(firstRunKey) != null ||
+        Store.I.keys.any((k) => k.startsWith('sgbus') && k != firstRunKey && k != againKey && !k.startsWith(Setup.key));
+    Setup.decide(hadUsedBefore: had);
+    if (Store.I.get(firstRunKey) == null) Store.I.put(firstRunKey, 'done');
   }
 
-  /// Once the first screen's up: first run's choice for someone new, then the welcome.
+  /// Once the first screen's up: setup for someone new, or once for an updater, then the welcome.
   static void begin({bool opened = false}) {
     if (opened) return; // a link opened something: that came first
     Timer(const Duration(milliseconds: 900), () async {
-      if (Store.I.get(firstRunKey) == 'ask') await _askFirstRun();
+      if (Store.I.get(firstRunKey) == 'ask') await Setup.run();
+      // Setup couldn't show now (a trip's on): the welcome waits for it, as everything does.
+      if (Store.I.get(firstRunKey) == 'ask') return;
       first('glance');
     });
     AppNav.page.addListener(() => first(AppNav.page.value));
-  }
-
-  static Future<void> _askFirstRun() async {
-    final context = AppNav.context;
-    if (context == null) return;
-    final pick = await showDialog<String>(context: context, builder: (_) => const _FirstRun());
-    if (pick == 'minimal') {
-      // All but what Simple keeps: Glance, Service alerts, Explorer and Check for app updates
-      // (Augy, 5 December 2026). In step with js/first-run.js's MINIMAL_KEEP, less `update`,
-      // which the site hasn't: it updates itself.
-      const keep = {'glance', 'alerts', 'explorer', 'update'};
-      for (final id in Pages.canHide) {
-        if (!keep.contains(id)) Pages.setOn(id, false);
-      }
-      for (final e in EdgeTray.extras) {
-        if (!keep.contains(e.id)) EdgeTray.setExtra(e.id, false);
-      }
-      Coins.pops = false;
-    } else if (pick == 'standard') {
-      for (final id in const ['coins', 'coffee', 'receive', 'telegram', 'card']) {
-        EdgeTray.setExtra(id, false);
-      }
-      Coins.pops = false;
-    }
-    Store.I.put(firstRunKey, 'done');
-  }
-}
-
-/// For screenshots: the first open's choice.
-Widget firstRunPreview() => const _FirstRun();
-
-class _FirstRun extends StatefulWidget {
-  const _FirstRun();
-
-  @override
-  State<_FirstRun> createState() => _FirstRunState();
-}
-
-class _FirstRunState extends State<_FirstRun> {
-  String _pick = 'standard';
-
-  @override
-  Widget build(BuildContext context) {
-    final sg = context.sg;
-    Widget option(String id, String name, String what) => RadioListTile<String>(
-          value: id,
-          contentPadding: EdgeInsets.zero,
-          title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(what),
-        );
-    return AlertDialog(
-      title: Text(tr('html.welcome_to_sg_bus_timings', 'Welcome to SG Bus Timings')),
-      content: SingleChildScrollView(
-        child: RadioGroup<String>(
-          groupValue: _pick,
-          onChanged: (v) => setState(() => _pick = v ?? _pick),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(tr('html.start_with_how_much', 'Start with everything, most of it, or just the essentials?')),
-            option('minimal', tr('html.minimal', 'Simple (Lite)'), tr('html.just_bus_timings_favourites_navigate', 'Just Glance, Bus timings, Favourites, Navigate, Places, Service alerts and Explorer. The rest is switched off.')),
-            option('standard', tr('html.standard', 'Normal'),
-                tr('html.standard_what', 'Everything but a few extras: no uwuCoins, Buy Augy a Coffee, Receive nearby, Telegram bot or Card value buttons in the Edge Tray.')),
-            option('full', tr('html.full_2', 'Advanced Super App'), tr('html.everything_on_glance_service_alerts', 'Everything on: Glance, Service alerts, Your trips and every Edge Tray button too.')),
-            Text(tr('html.you_can_change_this_any', 'You can change this any time in Settings, Edge Tray buttons.'), style: TextStyle(color: sg.muted, fontSize: 13)),
-          ]),
-        ),
-      ),
-      actions: [FilledButton(onPressed: () => Navigator.pop(context, _pick), child: Text(tr('planner.start', 'Start')))],
-    );
   }
 }
 
