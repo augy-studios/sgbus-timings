@@ -27,6 +27,15 @@ updates to the new app by itself and brings across everything you'd saved: see
 <a class="card-link glass" href="../android/main-screen.md"><span class="card-icon" data-icon="send"></span><span class="card-title">The screens</span><span class="card-text">Glance, Bus timings, Navigate and the rest, as the Android app has them.</span></a>
 </div>
 
+## Snow, fireworks and the seasonal icon
+
+From 1 December to New Year's Day, snowflakes drift down over the window. On New Year's Day, Lunar New Year and National Day, fireworks burst over it. The icon by the greeting and on the opening splash wears the season too. The switches are under **You** in [Settings](../android/settings.md#you), and [Snow](../android/settings.md#snow) and [New Year fireworks](../android/settings.md#new-year-fireworks) say more.
+
+<figure>
+<img src="/screenshots/desktop/snow.png" alt="The desktop window on Glance in December: pale blue dots and a few six-armed snowflakes falling over the title bar, the list and the empty detail pane, and the icon by Good Morning, Sam! wearing snow." width="1280" height="860" loading="lazy">
+<figcaption>Snow over the window.</figcaption>
+</figure>
+
 ## What only the desktop app does
 
 | Feature | What it does |
@@ -41,7 +50,7 @@ updates to the new app by itself and brings across everything you'd saved: see
 | [Tray countdown](tray-and-widgets.md#a-stops-buses-in-the-tray) | A stop's next buses in the tray, or beside the clock in a Mac's menu bar. |
 | [Bus timings widgets](tray-and-widgets.md#bus-timings-widgets) | A stop's live timings in a small window on your desktop. Off for now. |
 | [Taskbar and Dock](tray-and-widgets.md#your-favourites-on-the-taskbar-and-dock) | Your favourite stops a right-click away on the app's icon. |
-| [Service alerts](tray-and-widgets.md#service-alerts-as-notifications) | Train disruptions, traffic and the newsfeed as desktop notifications. |
+| [Service alerts](tray-and-widgets.md#service-alerts-as-notifications) | Train disruptions, buses, traffic and the newsfeed as desktop notifications. |
 | [Starts when you sign in](tray-and-widgets.md#starts-when-you-sign-in) | Ready in the tray from the moment you sign in. |
 | [uwu:// links](tray-and-widgets.md#links) | Links that open the app on a stop, a bus or a page. |
 | [Updates itself](install.md#updates) | Downloads a new version and installs it as it restarts. |

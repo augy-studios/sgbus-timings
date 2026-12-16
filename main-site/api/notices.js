@@ -23,15 +23,17 @@ async function push(fresh) {
   const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = process.env;
   if (!fresh.length || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT) return { sent: 0 };
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
-  const payloads = {
-    all: JSON.stringify({ type: "service-alert", ...newsfeedNotification(fresh), url: "/#alerts" }),
-    disruptions: fresh.some(changesService)
-      ? JSON.stringify({ type: "service-alert", ...newsfeedNotification(fresh.filter(changesService)), url: "/#alerts" })
-      : null,
-  };
+  // A device that sent `split` gets the kind too, so its newsfeed has its own category
+  // (docs/alerts-buses-spec.md); the others' push is as before.
+  const make = (items, kind) => JSON.stringify({ type: "service-alert", ...(kind && { kind }), ...newsfeedNotification(items), url: "/#alerts" });
+  const withKind = (kind) => ({
+    all: make(fresh, kind),
+    disruptions: fresh.some(changesService) ? make(fresh.filter(changesService), kind) : null,
+  });
+  const payloadsFor = { plain: withKind(null), split: withKind("newsfeed") };
   const sends = [];
   for (const [id, device] of await devices.all()) {
-    const payload = device && payloads[modesOf(device).newsfeed];
+    const payload = device && payloadsFor[device.split ? "split" : "plain"][modesOf(device).newsfeed];
     if (payload) sends.push([id, device, payload]);
   }
   let sent = 0;

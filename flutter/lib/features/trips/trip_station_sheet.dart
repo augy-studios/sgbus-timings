@@ -14,15 +14,30 @@ class TripStationSheet {
   TripStationSheet._();
 
   /// The sheet for the station at [point] ([lat, lng]) on a train ride, or nothing if no station
-  /// is within reach of it.
-  static Future<void> open(BuildContext context, List<double> point) async {
+  /// is within reach of it. Given the ride's points and which one this is ([at]), it opens on the
+  /// platform going the ride's way.
+  static Future<void> open(BuildContext context, List<double> point, {List<List<double>>? ride, int? at}) async {
     if (Stations.all == null) await Stations.load().catchError((_) {});
     final pick = LiveMap.stationNear(point);
     if (pick == null || !context.mounted) return;
-    await show(context, pick);
+    await show(context, pick, way: ride == null || at == null ? null : wayAt(pick, ride, at));
   }
 
-  static Future<void> show(BuildContext context, MapPick pick) => AppSheet.show<void>(
+  /// The way the ride ([ride]'s points) goes through station [here], its [at]th point: the
+  /// nearest other stations before and after it.
+  static RideWay? wayAt(MapPick here, List<List<double>> ride, int at) {
+    MapPick? from(Iterable<int> ks) {
+      for (final k in ks) {
+        final s = LiveMap.stationNear(ride[k]);
+        if (s != null && s.name != here.name) return s;
+      }
+      return null;
+    }
+
+    return RideWay.between(here, from([for (var k = at - 1; k >= 0; k--) k]), from([for (var k = at + 1; k < ride.length; k++) k]));
+  }
+
+  static Future<void> show(BuildContext context, MapPick pick, {RideWay? way}) => AppSheet.show<void>(
         context: context,
         isScrollControlled: true,
         desktop: DeskSheet.panel,
@@ -33,6 +48,7 @@ class TripStationSheet {
             child: SingleChildScrollView(
               child: StationCardBody(
                 pick: pick,
+                way: way,
                 onClose: () => Navigator.of(ctx).pop(),
                 foot: [
                   Padding(

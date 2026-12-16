@@ -34,7 +34,16 @@
     <string name="widget_setup_bad_code">Pilih kegemaran, atau taip kod perhentian 5 digit.</string>
     <string name="widget_setup_bad_buses">Nombor bas adalah seperti 21 atau NR7, dipisahkan dengan koma.</string>
     <string name="ch_alerts">Amaran perkhidmatan</string>
-    <string name="ch_alerts_about">Gangguan kereta api dan insiden trafik, seperti yang anda pilih dalam Amaran perkhidmatan</string>
+    <string name="ch_alerts_trains">Kereta api</string>
+    <string name="ch_alerts_trains_about">Gangguan kereta api dan perubahan perkhidmatan, seperti yang anda pilih dalam Amaran perkhidmatan</string>
+    <string name="ch_alerts_buses">Bas</string>
+    <string name="ch_alerts_buses_about">Lencongan bas dan perhentian yang dilangkau</string>
+    <string name="ch_alerts_roads">Jalan raya</string>
+    <string name="ch_alerts_roads_about">Insiden trafik</string>
+    <string name="ch_alerts_lifts">Lif stesen</string>
+    <string name="ch_alerts_lifts_about">Lif stesen yang tidak beroperasi dan berfungsi semula</string>
+    <string name="ch_alerts_newsfeed">Suapan berita</string>
+    <string name="ch_alerts_newsfeed_about">Berita dan notis daripada LTA dan pengendali bas dan kereta api</string>
     <string name="ch_get_off">Amaran Turun</string>
     <string name="ch_get_off_about">Dua perhentian sebelum anda turun, dalam perjalanan</string>
     <string name="ch_board">Bersedia untuk naik</string>

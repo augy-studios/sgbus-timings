@@ -29,9 +29,9 @@ MAC = {'codes': ['DT26'], 'station': 'MacPherson', 'id': '', 'desc': 'Exit A str
 sa.subscribe(EVERY)
 ok('1. a new subscriber has station lifts off', sa.get_modes(EVERY)['lifts'] == 'off')
 sa.set_mode(EVERY, 'lifts', 'all')
-for kind in ('train', 'traffic'):
+for kind in ('train', 'buses', 'traffic'):
     sa.set_mode(EVERY, kind, 'off')
-ok('1. lifts on their own keep the subscription', sa.get_modes(EVERY) == {'train': 'off', 'traffic': 'off', 'newsfeed': 'off', 'lifts': 'all'}, sa.get_modes(EVERY))
+ok('1. lifts on their own keep the subscription', sa.get_modes(EVERY) == {'train': 'off', 'buses': 'off', 'traffic': 'off', 'newsfeed': 'off', 'lifts': 'all'}, sa.get_modes(EVERY))
 try:
     sa.set_mode(EVERY, 'lifts', 'disruptions')
     ok('1. a choice lifts haven\'t got is turned away', False)
@@ -40,10 +40,10 @@ except ValueError:
 text = format_subscription(sa.get_modes(EVERY))
 ok('1. /sub says it', '🛗 Station lifts: Every lift' in text and 'every station lift going out of service or working again' in text, text)
 rows = sub_mode_buttons(sa.get_modes(EVERY))
-ok('1. /sub has a fourth row, Every lift ticked', len(rows) == 4 and rows[3][0].text == '✅🛗 Every lift' and rows[3][1].text == '🛗 My navs', [b.text for b in rows[3]])
+ok('1. /sub has a fifth row, Every lift ticked', len(rows) == 5 and rows[4][0].text == '✅🛗 Every lift' and rows[4][1].text == '🛗 My navs', [b.text for b in rows[4]])
 
 # ---- a favourite nav's stations ----
-for kind in ('train', 'traffic'):
+for kind in ('train', 'buses', 'traffic'):
     sa.set_mode(MINE, kind, 'off')
 sa.set_mode(MINE, 'lifts', 'mine')
 a, b = {'label': 'MacPherson', 'lat': 1.32667, 'lng': 103.89}, {'label': 'Esplanade', 'lat': 1.29345, 'lng': 103.85546}

@@ -89,6 +89,10 @@ in for the page's location, clock and the bus's times, as `last-call` does. The 
 always still: the other device and the relay are stand-ins in the page, with no WebRTC. The app's
 are `sync-another-route` and `sync-relay` in `guide_test.dart`.
 
+15 December 2026's `search-close` (`recents-search` and `search-suggest-close`: the main search's
+past searches and its suggestions, each with the X at its top right) is always still. The app's
+are `search`, `search-recents` and `search-places` in `guide_test.dart`, now with theirs.
+
 15 December 2026's `coins-no-egg` (the wheel once every Easter egg is found, its egg slice 80
 uwuCoins and the note under it) and `setup` (the first open's six steps; `setup-places` and
 `setup-you` too) are always still. Take `setup` with `LANG=en_GB.UTF-8`, so the birthday reads
@@ -106,6 +110,12 @@ Import tab with the other device's Easter eggs and feats, a stand-in device as f
 are always still. The website asks Prestige's question in the browser's own box, which a
 screenshot can't show, so only the app has `coins-prestige-ask`. The app's are `coins-prestige`,
 `coins-prestige-ask`, `achievements-prestige` and `sync-eggs` (`SyncScreen`'s `eggs` preview).
+
+17 December 2026's `snow`, `fireworks`, `fireworks-lny` and `fireworks-ndp` (the seasons, the page's
+clock moved to each day) and `settings-you` (`settings-seasons.png`, their switches) are always still.
+National Day's is in dark mode, as white sparks hardly show on a light page. The flakes and bursts
+are random, so look at each one before keeping it. The app's have the same names in
+`shots_test.dart`, and the desktop's `snow` and `alerts-buses` are at 3x.
 
 `STILL=1` takes any group still instead: the page's clock stopped on a Friday morning
 (`STILL_AT`) and every stop's timings made up from its real routes, so a shot comes out the
@@ -144,8 +154,9 @@ after it take only those (`cli-pick.png`, the list's picker, is driven in a real
 `script`). For a version already released, build in a copy of the repo instead, so its committed
 files in `release/` aren't rewritten, and point `SGBUS=` at that copy's `cli/dist/sgbus`.
 
-The bot's messages (`bot/trip-stations.png`, `trip-station-card.png` and `trip-drive.png`) are its
-real words and buttons, from its own code for a made-up trip (`screenshots/bot-shots.py`), drawn
+The bot's messages (`bot/trip-stations.png`, `trip-station-card.png`, `trip-drive.png`,
+`alerts-sub.png` and `alerts-now.png`) are its real words and buttons, from its own code for a
+made-up trip and made-up alerts (`screenshots/bot-shots.py`), drawn
 as plain messages, not Telegram's window: `node screenshots/bot-shots.cjs`. It needs the bot's
 requirements in Python.
 

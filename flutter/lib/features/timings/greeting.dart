@@ -10,6 +10,8 @@ import '../../data/store.dart';
 import '../../data/when.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
+import '../../widgets/fireworks.dart';
+import '../../widgets/season_icon.dart';
 
 class Greeting extends StatefulWidget {
   const Greeting({super.key});
@@ -44,16 +46,22 @@ class Greeting extends StatefulWidget {
 
 class _GreetingState extends State<Greeting> {
   Timer? _timer;
+  StreamSubscription<String>? _sub;
 
   @override
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
+    // The icon follows the settings that decide it, at once.
+    _sub = Store.I.changes.where((k) => k.startsWith('sgbus_snow') || k.startsWith('sgbus_fireworks') || k == SeasonIcon.settingKey || k == 'sgbus_lang').listen((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _sub?.cancel();
     super.dispose();
   }
 
@@ -69,6 +77,10 @@ class _GreetingState extends State<Greeting> {
           ? tr('greet.birthdayAge', 'Happy {nth} Birthday', {'nth': I18n.I.lang == 'en' ? Greeting.ordinal(a) : a})
           : tr('greet.birthday', 'Happy Birthday');
       text = name.isNotEmpty ? '$wish,\n$name!' : '$wish!';
+    } else if (FireworksKind.greetingFor(now) case final g?) {
+      // New Year's Day, Lunar New Year or National Day, on the device's own clock, whether the
+      // fireworks are on or not.
+      text = name.isNotEmpty ? '$g, $name!' : '$g!';
     } else {
       final g = Greeting.greeting(now);
       text = name.isNotEmpty ? '$g, $name!' : '$g!';
@@ -82,7 +94,7 @@ class _GreetingState extends State<Greeting> {
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: Color.alphaBlend(sg.border, sg.bg))),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(13),
-          child: Image.asset('assets/desktop/icon.png', key: const Key('greeting.icon'), fit: BoxFit.cover, excludeFromSemantics: true),
+          child: Image.asset(SeasonIcon.asset(now), key: const Key('greeting.icon'), fit: BoxFit.cover, excludeFromSemantics: true),
         ),
       ),
       const SizedBox(width: 12),

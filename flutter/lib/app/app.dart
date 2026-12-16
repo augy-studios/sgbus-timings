@@ -19,6 +19,8 @@ import '../desktop/desktop.dart';
 import '../i18n/i18n.dart';
 import '../native/native_bridge.dart';
 import '../theme/theme.dart';
+import '../widgets/fireworks.dart';
+import '../widgets/snow.dart';
 import 'links.dart';
 import 'nav.dart';
 import 'shell.dart';
@@ -154,6 +156,10 @@ class _SgBusAppState extends State<SgBusApp> with WidgetsBindingObserver {
                     builder: (context, small, _) => RepaintBoundary(key: AppNav.shotKey, child: (small ? AppNav.pipView?.call() : null) ?? child!),
                   ),
                 ),
+                // Snow over everything, even the sheets and dialogs, but out of the picture.
+                const Positioned.fill(child: Snow()),
+                // New Year's Day's fireworks, over the snow, which isn't falling then.
+                const Positioned.fill(child: Fireworks()),
                 ValueListenableBuilder(
                   valueListenable: AppNav.shooting,
                   builder: (context, on, _) => on && AppNav.shotBar != null ? AppNav.shotBar!() : const SizedBox.shrink(),

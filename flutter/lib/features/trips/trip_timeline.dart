@@ -345,7 +345,7 @@ class _LegColumnState extends State<_LegColumn> {
         key: _rows[i],
         child: InkWell(
           onTap: l.kind == 'train' && i < l.points.length
-              ? () => TripStationSheet.open(context, l.points[i]) // in step with the site's js/trip.js
+              ? () => TripStationSheet.open(context, l.points[i], ride: l.points, at: i) // in step with the site's js/trip.js
               : code == null || l.service == null
                   ? null
                   : () => StopScreen.open(code, service: busesAt(l, code)),

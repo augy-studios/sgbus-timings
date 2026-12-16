@@ -608,7 +608,7 @@ def register_callbacks(client):
                     await event.edit(format_subscription(modes), buttons=sub_mode_buttons(modes))
                 except MessageNotModifiedError:
                     pass  # the choice already picked, tapped again
-                what = {("train",): "Train alerts", ("traffic",): "Traffic alerts", ("newsfeed",): "Newsfeed", ("lifts",): "Station lifts"}.get(tuple(kinds), "Alerts")
+                what = {("train",): "Train alerts", ("buses",): "Bus alerts", ("traffic",): "Traffic alerts", ("newsfeed",): "Newsfeed", ("lifts",): "Station lifts"}.get(tuple(kinds), "Alerts")
                 label = LIFT_LABELS[mode] if kinds == ["lifts"] else NEWSFEED_LABELS[mode] if kinds == ["newsfeed"] else MODE_LABELS[mode]
                 await event.answer(f"{what}: {label.lower() if mode != 'mine' else label}")
                 return

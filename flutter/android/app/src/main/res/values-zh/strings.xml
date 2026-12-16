@@ -34,7 +34,16 @@
     <string name="widget_setup_bad_code">请选择一个收藏，或输入 5 位数的巴士站编号。</string>
     <string name="widget_setup_bad_buses">巴士号码如 21 或 NR7，用逗号隔开。</string>
     <string name="ch_alerts">服务通告</string>
-    <string name="ch_alerts_about">按您在服务通告中的选择，提醒地铁故障和交通事故</string>
+    <string name="ch_alerts_trains">地铁</string>
+    <string name="ch_alerts_trains_about">按您在服务通告中的选择，提醒地铁故障和服务变更</string>
+    <string name="ch_alerts_buses">巴士</string>
+    <string name="ch_alerts_buses_about">巴士改道和跳站</string>
+    <string name="ch_alerts_roads">道路</string>
+    <string name="ch_alerts_roads_about">交通事故</string>
+    <string name="ch_alerts_lifts">车站电梯</string>
+    <string name="ch_alerts_lifts_about">车站电梯停用和恢复使用</string>
+    <string name="ch_alerts_newsfeed">动态消息</string>
+    <string name="ch_alerts_newsfeed_about">来自陆路交通管理局及巴士和地铁营运商的消息和通知</string>
     <string name="ch_get_off">下车提醒</string>
     <string name="ch_get_off_about">行程中，在您下车前两站提醒</string>
     <string name="ch_board">准备上车</string>

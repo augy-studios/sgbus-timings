@@ -14,6 +14,17 @@ before, newest first: the last **24 hours**, then **Earlier**.
 Tap one to use it again. Typing switches the box back to its usual suggestions;
 emptying it brings the list back.
 
+## Closing the list
+
+The **X** at the list's top right, beside its tabs, closes it without picking
+anything. A tap outside the list, or Esc, closes it too. Once you type, the
+suggestions have an X of their own, above them.
+
+<figure>
+<img src="/screenshots/web/search-suggest-close.png" alt="The main search with bedok typed in, and under it an X at the top right of the suggestions, then six Bedok stops, each with its code and road." width="247" height="350" loading="lazy">
+<figcaption>The X above the suggestions closes them.</figcaption>
+</figure>
+
 ## Where they show
 
 Every search box shares one list, and each shows what it can use:
@@ -31,7 +42,7 @@ some other way, and picking **Your location**, a saved place or a calendar event
 isn't kept as one.
 
 <figure>
-<img src="/screenshots/web/recents-search.png" alt="The main search box tapped into, listing past searches: Opp Blk 50, Bus 14, Bedok Int and the postal code 238826." width="350" height="473" loading="lazy">
+<img src="/screenshots/web/recents-search.png" alt="The main search box tapped into, listing past searches: Bedok Int, Bus 196, Tampines Int and the postal code 238826, with an X beside the three tabs that closes the list." width="247" height="442" loading="lazy">
 <figcaption>In the main search, stops, buses and postal codes.</figcaption>
 </figure>
 
@@ -47,12 +58,12 @@ isn't kept as one.
 The main search has Favourites first; Navigate's boxes have Places first.
 
 <figure>
-<img src="/screenshots/web/search-places.png" alt="The main search box tapped into, on its bookmark tab: Home, Bedok Mall; Work, One Raffles Place; Gym, Our Tampines Hub, with a dumbbell; Mum's, Blk 101 Simei Street 1, with a heart; Uni, NUS Raffles Hall, with a mortarboard; and Edit places at the bottom." width="247" height="446" loading="lazy">
+<img src="/screenshots/web/search-places.png" alt="The main search box tapped into, on its bookmark tab, with an X beside the tabs: Home, Bedok Mall; Work, One Raffles Place; Gym, Our Tampines Hub, with a dumbbell; Mum's, Blk 101 Simei Street 1, with a heart; Uni, NUS Raffles Hall, with a mortarboard; and Edit places at the bottom." width="247" height="446" loading="lazy">
 <figcaption>The bookmark tab: your places, each with its icon.</figcaption>
 </figure>
 
 <figure>
-<img src="/screenshots/web/nav-from-favs.png" alt="Navigate's From box tapped into, on its star tab: Bedok Int, bus stop 84009, with a star, and Tampines Int, bus stop 75009, with a tent, the icon of the list it's in." width="285" height="261" loading="lazy">
+<img src="/screenshots/web/nav-from-favs.png" alt="Navigate's From box tapped into, on its star tab, with an X beside the tabs: Bedok Int, bus stop 84009, with a star, and Tampines Int, bus stop 75009, with a tent, the icon of the list it's in." width="285" height="261" loading="lazy">
 <figcaption>In Navigate, the star tab: your favourite stops, a list's icon on its stops.</figcaption>
 </figure>
 

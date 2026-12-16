@@ -413,7 +413,31 @@
   //   alive()   whether to go on: false once the card or sheet has gone, which stops its refreshing
   //   place()   called after each redraw, as the card's size changes
   //   foot      the buttons under it, as html
-  async function stationInto(st, body, { alive, place, foot }) {
+  // The page among `slides` for a trip's ride through the station, `way` { line, next, prev }
+  // (js/trip.js, wayAt): on its line, the platform whose next station is the ride's; at the ride's
+  // end, the one it came in on (whose next isn't the one before). Null if none fits. In step with
+  // the app's RideWay.pageIn (map_card.dart).
+  function pageFor(slides, way) {
+    if (!way) return null;
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const idx = slides.map((_, i) => i);
+    const on = idx.filter((i) => String(slides[i].line).toUpperCase() === way.line);
+    if (way.next) {
+      const to = norm(way.next);
+      for (const pool of [on, idx]) {
+        const hit = pool.find((i) => norm(slides[i].next) === to);
+        if (hit !== undefined) return hit;
+      }
+    }
+    if (way.prev && on.length > 1) {
+      const from = norm(way.prev);
+      const away = on.filter((i) => norm(slides[i].next) !== from);
+      if (away.length && away.length < on.length) return away[0];
+    }
+    return on.length ? on[0] : null;
+  }
+
+  async function stationInto(st, body, { alive, place, foot, way }) {
     const codes = st.codes.map((c) => `<span class="lineCode" style="${lineStyle(colourOf(c))}">${esc(c)}</span>`).join('');
     const top = head(`<div class="mcTitle"><strong>${esc(st.name)}</strong><span class="mcCodes">${codes}</span>${mineHtml({ lat: st.lat, lng: st.lng })}</div>`);
     body.innerHTML = `${top}<p class="mcNote">${esc(I18n.t('mapCard.findingDoors', 'Finding the doors…'))}</p>${foot}`;
@@ -457,7 +481,7 @@
       redraw();
       return keep();
     }
-    let i = 0;
+    let i = pageFor(slides, way) ?? 0;
     body.innerHTML = top +
       `<div class="mcCrowdSlot">${crowd}${window.Lifts?.cardHtml(st.codes) || ''}</div>` +
       trainsNote(trains) +
@@ -509,10 +533,11 @@
   // The same card as a sheet from the bottom (js/trip.js, a station on the timeline): the trip
   // carries on underneath. No arrows to the next stations, no Directions: Show on the map instead,
   // which closes the sheet and calls `onMap(pick)` (LiveMap.exploreAt). `pick` is { kind:
-  // 'station', name, codes, lat, lng }.
+  // 'station', name, codes, lat, lng }; `way` { line, next, prev }, the ride's way through it,
+  // opens it on that platform's page (pageFor).
   let sheetToken = 0;
   let sheetBound = false;
-  function openSheet(pick, { onMap } = {}) {
+  function openSheet(pick, { onMap, way } = {}) {
     const box = document.getElementById('stationSheet');
     const body = document.getElementById('stationSheetBody');
     if (!box || !body || pick?.kind !== 'station') return;
@@ -542,7 +567,7 @@
     const mapBtn = `<button class="btn mcGo" type="button" data-mc-map>${ico('map')} ${esc(I18n.t('mapCard.showOnMap', 'Show on the map'))}</button>`;
     body.innerHTML = '';
     window.openModal('stationSheet');
-    return stationInto(pick, body, { alive: () => mine === sheetToken, place: () => {}, foot: mapBtn });
+    return stationInto(pick, body, { alive: () => mine === sheetToken, place: () => {}, foot: mapBtn, way });
   }
 
   // ---------- opening ----------
@@ -567,5 +592,5 @@
     return shown;
   }
 
-  window.MapCard = { open, close, place, openSheet, isOpen: () => !!card };
+  window.MapCard = { open, close, place, openSheet, pageFor, isOpen: () => !!card };
 })();

@@ -2,7 +2,10 @@
  * The app's notification channels, each its own switch in Android's settings for the app, and
  * the notifications the page asks for (SgBusPlugin.notify, TripPlugin.alert):
  *
- *   alerts   Service Alerts: train disruptions and traffic incidents, from the server
+ *   alerts_trains, alerts_buses, alerts_roads, alerts_lifts, alerts_newsfeed
+ *            Service Alerts, a category for each kind (docs/alerts-buses-spec.md §5), in the
+ *            channel group "Service alerts" (alerts_group). The old single "alerts" channel is
+ *            deleted once these exist.
  *   get_off  the Get Off Alert: loud, buzzing "OFF" in Morse code, over the lock screen
  *   board    Get ready to board: your bus is a minute from the stop you're waiting at
  *   trip     the trip being followed, while it runs (TripService): silent
@@ -29,6 +32,7 @@ package org.uwuapps.sgbus;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
+import android.app.NotificationChannelGroup;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -41,7 +45,15 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
 final class Notifications {
+    // The old single channel for Service Alerts: only a request for it by name is still
+    // answered (as alerts_trains), and createChannels deletes it.
     static final String ALERTS = "alerts";
+    static final String ALERTS_GROUP = "alerts_group";
+    static final String ALERTS_TRAINS = "alerts_trains";
+    static final String ALERTS_BUSES = "alerts_buses";
+    static final String ALERTS_ROADS = "alerts_roads";
+    static final String ALERTS_LIFTS = "alerts_lifts";
+    static final String ALERTS_NEWSFEED = "alerts_newsfeed";
     static final String GET_OFF = "get_off";
     static final String BOARD = "board";
     // The trip's own notification, its Live Update on Android 16. "trip_live" since 2.4.12: the
@@ -90,9 +102,15 @@ final class Notifications {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
 
-        NotificationChannel alerts = new NotificationChannel(ALERTS, context.getString(R.string.ch_alerts),
-                NotificationManager.IMPORTANCE_DEFAULT);
-        alerts.setDescription(context.getString(R.string.ch_alerts_about));
+        NotificationChannelGroup alertsGroup = new NotificationChannelGroup(ALERTS_GROUP, context.getString(R.string.ch_alerts));
+        manager.createNotificationChannelGroup(alertsGroup);
+        NotificationChannel[] alerts = {
+                alertChannel(context, ALERTS_TRAINS, R.string.ch_alerts_trains, R.string.ch_alerts_trains_about),
+                alertChannel(context, ALERTS_BUSES, R.string.ch_alerts_buses, R.string.ch_alerts_buses_about),
+                alertChannel(context, ALERTS_ROADS, R.string.ch_alerts_roads, R.string.ch_alerts_roads_about),
+                alertChannel(context, ALERTS_LIFTS, R.string.ch_alerts_lifts, R.string.ch_alerts_lifts_about),
+                alertChannel(context, ALERTS_NEWSFEED, R.string.ch_alerts_newsfeed, R.string.ch_alerts_newsfeed_about),
+        };
 
         NotificationChannel getOff = new NotificationChannel(GET_OFF, context.getString(R.string.ch_get_off),
                 NotificationManager.IMPORTANCE_HIGH);
@@ -191,7 +209,8 @@ final class Notifications {
                 NotificationManager.IMPORTANCE_DEFAULT);
         routine.setDescription(context.getString(R.string.ch_routine_about));
 
-        manager.createNotificationChannel(alerts);
+        for (NotificationChannel c : alerts) manager.createNotificationChannel(c);
+        manager.deleteNotificationChannel(ALERTS);
         manager.createNotificationChannel(routine);
         manager.createNotificationChannel(getOff);
         manager.createNotificationChannel(board);
@@ -206,6 +225,20 @@ final class Notifications {
         manager.createNotificationChannel(leave);
         manager.createNotificationChannel(onABus);
         manager.createNotificationChannel(releases);
+    }
+
+    // One of Service Alerts' categories, in its group, at the old channel's importance.
+    private static NotificationChannel alertChannel(Context context, String id, int name, int about) {
+        NotificationChannel c = new NotificationChannel(id, context.getString(name), NotificationManager.IMPORTANCE_DEFAULT);
+        c.setDescription(context.getString(about));
+        c.setGroup(ALERTS_GROUP);
+        return c;
+    }
+
+    // Whether a page or push may name this channel for Service Alerts.
+    static boolean isAlertChannel(String id) {
+        return ALERTS_TRAINS.equals(id) || ALERTS_BUSES.equals(id) || ALERTS_ROADS.equals(id)
+                || ALERTS_LIFTS.equals(id) || ALERTS_NEWSFEED.equals(id);
     }
 
     // Opens the app on `url` (one of the site's pages), or as it is when that's null.

@@ -22,6 +22,11 @@ straight to one.
 | **Your name, for the greeting** | The greeting at the top greets you by name: "Good Morning, Sam!" Leave it blank for no name. |
 | **Birthday** | On the day, the greeting becomes "Happy 28th Birthday, Sam!", on two lines so your whole name shows. The age comes from the year you were born. **Clear** removes it. |
 | **Birthday confetti** | **On** (the default) or **Off**: confetti each time you open the app on your birthday. |
+| **Snow** | **On** (the default) or **Off**: snowflakes falling over the app from 1 December to New Year's Day. See [Snow](#snow). |
+| **New Year fireworks** | **On** (the default) or **Off**: fireworks each time you open the app on New Year's Day. See [New Year fireworks](#new-year-fireworks). |
+| **Lunar New Year fireworks** | **On** (the default) or **Off**: red and gold fireworks on the first two days of Lunar New Year. Only in English and Chinese. See [Other fireworks](#other-fireworks). |
+| **National Day fireworks** | **On** (the default) or **Off**: red and white fireworks on National Day, 9 August. See [Other fireworks](#other-fireworks). |
+| **Seasonal app icon** | **On** (the default) or **Off**: the tab's icon and the logo by the greeting wear snowflakes while it snows, and fireworks on a fireworks day. See [Seasonal app icon](#seasonal-app-icon). |
 | **Home, Work and your places** | **Open Places** opens [Places](places.md), where Home, Work and your other places are set. |
 | **Calendar** | **Calendar settings** links your calendar: see [Calendar](calendar.md). |
 | **sgbus terminal** | **Open the sgbus terminal** opens the Linux app's `sgbus>` prompt, full screen: see [The sgbus terminal](terminal.md). |
@@ -101,6 +106,93 @@ turning, worked out from the year in **Birthday**. Confetti falls each time you
 open the app that day, and again when you come back to it after ten minutes or
 more away. Turn it off with **Birthday confetti** in Settings. With your device
 set to reduce motion, there's no confetti.
+
+### Snow
+
+<figure>
+<img src="/screenshots/web/settings-seasons.png" alt="Settings' You group showing five switches, each with On highlighted: Snow, New Year fireworks, Lunar New Year fireworks, National Day fireworks and Seasonal app icon, each with a one-line note under it." width="396" height="663" loading="lazy">
+<figcaption>The seasonal switches, under You.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/web/snow.png" alt="Bus timings with snowflakes falling over it, and the logo by the greeting wearing snow: small pale blue dots and a few six-armed flakes drifting down across the cards and the Edge Tray." width="420" height="900" loading="lazy">
+<figcaption>Snow, from 1 December to New Year's Day.</figcaption>
+</figure>
+
+Every year from 1 December to New Year's Day, Singapore time, snowflakes drift
+down over the app: soft dots, and a few six-armed flakes turning slowly. They're
+only a picture over the page. Taps and scrolls go straight through them, and
+screen readers don't see them. Turn them off with **Snow** in Settings,
+under **You**, and they stop at once.
+
+With your device set to reduce motion, fewer flakes fall, more slowly, without
+swaying or turning. They also stop while the app's out of sight, and if your
+device struggles to keep up, half of them go.
+
+On New Year's Day the fireworks take over, and the snow stops at your midnight.
+With **New Year fireworks** off, it snows through New Year's Day instead.
+
+### New Year fireworks
+
+<figure>
+<img src="/screenshots/web/fireworks.png" alt="The top of the app on New Year's Day, the greeting saying Happy New Year, Sam! beside the icon on a night sky with fireworks, with fireworks bursting above the bus timings in gold, pink and blue." width="420" height="900" loading="lazy">
+<figcaption>New Year's Day: the greeting, and fireworks each time you open the app.</figcaption>
+</figure>
+
+On 1 January, by your own device's clock and time zone, fireworks burst over the
+top of the app for a few seconds each time you open it, and again when you come
+back after ten minutes or more away. If the app's open at midnight, they go off
+then too. The greeting says "Happy New Year", unless it's your birthday.
+
+They burst high up, around the greeting, so the bus times below stay clear. Tap,
+scroll or press a key and they fade away at once. The tap still does what it
+would anyway. Nothing flashes across the screen. Turn them off with **New Year
+fireworks** in Settings, under **You**.
+
+With your device set to reduce motion, there are just four gentle bursts that
+spread slowly and fade, with no rockets.
+
+### Other fireworks
+
+The same fireworks go off on two more occasions each year, each with its own
+switch under **You** in Settings:
+
+- **Lunar New Year**, on its first two days, in red and gold, with the greeting
+  "Happy Lunar New Year" (新年快乐). Only when the app's in English or Chinese:
+  in Malay or Tamil there are none, and the switch isn't shown.
+- **National Day**, 9 August, in the flag's red and white, with the greeting
+  "Happy National Day", in every language.
+
+Each goes by your device's own date, and stops on a tap or scroll, as on New
+Year's Day.
+
+<figure>
+<img src="/screenshots/web/fireworks-lny.png" alt="The top of the app on Lunar New Year, the greeting saying Happy Lunar New Year, Sam! beside a red icon with gold fireworks, with red and gold fireworks bursting over the bus timings." width="420" height="900" loading="lazy">
+<figcaption>Lunar New Year: red and gold.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/web/fireworks-ndp.png" alt="The app in its dark look on National Day, the greeting saying Happy National Day, Sam! beside a night-sky icon with red and white fireworks, with a white and a red firework bursting over the bus timings." width="420" height="900" loading="lazy">
+<figcaption>National Day: red and white.</figcaption>
+</figure>
+
+### Seasonal app icon
+
+<figure>
+<img src="/screenshots/android/season-icons.png" alt="The app's icon four ways: the bus with snow on its roof among snowflakes; on a night sky with gold, pink and blue fireworks; on red with gold fireworks; and on a night sky with red and white fireworks." width="412" height="112" loading="lazy">
+<figcaption>Snow, New Year, Lunar New Year and National Day.</figcaption>
+</figure>
+
+The app's icon follows the snow and the fireworks. While it snows, the bus wears
+snow on its roof among falling flakes. On a fireworks day it stands under that
+day's fireworks. On the website that's the tab's icon and the logo beside the
+greeting. An installed web app's own icon is set by your browser and doesn't
+change.
+
+The icon only wears what the app shows: with **Snow** off there's no snowy icon,
+and with a day's fireworks off, no fireworks icon that day. Turn it off with
+**Seasonal app icon** in Settings, under **You**. It's kept on this device, not
+synced.
 
 ### Home and Work
 

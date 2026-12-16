@@ -30,7 +30,7 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 ## You
 
 <figure>
-<img src="/screenshots/android/settings-you.png" alt="Settings' You: Language, with its flag, your name, a Choose your birthday button with a cake on it, and Birthday confetti." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/settings-you.png" alt="Settings' You: Language, with its flag, your name, a Choose your birthday button with a cake on it, then Birthday confetti, Snow, New Year fireworks and Lunar New Year fireworks, each with On picked and Off beside it." width="412" height="892" loading="lazy">
 <figcaption>You.</figcaption>
 </figure>
 
@@ -40,8 +40,106 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 | **Your name, for the greeting** | The greeting says "Good Morning, Sam!" Other people see it in a [shared ETA](sharing.md#share-my-eta) and [Offline Sharing](sharing.md#offline-sharing) too. |
 | **Birthday** | **Choose your birthday** opens a calendar to pick the date from. On the day, the greeting wishes you a happy one, with your age if the year's set. **Clear** removes it. |
 | **Birthday confetti** | Confetti each time you open the app on your birthday. |
+| **Snow** | **On** (the default) or **Off**: snowflakes falling over the app from 1 December to New Year's Day. See [Snow](#snow). |
+| **New Year fireworks** | **On** (the default) or **Off**: fireworks each time you open the app on New Year's Day. See [New Year fireworks](#new-year-fireworks). |
+| **Lunar New Year fireworks** | **On** (the default) or **Off**: red and gold fireworks on the first two days of Lunar New Year. Only in English and Chinese. See [Other fireworks](#other-fireworks). |
+| **National Day fireworks** | **On** (the default) or **Off**: red and white fireworks on National Day, 9 August. See [Other fireworks](#other-fireworks). |
+| **Seasonal app icon** | **On** (the default) or **Off**: the app's icon wears snowflakes while it snows, and fireworks on a fireworks day. See [Seasonal app icon](#seasonal-app-icon). |
 | **Home, Work and your places** | **Open Places** opens [Places](places.md). |
 | **Calendar** | **Calendar settings** links your calendar: see [Calendar](calendar.md). |
+
+<figure>
+<img src="/screenshots/android/settings-seasons.png" alt="Settings' You, scrolled down: New Year fireworks, Lunar New Year fireworks, National Day fireworks and Seasonal app icon, each with On picked, Off beside it and a line saying what it does; then Open Places and Calendar settings." width="412" height="892" loading="lazy">
+<figcaption>The seasonal switches, further down You.</figcaption>
+</figure>
+
+### Snow
+
+<figure>
+<img src="/screenshots/android/snow.png" alt="Glance with snowflakes falling over it, and the icon by the greeting wearing snow: small pale blue dots and a few six-armed flakes drifting down across the cards and the Edge Tray." width="412" height="892" loading="lazy">
+<figcaption>Snow, from 1 December to New Year's Day.</figcaption>
+</figure>
+
+Every year from 1 December to New Year's Day, Singapore time, snowflakes drift down over the app: soft dots, and a few
+six-armed flakes turning slowly. They're only a picture over the screen. Taps and scrolls go straight through them, and
+TalkBack doesn't see them. Turn them off with **Snow** in Settings, under **You**, and they stop at once. The desktop app
+has them too.
+
+With **Remove animations** on in Android's accessibility settings, fewer flakes fall, more slowly, without swaying or
+turning. They also stop while the app's in the background, and on a phone that struggles to keep up, half of them go.
+
+On New Year's Day the fireworks take over, and the snow stops at your midnight. With **New Year fireworks** off, it
+snows through New Year's Day instead.
+
+### New Year fireworks
+
+<figure>
+<img src="/screenshots/android/fireworks.png" alt="Glance on New Year's Day, the greeting saying Happy New Year, Sam! beside the icon on a night sky with fireworks, with fireworks bursting above the next bus in gold, pink and blue." width="412" height="892" loading="lazy">
+<figcaption>New Year's Day: the greeting, and fireworks each time you open the app.</figcaption>
+</figure>
+
+On 1 January, by your phone's own clock and time zone, fireworks burst over the top of the app for a few seconds each
+time you open it, and again when you come back after ten minutes or more away. If the app's open at midnight, they go
+off then too. The greeting says "Happy New Year", unless it's your birthday. The desktop app has them too.
+
+They burst high up, around the greeting, so the bus times below stay clear. Tap or scroll and they fade away at once,
+and the tap still does what it would anyway. Nothing flashes across the screen. Turn them off with **New Year
+fireworks** in Settings, under **You**.
+
+With **Remove animations** on, there are just four gentle bursts that spread slowly and fade, with no rockets.
+
+### Other fireworks
+
+The same fireworks go off on two more occasions each year, each with its own
+switch under **You** in Settings:
+
+- **Lunar New Year**, on its first two days, in red and gold, with the greeting
+  "Happy Lunar New Year" (新年快乐). Only when the app's in English or Chinese:
+  in Malay or Tamil there are none, and the switch isn't shown.
+- **National Day**, 9 August, in the flag's red and white, with the greeting
+  "Happy National Day", in every language.
+
+Each goes by your phone's own date, and stops on a tap or scroll, as on New
+Year's Day.
+
+<figure>
+<img src="/screenshots/android/fireworks-lny.png" alt="Glance in dark mode on Lunar New Year, the greeting saying Happy Lunar New Year, Sam! beside the icon on red with gold fireworks, with gold fireworks bursting by the greeting." width="412" height="892" loading="lazy">
+<figcaption>Lunar New Year: red and gold.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/android/fireworks-ndp.png" alt="Glance in dark mode on National Day, the greeting saying Happy National Day, Sam! beside the icon on a night sky with red and white fireworks, with red fireworks bursting by the greeting and a white rocket rising." width="412" height="892" loading="lazy">
+<figcaption>National Day: red and white.</figcaption>
+</figure>
+
+### Seasonal app icon
+
+<figure>
+<img src="/screenshots/android/season-icons.png" alt="The app's icon four ways: the bus with snow on its roof among snowflakes; on a night sky with gold, pink and blue fireworks; on red with gold fireworks; and on a night sky with red and white fireworks." width="412" height="112" loading="lazy">
+<figcaption>Snow, New Year, Lunar New Year and National Day.</figcaption>
+</figure>
+
+The app's icon follows the snow and the fireworks. While it snows, the bus wears
+snow on its roof among falling flakes. On a fireworks day it stands under that
+day's fireworks. That's the icon on your home screen and in the app list, and
+the one beside the greeting on Glance and Bus timings.
+
+- **It changes while the app is closed**, never while you're using it, and not
+  during a trip or a Get Off Alert. So it can change a little after the season
+  starts or ends.
+- **The first time it changes,** some phones move the icon on the home screen,
+  or put it back in the app list. Drag it back where you want it. Its long-press
+  shortcuts come with it.
+- **It doesn't move.** Android's app icons can't be animated, and the Play
+  Store's icon is the same all year.
+
+The icon only wears what the app shows: with **Snow** off there's no snowy icon,
+and with a day's fireworks off, no fireworks icon that day. Turn it off with
+**Seasonal app icon** in Settings, under **You**, and the usual icon comes back
+the next time the app closes. It's kept on this phone, not synced.
+
+The desktop app's icon beside the greeting, and its opening splash, follow the
+season the same way. Its taskbar, Dock and tray icons stay as they are.
 
 ## Pages and Edge Tray
 

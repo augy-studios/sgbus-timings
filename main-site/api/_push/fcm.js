@@ -74,8 +74,15 @@ class PushError extends Error {
   }
 }
 
-// `payload` is the same JSON string a Web Push carries: { type: 'service-alert', title, body,
-// url }, { type: 'get-off', tripId, leg, body, quiet }, { type: 'get-off-now', title, tripId, leg,
+// A service alert's kind (trains, buses, roads, lifts, newsfeed), for its channel and tag; null
+// for one without (an older server's, or a device that didn't send `split`).
+export const alertKindOf = (msg) => (msg?.type === 'service-alert' && /^[a-z]+$/.test(msg.kind ?? '') ? msg.kind : null);
+export const alertChannel = (msg) => (alertKindOf(msg) ? `alerts_${alertKindOf(msg)}` : 'alerts');
+export const alertTag = (msg) => (alertKindOf(msg) ? `service-alert-${alertKindOf(msg)}` : 'service-alert');
+
+// `payload` is the same JSON string a Web Push carries: { type: 'service-alert', kind?, title,
+// body, url } (with a kind, one of trains, buses, roads, lifts, newsfeed: the channel
+// alerts_<kind> and tag service-alert-<kind>, else alerts and service-alert), { type: 'get-off', tripId, leg, body, quiet }, { type: 'get-off-now', title, tripId, leg,
 // body, quiet }, { type: 'trip-end', title, tripId, leg, body } or { type: 'board', title, tripId,
 // leg, body }.
 export async function sendFcm(fcmToken, payload, { ttl = 60, urgency = 'normal' } = {}) {
@@ -105,9 +112,9 @@ export async function sendFcm(fcmToken, payload, { ttl = 60, urgency = 'normal' 
         // "NOW" (get_off_now, or get_off_now_quiet), and the trip's end "END" (trip_end), sent only
         // to an app that has them (api/_push/trip.js).
         channel_id: getOff ? (quiet ? 'get_off_quiet' : 'get_off') : lastCall ? (quiet ? 'get_off_now_quiet' : 'get_off_now')
-          : end ? 'trip_end' : board ? 'board' : 'alerts',
+          : end ? 'trip_end' : board ? 'board' : alertChannel(msg),
         // The last call replaces the Get Off Alert, as it does in the app.
-        tag: getOff || lastCall ? 'get-off' : end ? 'trip-end' : board ? 'board' : 'service-alert',
+        tag: getOff || lastCall ? 'get-off' : end ? 'trip-end' : board ? 'board' : alertTag(msg),
         icon: 'ic_notification_icon',
         notification_priority: getOff || lastCall ? 'PRIORITY_MAX' : board || end ? 'PRIORITY_HIGH' : 'PRIORITY_DEFAULT',
         visibility: 'PUBLIC',

@@ -4,6 +4,7 @@
   "route.tap_stop_app": "Ketik perhentian tempat anda turun. Aplikasi akan memberi amaran dua perhentian sebelumnya, walaupun skrin dimatikan.",
   "settings.birthday_pick": "Pilih hari jadi anda",
   "settings.get_off_note_app": "Dua perhentian sebelum anda turun atau bertukar, telefon bergetar \"OFF\" dalam kod Morse, berbunyi dan memaparkan pemberitahuan, walaupun skrin dimatikan.",
+  "settings.season_icon_android": "Kali pertama ia bertukar, sesetengah telefon mengalihkan ikon di skrin utama.",
   "bug.screenshot_a_page": "Tangkap layar satu halaman",
   "bug.pictures_note_app": "Sehingga 3. Tangkap layar satu halaman membawa anda ke aplikasi: pergi ke halaman yang anda mahu, kemudian ketik Tangkap layar halaman ini. Seluruh halaman diambil, dari atas ke bawah, dan anda dibawa kembali ke sini. Peta mungkin kelihatan kosong.",
   "app.exitHint": "Tekan kembali sekali lagi untuk keluar",

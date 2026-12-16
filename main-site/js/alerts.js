@@ -27,6 +27,8 @@
   const MODE_KEY = "sgbus.alertMode"; // the single mode from before train and traffic were split
   const DEVICE_KEY = "sgbus.pushDeviceId";
   const MODES = ["all", "disruptions", "off"];
+  // Bus alerts (api/_push/alerts.js, BUS_MODES): every new bus message, or none.
+  const BUS_MODES = ["all", "off"];
   // Station lifts (api/_push/alerts.js, LIFT_MODES): every lift going out of service or back, only
   // those at the stations of your favourite navs ("mine"), or none.
   const LIFT_MODES = ["all", "mine", "off"];
@@ -52,14 +54,27 @@
   const stationLabel = (code) => window.MRT.stationName(code) || code;
   const isBlocking = (i) => BLOCKING_TYPES.has(i.type.trim().toLowerCase());
 
+  // LTA's train alerts also carry bus messages (diversions, skipped stops). One is a bus message
+  // when it matches BUS_RE and not RAIL_RE. In step with isBusMessage in api/_push/alerts.js,
+  // Alerts.isBusMessage in flutter/lib/features/alerts/alerts.dart and is_bus_message in
+  // telegram-bot/src/service_alerts.py (docs/alerts-buses-spec.md, section 1).
+  const BUS_RE = /\b(bus(es)?\s+services?|bus\s+svcs?|svcs?\s+\d|bus\s+stops?|BS\s?\d{5})\b/i;
+  const RAIL_RE = /\b(MRT|LRT|trains?|lines?|stations?|platforms?|shuttles?)\b/i;
+  const isBusMessage = (text) => BUS_RE.test(String(text ?? "")) && !RAIL_RE.test(String(text ?? ""));
+  const messageTexts = (value) => (Array.isArray(value?.Message) ? value.Message : []).map((n) => String(n?.Content || "").trim()).filter(Boolean);
+  const busMessages = (value) => messageTexts(value).filter(isBusMessage);
+  // The train value without its bus messages: what Trains shows and what train alerts follow.
+  const railValue = (value) => (value && Array.isArray(value.Message)
+    ? { ...value, Message: value.Message.filter((n) => !isBusMessage(String(n?.Content || "").trim())) } : value);
+
   let loadToken = 0;
 
   // ---------- the card ----------
 
-  // Its tabs: All (every alert), Trains, Station lifts, Roads, Newsfeed, and Notifications (what
+  // Its tabs: All (every alert), Trains, Buses, Station lifts, Roads, Newsfeed, and Notifications (what
   // to be notified of). The one on show is kept for next time. In step with the app's alerts.dart.
   const TAB_KEY = "sgbus.alertsTab";
-  const TABS = ["all", "trains", "lifts", "roads", "newsfeed", "notifications"];
+  const TABS = ["all", "trains", "buses", "lifts", "roads", "newsfeed", "notifications"];
   const savedTab = () => { try { const t = localStorage.getItem(TAB_KEY); return TABS.includes(t) ? t : "all"; } catch { return "all"; } };
   let tab = savedTab();
 
@@ -76,7 +91,9 @@
     $("#alertsNotify").hidden = tab !== "notifications";
     $("#alertsBody").hidden = tab === "notifications";
     document.querySelectorAll("#alertsBody [data-alerts-part]").forEach((part) => {
-      part.hidden = tab !== "all" && part.dataset.alertsPart !== tab;
+      // data-alerts-only: a part for that tab alone (Buses' incidents), not under All.
+      const only = part.dataset.alertsOnly;
+      part.hidden = only ? tab !== only : tab !== "all" && part.dataset.alertsPart !== tab;
     });
   }
 
@@ -104,7 +121,7 @@
       const [res, news] = await Promise.all([fetch("/api/service-alerts", { cache: "no-store" }), notices(true).catch(() => null)]);
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
-      if (data.train) showBar(disruptionText(data.train));
+      if (data.train) showBar(disruptionText(railValue(data.train)));
       if (token === loadToken) {
         body.innerHTML = render(data) + part("newsfeed", renderNewsfeed(news));
         showTab();
@@ -122,12 +139,30 @@
     const time = new Date(fetchedAt || Date.now()).toLocaleTimeString(LOCALE, { timeZone: "Asia/Singapore" });
     // Lifts out of service at stations (js/lifts.js), under the trains: none from a server
     // from before them (`lifts` undefined), rather than saying LTA couldn't be reached.
-    return part("trains", renderTrain(train)) + part("lifts", lifts !== undefined && window.Lifts ? Lifts.alertsHtml(lifts) : "") + part("roads", renderTraffic(traffic)) +
+    return part("trains", renderTrain(railValue(train))) + part("buses", renderBuses(train)) + part("buses", renderBusIncidents(traffic), "buses") + part("lifts", lifts !== undefined && window.Lifts ? Lifts.alertsHtml(lifts) : "") + part("roads", renderTraffic(traffic)) +
       `<p class="estimateNote">${esc(I18n.t("alerts.updated", "From LTA, updated {time}", { time }))}</p>`;
   }
 
   // One kind of alert, for its tab (showTab).
-  const part = (id, html) => `<div class="alertsPart" data-alerts-part="${id}">${html}</div>`;
+  const part = (id, html, only) => `<div class="alertsPart" data-alerts-part="${id}"${only ? ` data-alerts-only="${only}"` : ""}>${html}</div>`;
+
+  // Buses: the bus messages in LTA's train alerts. No train value (LTA down) says so.
+  function renderBuses(value) {
+    let html = `<h3 class="alertsHead">${ico("bus")} ${esc(I18n.t("alerts.buses", "Buses"))}</h3>`;
+    if (!value) return html + `<p class="alertsLine">${esc(I18n.t("alerts.busesFailed", "Couldn’t reach LTA for bus alerts."))}</p>`;
+    const msgs = busMessages(value);
+    if (!msgs.length) return html + `<p class="alertsLine"><span class="statusDot ok" aria-hidden="true"></span>${esc(I18n.t("alerts.busesOk", "No bus diversions or skipped stops reported."))}</p>`;
+    return html + `<ul class="alertsList">${msgs.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
+  }
+
+  // Buses' second part: the traffic incidents that can stop or reroute a bus, drawn as Roads does.
+  function renderBusIncidents(incidents) {
+    let html = `<h3 class="alertsHead">${ico("cone")} ${esc(I18n.t("alerts.busesBlocking", "Incidents that can stop or reroute a bus"))}</h3>`;
+    if (!incidents) return html + `<p class="alertsLine">${esc(I18n.t("alerts.roadsFailed", "Couldn’t reach LTA for traffic incidents."))}</p>`;
+    const blocking = incidents.filter(isBlocking);
+    if (!blocking.length) return html + `<p class="alertsLine"><span class="statusDot ok" aria-hidden="true"></span>${esc(I18n.t("alerts.busesBlockingNone", "No incidents that can stop or reroute a bus."))}</p>`;
+    return html + list(blocking);
+  }
 
   function renderTrain(value) {
     let html = `<h3 class="alertsHead">${ico("train")} ${esc(I18n.t("alerts.trains", "Trains"))}</h3>`;
@@ -337,7 +372,7 @@
       if (!res.ok) return;
       const { train } = await res.json();
       // LTA's train feed down: whatever's shown stays.
-      if (train) showBar(disruptionText(train));
+      if (train) showBar(disruptionText(railValue(train)));
     } catch {}
   }
 
@@ -364,18 +399,20 @@
     return state === "granted" ? "granted" : state === "denied" ? "denied" : "default";
   }
 
-  // The choice, { train, traffic }, each "all", "disruptions" or "off". Before the two were
-  // split, one mode under MODE_KEY covered both; that carries over as the same for each.
+  // The choice, { train, buses, traffic, ... }: train and traffic "all", "disruptions" or "off",
+  // buses "all" or "off". Before the two were split, one mode under MODE_KEY covered both; that
+  // carries over as the same for each. A choice from before buses is "all" if trains weren't off.
+  const busDefault = (train) => (train === "off" ? "off" : "all");
   function storedModes() {
     try {
       const saved = JSON.parse(localStorage.getItem(MODES_KEY) || "null");
       if (saved && MODES.includes(saved.train) && MODES.includes(saved.traffic)) {
-        return { ...saved, newsfeed: MODES.includes(saved.newsfeed) ? saved.newsfeed : "off", lifts: LIFT_MODES.includes(saved.lifts) ? saved.lifts : "off" };
+        return { ...saved, buses: BUS_MODES.includes(saved.buses) ? saved.buses : busDefault(saved.train), newsfeed: MODES.includes(saved.newsfeed) ? saved.newsfeed : "off", lifts: LIFT_MODES.includes(saved.lifts) ? saved.lifts : "off" };
       }
       const old = localStorage.getItem(MODE_KEY);
-      if (old === "all" || old === "disruptions") return { train: old, traffic: old, newsfeed: "off", lifts: "off" };
+      if (old === "all" || old === "disruptions") return { train: old, buses: "all", traffic: old, newsfeed: "off", lifts: "off" };
     } catch {}
-    return { train: "off", traffic: "off", newsfeed: "off", lifts: "off" };
+    return { train: "off", buses: "off", traffic: "off", newsfeed: "off", lifts: "off" };
   }
 
   function storeModes(modes) {
@@ -386,7 +423,7 @@
     } catch {}
   }
 
-  const anyOn = (modes) => modes.train !== "off" || modes.traffic !== "off" || (modes.newsfeed || "off") !== "off" || (modes.lifts || "off") !== "off";
+  const anyOn = (modes) => modes.train !== "off" || (modes.buses || "off") !== "off" || modes.traffic !== "off" || (modes.newsfeed || "off") !== "off" || (modes.lifts || "off") !== "off";
 
   // ---------- favourite navs' stations, for Station lifts' "mine" ----------
   const navPoint = (p) => `${Number(p.lat).toFixed(5)},${Number(p.lng).toFixed(5)}`;
@@ -439,6 +476,9 @@
     all: I18n.t("alerts.note.trainAll", "every change to MRT and LRT services, including service notices"),
     disruptions: I18n.t("alerts.note.trainDis", "train disruptions starting, changing or clearing"),
   };
+  const BUS_NOTES = {
+    all: I18n.t("alerts.note.busesAll", "every bus diversion and skipped stop LTA announces"),
+  };
   const TRAFFIC_NOTES = {
     all: I18n.t("alerts.note.trafficAll", "every new traffic incident in Singapore"),
     disruptions: I18n.t("alerts.note.trafficDis", "accidents, breakdowns, road blocks and diversions"),
@@ -460,13 +500,13 @@
   };
 
   function noteFor(modes) {
-    const parts = [TRAIN_NOTES[modes.train], TRAFFIC_NOTES[modes.traffic], NEWSFEED_NOTES[modes.newsfeed], LIFT_NOTES[modes.lifts]].filter(Boolean);
+    const parts = [TRAIN_NOTES[modes.train], BUS_NOTES[modes.buses], TRAFFIC_NOTES[modes.traffic], NEWSFEED_NOTES[modes.newsfeed], LIFT_NOTES[modes.lifts]].filter(Boolean);
     if (!parts.length) return I18n.t("alerts.notesOff", "Notifications are off. This window still shows what's happening now.");
     return I18n.t("alerts.notesOn", "You'll be notified of {list}.", { list: parts.join(I18n.t("alerts.andOf", ", and of ")) });
   }
 
   function showModes(modes, problem) {
-    for (const kind of ["train", "traffic", "newsfeed", "lifts"]) {
+    for (const kind of ["train", "buses", "traffic", "newsfeed", "lifts"]) {
       document.querySelectorAll(`[data-alert-kind="${kind}"] [data-alert-mode]`).forEach((btn) => {
         const on = btn.dataset.alertMode === modes[kind];
         btn.classList.toggle("active", on);
@@ -542,7 +582,10 @@
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        subscription: sub.toJSON(), train: modes.train, traffic: modes.traffic, newsfeed: modes.newsfeed || "off", lifts: modes.lifts || "off",
+        subscription: sub.toJSON(), train: modes.train, buses: modes.buses || busDefault(modes.train), traffic: modes.traffic,
+        // This page gets one notification per kind (service worker: tag service-alert-<kind>).
+        split: true,
+        newsfeed: modes.newsfeed || "off", lifts: modes.lifts || "off",
         // Only for "mine", and only the stations' codes.
         ...(modes.lifts === "mine" && { liftStations: liftStations() }),
       }),
@@ -615,7 +658,7 @@
       if (pushSupported()) perm = await permission();
     } catch {}
     if (perm !== "granted") {
-      const off = { train: "off", traffic: "off", newsfeed: "off", lifts: "off" };
+      const off = { train: "off", buses: "off", traffic: "off", newsfeed: "off", lifts: "off" };
       storeModes(off);
       showModes(off);
       return;
@@ -652,13 +695,13 @@
 
   const DESKTOP_POLL_MS = 60 * 1000;
   const SEEN_FOR_MS = 6 * 60 * 60 * 1000;
-  let desktop = null; // { modes, timer, train, seen }
+  let desktop = null; // { modes, timer, train, buses, seen }
 
   function desktopWatch(modes) {
     clearInterval(desktop?.timer);
     desktop = null;
     if (!modes || !anyOn(modes)) return;
-    desktop = { modes, train: null, seen: null, timer: setInterval(desktopPoll, DESKTOP_POLL_MS) };
+    desktop = { modes, train: null, buses: null, seen: null, timer: setInterval(desktopPoll, DESKTOP_POLL_MS) };
     desktopPoll();
   }
 
@@ -674,20 +717,33 @@
       return;
     }
     if (desktop !== d) return;
-    const parts = [];
-    const SERVICE_ALERTS = I18n.t("alerts.title", "Service Alerts");
-    let title = SERVICE_ALERTS;
+    // One notification per kind (docs/alerts-buses-spec.md, section 4), as the server's split pushes.
+    const notes = [];
 
     if (data.train) {
-      const status = Number(data.train.Status) || 1;
-      const segments = Array.isArray(data.train.AffectedSegments) ? data.train.AffectedSegments : [];
-      const now = JSON.stringify([status, segments, data.train.Message || []]);
+      // The trains follow the value without its bus messages (railValue); buses, only new ones.
+      const rail = railValue(data.train);
+      const status = Number(rail.Status) || 1;
+      const segments = Array.isArray(rail.AffectedSegments) ? rail.AffectedSegments : [];
+      const now = JSON.stringify([status, segments, rail.Message || []]);
       const disrupted = status > 1 || segments.length > 0;
       if (d.train && d.train.key !== now && (d.modes.train === "all" || (d.modes.train === "disruptions" && (disrupted || d.train.disrupted)))) {
-        parts.push(disruptionText(data.train) || I18n.t("alerts.trainsOkAgain", "All train services are running normally again."));
-        title = disrupted ? I18n.t("alerts.trainDisruption", "Train disruption") : I18n.t("alerts.trainUpdate", "Train service update");
+        notes.push({
+          title: disrupted ? I18n.t("alerts.trainDisruption", "Train disruption") : I18n.t("alerts.trainUpdate", "Train service update"),
+          body: disruptionText(rail) || I18n.t("alerts.trainsOkAgain", "All train services are running normally again."),
+        });
       }
       d.train = { key: now, disrupted };
+
+      const buses = busMessages(data.train);
+      const freshBuses = d.buses ? buses.filter((m) => !d.buses.has(m)) : [];
+      d.buses = new Set(buses);
+      if (freshBuses.length && (d.modes.buses || busDefault(d.modes.train)) === "all") {
+        notes.push({
+          title: freshBuses.length === 1 ? I18n.t("alerts.busDiversion", "Bus diversion") : I18n.t("alerts.busUpdates", "{n} bus updates", { n: freshBuses.length }),
+          body: freshBuses.slice(0, 3).join("\n") + (freshBuses.length === 4 ? `\n${I18n.t("alerts.moreBusUpdate", "And 1 more bus update.")}` : freshBuses.length > 4 ? `\n${I18n.t("alerts.moreBusUpdates", "And {n} more bus updates.", { n: freshBuses.length - 3 })}` : ""),
+        });
+      }
     }
 
     if (Array.isArray(data.traffic)) {
@@ -703,14 +759,15 @@
       d.seen = seen;
       const heard = d.modes.traffic === "all" ? fresh : d.modes.traffic === "disruptions" ? fresh.filter(isBlocking) : [];
       if (heard.length) {
-        parts.push(heard[0].message + (heard.length > 2 ? `\n${I18n.t("alerts.moreIncidents", "And {n} more traffic incidents.", { n: heard.length - 1 })}` : heard.length > 1 ? `\n${I18n.t("alerts.oneMoreIncident", "And 1 more traffic incident.")}` : ""));
-        if (title === SERVICE_ALERTS && !parts[1]) title = heard.length === 1 ? I18n.t("alerts.newIncident", "New {type}", { type: heard[0].type.toLowerCase() }) : I18n.t("alerts.newIncidents", "{n} new traffic incidents", { n: heard.length });
-        if (parts.length > 1) title = SERVICE_ALERTS;
+        notes.push({
+          title: heard.length === 1 ? I18n.t("alerts.newIncident", "New {type}", { type: heard[0].type.toLowerCase() }) : I18n.t("alerts.newIncidents", "{n} new traffic incidents", { n: heard.length }),
+          body: heard[0].message + (heard.length > 2 ? `\n${I18n.t("alerts.moreIncidents", "And {n} more traffic incidents.", { n: heard.length - 1 })}` : heard.length > 1 ? `\n${I18n.t("alerts.oneMoreIncident", "And 1 more traffic incident.")}` : ""),
+        });
       }
     }
 
-    if (parts.length) window.sgbusDesktop.notify({ title, body: parts.join("\n"), url: "/#alerts" });
-    if (data.train) showBar(disruptionText(data.train));
+    for (const n of notes) window.sgbusDesktop.notify({ title: n.title, body: n.body, url: "/#alerts" });
+    if (data.train) showBar(disruptionText(railValue(data.train)));
     desktopNews(d);
   }
 

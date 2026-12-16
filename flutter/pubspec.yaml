@@ -9,7 +9,7 @@ publish_to: 'none'
 # app, 2.0.0 to 2.3.1 (4 to 26) the Capacitor one, and from 2.4.0 (27) this Flutter one. The
 # watch app (android/wear/) and the desktop installers (installers/) read it here too, and
 # lib/app/version.dart's appVersion and cli/package.json's version are raised to the same.
-version: 3.1.0+73
+version: 3.2.0+74
 
 environment:
   sdk: ^3.13.0
@@ -81,6 +81,9 @@ flutter:
     # the tray icons, and the map's page (lib/features/map/web/).
     - assets/desktop/
     - assets/desktop/map/
+    # The seasonal app icons (docs/season-icon-spec.md, widgets/season_icon.dart), made by
+    # scripts/season-icons.py.
+    - assets/season/
   fonts:
     # The site's font, for the usual look. Material You uses the phone's own.
     - family: Jua

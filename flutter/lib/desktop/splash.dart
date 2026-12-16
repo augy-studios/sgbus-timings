@@ -6,7 +6,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../data/when.dart';
 import '../i18n/i18n.dart';
+import '../widgets/season_icon.dart';
 import 'updater.dart';
 
 /// The update window's own colours, light and dark: a soft green, not the brand colour, as the
@@ -111,7 +113,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         final eased = Curves.easeInOut.transform(t);
         return Transform.translate(offset: Offset(0, -6 * eased), child: Transform.scale(scale: 1 + .04 * eased, child: child));
       },
-      child: ClipRRect(borderRadius: BorderRadius.circular(26), child: Image.asset('assets/desktop/icon.png', width: 92, height: 92, excludeFromSemantics: true)),
+      child: ClipRRect(borderRadius: BorderRadius.circular(26), child: Image.asset(SeasonIcon.asset(When.now()), width: 92, height: 92, excludeFromSemantics: true)),
     );
   }
 

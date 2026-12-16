@@ -28,6 +28,10 @@ import 'package:sgbus_timings/theme/theme.dart';
 import 'package:sgbus_timings/features/timings/timings_page.dart';
 import 'package:sgbus_timings/features/timings/trains_screen.dart';
 
+import 'package:sgbus_timings/api/api.dart';
+import 'package:sgbus_timings/widgets/fireworks.dart';
+import 'package:sgbus_timings/widgets/snow.dart';
+
 import 'harness.dart';
 
 const _t = Timeout(Duration(minutes: 3));
@@ -65,6 +69,94 @@ void main() {
     await shot(t, 'weather', () => const Scaffold(body: WeatherSheet()));
   });
 
+  // Snow (widgets/snow.dart) over Glance on a December morning: the app mounts it over every
+  // screen (app/app.dart); here it's over the page, as there.
+  testWidgets('snow', timeout: _t, (t) async {
+    await t.runAsync(() => stillData(state: {...sam, 'sgbus_snow': 'on'}));
+    final december = DateTime.parse('2026-12-16T08:30:00+08:00');
+    When.now = () => december;
+    GlancePage.weather = (_) => const WeatherButton();
+    await shot(t, 'snow', () => Stack(children: [onPage('glance', const GlancePage()), const Positioned.fill(child: Snow())]), then: (t) async {
+      for (var i = 0; i < 40; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    });
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  // New Year fireworks (widgets/fireworks.dart) over Glance on New Year's Day morning, a show
+  // caught as its first bursts open; mounted over the page, as the app does over every screen.
+  testWidgets('fireworks', timeout: _t, (t) async {
+    await t.runAsync(() => stillData(state: {...sam, 'sgbus_fireworks': 'on'}));
+    final newYear = DateTime.parse('2027-01-01T09:30:00+08:00');
+    When.now = () => newYear;
+    GlancePage.weather = (_) => const WeatherButton();
+    await shot(t, 'fireworks', () => Stack(children: [onPage('glance', const GlancePage()), const Positioned.fill(child: Fireworks())]), then: (t) async {
+      for (var i = 0; i < 14; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    });
+    await t.pumpWidget(const SizedBox.shrink());
+    for (var i = 0; i < 120; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  });
+
+  // Lunar New Year's fireworks (red and gold) over Glance on the first day, 6 February 2027.
+  testWidgets('fireworks lny', timeout: _t, (t) async {
+    await t.runAsync(() => stillData(state: {...sam, 'sgbus_fireworks_lny': 'on'}));
+    When.now = () => DateTime.parse('2027-02-06T09:30:00+08:00');
+    GlancePage.weather = (_) => const WeatherButton();
+    await shot(t, 'fireworks-lny', () => Stack(children: [onPage('glance', const GlancePage()), const Positioned.fill(child: Fireworks())]), brightness: Brightness.dark, then: (t) async {
+      for (var i = 0; i < 22; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    });
+    await t.pumpWidget(const SizedBox.shrink());
+    for (var i = 0; i < 120; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  });
+
+  // National Day's fireworks (red and white) over Glance on 9 August 2027.
+  testWidgets('fireworks ndp', timeout: _t, (t) async {
+    await t.runAsync(() => stillData(state: {...sam, 'sgbus_fireworks_ndp': 'on'}));
+    When.now = () => DateTime.parse('2027-08-09T09:30:00+08:00');
+    GlancePage.weather = (_) => const WeatherButton();
+    await shot(t, 'fireworks-ndp', () => Stack(children: [onPage('glance', const GlancePage()), const Positioned.fill(child: Fireworks())]), brightness: Brightness.dark, then: (t) async {
+      for (var i = 0; i < 22; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    });
+    await t.pumpWidget(const SizedBox.shrink());
+    for (var i = 0; i < 120; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  });
+
+  // Service alerts' Buses tab: a bus message from LTA's train feed, made up, and the incidents
+  // that can stop or reroute a bus.
+  testWidgets('alerts buses', timeout: _t, (t) async {
+    await t.runAsync(() => stillData(state: sam));
+    final plain = Api.fake!;
+    Api.fake = (path) async {
+      if (!path.startsWith('service-alerts')) return plain(path);
+      final got = Map<String, dynamic>.from(await plain(path) as Map);
+      got['train'] = {
+        'Status': 1,
+        'AffectedSegments': [],
+        'Message': [
+          {'Content': 'Bus services 25 and 38 will skip the bus stop at Bedok North Ave 3 (BS 84339) this weekend for road works. Please board at the stop before or after it.', 'CreatedDate': '2026-11-06 07:30:00'},
+        ],
+      };
+      return got;
+    };
+    addTearDown(() => Api.fake = plain);
+    await shot(t, 'alerts-buses', () => onPage('alerts', const AlertsPage()), then: (t) async {
+      await t.tap(find.widgetWithText(ChoiceChip, 'Buses'));
+    });
+  });
+
   // A station's train times (trains_screen.dart), from a station search: Tampines at STILL_AT.
   testWidgets('trains', timeout: _t, (t) async {
     await t.runAsync(() => stillData(state: sam));
@@ -92,6 +184,10 @@ void main() {
     await shot(t, 'settings', () => const SettingsScreen());
     await shot(t, 'settings-pages', () => const SettingsGroup(group: 'pages'));
     await shot(t, 'settings-you', () => const SettingsGroup(group: 'you'));
+    await shot(t, 'settings-seasons', () => const SettingsGroup(group: 'you'), then: (t) async {
+      await t.scrollUntilVisible(find.text('Seasonal app icon'), 300, scrollable: find.byType(Scrollable).first);
+      await settle(t);
+    });
     await shot(t, 'settings-find', () => const SettingsScreen(), then: (t) async {
       await t.enterText(find.byType(TextField).first, 'alert');
       await settle(t);

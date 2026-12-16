@@ -16,6 +16,8 @@ import 'package:sgbus_timings/features/trips/trip.dart';
 import 'package:sgbus_timings/features/trips/trip_timeline.dart';
 import 'package:sgbus_timings/theme/theme.dart';
 
+import 'package:sgbus_timings/data/doors.dart';
+
 import 'shots/harness.dart';
 
 // Tanjong Pagar, Outram Park and Tiong Bahru, as rail-stations.json has them.
@@ -74,11 +76,16 @@ void main() {
     expect(find.textContaining('Towards'), findsWidgets);
     expect(find.byType(TrainsCompact), findsWidgets);
     expect(find.byType(DoorRowView), findsWidgets);
+    // It opens on the platform the ride goes on from: the East West Line's, on to Tiong Bahru.
+    final slides = MrtDoors.station(['EW16', 'NE3', 'TE17']);
+    final want = slides.indexWhere((p) => p.line == 'EW' && p.next == 'Tiong Bahru');
+    expect(want, greaterThan(0), reason: 'not the first page, or this would prove nothing');
+    expect(find.textContaining('${want + 1} of ${slides.length}'), findsOneWidget);
     // The page arrows.
     expect(find.byIcon(Icons.chevron_right), findsOneWidget);
     await t.tap(find.byIcon(Icons.chevron_right));
     await settle(t);
-    expect(find.textContaining('2 of'), findsOneWidget);
+    expect(find.textContaining('${(want + 1) % slides.length + 1} of'), findsOneWidget);
 
     await t.ensureVisible(find.text('Show on the map'));
     await t.tap(find.text('Show on the map'));

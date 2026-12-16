@@ -349,6 +349,7 @@
                     <div id="alertsTabs" class="syncCats alertsTabs" role="tablist" data-i18n-aria-label="alerts.show" aria-label="Show">
                         <button class="tab" type="button" role="tab" data-alerts-tab="all" aria-selected="false" data-i18n="alerts.tab.all">All</button>
                         <button class="tab" type="button" role="tab" data-alerts-tab="trains" aria-selected="false"><span data-icon="train"></span> <span data-i18n="alerts.trains">Trains</span></button>
+                        <button class="tab" type="button" role="tab" data-alerts-tab="buses" aria-selected="false"><span data-icon="bus"></span> <span data-i18n="alerts.buses">Buses</span></button>
                         <button class="tab" type="button" role="tab" data-alerts-tab="lifts" aria-selected="false"><span data-icon="lift"></span> <span data-i18n="alerts.station_lifts">Station lifts</span></button>
                         <button class="tab" type="button" role="tab" data-alerts-tab="roads" aria-selected="false"><span data-icon="cone"></span> <span data-i18n="alerts.roads">Roads</span></button>
                         <button class="tab" type="button" role="tab" data-alerts-tab="newsfeed" aria-selected="false"><span data-icon="chart"></span> <span data-i18n="alerts.newsfeed">Newsfeed</span></button>
@@ -363,7 +364,12 @@
                             <button class="mode-btn" type="button" data-alert-mode="all" aria-pressed="false" data-i18n="alerts.all_updates">All updates</button>
                             <button class="mode-btn" type="button" data-alert-mode="disruptions" aria-pressed="false" data-i18n="alerts.disruptions_only">Disruptions only</button>
                         </div>
-                        <p class="modal-section-label" id="alertTrafficLabel"><span data-icon="cone"></span> <span data-i18n="html.traffic_alerts_roads_and_buses">Traffic alerts (roads and buses)</span></p>
+                        <p class="modal-section-label" id="alertBusesLabel"><span data-icon="bus"></span> <span data-i18n="alerts.busAlerts">Bus alerts</span></p>
+                        <div class="mode-toggle alertModes" data-alert-kind="buses" role="group" aria-labelledby="alertBusesLabel">
+                            <button class="mode-btn" type="button" data-alert-mode="off" aria-pressed="false" data-i18n="alerts.off">Off</button>
+                            <button class="mode-btn" type="button" data-alert-mode="all" aria-pressed="false" data-i18n="alerts.all_updates">All updates</button>
+                        </div>
+                        <p class="modal-section-label" id="alertTrafficLabel"><span data-icon="cone"></span> <span data-i18n="alerts.trafficAlerts">Traffic alerts</span></p>
                         <div class="mode-toggle alertModes" data-alert-kind="traffic" role="group" aria-labelledby="alertTrafficLabel">
                             <button class="mode-btn" type="button" data-alert-mode="off" aria-pressed="false" data-i18n="alerts.off">Off</button>
                             <button class="mode-btn" type="button" data-alert-mode="all" aria-pressed="false" data-i18n="alerts.all_updates">All updates</button>
@@ -764,7 +770,7 @@
                 <input id="settingsFind" class="input settingsInput" type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" data-i18n-placeholder="settings.find_a_setting" placeholder="Find a setting" data-i18n-aria-label="settings.find_a_setting" aria-label="Find a setting" />
                 <div id="settingsFound" class="shareMenu settingsList" hidden></div>
                 <div id="settingsGroups" class="shareMenu settingsList">
-                    <button class="shareMenuItem" type="button" data-settings-open="you"><span class="ico" data-icon="home" aria-hidden="true"></span><span><strong data-i18n="settings.you">You</strong><span class="sub" data-i18n="settings.name_birthday_confetti_places_calendar">Language · Name · Birthday · Confetti · Places · Calendar</span></span><span class="settingsGo" data-icon="chevron" aria-hidden="true"></span></button>
+                    <button class="shareMenuItem" type="button" data-settings-open="you"><span class="ico" data-icon="home" aria-hidden="true"></span><span><strong data-i18n="settings.you">You</strong><span class="sub" data-i18n="settings.name_birthday_confetti_places_calendar">Language · Name · Birthday · Confetti · Snow · Places · Calendar</span></span><span class="settingsGo" data-icon="chevron" aria-hidden="true"></span></button>
                     <button class="shareMenuItem" type="button" data-settings-open="pages"><span class="ico" data-icon="more" aria-hidden="true"></span><span><strong data-i18n="settings.pages_and_edge_tray">Pages and Edge Tray</strong><span class="sub" data-i18n="settings.custom_home_edge_tray_side">Custom home · Edge Tray side · Edge Tray buttons · Favourites first or last</span></span><span class="settingsGo" data-icon="chevron" aria-hidden="true"></span></button>
                     <button class="shareMenuItem" type="button" data-settings-open="trips"><span class="ico" data-icon="bell" aria-hidden="true"></span><span><strong data-i18n="settings.trips_and_alerts">Trips and alerts</strong><span class="sub" data-i18n="settings.get_off_alert">Get Off Alert</span></span><span class="settingsGo" data-icon="chevron" aria-hidden="true"></span></button>
                     <button class="shareMenuItem" type="button" data-settings-open="navigate"><span class="ico" data-icon="navigate" aria-hidden="true"></span><span><strong data-i18n="settings.navigate">Navigate</strong><span class="sub" data-i18n="settings.restricted_areas_immigration_time_cycling_shuttles">Restricted areas · Immigration time · Cycling · Shuttle buses</span></span><span class="settingsGo" data-icon="chevron" aria-hidden="true"></span></button>
@@ -799,6 +805,38 @@
                     <button class="mode-btn" type="button" data-confetti="off" aria-pressed="false" data-i18n="settings.off">Off</button>
                 </div>
                 <p class="mode-note" data-i18n="settings.confetti_each_time_you_open">Confetti each time you open the app on your birthday.</p>
+                <p class="modal-section-label" data-short="Snow" data-i18n-data-short="settings.short.snow" data-i18n="settings.snow">Snow</p>
+                <div class="mode-toggle">
+                    <button class="mode-btn" type="button" data-snow="on" aria-pressed="false" data-i18n="settings.on">On</button>
+                    <button class="mode-btn" type="button" data-snow="off" aria-pressed="false" data-i18n="settings.off">Off</button>
+                </div>
+                <p class="mode-note" data-i18n="settings.snow_note">Snowflakes fall over the app from 1 December to New Year's Day.</p>
+                <p class="modal-section-label" data-short="Fireworks" data-i18n-data-short="settings.short.fireworks" data-i18n="settings.fireworks">New Year fireworks</p>
+                <div class="mode-toggle">
+                    <button class="mode-btn" type="button" data-fireworks="on" aria-pressed="false" data-i18n="settings.on">On</button>
+                    <button class="mode-btn" type="button" data-fireworks="off" aria-pressed="false" data-i18n="settings.off">Off</button>
+                </div>
+                <p class="mode-note" data-i18n="settings.fireworks_note">Fireworks each time you open the app on New Year's Day.</p>
+                <div data-fireworks-lny-row>
+                <p class="modal-section-label" data-short="Lunar New Year" data-i18n-data-short="settings.short.fireworks_lny" data-i18n="settings.fireworks_lny">Lunar New Year fireworks</p>
+                <div class="mode-toggle">
+                    <button class="mode-btn" type="button" data-fireworks-lny="on" aria-pressed="false" data-i18n="settings.on">On</button>
+                    <button class="mode-btn" type="button" data-fireworks-lny="off" aria-pressed="false" data-i18n="settings.off">Off</button>
+                </div>
+                <p class="mode-note" data-i18n="settings.fireworks_lny_note">Red and gold fireworks each time you open the app on the first two days of Lunar New Year.</p>
+                </div>
+                <p class="modal-section-label" data-short="National Day" data-i18n-data-short="settings.short.fireworks_ndp" data-i18n="settings.fireworks_ndp">National Day fireworks</p>
+                <div class="mode-toggle">
+                    <button class="mode-btn" type="button" data-fireworks-ndp="on" aria-pressed="false" data-i18n="settings.on">On</button>
+                    <button class="mode-btn" type="button" data-fireworks-ndp="off" aria-pressed="false" data-i18n="settings.off">Off</button>
+                </div>
+                <p class="mode-note" data-i18n="settings.fireworks_ndp_note">Red and white fireworks each time you open the app on National Day, 9 August.</p>
+                <p class="modal-section-label" data-short="App icon" data-i18n-data-short="settings.short.season_icon" data-i18n="settings.season_icon">Seasonal app icon</p>
+                <div class="mode-toggle">
+                    <button class="mode-btn" type="button" data-season-icon="on" aria-pressed="false" data-i18n="settings.on">On</button>
+                    <button class="mode-btn" type="button" data-season-icon="off" aria-pressed="false" data-i18n="settings.off">Off</button>
+                </div>
+                <p class="mode-note" data-i18n="settings.season_icon_note">The app's icon wears snowflakes while it snows, and fireworks on a fireworks day.</p>
                 <!-- Home, Work and other places live in Places (js/places.js); calendar in js/calendar.js -->
                 <p class="modal-section-label" data-short="Places" data-i18n-data-short="settings.short.places" data-find="home work" data-i18n="settings.home_work_and_your_places">Home, Work and your places</p>
                 <button id="settingsPlaces" class="iconBtn settingsWide" type="button"><span data-icon="bookmark"></span> <span data-i18n="settings.open_places">Open Places</span></button>
@@ -1896,6 +1934,9 @@
     <script src="/js/ui.js"></script>
     <script src="/js/icon-pick.js"></script>
     <script src="/js/confetti.js"></script>
+    <script src="/js/snow.js"></script>
+    <script src="/js/fireworks.js"></script>
+    <script src="/js/season-icon.js"></script>
     <script src="/js/magic-cup.js"></script>
     <script src="/js/gta6.js"></script>
     <script src="/js/theme.js"></script>

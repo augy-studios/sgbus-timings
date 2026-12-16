@@ -99,8 +99,8 @@ widgets live on your desktop instead.
 Turn them on as on a phone: [Service alerts](../android/service-alerts.md#get-notified),
 then pick what to hear about. A computer can't be sent them, so the app checks
 every minute while it's running, open or in the tray, and shows what's new as a
-desktop notification, by the same rules as the phone's: the train updates, traffic
-incidents and newsfeed you picked. The disruptions bar updates from the same
+desktop notification, by the same rules as the phone's: the train updates, bus updates, traffic
+incidents and newsfeed you picked, each as its own notification. The disruptions bar updates from the same
 check. Click a notification to open Service
 alerts.
 
@@ -108,6 +108,13 @@ Starting the app never repeats old news: the first check after it opens only
 notes what's going on. Windows and Linux show notifications without asking; a
 Mac asks the first time. If it says notifications are off, turn them on in your
 computer's notification settings for SG Bus Timings, then pick again.
+
+The **Buses** tab lists LTA's bus messages and the incidents that can stop or reroute a bus, as on a phone.
+
+<figure>
+<img src="/screenshots/desktop/alerts-buses.png" alt="The desktop window on Service alerts, the Buses tab picked beside All, Trains and Station lifts: a message that buses 25 and 38 skip the stop at Bedok North Ave 3 this weekend, then an accident on the SLE towards BKE under Incidents that can stop or reroute a bus." width="1280" height="860" loading="lazy">
+<figcaption>Service alerts, Buses.</figcaption>
+</figure>
 
 ## Starts when you sign in
 

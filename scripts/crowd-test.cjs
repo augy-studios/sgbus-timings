@@ -216,7 +216,7 @@ const pillContrast = (page) => page.evaluate(() => {
       count: [...document.querySelectorAll('#alertsBody .alertsLine')].map((l) => l.textContent.trim()).find((t) => /lifts? out/.test(t)),
       rows: document.querySelectorAll('#alertsBody .liftsAll li').length,
     }));
-    ok('6. Service Alerts has Station lifts, between trains and roads', JSON.stringify(before.head.slice(0, 3)) === '["Trains","Station lifts","Roads"]', JSON.stringify(before.head));
+    ok('6. Service Alerts has Station lifts, between buses and roads', JSON.stringify(before.head) === '["Trains","Buses","Incidents that can stop or reroute a bus","Station lifts","Roads","Newsfeed"]', JSON.stringify(before.head));
     ok('6. with how many are out, and each', before.count === '7 lifts out of service' && before.rows === 7, JSON.stringify(before));
     const field = await page.evaluate(() => {
       const f = document.querySelector('#alertsBody .liftsFilter');

@@ -277,7 +277,7 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
   await page.click('#alertsTabs [data-alerts-tab="all"]');
   await shot('alerts');
   let s = await shown();
-  ok('5. All: every kind of alert, no notification choices', s.parts === 'trains,lifts,roads,newsfeed' && !s.notify, JSON.stringify(s));
+  ok('5. All: every kind of alert, no notification choices', s.parts === 'trains,buses,lifts,roads,newsfeed' && !s.notify, JSON.stringify(s));
   for (const t of ['trains', 'lifts', 'roads', 'newsfeed']) {
     await page.click(`#alertsTabs [data-alerts-tab="${t}"]`);
     s = await shown();

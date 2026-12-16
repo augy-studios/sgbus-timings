@@ -1,5 +1,6 @@
 // Find a setting (the site's script.js, findSettings): at the top of Settings, a box that lists the
 // settings whose name, or the words kept with it, has every word typed, each opening its group on it.
+import '../../widgets/fireworks.dart';
 import '../../i18n/i18n.dart';
 import '../../native/native_bridge.dart';
 
@@ -24,6 +25,10 @@ class SettingsFind {
     FoundSetting('you', () => tr('settings.your_name_for_the_greeting', 'Your name, for the greeting'), 'name greeting'),
     FoundSetting('you', () => tr('settings.birthday', 'Birthday'), 'birthday age'),
     FoundSetting('you', () => tr('settings.birthday_confetti', 'Birthday confetti'), 'confetti'),
+    FoundSetting('you', () => tr('settings.fireworks', 'New Year fireworks'), 'fireworks new year firework'),
+    FoundSetting('you', () => tr('settings.fireworks_lny', 'Lunar New Year fireworks'), 'fireworks lunar chinese new year firework', when: Fireworks.langOk),
+    FoundSetting('you', () => tr('settings.fireworks_ndp', 'National Day fireworks'), 'fireworks national day ndp singapore firework'),
+    FoundSetting('you', () => tr('settings.season_icon', 'Seasonal app icon'), 'season seasonal app icon launcher snow fireworks'),
     FoundSetting('you', () => tr('settings.home_work_and_your_places', 'Home, Work and your places'), 'home work'),
     FoundSetting('you', () => tr('settings.calendar', 'Calendar'), 'ical ics events'),
     FoundSetting('pages', () => tr('settings.custom_home', 'Custom home'), 'start page opens'),

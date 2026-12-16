@@ -15,6 +15,7 @@
 //                                  and the kinds it can keep
 //   { type: 'add', id, favs }      add these to yours
 //   { type: 'added', id, count }   the answer, with how many were new
+import '../../widgets/fireworks.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -154,6 +155,14 @@ final _settings = <String, _Setting>{
       (v) => Store.I.put('sgbus_shake_bug', v), values: () => const ['on', 'off'], text: _onOff),
   'confetti': _Setting(() => tr('settings.birthday_confetti', 'Birthday confetti'), 'on', () => Store.I.get('sgbus_confetti') == 'off' ? 'off' : 'on',
       (v) => Store.I.put('sgbus_confetti', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff),
+  'snow': _Setting(() => tr('settings.snow', 'Snow'), 'on', () => Store.I.get('sgbus_snow') == 'off' ? 'off' : 'on',
+      (v) => Store.I.put('sgbus_snow', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff),
+  'fireworks': _Setting(() => tr('settings.short.fireworks', 'Fireworks'), 'on', () => Store.I.get('sgbus_fireworks') == 'off' ? 'off' : 'on',
+      (v) => Store.I.put('sgbus_fireworks', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff),
+  'fireworks.lny': _Setting(() => tr('settings.short.fireworks_lny', 'Lunar New Year'), 'on', () => Store.I.get('sgbus_fireworks_lny') == 'off' ? 'off' : 'on',
+      (v) => Store.I.put('sgbus_fireworks_lny', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff, here: () => Fireworks.langOk()),
+  'fireworks.ndp': _Setting(() => tr('settings.short.fireworks_ndp', 'National Day'), 'on', () => Store.I.get('sgbus_fireworks_ndp') == 'off' ? 'off' : 'on',
+      (v) => Store.I.put('sgbus_fireworks_ndp', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff),
   'tray.side': _Setting(() => tr('settings.edge_tray_side', 'Edge Tray side'), 'right', () => Store.I.get('sgbus_tray_side') == 'left' ? 'left' : 'right',
       (v) => Store.I.put('sgbus_tray_side', v == 'left' ? 'left' : null),
       values: () => const ['left', 'right'], text: (v) => v == 'left' ? tr('settings.left', 'Left') : tr('settings.right', 'Right')),

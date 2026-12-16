@@ -9,6 +9,7 @@ os.environ.update(DB_PATH=os.path.join(tempfile.mkdtemp(), 'bot.db'), BOT_TOKEN=
 sys.path.insert(0, os.path.join(ROOT, 'telegram-bot'))
 sys.stdout.reconfigure(encoding='utf-8')
 from src import bot_trips, trains, crowd, lifts, mrt_doors
+from src import service_alerts_view as sav
 from src.db import db
 from src.handlers import trips as handlers
 from src.stations import STATIONS
@@ -62,8 +63,19 @@ mrt_doors._platforms, mrt_doors._dirs = platforms, {p['d'] for p in platforms}
 trains.time = type('T', (), {'time': staticmethod(lambda: CARD_NOW / 1000)})
 rich, buttons = asyncio.run(trains.build_trains_view(['EW8'], 'Paya Lebar'))
 
+# Service Alerts (telegram-bot/src/service_alerts_view.py): /sub's confirmation with its buttons, and
+# /alerts from made-up feeds, as scripts/bot-alerts-buses-test.py makes them.
+modes = {'train': 'all', 'buses': 'all', 'traffic': 'disruptions', 'newsfeed': 'off', 'lifts': 'off'}
+BUS = 'Bus services 25 and 38 will skip the bus stop at Bedok North Ave 3 (BS 84339) this weekend for road works. Please board at the stop before or after it.'
+feed = {'Status': 1, 'AffectedSegments': [], 'Message': [{'Content': BUS, 'CreatedDate': ''}]}
+incidents = [{'type': 'Accident', 'message': '(17/12)09:42 Accident on PIE (towards Tuas) after Jalan Eunos Exit.'}]
+now_view = sav.format_alerts_now(feed, incidents, {'at': 1, 'items': [], 'sources': {}}, [])
+now_view['markdown'] = '\n'.join(l for l in now_view['markdown'].split('\n') if not l.startswith('_Updated'))  # no clock in a guide picture
+
 print(json.dumps({
     'trip-stations': [tap('trip_stations')],
     'trip-station-card': [{'text': rich['markdown'], 'md': True, 'buttons': rows(buttons)}],
     'trip-drive': [tap('trip_drive')],
+    'alerts-sub': [{'text': sav.format_subscription(modes), 'buttons': rows(sav.sub_mode_buttons(modes))}],
+    'alerts-now': [{'text': now_view['markdown'], 'md': True, 'buttons': rows(sav.alerts_buttons())}],
 }, ensure_ascii=False))

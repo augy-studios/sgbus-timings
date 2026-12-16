@@ -176,6 +176,7 @@ public class SgBusPlugin extends Plugin {
         if (OfflineSharePlugin.canTap(getContext())) features.put("sharetap");
         if (OfflineSharePlugin.canNearby(getContext())) features.put("sharenearby");
         features.put("widget");
+        features.put("seasonicon"); // the launcher icon following the season (SeasonIcon)
         features.put("backtwice"); // Back pressed twice to leave, on any page (MainActivity, 2.2.7)
         // 2.1.0
         features.put("places"); // setPlaces: Bus home and Bus to work
@@ -329,8 +330,10 @@ public class SgBusPlugin extends Plugin {
 
     @PluginMethod
     public void notify(PluginCall call) {
-        String channel = call.getString("channel", Notifications.ALERTS);
-        if (!Notifications.ALERTS.equals(channel) && !Notifications.GET_OFF.equals(channel)
+        String channel = call.getString("channel", Notifications.ALERTS_TRAINS);
+        // The old single channel is gone: a request for it goes to the trains' category.
+        if (Notifications.ALERTS.equals(channel)) channel = Notifications.ALERTS_TRAINS;
+        if (!Notifications.isAlertChannel(channel) && !Notifications.GET_OFF.equals(channel)
                 && !Notifications.BOARD.equals(channel)) {
             call.reject("Unknown channel");
             return;

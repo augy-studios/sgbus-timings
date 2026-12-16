@@ -61,7 +61,7 @@ stop locations, arrival ETAs, load, wheelchair accessibility, and deck type.
 | `/addroutine` | Starts a flow to set up a routine (time, frequency, bus stop, buses) that sends you timings on a schedule |
 | `/routines` | Lists your routines as numbered buttons; tap one to view, edit, or delete it |
 | `/alerts` | Shows train service alerts and traffic incidents right now, with a refresh button |
-| `/sub` | Subscribes to Service Alerts, with a row of buttons each for train service alerts and traffic alerts: **All**, **Disruptions** or **Off** |
+| `/sub` | Subscribes to Service Alerts, with a row of buttons each for train service alerts, bus messages (**All** or **Off**) and traffic alerts: **All**, **Disruptions** or **Off** |
 | `/unsub` | Stops Service Alerts |
 | `/setname` | Sets (or clears) the name the bot calls you by |
 | `/sethome`, `/setwork` | Asks for your home or work place, for the Home and Work buttons on the `/nav` and `/route` panels |
@@ -445,7 +445,7 @@ The same notification feature as sgmrt-alerts' `/sub`, for the two things that
 throw a bus journey off: train disruptions, which put people onto buses and
 bring in free bridging buses, and traffic incidents on the roads the buses use.
 
-Train service alerts and traffic alerts are chosen separately. `/sub` subscribes
+Train service alerts, bus messages (diversions and skipped stops, which LTA's train alerts also carry; the `buses` column) and traffic alerts are chosen separately. `/sub` subscribes
 the chat to all of both and replies with two rows of buttons, **🚆** for trains and
 **🚧** for traffic, each **All**, **Disruptions** or **Off**, the choice in force
 ticked. Turning both off unsubscribes. Sending `/sub` again shows the buttons

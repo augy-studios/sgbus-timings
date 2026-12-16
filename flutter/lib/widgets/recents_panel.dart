@@ -3,7 +3,9 @@
 // remove it, and Clear all; a Places tab (the Edge Tray's Places icon) for your saved places;
 // and a Favourites tab for your favourite stops, and on Bus timings your buses too. Bus timings
 // has Favourites first, a place search Places first. Each place and favourite wears its own icon
-// (place_icon.dart; Favs.iconFor for a stop in a list with one).
+// (place_icon.dart; Favs.iconFor for a stop in a list with one). Where it drops down under a box
+// (Bus timings), an X at its top right closes it ([onClose]), as the site's .acClose
+// (wireCombobox, js/ui.js).
 import 'package:material_ui/material_ui.dart';
 
 import '../app/pages.dart';
@@ -23,7 +25,7 @@ import 'common.dart';
 import 'place_icon.dart';
 
 class RecentsPanel extends StatefulWidget {
-  const RecentsPanel({super.key, required this.accepts, required this.onPick, this.favs = false, this.onPlace, this.onFavStop, this.onFavBus, this.onEditPlaces, this.onEvent});
+  const RecentsPanel({super.key, required this.accepts, required this.onPick, this.favs = false, this.onPlace, this.onFavStop, this.onFavBus, this.onEditPlaces, this.onEvent, this.onClose});
   final bool Function(Recent r) accepts;
   final void Function(Recent r) onPick;
   final bool favs; // Bus timings': Favourites first, with buses; otherwise Places first, and stops with a place only
@@ -32,6 +34,7 @@ class RecentsPanel extends StatefulWidget {
   final void Function(String no)? onFavBus;
   final VoidCallback? onEditPlaces;
   final void Function(EventPick pick)? onEvent; // a Calendar tab, for Navigate's ends
+  final VoidCallback? onClose; // an X at the top right, where the panel drops down under a box
 
   @override
   State<RecentsPanel> createState() => _RecentsPanelState();
@@ -165,6 +168,10 @@ class _RecentsPanelState extends State<RecentsPanel> {
           if (widget.onEvent != null) ...[
             const SizedBox(width: 4),
             tab('calendar', Icons.calendar_month_outlined, tr('settings.calendar', 'Calendar')),
+          ],
+          if (widget.onClose != null) ...[
+            const Spacer(),
+            IconButton(key: const ValueKey('recents:close'), tooltip: tr('common.close', 'Close'), icon: const Icon(Icons.close), onPressed: widget.onClose),
           ],
         ]),
         ...rows,

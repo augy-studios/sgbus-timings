@@ -617,6 +617,28 @@ body.modal-open { overflow: hidden; }
     pointer-events: none;
 }
 
+/* Snow (js/snow.js): over everything, modals and the cup's cover too, and taps go through it. */
+.snow {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 100001;
+    pointer-events: none;
+}
+
+/* New Year fireworks (js/fireworks.js): over the snow, and taps go through it. */
+.fireworks {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 100002;
+    pointer-events: none;
+    /* Nothing over the page is more than 0.9 opaque, however the sparks overlap (docs/fireworks-spec.md). */
+    opacity: 0.9;
+}
+
 .subtitle {
     font-size: 0.8125rem;
     color: var(--muted);
@@ -726,6 +748,11 @@ body.modal-open { overflow: hidden; }
 }
 :root[data-tray-side="left"] .hud { right: auto; left: 0; padding: 12px 40px 48px 0; }
 .hud > * { pointer-events: auto; }
+/* Only the tray's tab and buttons take taps: its box runs the height of the buttons, and the
+   strip under the tab would otherwise cover what's beside the column, such as a search list's
+   X and menus on a narrow phone. */
+.hud > .tray { pointer-events: none; }
+.tray > * { pointer-events: auto; }
 
 .tray {
     --tray-shift: calc(var(--glass-btn) + 8px + var(--hud-edge));
@@ -1019,6 +1046,26 @@ body.on-trip .tray-buttons { max-height: calc(100dvh - var(--hud-top) - 24px - v
     overflow: auto;
     z-index: 30;
 }
+
+/* The X at a list's top right (wireCombobox, js/ui.js): in a row of its own, or beside past
+   searches' tabs (.recentTop). */
+.acTop { display: flex; justify-content: flex-end; padding: 4px 4px 0; }
+.acClose {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted-strong);
+    cursor: pointer;
+}
+.acClose svg { width: 20px; height: 20px; }
+.acClose:hover { background: var(--surface); color: var(--ink); }
+.acClose:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: -2px; }
 
 .acItem {
     padding: 10px 14px;
@@ -2212,6 +2259,8 @@ details.legDoors > summary:focus-visible { outline: 2px solid var(--brand-ink); 
 .shareMenuItem:hover .settingsGo { color: inherit; }
 .settingsFindNone { margin-top: 0; }
 /* A block found with Find: its label lights up a moment as the group opens on it. */
+/* Lunar New Year's switch, wrapped so it can hide: laid out as if it weren't, spaced as the rest. */
+[data-fireworks-lny-row] { display: contents; }
 .modal-section-label.settingsFlash { animation: settings-flash 1.6s ease; border-radius: 6px; }
 @keyframes settings-flash {
     0%, 40% { background: color-mix(in srgb, var(--brand) 22%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 22%, transparent); color: var(--ink); }
@@ -3267,11 +3316,12 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
 /* ===== Past searches (js/recents.js) and Calendar (js/calendar.js) =====
    The search box's own dropdown, taller while it holds them, as Citymapper's "Where to?". */
 .acList.recents { max-height: min(62vh, 460px); padding: 8px; }
+.recentTop { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .recentTabs {
+    flex: 1;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
     gap: 6px;
-    margin-bottom: 6px;
 }
 .recentTab {
     display: flex;

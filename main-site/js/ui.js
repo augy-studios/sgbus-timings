@@ -244,6 +244,15 @@
   // through them (aria-activedescendant, .acActive), Enter picks the one moved to, and how many
   // there are is said. For the stop search (script.js, attachAutocomplete) and Navigate's and
   // Places' place search (js/nav.js, attachPlaceSearch).
+  //
+  // Every open box also has an X at its top right that closes it without a pick (.acClose), so
+  // there's a sure way out besides a tap outside it. Past searches put theirs beside their tabs
+  // (js/recents.js); any other list gets one in a row of its own above it. In step with the
+  // app's (timings_page.dart, recents_panel.dart).
+  function acCloseHtml() {
+    var label = (window.I18n ? I18n.t("common.close", "Close") : "Close").replace(/"/g, "&quot;");
+    return '<button type="button" class="acClose" data-ac-close aria-label="' + label + '" title="' + label + '">' + (window.icon ? window.icon("close") : "×") + "</button>";
+  }
   var comboCount = 0;
   function wireCombobox(input, box) {
     if (!input || !box || input.dataset.combobox) return;
@@ -275,6 +284,7 @@
     var lastSaid = "";
     new MutationObserver(function () {
       var open = !box.hidden;
+      if (open && box.firstElementChild && !box.querySelector("[data-ac-close]")) box.insertAdjacentHTML("afterbegin", '<div class="acTop">' + acCloseHtml() + "</div>");
       input.setAttribute("aria-expanded", String(open));
       var all = items();
       all.forEach(function (el, k) {
@@ -286,6 +296,14 @@
       var text = open && all.length ? all.length + (all.length === 1 ? " suggestion" : " suggestions") : "";
       if (text !== lastSaid) { lastSaid = text; say.textContent = text; }
     }).observe(box, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+    // First, before the box's own handlers (wired after this), so none takes the tap as a pick.
+    box.addEventListener("click", function (e) {
+      if (!e.target.closest("[data-ac-close]")) return;
+      e.stopImmediatePropagation();
+      box.hidden = true;
+      box.classList.remove("recents");
+      input.blur();
+    }, true);
     input.addEventListener("keydown", function (e) {
       if (box.hidden) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -558,6 +576,7 @@
   window.toggleRowMenu = toggleRowMenu;
   window.openModal = openModal;
   window.wireCombobox = wireCombobox;
+  window.acCloseHtml = acCloseHtml;
   window.closeModal = closeModal;
   window.showPanel = showPanel;
   window.syncModalOpen = syncModalOpen;

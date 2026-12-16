@@ -15,7 +15,7 @@ Linux or ChromeOS, for three shortcuts:
 | --- | --- |
 | **Stops near me** | Bus timings, with the bus stops around you. See [Stops near me](search.md#stops-near-me). |
 | **Navigate** | [Navigate by bus and train](nav.md), ready for where you're going. |
-| **Service alerts** | [Service alerts](service-alerts.md): train disruptions and traffic incidents right now. |
+| **Service alerts** | [Service alerts](service-alerts.md): train disruptions, bus diversions and traffic incidents right now. |
 
 On Android you can also drag a shortcut onto your home screen as an icon of its
 own.

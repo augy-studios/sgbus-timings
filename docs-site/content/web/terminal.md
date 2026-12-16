@@ -53,7 +53,7 @@ nav home work         by bus and train, between two of your places
 nav "Bedok Mall" 6PH57RQ8+X2 --arrive 9am --day mon
 route 84009 66009     by bus only, stop to stop
 favs                  every favourite stop's timings
-alerts                train disruptions and traffic incidents
+alerts                train disruptions, bus diversions, station lifts out and traffic incidents
 weather               today's weather, PSI and PM2.5
 help                  the rest
 ```

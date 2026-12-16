@@ -3868,6 +3868,16 @@
       .then((d) => d.stations || [])
       .catch(() => { railStations = null; return []; });
     const list = await railStations;
+    const best = stationNear(list, pt);
+    if (!best) return;
+    MapCard.openSheet(
+      { kind: "station", name: best.name, codes: best.codes, lat: best.lat, lng: best.lng },
+      { onMap: (pick) => { setExpanded(false); window.LiveMap?.exploreAt(pick); }, way: wayAt(list, best, leg.points, k) },
+    );
+  }
+
+  // The station of `list` nearest point `pt` ([lat, lng]), within STATION_NEAR_M, or null.
+  function stationNear(list, pt) {
     const rad = Math.PI / 180;
     const metres = (s) => {
       const dy = (s.lat - pt[0]) * 111320;
@@ -3880,11 +3890,29 @@
       const m = metres(s);
       if (m < bestM) [best, bestM] = [s, m];
     }
-    if (!best) return;
-    MapCard.openSheet(
-      { kind: "station", name: best.name, codes: best.codes, lat: best.lat, lng: best.lng },
-      { onMap: (pick) => { setExpanded(false); window.LiveMap?.exploreAt(pick); } },
-    );
+    return best;
+  }
+
+  // The way a ride (its points) goes through station `here`, its `k`th point: { line, next, prev },
+  // the line it shares with the nearest other station after it (or before, at the ride's end) and
+  // those stations' names, for the sheet to open on that platform (MapCard's pageFor). Null if
+  // there's no telling. In step with the app's TripStationSheet.wayAt and RideWay.between.
+  function wayAt(list, here, points, k) {
+    const from = (step) => {
+      for (let j = k + step; j >= 0 && j < points.length; j += step) {
+        const s = stationNear(list, points[j]);
+        if (s && s.name !== here.name) return s;
+      }
+      return null;
+    };
+    const next = from(1);
+    const prev = from(-1);
+    const by = next || prev;
+    if (!by) return null;
+    const lines = (codes) => new Set((codes || []).map((c) => (/^[A-Za-z]+/.exec(c)?.[0] || "").toUpperCase()).filter(Boolean));
+    const theirs = lines(by.codes);
+    const line = [...lines(here.codes)].find((l) => theirs.has(l));
+    return line ? { line, next: next?.name || null, prev: prev?.name || null } : null;
   }
 
   // Change here's ways on, on the timeline: each way's rides and minutes, the one the trip shows

@@ -189,7 +189,7 @@ class _EdgeTrayState extends State<EdgeTray> {
     final pad = MediaQuery.paddingOf(context);
     final still = MediaQuery.disableAnimationsOf(context);
     final time = still ? Duration.zero : _time;
-    const button = 48.0, gap = 8.0, edge = 12.0;
+    const button = 48.0, gap = 8.0, edge = 12.0, bleed = 6.0;
     final wide = MediaQuery.sizeOf(context).width >= EdgeTray.wideFrom;
     final favCount = Favs.I.stops().length;
     var index = 0;
@@ -389,9 +389,14 @@ class _EdgeTrayState extends State<EdgeTray> {
                     ? const SizedBox(width: 0)
                     : ExcludeFocus(
                         excluding: closed,
+                        // The scroll view clips what's outside it, so the count on a button's
+                        // corner (4px past its edge, on the screen's side) gets room inside it: [bleed] of the edge's
+                        // margin moves in, and the buttons stay where they were.
                         child: Padding(
-                          padding: EdgeInsets.only(left: left ? edge : 0, right: left ? 0 : edge),
-                          child: SingleChildScrollView(child: buttons),
+                          padding: EdgeInsets.only(left: left ? edge - bleed : 0, right: left ? 0 : edge - bleed),
+                          child: SingleChildScrollView(
+                            child: Padding(padding: EdgeInsets.only(left: left ? bleed : 0, right: left ? 0 : bleed), child: buttons),
+                          ),
                         ),
                       ),
               ),

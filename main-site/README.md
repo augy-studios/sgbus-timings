@@ -256,6 +256,7 @@ Copy `.env.example` to `.env.local` and set at least `LTA_ACCOUNT_KEY`, your [LT
 From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chrome under Playwright (installed outside the repo, as the guide's screenshots need); the `.mjs` ones need no browser.
 
 - `i18n-check.mjs`: the language files against the site's English (`--write` rewrites `en.json` and `WORDS_REV`)
+- `season-icon-test.cjs`: the seasonal app icon: which picture on each day (snow, the fireworks, the language gate), the tab's icon and the greeting's logo, and Settings' switch
 - `nav-exits-test.mjs`: walks to and from a station's nearest exit
 - `nav-far-end-test.mjs`: Navigate reaches places far from any stop; `LIVE=1` adds a trip on the real network
 - `nav-area-test.mjs`: Navigate plans in Singapore and Johor Bahru, Malaysia, and refuses Kuala Lumpur or Batam
@@ -275,6 +276,7 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `crowd-test.cjs`: crowd levels on Explorer's station card (light and dark, WCAG AA), a station's ring, and Navigate's train rides and shuttle change; lifts out of service on the card, Navigate and Service Alerts (`SHOTS=<folder>` saves screenshots)
 - `cli-crowd-lifts-test.mjs`: the command line's `sgbus trains` (how crowded, lifts out) and `sgbus alerts` (Station lifts), against a stand-in for the site
 - `explorer-hop-test.cjs`: Explorer's arrows round a card: every neighbour of a station on every line (an interchange, a branch), each pointing the way it lies; a bus stop's next and previous stops, narrowed by Arrows follow and kept as it hops; tapping and the arrow keys hop; a shuttle stop's (`SHOTS=<folder>` saves screenshots)
+- `alerts-buses-test.mjs`: Service Alerts' bus messages told from train ones, taken out of the train alerts and told on their own by each device's buses mode, with one push per kind (and its Android channel and tag) for a device that sends `split`, and the sign-up's checks
 - `lift-alerts-test.mjs`: Service Alerts' Station lifts: a lift going out of service or back found by the poll, and told by each device's mode (every lift, its navs' stations, or off), with the sign-up's checks
 - `notices-rematch-test.mjs`: the newsfeed's LTA notices matched again from their kept text when LTA lists a new bus or stop (a new short trip, new stops), a notice kept before its text was fetched once more, and at most 24 fetched a run
 - `lifts-test.mjs`: `api/_lifts/lta.js` makes LTA's lift maintenance list plain: sentence case, lift IDs and exits kept, sorted by station
@@ -293,6 +295,8 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `feat-share-test.cjs`: sharing a feat; needs `main-site`'s packages (`npm install`) for its card
 - `glance-list-test.cjs`: Glance on a list of more than four stops
 - `place-stops-test.cjs`: a place's preferred stops: ticked in its form from those within 400 m, their next buses under it and on Glance, Navigate's Your stop and `pfrom`/`pto`, and sync's stops (`SHOTS=<folder>` saves screenshots)
+- `alerts-buses-test.cjs`: Service alerts' Buses filter and Bus alerts setting: the tabs in order, bus messages out of Trains and into Buses (with the incidents that can stop a bus, only there), All listing each once, the Bus alerts row and the `buses` and `split` the page sends, the default for a choice stored before buses
+- `search-close-test.cjs`: the X at the top right of the search boxes' lists: beside past searches' tabs and above the suggestions, closing the list without picking, in Bus timings and Navigate; Escape and picking a past search still work
 - `place-icons-test.cjs`: your places dragged and moved by key into order, Home and Work fixed; icons for places and lists and where they show; the search boxes' Favourites and Places tabs; Service alerts' tabs; the stats picture; sync's order and icons (`SHOTS=<folder>` saves screenshots)
 - `i18n-routines-test.cjs`: Routines' form and the location messages in each language
 - `layers-test.cjs`: Explorer's Layers, and Discontinued shuttles once a shuttle has ended

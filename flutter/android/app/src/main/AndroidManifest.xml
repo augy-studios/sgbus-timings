@@ -131,7 +131,7 @@
             android:resource="@drawable/ic_notification_icon" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="alerts" />
+            android:value="alerts_trains" />
 
         <!-- The Flutter embedding the app's screens use (MainActivity, android/lib/). -->
         <meta-data
@@ -165,10 +165,7 @@
             android:resizeableActivity="true"
             android:exported="true">
 
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
+            <!-- The launcher entry is one of the icon aliases below (SeasonIcon.java). -->
 
             <!-- The site's own links open in the app: Android checks the site lists this app's
                  signing key in main-site/.well-known/assetlinks.json. -->
@@ -206,9 +203,78 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="https" android:host="sgbus.uwuapps.org" />
             </intent-filter>
-
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- The launcher entry, one alias of MainActivity per seasonal icon (SeasonIcon.java,
+             docs/season-icon-spec.md). Only one is enabled at a time: .IconDefault to begin with.
+             Each carries the app shortcuts, as a launcher reads them from the enabled one.
+             Renaming or removing one would leave phones that had it enabled with no launcher
+             entry, so keep these names. -->
+        <activity-alias
+            android:name=".IconDefault"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/title_activity_main"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias
+            android:name=".IconSnow"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_snow"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias
+            android:name=".IconNewYear"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_newyear"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLunar"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_lunar"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias
+            android:name=".IconNational"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_national"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
 
         <!-- Opens another app, such as SimplyGo, for the site's button (OpenAppActivity.java).
              Shows nothing, and leaves no trace in recents or this app's task. -->

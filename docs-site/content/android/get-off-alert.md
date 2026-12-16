@@ -86,12 +86,12 @@ At the top, the **map** button shows the trip on the [live map](live-map.md#your
 button sends your [live progress](sharing.md#share-my-eta), and the **stop** button ends the trip.
 
 Tap a station on a train ride, any of them, the first and last too, and its card opens over the trip: how
-crowded it is, any lift out of service, the next trains for each platform, and the doors to use. Drag it down
-to close it. **Show on the map** at its foot opens [Explorer](live-map.md) on that station, its card open. A
+crowded it is, any lift out of service, the next trains for each platform, and the doors to use. It
+opens on the platform going your way. Drag it down to close it. **Show on the map** at its foot opens [Explorer](live-map.md) on that station, its card open. A
 bus stop on the timeline still opens its timings.
 
 <figure>
-<img src="/screenshots/android/trip-station-sheet.png" alt="A sheet over the trip To Tiong Bahru, opened from Outram Park on the timeline: its name, the codes EW16, NE3 and TE17, How crowded with a Moderate pill and today's forecast strip, 1 lift out of service, the next trains towards Pasir Ris at 2, 4 and 6 min, and the doors for the escalators, lift and stairs, with arrows to the other platform." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/trip-station-sheet.png" alt="A sheet over the trip To Tiong Bahru, opened from Outram Park on the timeline: its name, the codes EW16, NE3 and TE17, How crowded with a Moderate pill and today's forecast strip, 1 lift out of service, the next trains towards Tuas Link, the platform the ride takes, at 1, 3 and 6 min, and the doors for the escalators, lift and stairs." width="412" height="892" loading="lazy">
 <figcaption>A station on the timeline, opened over the trip.</figcaption>
 </figure>
 

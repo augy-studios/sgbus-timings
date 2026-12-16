@@ -4,6 +4,7 @@
 // Flutter's own background beside it.
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sgbus_timings/data/store.dart';
 import 'package:sgbus_timings/desktop/splash.dart';
 import 'package:sgbus_timings/desktop/updater.dart';
 
@@ -14,6 +15,7 @@ void main() {
   /// Draws the update window as the app does (a Scaffold around it), at its own size, with
   /// [status] and the computer in [brightness].
   Future<void> open(WidgetTester tester, SplashStatus status, Brightness brightness) async {
+    Store.memory(); // the app opens its store before the update window, which reads the season's icon
     tester.view.physicalSize = _window;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

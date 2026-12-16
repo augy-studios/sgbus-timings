@@ -3,6 +3,9 @@
 // stop by its code or name (LTA's shortened words matched in every form, a station's stops for
 // "Bedok MRT"), a bus by its number, and the stops near a six-digit postal code. With the
 // Android app's speech screen and camera, it takes a stop said aloud or read off its pole.
+import 'dart:async' show scheduleMicrotask;
+
+import 'package:flutter/gestures.dart' show GestureBinding, kTouchSlop;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/campus.dart';
@@ -47,9 +50,14 @@ class _TimingsPageState extends State<TimingsPage> {
   final _q = TextEditingController();
   final _focus = FocusNode();
   // The search's dropdown (suggestions, or past searches and favourites): open from a tap in the
-  // box until something's picked or there's a tap outside it. Not tied to the box's focus, so
-  // scrolling it, which puts the keyboard away (keyboardDismissBehavior), leaves it open.
+  // box until something's picked, its X is tapped, or there's a tap outside it. Not tied to the
+  // box's focus, so scrolling it, which puts the keyboard away (keyboardDismissBehavior), leaves
+  // it open.
   bool _open = false;
+  // Whether the page is scrolling, or a scroll ended in this very pointer event: a touch that
+  // stops a fling isn't a tap outside (_dropdown).
+  bool _scrolling = false;
+  bool _justStopped = false;
   final _searchGroup = Object();
   List<StopRowItem>? _near;
   LocationError? _nearError;
@@ -198,14 +206,40 @@ class _TimingsPageState extends State<TimingsPage> {
   }
 
   // The dropdown, one tap region with the box: a tap anywhere else closes it, once the keyboard
-  // has gone; while it's up, the box keeps it open, as before.
+  // has gone; while it's up, the box keeps it open, as before. Only a tap, on its way up: not a
+  // drag of the page, nor a touch that stops it scrolling. A fling ignores touches (Scrollable's
+  // IgnorePointer), so a tap on the list to stop it read as outside it, and closed the list.
+  // That touch reaches the page's scroll first, which stops (_onScroll) before this hears of it.
   Widget _dropdown(Widget child) => TapRegion(
         groupId: _searchGroup,
-        onTapOutside: (_) {
-          if (_open && !_focus.hasFocus) setState(() => _open = false);
+        onTapOutside: (down) {
+          if (!_open || _focus.hasFocus || _scrolling || _justStopped) return;
+          final router = GestureBinding.instance.pointerRouter;
+          void up(PointerEvent e) {
+            // The down itself comes round too, once the region has heard it.
+            if (e is PointerDownEvent || (e is PointerMoveEvent && (e.position - down.position).distance <= kTouchSlop)) return;
+            router.removeRoute(down.pointer, up);
+            if (e is PointerUpEvent && mounted && _open && !_focus.hasFocus) setState(() => _open = false);
+          }
+          router.addRoute(down.pointer, up);
         },
         child: child,
       );
+
+  // The X at a dropdown's top right: closed, with the keyboard.
+  void _close() => setState(_done);
+
+  // Keeps _scrolling, and _justStopped until this pointer event has gone round (a microtask).
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0) return false;
+    if (n is ScrollStartNotification) _scrolling = true;
+    if (n is ScrollEndNotification) {
+      _scrolling = false;
+      _justStopped = true;
+      scheduleMicrotask(() => _justStopped = false);
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -222,7 +256,9 @@ class _TimingsPageState extends State<TimingsPage> {
     final station = searching ? Stations.find(q.trim().toLowerCase()) : null;
 
     return SafeArea(
-      child: ListView(
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
@@ -252,6 +288,16 @@ class _TimingsPageState extends State<TimingsPage> {
             _dropdown(TextFieldTapRegion(child: SgCard(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: IconButton(
+                    key: const ValueKey('search:close'),
+                    visualDensity: VisualDensity.compact,
+                    tooltip: tr('common.close', 'Close'),
+                    icon: const Icon(Icons.close),
+                    onPressed: _close,
+                  ),
+                ),
                 if (station != null)
                   _Suggestion(
                     icon: Icons.train_outlined,
@@ -322,6 +368,7 @@ class _TimingsPageState extends State<TimingsPage> {
             // As the suggestions: a click on a recent search mustn't hide the panel first.
             _dropdown(TextFieldTapRegion(child: RecentsPanel(
               favs: true,
+              onClose: _close,
               onPlace: _openPlace,
               accepts: (r) => r.kind == 'stop' || r.kind == 'bus' || r.kind == 'postal',
               onPick: (r) {
@@ -379,6 +426,7 @@ class _TimingsPageState extends State<TimingsPage> {
             ),
           ],
         ],
+      ),
       ),
     );
   }

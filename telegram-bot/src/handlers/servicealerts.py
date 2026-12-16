@@ -15,6 +15,9 @@ from ..reply import send_rich_message
 from ..lifts import fetch_lifts
 from ..navs import lift_stations
 from ..service_alerts import (
+    bus_for,
+    bus_messages,
+    diff_buses,
     diff_lifts,
     diff_newsfeed,
     diff_traffic,
@@ -22,6 +25,7 @@ from ..service_alerts import (
     diff_train,
     get_modes,
     list_subscribers,
+    rail_value,
     subscribe,
     unsubscribe,
     update_for,
@@ -106,14 +110,17 @@ async def poll_service_alerts(client) -> None:
     train, traffic, lifts = await asyncio.gather(fetch_train_alerts(), fetch_traffic_incidents(), _lifts_or_fail(), return_exceptions=True)
 
     # Each feed is diffed on its own, so one being down doesn't hold the others back.
-    train_update = diff_train(train) if _note_feed("train", train) else None
+    # Bus messages ride in the train feed: the train diff is over the value without them.
+    train_ok = _note_feed("train", train)
+    train_update = diff_train(rail_value(train)) if train_ok else None
+    new_buses = diff_buses(bus_messages(train)) if train_ok else []
     new_incidents = diff_traffic(traffic) if _note_feed("traffic", traffic) else []
     lift_change = diff_lifts(lifts) if _note_feed("lifts", lifts) else {"out": [], "back": []}
-    if not train_update and not new_incidents and not lift_change["out"] and not lift_change["back"]:
+    if not train_update and not new_buses and not new_incidents and not lift_change["out"] and not lift_change["back"]:
         return
 
     # Sent in the background, so a long subscriber list doesn't hold up routines.
-    asyncio.get_event_loop().create_task(_broadcast(client, train_update, new_incidents, lift_change))
+    asyncio.get_event_loop().create_task(_broadcast(client, train_update, new_incidents, lift_change, new_buses))
 
 
 async def poll_newsfeed(client) -> None:
@@ -145,7 +152,7 @@ async def _broadcast_newsfeed(client, fresh: list, sources: dict) -> None:
         await asyncio.sleep(_SEND_GAP_SECONDS)
 
 
-async def _broadcast(client, train_update, new_incidents, lift_change=None) -> None:
+async def _broadcast(client, train_update, new_incidents, lift_change=None, new_buses=None) -> None:
     lift_change = lift_change or {"out": [], "back": []}
     messages = {}
     for row in list_subscribers():
@@ -154,12 +161,14 @@ async def _broadcast(client, train_update, new_incidents, lift_change=None) -> N
         lift_mode = row["lifts_mode"] if "lifts_mode" in row.keys() else "off"
         # 'mine' goes by the chat's own stations, so its message is its own.
         stations = lift_stations(chat_id) if lift_mode == "mine" and (lift_change["out"] or lift_change["back"]) else []
-        key = (modes["train"], modes["traffic"], lift_mode, tuple(stations))
+        buses_mode = row["buses_mode"] if "buses_mode" in row.keys() else "off"
+        key = (modes["train"], modes["traffic"], buses_mode, lift_mode, tuple(stations))
         if key not in messages:
             train, incidents = update_for(modes, train_update, new_incidents)
             lifts = lifts_for(lift_mode, lift_change, stations)
-            heard = train or incidents or lifts["out"] or lifts["back"]
-            messages[key] = format_alert_update(train["value"] if train else None, incidents, lifts) if heard else None
+            buses = bus_for(buses_mode, new_buses or [])
+            heard = train or buses or incidents or lifts["out"] or lifts["back"]
+            messages[key] = format_alert_update(train["value"] if train else None, incidents, lifts, buses) if heard else None
         rich = messages[key]
         if not rich:
             continue

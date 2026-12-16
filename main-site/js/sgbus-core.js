@@ -1188,6 +1188,12 @@
 
     // ---------- service alerts ----------
 
+    // A bus message in LTA's train alerts: matches BUS_RE and not RAIL_RE. In step with
+    // isBusMessage in js/alerts.js, api/_push/alerts.js, the app's alerts.dart and the bot's
+    // service_alerts.py (docs/alerts-buses-spec.md).
+    const isBusMessage = (text) => /\b(bus(es)?\s+services?|bus\s+svcs?|svcs?\s+\d|bus\s+stops?|BS\s?\d{5})\b/i.test(String(text ?? '')) &&
+      !/\b(MRT|LRT|trains?|lines?|stations?|platforms?|shuttles?)\b/i.test(String(text ?? ''));
+
     async function alerts(opts) {
       const data = await get('/api/service-alerts');
       if (opts.json) return out(JSON.stringify(data, null, 2));
@@ -1212,7 +1218,15 @@
           const shuttle = split(seg.FreeMRTShuttle).map(station);
           if (shuttle.length) lines.push(`  Free shuttle at ${shuttle.join(', ')}${seg.MRTShuttleDirection ? ` (${seg.MRTShuttleDirection})` : ''}`);
         }
-        for (const m of train.Message || []) if (m.Content?.trim()) lines.push(dim(`  ${m.Content.trim()}`));
+        // Bus messages (diversions, skipped stops) go under Buses, not here.
+        for (const m of train.Message || []) if (m.Content?.trim() && !isBusMessage(m.Content)) lines.push(dim(`  ${m.Content.trim()}`));
+      }
+      lines.push('', bold('Buses'));
+      if (!train) lines.push(dim("Couldn't reach LTA for bus alerts."));
+      else {
+        const busMsgs = (train.Message || []).map((m) => String(m.Content || '').trim()).filter((c) => c && isBusMessage(c));
+        if (!busMsgs.length) lines.push(green('No bus diversions or skipped stops reported.'));
+        for (const c of busMsgs) lines.push(dim(`  ${c}`));
       }
       // Lifts out of service at stations (api/_lifts/lta.js), as the web app's Station lifts;
       // none from a server from before them.
@@ -1434,7 +1448,7 @@
       ['  sgbus routine run [--notify]    send the ones due now (the routines\' timer or scheduled task does this)', 'linux'],
       '',
       'Around Singapore',
-      '  sgbus alerts [--all]            train disruptions, station lifts out and traffic incidents',
+      '  sgbus alerts [--all]            train disruptions, bus diversions, station lifts out and traffic incidents',
       "  sgbus weather                   today's weather, PSI and PM2.5",
       '  sgbus calendar                  your events with a location, the next two weeks',
       '  sgbus calendar set <iCal link>  link your calendar; calendar rm unlinks it',

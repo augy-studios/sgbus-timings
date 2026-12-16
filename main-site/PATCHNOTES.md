@@ -1,6 +1,6 @@
 # SG Bus Timings - Patch Notes
 
-**Latest update: 16 December 2026**
+**Latest update: 17 December 2026**
 **Live at: https://sgbus.uwuapps.org**
 **Guide: https://guide.sgbus.uwuapps.org**
 **Telegram bot: https://t.me/sgbus_app**
@@ -8,6 +8,41 @@
 Newest first. Each update covers the web app and the Telegram bot.
 
 ---
+
+## 17 December 2026: Snow, fireworks and bus alerts (3.2.0)
+
+### Website, Android and desktop apps 3.2.0
+
+- **Snow** - Snowflakes drift down over the app from 1 December to New Year's Day. Taps and scrolls go straight through them. Settings > You > **Snow** turns them off.
+- **Fireworks** - On New Year's Day, the first two days of Lunar New Year (in English and Chinese) and National Day, fireworks burst over the top of the app for a few seconds each time you open it, with a greeting to match. Tap or scroll and they fade away. Each has its own switch in Settings > You.
+- **Seasonal app icon** - The icon by the greeting wears snow while it snows, and fireworks on a fireworks day. So does the website's tab. Settings > You > **Seasonal app icon** turns it off.
+- **Buses in Service alerts** - A tab of its own for LTA's bus messages, such as diversions and skipped stops, with the traffic incidents that can stop or reroute a bus. They no longer sit among the train alerts.
+- **Bus alerts** - Get notified of every new bus diversion or skipped stop, apart from your train alerts. It starts on if your train alerts were.
+- **A notification for each kind** - Trains, buses, roads, station lifts and the newsfeed each come as their own notification, so one doesn't replace another.
+- **Close the search list** - Past searches and suggestions have an X at their top right.
+- **The right platform** - Tap a station on your trip and its card opens on the platform going your way.
+
+### Android app 3.2.0
+
+- **The icon on your home screen** - It follows the season too, changing only while the app is closed. The first time, some phones move it or put it back in the app list.
+- **Alert categories** - Android's settings list Trains, Buses, Roads, Station lifts and Newsfeed apart, so you can mute or change the sound of each.
+
+### Android and desktop apps 3.2.0
+
+- **Scrolling past searches** - A tap that stops the list scrolling no longer closes it.
+- **The Edge Tray's counts** - The number on a button's corner is no longer cut off.
+
+### Telegram bot
+
+- **🚌 Bus alerts** - `/sub` has a row for buses, All or Off, and `/alerts` has a Buses section.
+
+### Command line 3.2.0
+
+- **Buses in `sgbus alerts`** - Bus diversions and skipped stops, apart from the trains.
+
+### Wear OS 3.2.0
+
+- No changes of its own: numbered 3.2.0 to stay in step.
 
 ## 16 December 2026: Setup, step by step, and Johor Bahru (3.1.0)
 

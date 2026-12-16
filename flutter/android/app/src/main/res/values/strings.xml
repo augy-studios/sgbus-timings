@@ -43,7 +43,16 @@
     <string name="widget_setup_bad_buses">Bus numbers are like 21 or NR7, separated by commas.</string>
     <!-- Notification channels (Notifications.java), On a bus? (OnABus.java), Time to leave (LeaveTime.java) and Near a stop (NearStops.java). -->
     <string name="ch_alerts">Service alerts</string>
-    <string name="ch_alerts_about">Train disruptions and traffic incidents, as you chose in Service Alerts</string>
+    <string name="ch_alerts_trains">Trains</string>
+    <string name="ch_alerts_trains_about">Train disruptions and service changes, as you chose in Service Alerts</string>
+    <string name="ch_alerts_buses">Buses</string>
+    <string name="ch_alerts_buses_about">Bus diversions and skipped stops</string>
+    <string name="ch_alerts_roads">Roads</string>
+    <string name="ch_alerts_roads_about">Traffic incidents</string>
+    <string name="ch_alerts_lifts">Station lifts</string>
+    <string name="ch_alerts_lifts_about">Station lifts going out of service and working again</string>
+    <string name="ch_alerts_newsfeed">Newsfeed</string>
+    <string name="ch_alerts_newsfeed_about">News and notices from LTA and the bus and train operators</string>
     <string name="ch_get_off">Get Off Alert</string>
     <string name="ch_get_off_about">Two stops before you get off, on a trip</string>
     <string name="ch_board">Get ready to board</string>

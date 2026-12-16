@@ -2647,6 +2647,43 @@ async function drawConsole(browser, shots) {
     await boxDown('#navFrom', '#navFromAc', 'nav-from-favs.png', 'label[for="navFrom"]');
     await ctx.close();
   }
+  // Bus timings' search with the X at its top right of each list, past searches (beside their
+  // tabs, some from the last 24 hours and some earlier) and typed suggestions ("bedok"). Always
+  // still, from the box down to the list's end.
+  if (want('search-close')) {
+    const at = STILL_AT.getTime();
+    const past = {
+      ...quietDec,
+      sgbus_recents: JSON.stringify([
+        { kind: 'stop', label: 'Bedok Int', sub: 'Bus stop 84009', code: '84009', lat: 1.324, lng: 103.9300, at: at - 3600000 },
+        { kind: 'bus', label: 'Bus 196', sub: '', code: '196', at: at - 5 * 3600000 },
+        { kind: 'stop', label: 'Tampines Int', sub: 'Bus stop 75009', code: '75009', lat: 1.3540, lng: 103.9450, at: at - 3 * 86400000 },
+        { kind: 'postal', label: '238826', sub: 'Bus stops near this postal code', code: '238826', at: at - 6 * 86400000 },
+      ]),
+    };
+    const { ctx, page } = await open(browser, { width: 420, height: 1000, extra: past, still: true });
+    await page.click('#timingsBtn').catch(() => {});
+    await page.waitForTimeout(600);
+    await page.click('#q');
+    await page.waitForSelector('#acList.recents [data-ac-close]', { timeout: 15000 });
+    await page.addStyleTag({ content: '#q { caret-color: transparent; }' });
+    const boxDown = async (name) => {
+      const ac = await page.locator('#acList').boundingBox();
+      const b = await page.locator('#q').boundingBox();
+      const clip = { x: b.x - 8, y: b.y - 8, width: b.width + 16, height: ac.y + ac.height + 8 - (b.y - 8) };
+      await page.screenshot({ path: OUT + name, clip });
+      console.log('wrote', name, Math.round(clip.width), Math.round(clip.height));
+    };
+    await page.waitForTimeout(500);
+    await boxDown('recents-search.png');
+    await page.keyboard.press('Escape');
+    await page.fill('#q', '');
+    await page.type('#q', 'bedok');
+    await page.waitForSelector('#acList .acTop [data-ac-close]', { timeout: 15000 });
+    await page.waitForTimeout(500);
+    await boxDown('search-suggest-close.png');
+    await ctx.close();
+  }
   // The web terminal's numbered list: each line a button, one hovered, that runs what its
   // number picks (main-site/js/terminal.js, clickable).
   if (want('terminal-picks')) {
@@ -2674,13 +2711,38 @@ async function drawConsole(browser, shots) {
     console.log('wrote terminal-picks.png', Math.round(clip.width), Math.round(clip.height));
     await ctx.close();
   }
+  // Service alerts as the app's shots have them (flutter/test/fixtures/service-alerts.json), with
+  // a made-up bus message for the Buses tab (service-alerts-buses) and the Notifications tab's
+  // choices (alerts-notify).
+  const alertsAt = async (ctx) => {
+    const got = JSON.parse(require('fs').readFileSync(path.join(__dirname, '../../flutter/test/fixtures/service-alerts.json'), 'utf8'));
+    got.train = { Status: 1, AffectedSegments: [], Message: [{ Content: 'Bus services 25 and 38 will skip the bus stop at Bedok North Ave 3 (BS 84339) this weekend for road works. Please board at the stop before or after it.', CreatedDate: '2026-11-06 07:30:00' }] };
+    await ctx.route(/\/api\/service-alerts(\?|$)/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(got) }));
+  };
   if (want('alerts-tabs')) {
     const { ctx, page } = await open(browser, { width: 420, height: 900, extra: quietDec, still: true });
+    await alertsAt(ctx);
     await page.click('#alertsBtn');
     await page.waitForTimeout(2500);
     await blur(page);
     await page.screenshot({ path: OUT + 'service-alerts-tabs.png' });
     console.log('wrote service-alerts-tabs.png 420 900');
+    await page.click('#alertsTabs [data-alerts-tab="buses"]');
+    await page.waitForTimeout(600);
+    await blur(page);
+    await page.screenshot({ path: OUT + 'service-alerts-buses.png' });
+    console.log('wrote service-alerts-buses.png 420 900');
+    await ctx.close();
+  }
+  if (want('alerts-notify')) {
+    const { ctx, page } = await open(browser, { width: 960, height: 1200, extra: quietDec, still: true });
+    await alertsAt(ctx);
+    await page.click('#alertsBtn');
+    await page.waitForTimeout(1500);
+    await page.click('#alertsTabs [data-alerts-tab="notifications"]');
+    await page.waitForTimeout(800);
+    await blur(page);
+    await el(page, '#alertsNotify', 'service-alerts-notify.png');
     await ctx.close();
   }
   if (want('stop-directions')) {
@@ -2691,6 +2753,58 @@ async function drawConsole(browser, shots) {
     await shut(page);
     await blur(page);
     await el(page, '#stopTools', 'stop-directions.png');
+    await ctx.close();
+  }
+  // Snow (main-site/js/snow.js): Bus timings on a December morning, the flakes left to fall a few
+  // seconds first. Under automation it only snows with sgbus_snow set to on.
+  if (want('snow')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 900, hash: '#84009', extra: { ...quietDec, sgbus_snow: 'on' }, still: true });
+    await ctx.clock.setFixedTime(new Date('2026-12-16T08:30:00+08:00'));
+    await page.evaluate(() => { window.Snow?.refresh(); window.SeasonIcon?.apply(); });
+    await page.waitForTimeout(6000);
+    await blur(page);
+    await page.screenshot({ path: OUT + 'snow.png' });
+    console.log('wrote snow.png 420 900');
+    await ctx.close();
+  }
+  // New Year fireworks (main-site/js/fireworks.js): New Year's Day morning, a show caught as its
+  // first bursts open. Under automation it only plays with sgbus_fireworks set to on.
+  if (want('fireworks')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 900, extra: { ...quietDec, sgbus_fireworks: 'on' }, still: true });
+    await ctx.clock.setFixedTime(new Date('2027-01-01T09:30:00+08:00'));
+    await page.evaluate(() => { window.updateGreeting?.(); window.SeasonIcon?.apply(); window.Fireworks?.show(); });
+    await page.waitForFunction(() => (window.Fireworks?.sparks() || 0) > 150, null, { timeout: 8000 }).catch(() => console.log('few sparks'));
+    await blur(page);
+    await page.screenshot({ path: OUT + 'fireworks.png' });
+    console.log('wrote fireworks.png 420 900');
+    await ctx.close();
+  }
+  // Lunar New Year and National Day fireworks: the same show in red and gold, and red and white.
+  for (const [name, day, kindKey, dark] of [['fireworks-lny', '2027-02-06T09:30:00+08:00', 'sgbus_fireworks_lny'], ['fireworks-ndp', '2027-08-09T09:30:00+08:00', 'sgbus_fireworks_ndp', true]]) {
+    if (!want(name)) continue;
+    const { ctx, page } = await open(browser, { width: 420, height: 900, extra: { ...quietDec, [kindKey]: 'on', ...(dark ? { 'sgbus.mode': 'dark' } : {}) }, still: true }); // white sparks need a dark page
+    await ctx.clock.setFixedTime(new Date(day));
+    await page.evaluate(() => { window.updateGreeting?.(); window.SeasonIcon?.apply(); window.Fireworks?.show(); });
+    await page.waitForFunction(() => (window.Fireworks?.sparks() || 0) > 150, null, { timeout: 8000 }).catch(() => console.log('few sparks'));
+    await blur(page);
+    await page.screenshot({ path: OUT + name + '.png' });
+    console.log('wrote ' + name + '.png 420 900', await page.evaluate(() => window.Fireworks?.kind()));
+    await ctx.close();
+  }
+  // Settings' You group: the seasonal switches (Snow, the three fireworks, the seasonal icon).
+  if (want('settings-you')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 1600, extra: quietDec, still: true });
+    await settingsGroup(page, 'you');
+    const box = await page.evaluate(() => {
+      const top = document.querySelector('[data-i18n="settings.snow"]');
+      top.scrollIntoView({ block: 'start' });
+      const a = top.getBoundingClientRect();
+      const b = document.querySelector('[data-i18n="settings.season_icon_note"]').getBoundingClientRect();
+      const card = top.closest('.modal').getBoundingClientRect();
+      return { x: card.x, y: a.y - 12, width: card.width, height: b.bottom + 12 - (a.y - 12) };
+    });
+    await page.screenshot({ path: OUT + 'settings-seasons.png', clip: box });
+    console.log('wrote settings-seasons.png', Math.round(box.width), Math.round(box.height));
     await ctx.close();
   }
   if (want('waze')) {

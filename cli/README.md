@@ -98,7 +98,7 @@ sgbus route 84009 66009          the route planner, bus only; --show 1 for a jou
 sgbus nav "Bedok Mall" home      Navigate, bus and train; --way 2 for another way's steps, --via gym for a stop on the way, --sort walk
 sgbus nav home work --arrive 9am --day tomorrow
 sgbus favs                       every favourite stop's timings
-sgbus alerts                     train disruptions and traffic incidents
+sgbus alerts                     train disruptions, bus diversions, station lifts out and traffic incidents
 sgbus weather                    today's weather, PSI and PM2.5
 sgbus help                       the rest
 ```

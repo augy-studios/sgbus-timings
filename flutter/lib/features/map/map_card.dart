@@ -567,16 +567,62 @@ Widget lineCodeChip(String c) => Container(
       child: Text(c, style: TextStyle(color: inkOn(lineColour(c)), fontWeight: FontWeight.w700, fontSize: 12)),
     );
 
+/// Which way a trip's train ride goes through a station: its line ("NS") and the stations either
+/// side of it on the ride, by name. The station's card opens on that platform's page. In step with
+/// the site's js/map-card.js (pageFor) and js/trip.js (wayAt).
+class RideWay {
+  const RideWay({required this.line, this.next, this.prev});
+  final String line;
+  final String? next;
+  final String? prev;
+
+  static String _norm(String? s) => (s ?? '').toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+  static Set<String> _lines(List<String> codes) => {for (final c in codes) RegExp(r'^[A-Za-z]+').firstMatch(c)?.group(0)?.toUpperCase() ?? ''}..remove('');
+
+  /// The way from station [here], between [prev] and [next] on the ride (either may be null, not
+  /// both), or null if they share no line.
+  static RideWay? between(MapPick here, MapPick? prev, MapPick? next) {
+    final by = next ?? prev;
+    if (by == null) return null;
+    final line = _lines(here.codes).intersection(_lines(by.codes)).firstOrNull;
+    return line == null ? null : RideWay(line: line, next: next?.name, prev: prev?.name);
+  }
+
+  /// The page among [slides] for this way: on its line, the platform whose next station is the
+  /// ride's; at the ride's end, the one it came in on (whose next isn't the one before). Null if
+  /// none fits.
+  int? pageIn(List<Platform> slides) {
+    final idx = [for (var i = 0; i < slides.length; i++) i];
+    final on = idx.where((i) => slides[i].line.toUpperCase() == line).toList();
+    if (next != null) {
+      final to = _norm(next);
+      for (final pool in [on, idx]) {
+        final hit = pool.where((i) => _norm(slides[i].next) == to).firstOrNull;
+        if (hit != null) return hit;
+      }
+    }
+    if (prev != null && on.length > 1) {
+      final from = _norm(prev);
+      final away = on.where((i) => _norm(slides[i].next) != from).toList();
+      if (away.isNotEmpty && away.length < on.length) return away.first;
+    }
+    return on.firstOrNull;
+  }
+}
+
 /// A station's card content: its name and line codes, how crowded each line is with today's
 /// forecast, its lifts out of service, then a page for each platform (trains, then doors), ending
 /// in [foot]. Explorer's bubble and a trip's station sheet (features/trips/trip_station_sheet.dart)
 /// both draw it; the site's js/map-card.js stationHtml. It asks for its trains again every 15
 /// seconds while it's up.
 class StationCardBody extends StatefulWidget {
-  const StationCardBody({super.key, required this.pick, required this.onClose, this.foot = const []});
+  const StationCardBody({super.key, required this.pick, required this.onClose, this.foot = const [], this.way});
   final MapPick pick; // a station's: name, codes, lat, lng
   final VoidCallback onClose;
   final List<Widget> foot;
+
+  /// The way a trip's ride goes through it: the card opens on that platform's page.
+  final RideWay? way;
 
   @override
   State<StationCardBody> createState() => _StationCardBodyState();
@@ -584,6 +630,8 @@ class StationCardBody extends StatefulWidget {
 
 class _StationCardBodyState extends State<StationCardBody> {
   int _page = 0;
+  // Whether the page has been turned to the ride's way yet: once, when the doors are in.
+  bool _aimed = false;
   TrainsData? _trains;
   Timer? _trainsTick;
 
@@ -605,6 +653,7 @@ class _StationCardBodyState extends State<StationCardBody> {
     super.didUpdateWidget(old);
     if (!listEquals(old.pick.codes, widget.pick.codes)) {
       _page = 0;
+      _aimed = false;
       _trains = null;
       _loadTrains();
     }
@@ -688,6 +737,10 @@ class _StationCardBodyState extends State<StationCardBody> {
         Text(tr('mapCard.noDoorsStation', 'No door details for this station yet.'), style: TextStyle(color: sg.muted)),
       ]);
     } else {
+      if (!_aimed) {
+        _aimed = true;
+        _page = widget.way?.pageIn(slides) ?? _page;
+      }
       final i = _page % slides.length;
       final s = slides[i];
       final line = lineColour(s.code);

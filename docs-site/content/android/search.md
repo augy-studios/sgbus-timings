@@ -9,7 +9,7 @@ stops near you under it.
 ## What you can type
 
 <figure>
-<img src="/screenshots/android/search.png" alt="Bus timings with orchard typed into the search box, a cross, a microphone and a camera at its right end, and under it matching stops such as YMCA, Dhoby Ghaut Stn and Orchard Plaza, each with its code and road." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/search.png" alt="Bus timings with orchard typed into the search box, a cross, a microphone and a camera at its right end, and under it an X at the top right of the list, then matching stops such as YMCA, Dhoby Ghaut Stn and Orchard Plaza, each with its code and road." width="412" height="892" loading="lazy">
 <figcaption>Matches come up as you type. Tap one for its timings.</figcaption>
 </figure>
 
@@ -78,7 +78,7 @@ The search box has two more buttons:
 ## Your past searches
 
 <figure>
-<img src="/screenshots/android/search-recents.png" alt="Bus timings with the search box tapped and empty: a clock tab, picked, and a star tab, then Bedok Int and Bus 196 under 24 hours, Tampines Int under Earlier, each with a three-dot menu, and Clear all." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/search-recents.png" alt="Bus timings with the search box tapped and empty: a clock tab, picked, a star tab and a pin tab, an X at the top right, then Bedok Int and Bus 196 under 24 hours, Tampines Int under Earlier, each with a three-dot menu, and Clear all." width="412" height="892" loading="lazy">
 <figcaption>Tap into the box, before typing, for what you searched before.</figcaption>
 </figure>
 
@@ -86,7 +86,9 @@ Tap into the box before you type for your [past searches](past-searches.md). The
 star tab beside them has your favourite stops and buses, each wearing its list's
 icon if it has one, and the pin tab your [places](places.md): a place picked opens
 its stop, or the stops near it. You can scroll the list with the keyboard down:
-it stays open until you pick something or tap outside it.
+it stays open until you pick something, tap the **X** at its top right, or tap
+outside it. A tap that only stops the list scrolling leaves it open. The
+suggestions, once you type, have an X too.
 
 ## Stops near me
 

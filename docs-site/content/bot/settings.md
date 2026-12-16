@@ -13,7 +13,7 @@ change it:
 - **Bus times**: minutes and seconds, or clock time.
 - **Fare type**: the fare `/nav` shows for each way.
 - **Preferred buses**: the buses you'd rather take, or "none".
-- **Service Alerts**: your choice for trains and for traffic, or Off. Change it with
+- **Service Alerts**: your choice for trains, buses and traffic, or Off. Change it with
   `/sub` and `/unsub`; see [Service Alerts](service-alerts.md).
 - **Favourite buses** and **Favourite bus stops**: what you have saved, and
   whether each is pinned to the top or bottom.

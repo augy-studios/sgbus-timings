@@ -2,7 +2,7 @@
 // ValidationError, which the server turns into a 400. The subscription checks
 // are alarm-clock's push-server/validate.js.
 
-import { LIFT_MODES, MAX_LIFT_STATIONS, MODES, STATION_CODE_RE } from './alerts.js';
+import { BUS_MODES, LIFT_MODES, MAX_LIFT_STATIONS, MODES, STATION_CODE_RE } from './alerts.js';
 
 // The server POSTs to whatever endpoint a subscription names, so only the
 // browsers' own push services are accepted. Otherwise anyone could point it at
@@ -33,14 +33,19 @@ export function isId(value) {
   return typeof value === 'string' && ID_RE.test(value);
 }
 
-// { subscription, train, traffic, newsfeed, lifts, liftStations }: each mode one of MODES (lifts one
-// of LIFT_MODES), and at least one on, or the device should have been deleted rather than stored.
+// { subscription, train, buses, traffic, newsfeed, lifts, liftStations, split }: each mode one of
+// MODES (buses one of BUS_MODES, lifts one of LIFT_MODES), and at least one on, or the device should have been deleted rather than stored.
 // `liftStations`, for lifts 'mine': station codes only, the stations of the device's favourite navs.
+// `split: true`, from the new app and page: one push per kind (api/push/poll.js), kept only then.
+// A body with no `buses` (from before them) gets 'all' if its train mode isn't 'off', else 'off'.
 export function parseDevice(body) {
   if (!body || typeof body !== 'object') fail('body must be an object');
   for (const kind of ['train', 'traffic']) {
     if (!MODES.includes(body[kind])) fail(`${kind} must be one of ${MODES.join(', ')}`);
   }
+  const buses = body.buses ?? (body.train !== 'off' ? 'all' : 'off');
+  if (!BUS_MODES.includes(buses)) fail(`buses must be one of ${BUS_MODES.join(', ')}`);
+  if (body.split != null && typeof body.split !== 'boolean') fail('split must be true or false');
   // The newsfeed came later: a page from before it sends none.
   const newsfeed = body.newsfeed ?? 'off';
   if (!MODES.includes(newsfeed)) fail(`newsfeed must be one of ${MODES.join(', ')}`);
@@ -50,10 +55,11 @@ export function parseDevice(body) {
   const stations = body.liftStations ?? [];
   if (!Array.isArray(stations) || stations.length > MAX_LIFT_STATIONS) fail(`liftStations must be a list of at most ${MAX_LIFT_STATIONS} station codes`);
   for (const c of stations) if (typeof c !== 'string' || !STATION_CODE_RE.test(c)) fail('liftStations must be station codes, such as CC6');
-  if (body.train === 'off' && body.traffic === 'off' && newsfeed === 'off' && lifts === 'off') fail('turn at least one kind of alert on, or delete the device');
+  if (body.train === 'off' && buses === 'off' && body.traffic === 'off' && newsfeed === 'off' && lifts === 'off') fail('turn at least one kind of alert on, or delete the device');
   return {
-    subscription: parseSubscription(body.subscription), train: body.train, traffic: body.traffic, newsfeed, lifts,
+    subscription: parseSubscription(body.subscription), train: body.train, buses, traffic: body.traffic, newsfeed, lifts,
     // Kept only while they're of use.
+    ...(body.split === true && { split: true }),
     ...(lifts === 'mine' && { liftStations: [...new Set(stations)] }),
   };
 }

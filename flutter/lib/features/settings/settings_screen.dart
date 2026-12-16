@@ -5,6 +5,8 @@
 // app, reminders); Navigate (restricted areas, immigration time, cycling, shuttle buses); Help
 // and extras (tours, the terminal, uwuCoins); Achievements; and Sync. Every setting is kept under
 // the site's own key, or the app's own for what only the app has (screenshots).
+import '../../widgets/fireworks.dart';
+import '../../widgets/season_icon.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -74,7 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final found = SettingsFind.find(_typed, _groupName);
     final groups = [
-      ('you', Icons.person_outline, tr('settings.you', 'You'), tr('settings.name_birthday_confetti_places_calendar', 'Language · Name · Birthday · Confetti · Places · Calendar')),
+      ('you', Icons.person_outline, tr('settings.you', 'You'), tr('settings.name_birthday_confetti_places_calendar', 'Language · Name · Birthday · Confetti · Snow · Places · Calendar')),
       ('pages', Icons.view_sidebar_outlined, tr('settings.pages_and_edge_tray', 'Pages and Edge Tray'),
           tr('settings.custom_home_edge_tray_side', 'Custom home · Edge Tray side · Edge Tray buttons · Favourites first or last')),
       ('trips', Icons.notifications_outlined, tr('settings.trips_and_alerts', 'Trips and alerts'), tr('settings.get_off_alert', 'Get Off Alert')),
@@ -333,6 +335,45 @@ class _SettingsGroupState extends State<SettingsGroup> {
         options: _onOffOptions,
         onChanged: (v) => _set('sgbus_confetti', v == 'on' ? null : 'off'),
         note: tr('settings.confetti_each_time_you_open', 'Confetti each time you open the app on your birthday.'),
+      ),
+      Choice(
+        label: tr('settings.snow', 'Snow'),
+        value: _onOff('sgbus_snow'),
+        options: _onOffOptions,
+        onChanged: (v) => _set('sgbus_snow', v == 'on' ? null : 'off'),
+        note: tr('settings.snow_note', "Snowflakes fall over the app from 1 December to New Year's Day."),
+      ),
+      Choice(
+        label: tr('settings.fireworks', 'New Year fireworks'),
+        value: _onOff('sgbus_fireworks'),
+        options: _onOffOptions,
+        onChanged: (v) => _set('sgbus_fireworks', v == 'on' ? null : 'off'),
+        note: tr('settings.fireworks_note', "Fireworks each time you open the app on New Year's Day."),
+      ),
+      // Lunar New Year's own switch, only in English and Chinese, where it plays.
+      if (Fireworks.langOk())
+        Choice(
+          label: tr('settings.fireworks_lny', 'Lunar New Year fireworks'),
+          value: _onOff('sgbus_fireworks_lny'),
+          options: _onOffOptions,
+          onChanged: (v) => _set('sgbus_fireworks_lny', v == 'on' ? null : 'off'),
+          note: tr('settings.fireworks_lny_note', 'Red and gold fireworks each time you open the app on the first two days of Lunar New Year.'),
+        ),
+      Choice(
+        label: tr('settings.fireworks_ndp', 'National Day fireworks'),
+        value: _onOff('sgbus_fireworks_ndp'),
+        options: _onOffOptions,
+        onChanged: (v) => _set('sgbus_fireworks_ndp', v == 'on' ? null : 'off'),
+        note: tr('settings.fireworks_ndp_note', 'Red and white fireworks each time you open the app on National Day, 9 August.'),
+      ),
+      // The app's own icon, kept on this device (never synced).
+      Choice(
+        label: tr('settings.season_icon', 'Seasonal app icon'),
+        value: _onOff(SeasonIcon.settingKey),
+        options: _onOffOptions,
+        onChanged: (v) => _set(SeasonIcon.settingKey, v == 'on' ? null : 'off'),
+        note: tr('settings.season_icon_note', "The app's icon wears snowflakes while it snows, and fireworks on a fireworks day.") +
+            (Native.has('seasonicon') ? ' ${tr('settings.season_icon_android', 'The first time it changes, some phones move the icon on the home screen.')}' : ''),
       ),
       ListTile(
         contentPadding: EdgeInsets.zero,

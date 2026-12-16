@@ -144,6 +144,7 @@ db.executescript(
         traffic_mode TEXT NOT NULL DEFAULT 'all',
         newsfeed_mode TEXT NOT NULL DEFAULT 'off',
         lifts_mode TEXT NOT NULL DEFAULT 'off',
+        buses_mode TEXT NOT NULL DEFAULT 'all',
         created_at INTEGER NOT NULL
     );
 
@@ -359,6 +360,12 @@ if "newsfeed_mode" not in _alert_columns:
 if "lifts_mode" not in _alert_columns:
     with db:
         db.execute("ALTER TABLE service_alert_subs ADD COLUMN lifts_mode TEXT NOT NULL DEFAULT 'off'")
+# Bus messages (service_alerts.py): all for those whose train mode isn't off, else off, so nobody
+# stops hearing what they heard before. As docs/alerts-buses-spec.md.
+if "buses_mode" not in _alert_columns:
+    with db:
+        db.execute("ALTER TABLE service_alert_subs ADD COLUMN buses_mode TEXT NOT NULL DEFAULT 'all'")
+        db.execute("UPDATE service_alert_subs SET buses_mode = CASE WHEN train_mode = 'off' THEN 'off' ELSE 'all' END")
 # Each favourite nav's stations, the codes its best way boards, changes at and gets off at, as JSON,
 # for Station lifts' "My navs' stations" (navs.note_nav_stations); noted whenever it's planned.
 if "lift_stations" not in {row["name"] for row in db.execute("PRAGMA table_info(favourite_navs)").fetchall()}:

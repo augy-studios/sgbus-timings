@@ -2,9 +2,11 @@
 // now (/api/service-alerts), the Newsfeed of what LTA and the operators announce ahead
 // (/api/notices), and notifications for each of the three, even with the app closed, through
 // Firebase Cloud Messaging (PushNotificationsPlugin): the server is told this phone's token and
-// what it wants (PUT /api/push/devices/<id>, { subscription: { fcm }, train, traffic, newsfeed }),
-// and pushes as LTA's feeds change (main-site/api/push/poll.js). New versions of the app are a
-// fourth switch (SgBusPlugin.setReleases).
+// what it wants (PUT /api/push/devices/<id>, { subscription: { fcm }, train, buses, traffic,
+// newsfeed, lifts, split: true }), and pushes as LTA's feeds change (main-site/api/push/poll.js),
+// one push for each kind that changed (docs/alerts-buses-spec.md). Each kind has its own Android
+// category (Notifications.java). New versions of the app are a further switch
+// (SgBusPlugin.setReleases).
 //
 // The desktop app has no push server: it checks LTA's feeds every minute itself and notifies from
 // there (desktop/alerts_poll.dart, Alerts.polled), its notifications need no permission to ask for
@@ -40,6 +42,26 @@ class Alerts {
   static const deviceKey = 'sgbus.pushDeviceId';
   static const syncedKey = 'sgbus.alertSynced';
   static const blocking = {'accident', 'vehicle breakdown', 'road block', 'diversion', 'obstacle', 'fire', 'plant failure'};
+
+  /// A bus message in LTA's train alerts (docs/alerts-buses-spec.md §1). In step with
+  /// main-site/api/_push/alerts.js (isBusMessage), main-site/js/alerts.js and
+  /// telegram-bot/src/service_alerts.py (is_bus_message).
+  static final _busRe = RegExp(r'\b(bus(es)?\s+services?|bus\s+svcs?|svcs?\s+\d|bus\s+stops?|BS\s?\d{5})\b', caseSensitive: false);
+  static final _railRe = RegExp(r'\b(MRT|LRT|trains?|lines?|stations?|platforms?|shuttles?)\b', caseSensitive: false);
+  static bool isBusMessage(String text) => _busRe.hasMatch(text) && !_railRe.hasMatch(text);
+
+  /// The train alerts' bus messages, and the value without them (for the trains' own diff).
+  static List<Map> busMessages(Object? value) => value is Map
+      ? [for (final m in ((value['Message'] as List?) ?? const [])) if (m is Map && isBusMessage('${m['Content'] ?? ''}')) m]
+      : const [];
+
+  static Object? railValue(Object? value) {
+    if (value is! Map || value['Message'] is! List) return value;
+    return {
+      ...value,
+      'Message': [for (final m in (value['Message'] as List)) if (!(m is Map && isBusMessage('${m['Content'] ?? ''}'))) m],
+    };
+  }
 
   /// The desktop apps: no push server to tell. They check every minute themselves, by the
   /// same rules (desktop/alerts_poll.dart), so turning alerts on only stores the choice.
@@ -139,7 +161,8 @@ class Alerts {
   /// Station lifts: every lift going out of service or back, only those at your favourite navs'
   /// stations ("mine"), or none (the site's LIFT_MODES, api/_push/alerts.js).
   static const liftModes = ['all', 'mine', 'off'];
-  static const _off = {'train': 'off', 'traffic': 'off', 'newsfeed': 'off', 'lifts': 'off'};
+  static const busModes = ['all', 'off'];
+  static const _off = {'train': 'off', 'buses': 'off', 'traffic': 'off', 'newsfeed': 'off', 'lifts': 'off'};
 
   static Map<String, String> modes() {
     final saved = Store.I.map(modesKey);
@@ -147,18 +170,20 @@ class Alerts {
     if (all.contains(saved['train']) && all.contains(saved['traffic'])) {
       return {
         'train': saved['train'] as String,
+        // A choice from before Buses: on if the trains were, so nobody stops hearing what they heard.
+        'buses': busModes.contains(saved['buses']) ? saved['buses'] as String : (saved['train'] == 'off' ? 'off' : 'all'),
         'traffic': saved['traffic'] as String,
         'newsfeed': all.contains(saved['newsfeed']) ? saved['newsfeed'] as String : 'off',
         'lifts': liftModes.contains(saved['lifts']) ? saved['lifts'] as String : 'off',
       };
     }
     final old = Store.I.get(modeKey);
-    if (all.contains(old)) return {'train': old!, 'traffic': old, 'newsfeed': 'off', 'lifts': 'off'};
+    if (all.contains(old)) return {'train': old!, 'buses': old == 'off' ? 'off' : 'all', 'traffic': old, 'newsfeed': 'off', 'lifts': 'off'};
     return Map.of(_off);
   }
 
   static bool anyOn(Map<String, String> m) =>
-      m['train'] != 'off' || m['traffic'] != 'off' || (m['newsfeed'] ?? 'off') != 'off' || (m['lifts'] ?? 'off') != 'off';
+      m['train'] != 'off' || (m['buses'] ?? 'off') != 'off' || m['traffic'] != 'off' || (m['newsfeed'] ?? 'off') != 'off' || (m['lifts'] ?? 'off') != 'off';
 
   // ---------- favourite navs' stations, for Station lifts' "mine" ----------
   // Each favourite nav's stations by its two ends (and stop): the codes of those its best way boards,
@@ -294,7 +319,9 @@ class Alerts {
     final fcm = await token();
     await _put('push/devices/${deviceId()}', {
       'subscription': {'fcm': fcm},
+      'split': true,
       'train': m['train'],
+      'buses': m['buses'] ?? (m['train'] == 'off' ? 'off' : 'all'),
       'traffic': m['traffic'],
       'newsfeed': m['newsfeed'] ?? 'off',
       'lifts': m['lifts'] ?? 'off',
@@ -333,7 +360,7 @@ class Alerts {
       return;
     }
     try {
-      final key = '${Store.I.get(modesKey)}${m['lifts'] == 'mine' ? liftStations().join(',') : ''}${await token()}';
+      final key = 'split${Store.I.get(modesKey)}${m['lifts'] == 'mine' ? liftStations().join(',') : ''}${await token()}';
       final last = Store.I.map(syncedKey);
       if (last['key'] == key && DateTime.now().millisecondsSinceEpoch - ((last['at'] as num?) ?? 0) < 86400000) return;
       await subscribe(m);
@@ -351,9 +378,10 @@ class Alerts {
       final d = {...((n['data'] as Map?) ?? const {}), 'title': n['title'] ?? (n['data'] as Map?)?['title'], 'body': n['body'] ?? (n['data'] as Map?)?['body']};
       final type = d['type'];
       if (type == 'service-alert') {
+        final kind = '${d['kind'] ?? ''}';
         Native.call('SgBus', 'notify', {
-          'channel': 'alerts',
-          'tag': 'service-alert',
+          'channel': kind.isEmpty ? 'alerts_trains' : 'alerts_$kind',
+          'tag': kind.isEmpty ? 'service-alert' : 'service-alert-$kind',
           'title': d['title'] ?? tr('alerts.title', 'Service Alerts'),
           'body': d['body'] ?? '',
           'url': 'https://sgbus.uwuapps.org${d['url'] ?? '/#alerts'}',
@@ -430,7 +458,7 @@ class _AlertsPageState extends State<AlertsPage> {
   // Its tabs (the site's showTab, js/alerts.js): every alert, one kind of them, or what to be
   // notified of. The one on show is kept for next time.
   static const _tabKey = 'sgbus.alertsTab';
-  static const _tabs = ['all', 'trains', 'lifts', 'roads', 'newsfeed', 'notifications'];
+  static const _tabs = ['all', 'trains', 'buses', 'lifts', 'roads', 'newsfeed', 'notifications'];
   String _tab = _tabs.contains(Store.I.get(_tabKey)) ? Store.I.get(_tabKey)! : 'all';
 
   void _showTab(String t) {
@@ -446,6 +474,8 @@ class _AlertsPageState extends State<AlertsPage> {
             avatar: icon == null ? null : Icon(icon, size: 18),
             label: Text(label),
             selected: _tab == id,
+            // A chip with an icon is lit enough without a tick; All has none, so it keeps its.
+            showCheckmark: icon == null,
             onSelected: (_) => _showTab(id),
           ),
         );
@@ -454,6 +484,7 @@ class _AlertsPageState extends State<AlertsPage> {
       child: Row(children: [
         chip('all', null, tr('alerts.tab.all', 'All')),
         chip('trains', Icons.train_outlined, tr('alerts.trains', 'Trains')),
+        chip('buses', Icons.directions_bus_outlined, tr('alerts.buses', 'Buses')),
         chip('lifts', Icons.elevator_outlined, tr('alerts.station_lifts', 'Station lifts')),
         chip('roads', Icons.traffic_outlined, tr('alerts.roads', 'Roads')),
         chip('newsfeed', Icons.newspaper_outlined, tr('alerts.newsfeed', 'Newsfeed')),
@@ -522,7 +553,8 @@ class _AlertsPageState extends State<AlertsPage> {
       'all': tr('alerts.note.liftsAll', 'every station lift going out of service or working again'),
       'mine': tr('alerts.note.liftsMine', "lifts going out of service or working again at your favourite navs' stations"),
     };
-    final parts = [trains[m['train']], traffic[m['traffic']], news[m['newsfeed']], lifts[m['lifts']]].whereType<String>().toList();
+    final buses = {'all': tr('alerts.note.busesAll', 'every bus diversion and skipped stop LTA announces')};
+    final parts = [trains[m['train']], buses[m['buses']], traffic[m['traffic']], news[m['newsfeed']], lifts[m['lifts']]].whereType<String>().toList();
     if (parts.isEmpty) return tr('alerts.notesOff', "Notifications are off. This window still shows what's happening now.");
     return tr('alerts.notesOn', "You'll be notified of {list}.", {'list': parts.join(tr('alerts.andOf', ', and of '))});
   }
@@ -592,7 +624,7 @@ class _AlertsPageState extends State<AlertsPage> {
 
   Widget _head(IconData icon, String text) => Padding(
         padding: const EdgeInsets.only(top: 18, bottom: 6),
-        child: Row(children: [Icon(icon, size: 20), const SizedBox(width: 8), Text(text, style: Theme.of(context).textTheme.titleMedium)]),
+        child: Row(children: [Icon(icon, size: 20), const SizedBox(width: 8), Expanded(child: Text(text, style: Theme.of(context).textTheme.titleMedium))]),
       );
 
   Widget _line(String text, {Color? dot}) => Padding(
@@ -636,7 +668,32 @@ class _AlertsPageState extends State<AlertsPage> {
     }
     for (final m in ((value['Message'] as List?) ?? const []).cast<Map>()) {
       final c = '${m['Content'] ?? ''}'.trim();
-      if (c.isNotEmpty) out.add(_line('• $c'));
+      if (c.isNotEmpty && !Alerts.isBusMessage(c)) out.add(_line('• $c'));
+    }
+    return out;
+  }
+
+  /// Buses: the bus messages in LTA's train alerts, and on this tab only, the incidents that can
+  /// stop or reroute a bus (docs/alerts-buses-spec.md §2).
+  List<Widget> _buses(Object? trainValue, Object? incidents, {bool blocking = false}) {
+    final sg = context.sg;
+    final out = [_head(Icons.directions_bus_outlined, tr('alerts.buses', 'Buses'))];
+    if (trainValue is! Map) {
+      out.add(_line(tr('alerts.trainsFailed', 'Couldn’t reach LTA for train alerts.')));
+    } else {
+      final msgs = [for (final m in Alerts.busMessages(trainValue)) '${m['Content'] ?? ''}'.trim()].where((c) => c.isNotEmpty).toList();
+      if (msgs.isEmpty) out.add(_line(tr('alerts.busesOk', 'No bus diversions or skipped stops reported.'), dot: sg.ok));
+      for (final c in msgs) {
+        out.add(_line('• $c'));
+      }
+    }
+    if (!blocking) return out;
+    out.add(_head(Icons.traffic_outlined, tr('alerts.busesBlocking', 'Incidents that can stop or reroute a bus')));
+    if (incidents is! List) return [...out, _line(tr('alerts.roadsFailed', 'Couldn’t reach LTA for traffic incidents.'))];
+    final hits = [for (final i in incidents) if (i is Map && Alerts.blocking.contains('${i['type']}'.trim().toLowerCase())) i];
+    if (hits.isEmpty) return [...out, _line(tr('alerts.busesBlockingNone', 'No incidents that can stop or reroute a bus.'), dot: sg.ok)];
+    for (final i in hits) {
+      out.add(_line('• ${i['message']}'));
     }
     return out;
   }
@@ -876,6 +933,7 @@ class _AlertsPageState extends State<AlertsPage> {
           if (_tab != 'notifications' && _failed && d == null) EmptyNote(tr('alerts.loadFailed', 'Couldn’t reach LTA for service alerts. Check your connection, then tap Refresh.'), icon: Icons.cloud_off),
           if (_tab != 'notifications' && d != null) ...[
             if (show('trains')) TourTarget(id: 'alerts.body', child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _train(d['train']))),
+            if (show('buses')) ..._buses(d['train'], d['traffic'], blocking: _tab == 'buses'),
             // Lifts out of service at stations (data/lifts.dart); none from a server from before them.
             if (show('lifts') && d.containsKey('lifts')) ..._lifts(d['lifts']),
             if (show('roads')) ..._traffic(d['traffic']),
@@ -895,7 +953,8 @@ class _AlertsPageState extends State<AlertsPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               TourTarget(id: 'alerts.modes', child: _modeRow(tr('html.train_service_alerts_mrt_and', 'Train service alerts (MRT and LRT)'), 'train',
                   [('off', off), ('all', tr('alerts.all_updates', 'All updates')), ('disruptions', tr('alerts.disruptions_only', 'Disruptions only'))])),
-              _modeRow(tr('html.traffic_alerts_roads_and_buses', 'Traffic alerts (roads and buses)'), 'traffic',
+              _modeRow(tr('alerts.busAlerts', 'Bus alerts'), 'buses', [('off', off), ('all', tr('alerts.all_updates', 'All updates'))]),
+              _modeRow(tr('alerts.trafficAlerts', 'Traffic alerts'), 'traffic',
                   [('off', off), ('all', tr('alerts.all_updates', 'All updates')), ('disruptions', tr('alerts.disruptions_only', 'Disruptions only'))]),
               _modeRow(tr('html.newsfeed_lta_and_the_operators', 'Newsfeed (LTA and the operators)'), 'newsfeed',
                   [('off', off), ('all', tr('alerts.all_news', 'All news')), ('disruptions', tr('alerts.service_changes_only', 'Service changes only'))]),

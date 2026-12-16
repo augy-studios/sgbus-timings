@@ -26,7 +26,7 @@ description: Every command the bot understands, and what you can send it without
 | `/addroutine` | Set up timings sent to you on a schedule | [Routines](routines.md) |
 | `/routines` | See, edit or delete your routines | [Routines](routines.md#see-change-or-delete-routines) |
 | `/alerts` | Train disruptions and traffic incidents right now | [Service Alerts](service-alerts.md#see-whats-happening-now) |
-| `/sub` | Get train service and traffic alerts: all, disruptions only, or off, for each | [Service Alerts](service-alerts.md) |
+| `/sub` | Get train, bus and traffic alerts, and the newsfeed and lifts: all, disruptions only, or off, for each | [Service Alerts](service-alerts.md) |
 | `/unsub` | Stop Service Alerts | [Service Alerts](service-alerts.md#unsubscribe) |
 | `/setname` | Set or clear the name the bot calls you | [Settings](settings.md#your-name) |
 | `/sethome`, `/setwork` | Set your home or work, for the Home and Work buttons in `/nav` and `/route` | [Settings](settings.md#home-and-work) |

@@ -6,8 +6,12 @@ description: Tap into a search box in the Android app to find what you searched 
 Tap into a search box and, until you type, it shows what you've searched for before, newest first:
 the last **24 hours**, then **Earlier**. Tap one to use it again.
 
+On Bus timings, the **X** at the list's top right closes it without picking anything. A tap outside
+the list closes it too, but not one that only stops it scrolling, so you can stop a flick through a
+long list without losing it.
+
 <figure>
-<img src="/screenshots/android/search-recents.png" alt="Bus timings with the search box tapped and empty: a clock tab, picked, and a star tab, then Bedok Int and Bus 196 under 24 hours, Tampines Int under Earlier, each with a three-dot menu, and Clear all." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/search-recents.png" alt="Bus timings with the search box tapped and empty: a clock tab, picked, a star tab and a pin tab, an X at the top right, then Bedok Int and Bus 196 under 24 hours, Tampines Int under Earlier, each with a three-dot menu, and Clear all." width="412" height="892" loading="lazy">
 <figcaption>Past searches under Bus timings' search box.</figcaption>
 </figure>
 
@@ -40,7 +44,7 @@ So a stop you searched for on Bus timings is there in Navigate's **To** next tim
 Bus timings has Favourites first; Navigate's sheets have Places first.
 
 <figure>
-<img src="/screenshots/android/search-places.png" alt="Bus timings with the search box tapped, on its pin tab: Home, Bedok Mall; Work, One Raffles Place; Gym, Our Tampines Hub, with a dumbbell; Mum's, Blk 101 Simei Street 1, with a heart; and Uni, NUS Raffles Hall, with a mortarboard." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/search-places.png" alt="Bus timings with the search box tapped, on its pin tab, with an X at the top right: Home, Bedok Mall; Work, One Raffles Place; Gym, Our Tampines Hub, with a dumbbell; Mum's, Blk 101 Simei Street 1, with a heart; and Uni, NUS Raffles Hall, with a mortarboard." width="412" height="892" loading="lazy">
 <figcaption>On Bus timings, the Places tab.</figcaption>
 </figure>
 

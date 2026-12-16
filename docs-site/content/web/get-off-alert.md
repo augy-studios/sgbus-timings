@@ -67,6 +67,8 @@ its card opens as a sheet over the trip: the station's name and its lines' codes
 how crowded each line's platforms are now with today's forecast, the next trains
 for each platform, the doors nearest the escalators, lifts and stairs, and any
 lifts out of service. It's the card [Explorer](explorer.md) shows for a station.
+A station with more than one platform on your line opens on the one going your
+way.
 The trip carries on underneath; close the sheet to go back to the timeline.
 **Show on the map**, at its foot, closes the sheet and opens Explorer on that
 station with its card open.

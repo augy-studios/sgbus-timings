@@ -121,7 +121,7 @@ Edge Tray), your favourite stops (the star tab, each wearing its list's icon), a
 your [calendar](calendar.md)'s events, each on its own tab.
 
 <figure>
-<img src="/screenshots/web/nav-from-places.png" alt="Navigate's From box tapped into, with four tabs, a clock, a bookmark (picked), a star and a calendar, over Home, Bedok Mall; Work, One Raffles Place; Gym, Our Tampines Hub, with a dumbbell; Mum's, Blk 101 Simei Street 1, with a heart; Uni, NUS Raffles Hall, with a mortarboard; and Edit places." width="285" height="464" loading="lazy">
+<img src="/screenshots/web/nav-from-places.png" alt="Navigate's From box tapped into, with four tabs, a clock, a bookmark (picked), a star and a calendar, and an X to close it, over Home, Bedok Mall; Work, One Raffles Place; Gym, Our Tampines Hub, with a dumbbell; Mum's, Blk 101 Simei Street 1, with a heart; Uni, NUS Raffles Hall, with a mortarboard; and Edit places." width="285" height="464" loading="lazy">
 <figcaption>From, tapped into: your places, each with its icon.</figcaption>
 </figure>
 

@@ -8,6 +8,7 @@ two in step.
 
 import hashlib
 import json
+import re
 import time
 
 from .db import db
@@ -20,7 +21,10 @@ from .db import db
 # The newsfeed (notices.py) is a third kind: 'all' every new notice and piece of news,
 # 'disruptions' only those that change a service. Off unless chosen.
 MODES = ("all", "disruptions", "off")
-KINDS = ("train", "traffic", "newsfeed", "lifts")
+KINDS = ("train", "buses", "traffic", "newsfeed", "lifts")
+# Bus messages (diversions, skipped stops) that LTA's train alerts also carry are a fifth kind:
+# 'all' every new one, or 'off'. See docs/alerts-buses-spec.md.
+BUS_MODES = ("all", "off")
 # Station lifts (lifts.py) are a fourth: 'all' every lift going out of service or back, 'mine' only
 # those at the stations of the chat's favourite navs (navs.lift_stations), 'off'. Off unless
 # chosen. As the site's LIFT_MODES (main-site/api/_push/alerts.js); keep in step.
@@ -29,7 +33,37 @@ LIFT_MODES = ("all", "mine", "off")
 
 def modes_for(kind: str) -> tuple:
     """The choices a kind has."""
-    return LIFT_MODES if kind == "lifts" else MODES
+    return LIFT_MODES if kind == "lifts" else BUS_MODES if kind == "buses" else MODES
+
+
+# A bus message is one LTA's TrainServiceAlerts carries about buses. In step with `BUS_RE`,
+# `RAIL_RE` and `isBusMessage` in main-site/api/_push/alerts.js, main-site/js/alerts.js and
+# `Alerts.isBusMessage` in flutter/lib/features/alerts/alerts.dart.
+BUS_RE = re.compile(r"\b(bus(es)?\s+services?|bus\s+svcs?|svcs?\s+\d|bus\s+stops?|BS\s?\d{5})\b", re.I)
+RAIL_RE = re.compile(r"\b(MRT|LRT|trains?|lines?|stations?|platforms?|shuttles?)\b", re.I)
+
+
+def is_bus_message(text) -> bool:
+    text = str(text or "")
+    return bool(BUS_RE.search(text)) and not RAIL_RE.search(text)
+
+
+def _messages(value) -> list:
+    messages = (value or {}).get("Message") if isinstance(value, dict) else None
+    return [m for m in messages if isinstance(m, dict)] if isinstance(messages, list) else []
+
+
+def bus_messages(value) -> list:
+    """The bus messages out of a TrainServiceAlerts value."""
+    return [m for m in _messages(value) if is_bus_message(m.get("Content"))]
+
+
+def rail_value(value) -> dict:
+    """The value with the bus messages taken out of `Message`."""
+    value = dict(value or {})
+    if isinstance(value.get("Message"), list):
+        value["Message"] = [m for m in value["Message"] if not (isinstance(m, dict) and is_bus_message(m.get("Content")))]
+    return value
 
 # LTA incident types, lowercased, that can stop or reroute a bus. The rest (heavy
 # traffic, roadworks, weather, unattended vehicles and so on) are "All updates" only.
@@ -108,11 +142,15 @@ def update_for(modes: dict, train_update: "dict | None", new_incidents: list) ->
 
 
 def get_modes(chat_id: int) -> "dict | None":
-    """The chat's {"train", "traffic", "newsfeed", "lifts"} modes, or None if it isn't subscribed."""
+    """The chat's {"train", "buses", "traffic", "newsfeed", "lifts"} modes, or None if it isn't subscribed."""
     row = db.execute(
-        "SELECT train_mode, traffic_mode, newsfeed_mode, lifts_mode FROM service_alert_subs WHERE chat_id = ?", (chat_id,)
+        "SELECT train_mode, buses_mode, traffic_mode, newsfeed_mode, lifts_mode FROM service_alert_subs WHERE chat_id = ?", (chat_id,)
     ).fetchone()
-    return {"train": row["train_mode"], "traffic": row["traffic_mode"], "newsfeed": row["newsfeed_mode"], "lifts": row["lifts_mode"]} if row else None
+    return (
+        {"train": row["train_mode"], "buses": row["buses_mode"], "traffic": row["traffic_mode"], "newsfeed": row["newsfeed_mode"], "lifts": row["lifts_mode"]}
+        if row
+        else None
+    )
 
 
 def subscribe(chat_id: int) -> None:
@@ -145,7 +183,7 @@ def unsubscribe(chat_id: int) -> None:
 
 
 def list_subscribers() -> list:
-    return db.execute("SELECT chat_id, train_mode, traffic_mode, newsfeed_mode, lifts_mode FROM service_alert_subs").fetchall()
+    return db.execute("SELECT chat_id, train_mode, buses_mode, traffic_mode, newsfeed_mode, lifts_mode FROM service_alert_subs").fetchall()
 
 
 # ---------- what changed since the last poll ----------
@@ -207,17 +245,35 @@ def diff_newsfeed(items: list) -> list:
     return [n for n in items if n["id"] not in seen]
 
 
+def bus_for(mode: str, new_messages: list) -> list:
+    """The new bus messages a chat with this buses mode hears."""
+    return list(new_messages) if mode == "all" else []
+
+
+def diff_buses(messages: list) -> list:
+    """Records the bus messages' content and returns the new ones (content not in the feed at
+    the last look). Empty on the first look, which only records."""
+    prev = _get_state("buses")
+    contents = [str(m.get("Content") or "").strip() for m in messages]
+    _set_state("buses", {"contents": sorted(set(contents))})
+    if prev is None:
+        return []
+    seen = set(prev.get("contents") or [])
+    return [m for m, c in zip(messages, contents) if c and c not in seen]
+
+
 def diff_train(value: dict) -> "dict | None":
     """Records the train alerts and returns the update to announce, or None when nothing
-    changed. The first poll after a fresh install only records a baseline: otherwise
+    changed. Pass it the value without bus messages (rail_value). The first poll after a fresh install only records a baseline: otherwise
     every restart would re-announce whatever the status happens to be."""
     status, segments, notices = train_parts(value)
-    state = {"status": status, "segments_hash": _hash(segments), "notices_hash": _hash(notices)}
+    state = {"status": status, "segments_hash": _hash(segments), "notices_hash": _hash(notices), "rail": True}
     prev = _get_state("train")
     if prev == state:
         return None
     _set_state("train", state)
-    if prev is None:
+    # No state, or one taken over every message (before bus messages were split off): only record.
+    if prev is None or not prev.get("rail"):
         return None
     # "Disruptions only" hears the update if a disruption is active either side of the
     # change, so it also hears when one clears, but skips notice-only changes while

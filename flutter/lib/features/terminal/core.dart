@@ -25,6 +25,7 @@ import '../../data/stops.dart';
 import '../../data/store.dart';
 import '../../data/when.dart';
 import '../../native/native_bridge.dart';
+import '../alerts/alerts.dart';
 import '../nav/ways.dart';
 import '../reminders/reminders.dart';
 
@@ -1382,7 +1383,19 @@ class SgbusCore {
       }
       for (final m in (train['Message'] as List? ?? const [])) {
         final content = m is Map ? '${m['Content'] ?? ''}'.trim() : '';
-        if (content.isNotEmpty) lines.add(dim('  ${clean(content)}'));
+        if (content.isNotEmpty && !Alerts.isBusMessage(content)) lines.add(dim('  ${clean(content)}'));
+      }
+    }
+    // LTA's train alerts also carry bus messages (diversions, skipped stops): they're listed under
+    // Buses, as the site's sgbus-core.js does (keep in step; docs/alerts-buses-spec.md).
+    lines.addAll(['', bold('Buses')]);
+    if (train is! Map) {
+      lines.add(dim("Couldn't reach LTA for train alerts."));
+    } else {
+      final buses = [for (final m in Alerts.busMessages(train)) '${m['Content'] ?? ''}'.trim()].where((c) => c.isNotEmpty).toList();
+      if (buses.isEmpty) lines.add(green('No bus diversions or skipped stops reported.'));
+      for (final c in buses) {
+        lines.add(dim('  ${clean(c)}'));
       }
     }
     // Lifts out of service at stations, as the site's sgbus-core.js has them (keep in step); none
@@ -1649,7 +1662,7 @@ class SgbusCore {
         ],
         '',
         'Around Singapore',
-        '  sgbus alerts [--all]            train disruptions, station lifts out and traffic incidents',
+        '  sgbus alerts [--all]            train disruptions, bus diversions, station lifts out and traffic incidents',
         "  sgbus weather                   today's weather, PSI and PM2.5",
         '  sgbus calendar                  your events with a location, the next two weeks',
         '  sgbus calendar set <iCal link>  link your calendar; calendar rm unlinks it',

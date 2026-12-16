@@ -32,6 +32,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sgbus_timings/api/api.dart';
 import 'package:sgbus_timings/app/nav.dart';
 import 'package:sgbus_timings/app/pages.dart';
 import 'package:sgbus_timings/app/shell.dart';
@@ -54,6 +55,7 @@ import 'package:sgbus_timings/features/weather/weather.dart';
 import 'package:sgbus_timings/i18n/i18n.dart';
 import 'package:sgbus_timings/native/native_bridge.dart';
 import 'package:sgbus_timings/theme/theme.dart';
+import 'package:sgbus_timings/widgets/snow.dart';
 
 import 'harness.dart';
 
@@ -63,7 +65,7 @@ const _t = Timeout(Duration(minutes: 3));
 final _out = Directory('../docs-site/public/screenshots/desktop');
 
 /// A computer's screen at twice its size, as a high-resolution one draws it.
-const _ratio = 2.0;
+double _ratio = 2.0;
 
 /// The main window's size in the shots: a laptop's maximised window, wide enough for the list
 /// and the detail pane side by side (desktop-features-spec §5), and tall enough for the whole
@@ -383,6 +385,50 @@ void main() {
         await settle(t);
       });
     }
+  });
+
+  // The main window in December with snow falling over it (the app mounts Snow over the shell,
+  // app/app.dart), Glance in the pane, so the snowy icon by the greeting shows. Taken at 3x.
+  testWidgets('desktop: snow', variant: _onDesktop, timeout: _t, (t) async {
+    await _ready(t);
+    Store.I.put('sgbus_snow', 'on');
+    When.now = () => DateTime.parse('2026-12-16T08:30:00+08:00');
+    addTearDown(() => When.now = () => stillAt);
+    _ratio = 3.0;
+    addTearDown(() => _ratio = 2.0);
+    await _shot(t, 'snow', size: _windowSize, () => Stack(textDirection: TextDirection.ltr, children: [_mainWindow(Brightness.light), const Positioned.fill(child: Snow())]), then: (t) async {
+      AppNav.showPage('glance');
+      for (var i = 0; i < 40; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    });
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  // Service alerts' Buses tab on the desktop, with the same made-up bus message as the phone's.
+  testWidgets('desktop: service alerts, Buses', variant: _onDesktop, timeout: _t, (t) async {
+    await _ready(t);
+    final plain = Api.fake!;
+    Api.fake = (path) async {
+      if (!path.startsWith('service-alerts')) return plain(path);
+      final got = Map<String, dynamic>.from(await plain(path) as Map);
+      got['train'] = {
+        'Status': 1,
+        'AffectedSegments': [],
+        'Message': [
+          {'Content': 'Bus services 25 and 38 will skip the bus stop at Bedok North Ave 3 (BS 84339) this weekend for road works. Please board at the stop before or after it.', 'CreatedDate': '2026-11-06 07:30:00'},
+        ],
+      };
+      return got;
+    };
+    addTearDown(() => Api.fake = plain);
+    _ratio = 3.0;
+    addTearDown(() => _ratio = 2.0);
+    await _shot(t, 'alerts-buses', size: _windowSize, () => _mainWindow(Brightness.light), then: (t) async {
+      AppNav.showPage('alerts');
+      await settle(t);
+      await t.tap(find.widgetWithText(ChoiceChip, 'Buses'));
+    });
   });
 
   testWidgets('desktop: right-click menus, dialogs and panels', variant: _onDesktop, timeout: _t, (t) async {

@@ -19,6 +19,7 @@
 //   5. A bus stop row still opens its timings; the Change here and I'm here buttons are still there.
 //   6. A light, a dark and a High contrast look: the sheet's text is readable.
 //   7. No page errors.
+//   8. It opens on the platform going the ride's way (MapCard.pageFor).
 const path = require('path');
 const fs = require('fs');
 
@@ -266,6 +267,27 @@ function tripLegs() {
     const after = await page.evaluate(() => document.querySelector('#stationSheetBody .mcCount').textContent);
     ok('the arrow turns to the next platform', before !== after, `${before} -> ${after}`);
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'sheet-light.png') }); }
+
+    // The sheet opens on the platform going the ride's way (MapCard.pageFor), not its first page.
+    // The sample's Circle Line has MacPherson and Serangoon only, so each is the other's next.
+    const pages = await page.evaluate(() => {
+      const at = (codes, way) => {
+        const slides = MrtDoors.station(codes);
+        const i = MapCard.pageFor(slides, way);
+        return i == null ? null : { towards: slides[i].towards, next: slides[i].next, last: slides[i].last };
+      };
+      return {
+        onTo: at(['CC13'], { line: 'CC', next: 'MacPherson', prev: null }),
+        endFrom: at(['CC13'], { line: 'CC', next: null, prev: 'MacPherson' }),
+        startTo: at(['CC10'], { line: 'CC', next: 'Serangoon', prev: null }),
+        endBack: at(['CC10'], { line: 'CC', next: null, prev: 'Serangoon' }),
+        none: at(['CC10'], null),
+      };
+    });
+    ok('a ride on to the next station opens on that platform', pages.onTo?.next === 'MacPherson', JSON.stringify(pages.onTo));
+    ok('the ride\'s end opens on the platform it came in on', pages.endFrom?.last === true && pages.endBack?.last === true, JSON.stringify([pages.endFrom, pages.endBack]));
+    ok('the ride\'s start opens on the platform it leaves from', pages.startTo?.next === 'Serangoon', JSON.stringify(pages.startTo));
+    ok('no ride: no page picked', pages.none === null);
 
     // Show on the map.
     await page.click('#stationSheetBody [data-mc-map]');

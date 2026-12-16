@@ -132,6 +132,15 @@ Every app shares one version number. Raise it in all three places together, or t
   `lib/features/setup/setup.dart`, in step. A browser test that isn't about them seeds
   `sgbus_setup: 'done'` beside `sgbus_first_run: 'done'`. Checks: `scripts/setup-test.cjs`, the
   app's `test/setup_test.dart`.
+- **Snow and fireworks:** snow from 1 December to New Year's Day, fireworks on New Year's Day
+  (local time), over everything: `js/snow.js` and `js/fireworks.js`, the app's
+  `lib/widgets/snow.dart` and `fireworks.dart`, in step (`docs/snow-spec.md`,
+  `docs/fireworks-spec.md`). Under automation (webdriver, `FLUTTER_TEST`) neither runs unless
+  `sgbus_snow` or `sgbus_fireworks` is set to `on`. Checks: `scripts/snow-test.cjs`,
+  `fireworks-test.cjs`, the app's `test/snow_test.dart` and `fireworks_test.dart`.
+  The seasonal app icon follows them in step (`docs/season-icon-spec.md`): `js/season-icon.js`,
+  `lib/widgets/season_icon.dart`, Android's `SeasonIcon.java` (launcher aliases); `scripts/season-icons.py`
+  makes the PNGs. Checks: `scripts/season-icon-test.cjs`, `test/season_icon_test.dart`.
 - **Fares:** PTC's distance fare tables are in `js/ways.js`, `flutter/lib/features/nav/ways.dart`
   and `telegram-bot/src/ways.py`. Update all three at each fare review.
 - **Vendored data** is made by scripts, never edited by hand. Run them from the repo root:

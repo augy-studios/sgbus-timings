@@ -4,6 +4,7 @@
   "route.tap_stop_app": "Tap the stop you're getting off at. The app alerts you two stops before it, even with the screen off.",
   "settings.birthday_pick": "Choose your birthday",
   "settings.get_off_note_app": "Two stops before you get off or change, the phone buzzes \"OFF\" in Morse code, beeps and shows a notification, even with the screen off.",
+  "settings.season_icon_android": "The first time it changes, some phones move the icon on the home screen.",
   "bug.screenshot_a_page": "Screenshot a page",
   "bug.pictures_note_app": "Up to 3. Screenshot a page takes you to the app: go to the page you want, then tap Screenshot this page. It takes the whole page, top to bottom, and brings you back here. A map may come out blank.",
   "app.exitHint": "Press back again to exit",

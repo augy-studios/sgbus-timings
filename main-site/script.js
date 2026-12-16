@@ -22,6 +22,11 @@ const LS = {
     pinKey:        'sgbus_pin_prefs',
     birthdayKey:   'sgbus_birthday',
     confettiKey:   'sgbus_confetti',
+    snowKey:       'sgbus_snow',
+    fireworksKey:  'sgbus_fireworks',
+    fireworksLnyKey: 'sgbus_fireworks_lny',
+    fireworksNdpKey: 'sgbus_fireworks_ndp',
+    seasonIconKey: 'sgbus_season_icon',
     restrictedKey: 'sgbus_restricted',
     customsKey:    'sgbus_customs',
     bikeKey:       'sgbus_bike',
@@ -101,6 +106,35 @@ const LS = {
     setConfetti(on) {
         if (on) localStorage.removeItem(this.confettiKey);
         else localStorage.setItem(this.confettiKey, 'off');
+    },
+    // Snow, 1 December to New Year's Day (js/snow.js): on unless turned off in Settings.
+    getSnow() { return localStorage.getItem(this.snowKey) !== 'off'; },
+    setSnow(on) {
+        if (on) localStorage.removeItem(this.snowKey);
+        else localStorage.setItem(this.snowKey, 'off');
+    },
+    // New Year fireworks on 1 January (js/fireworks.js): on unless turned off in Settings.
+    getFireworks() { return localStorage.getItem(this.fireworksKey) !== 'off'; },
+    setFireworks(on) {
+        if (on) localStorage.removeItem(this.fireworksKey);
+        else localStorage.setItem(this.fireworksKey, 'off');
+    },
+    // Lunar New Year's red and gold fireworks and National Day's red and white (js/fireworks.js).
+    getFireworksLny() { return localStorage.getItem(this.fireworksLnyKey) !== 'off'; },
+    setFireworksLny(on) {
+        if (on) localStorage.removeItem(this.fireworksLnyKey);
+        else localStorage.setItem(this.fireworksLnyKey, 'off');
+    },
+    getFireworksNdp() { return localStorage.getItem(this.fireworksNdpKey) !== 'off'; },
+    setFireworksNdp(on) {
+        if (on) localStorage.removeItem(this.fireworksNdpKey);
+        else localStorage.setItem(this.fireworksNdpKey, 'off');
+    },
+    // Seasonal app icon (js/season-icon.js): on unless turned off in Settings. Not synced.
+    getSeasonIcon() { return localStorage.getItem(this.seasonIconKey) !== 'off'; },
+    setSeasonIcon(on) {
+        if (on) localStorage.removeItem(this.seasonIconKey);
+        else localStorage.setItem(this.seasonIconKey, 'off');
     },
     // Restricted areas: journeys through the stops behind a checkpoint, for those with a pass.
     // Off unless turned on in Settings.
@@ -214,11 +248,33 @@ function birthdayAge(now = new Date()) {
 
 // On your birthday the greeting takes two lines, the wish and then your name, so a long name
 // isn't cut off: "Happy 25th Birthday," then "Sam!".
+function isNewYearsDay(now = new Date()) {
+    return now.getMonth() === 0 && now.getDate() === 1;
+}
+
 function updateGreeting() {
     const name = LS.getName();
     const h1 = $('#greeting');
     const birthday = isBirthday();
     h1.classList.toggle('birthday', birthday);
+    // New Year's Day by the device's clock, with the fireworks on or off: "Happy New Year, Sam!".
+    // A birthday's greeting wins.
+    // The first two days of Lunar New Year (English or Chinese only) and National Day.
+    if (!birthday && window.Fireworks?.isLunarDay() && ['en', 'zh-SG'].includes(I18n.lang())) {
+        const g = tr('greet.lunarNewYear', 'Happy Lunar New Year');
+        h1.textContent = name ? `${g}, ${name}!` : `${g}!`;
+        return;
+    }
+    if (!birthday && window.Fireworks?.isNationalDay()) {
+        const g = tr('greet.nationalDay', 'Happy National Day');
+        h1.textContent = name ? `${g}, ${name}!` : `${g}!`;
+        return;
+    }
+    if (!birthday && isNewYearsDay()) {
+        const g = tr('greet.newYear', 'Happy New Year');
+        h1.textContent = name ? `${g}, ${name}!` : `${g}!`;
+        return;
+    }
     if (!birthday) {
         const g = getGreeting();
         h1.textContent = name ? `${g}, ${name}!` : `${g}!`;
@@ -248,6 +304,40 @@ document.addEventListener('visibilitychange', () => {
 function syncConfettiButtons() {
     $$('[data-confetti]').forEach(btn => {
         const on = (btn.dataset.confetti === 'on') === LS.getConfetti();
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', String(on));
+    });
+}
+
+function syncFireworksButtons() {
+    $$('[data-fireworks]').forEach(btn => {
+        const on = (btn.dataset.fireworks === 'on') === LS.getFireworks();
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', String(on));
+    });
+    for (const [attr, get] of [['fireworksLny', 'getFireworksLny'], ['fireworksNdp', 'getFireworksNdp']]) {
+        $$(`[data-${attr.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}]`).forEach(btn => {
+            const on = (btn.dataset[attr] === 'on') === LS[get]();
+            btn.classList.toggle('active', on);
+            btn.setAttribute('aria-pressed', String(on));
+        });
+    }
+    // Lunar New Year's switch is only for English and Chinese.
+    const lny = ['en', 'zh-SG'].includes(I18n.lang());
+    $$('[data-fireworks-lny-row]').forEach(el => { el.hidden = !lny; });
+}
+
+function syncSnowButtons() {
+    $$('[data-snow]').forEach(btn => {
+        const on = (btn.dataset.snow === 'on') === LS.getSnow();
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', String(on));
+    });
+}
+
+function syncSeasonIconButtons() {
+    $$('[data-season-icon]').forEach(btn => {
+        const on = (btn.dataset.seasonIcon === 'on') === LS.getSeasonIcon();
         btn.classList.toggle('active', on);
         btn.setAttribute('aria-pressed', String(on));
     });
@@ -2143,6 +2233,9 @@ function openSettings(group) {
     syncPinButtons();
     syncTraySideButtons();
     syncConfettiButtons();
+    syncSnowButtons();
+    syncFireworksButtons();
+    syncSeasonIconButtons();
     syncRestrictedButtons();
     syncCustomsButtons();
     syncBikeButtons();
@@ -2360,6 +2453,36 @@ $$('[data-confetti]').forEach(btn => btn.addEventListener('click', () => {
     syncConfettiButtons();
     birthdayConfetti();
 }));
+$$('[data-snow]').forEach(btn => btn.addEventListener('click', () => {
+    LS.setSnow(btn.dataset.snow === 'on');
+    syncSnowButtons();
+    window.Snow?.refresh();
+    window.SeasonIcon?.apply();
+}));
+$$('[data-fireworks]').forEach(btn => btn.addEventListener('click', () => {
+    LS.setFireworks(btn.dataset.fireworks === 'on');
+    syncFireworksButtons();
+    window.Fireworks?.settingChanged();
+    window.SeasonIcon?.apply();
+}));
+$$('[data-fireworks-lny]').forEach(btn => btn.addEventListener('click', () => {
+    LS.setFireworksLny(btn.dataset.fireworksLny === 'on');
+    syncFireworksButtons();
+    window.Fireworks?.settingChanged();
+    window.SeasonIcon?.apply();
+}));
+$$('[data-fireworks-ndp]').forEach(btn => btn.addEventListener('click', () => {
+    LS.setFireworksNdp(btn.dataset.fireworksNdp === 'on');
+    syncFireworksButtons();
+    window.Fireworks?.settingChanged();
+    window.SeasonIcon?.apply();
+}));
+$$('[data-season-icon]').forEach(btn => btn.addEventListener('click', () => {
+    LS.setSeasonIcon(btn.dataset.seasonIcon === 'on');
+    syncSeasonIconButtons();
+    window.SeasonIcon?.apply();
+}));
+window.addEventListener('i18n:updated', () => { syncFireworksButtons(); updateGreeting(); });
 $$('[data-restricted]').forEach(btn => btn.addEventListener('click', () => {
     LS.setRestricted(btn.dataset.restricted === 'on');
     syncRestrictedButtons();

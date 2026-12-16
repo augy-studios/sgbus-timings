@@ -125,7 +125,8 @@ def build_settings_view(chat_id: int, sender):
         f"- **Preferred buses**: {escape_md(', '.join(pref_buses)) if pref_buses else '_none_'}",
         f"- **Service Alerts**: "
         + (
-            f"trains {MODE_LABELS[alert_modes['train']].lower()}, traffic {MODE_LABELS[alert_modes['traffic']].lower()}"
+            f"trains {MODE_LABELS[alert_modes['train']].lower()}, buses {MODE_LABELS[alert_modes.get('buses', 'off')].lower()}, "
+            f"traffic {MODE_LABELS[alert_modes['traffic']].lower()}"
             if alert_modes
             else "Off"
         )

@@ -175,6 +175,22 @@ const SYNC_SETTINGS = {
     label: I18n.t('settings.birthday_confetti', 'Birthday confetti'), values: ['on', 'off'], start: 'on', text: onOff,
     get: () => (LS.getConfetti() ? 'on' : 'off'), set: (v) => tap(`[data-confetti="${v}"]`),
   },
+  snow: {
+    label: I18n.t('settings.snow', 'Snow'), values: ['on', 'off'], start: 'on', text: onOff,
+    get: () => (LS.getSnow() ? 'on' : 'off'), set: (v) => tap(`[data-snow="${v}"]`),
+  },
+  fireworks: {
+    label: I18n.t('settings.fireworks', 'New Year fireworks'), values: ['on', 'off'], start: 'on', text: onOff,
+    get: () => (LS.getFireworks() ? 'on' : 'off'), set: (v) => tap(`[data-fireworks="${v}"]`),
+  },
+  'fireworks.lny': {
+    label: I18n.t('settings.fireworks_lny', 'Lunar New Year fireworks'), values: ['on', 'off'], start: 'on', text: onOff,
+    get: () => (LS.getFireworksLny() ? 'on' : 'off'), set: (v) => tap(`[data-fireworks-lny="${v}"]`),
+  },
+  'fireworks.ndp': {
+    label: I18n.t('settings.fireworks_ndp', 'National Day fireworks'), values: ['on', 'off'], start: 'on', text: onOff,
+    get: () => (LS.getFireworksNdp() ? 'on' : 'off'), set: (v) => tap(`[data-fireworks-ndp="${v}"]`),
+  },
   'tray.side': {
     label: I18n.t('settings.edge_tray_side', 'Edge Tray side'), values: ['left', 'right'], start: 'right',
     text: (v) => (v === 'left' ? I18n.t('settings.left', 'Left') : I18n.t('settings.right', 'Right')),

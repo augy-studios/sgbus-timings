@@ -19,7 +19,7 @@
 // { kind: 'event', ... } (calendar.js). `saved` is the tabs after Recent, in order: 'places'
 // for your saved places (the Edge Tray's Places bookmark), 'favs' for your favourite stops, and
 // buses too with `favBuses`. Each place and favourite wears its own icon (js/places.js,
-// favIconFor in script.js). Recents.add(item) keeps a search.
+// favIconFor in script.js). Recents.add(item) keeps a search. An X beside the tabs closes it.
 // Plain script: exports go on window.
 (function () {
   const KEY = 'sgbus_recents';
@@ -226,12 +226,13 @@
       } else {
         body = `<div class="recentCalendar"></div>`;
       }
+      // The X beside the tabs closes the list (wireCombobox, js/ui.js).
       box.innerHTML =
-        `<div class="recentTabs" role="tablist">` +
+        `<div class="recentTop"><div class="recentTabs" role="tablist">` +
         tabs.map(([id, icon, label]) =>
           `<button type="button" class="recentTab${state.tab === id ? ' active' : ''}" role="tab" aria-selected="${state.tab === id}" data-recent-tab="${id}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${ico(icon)}</button>`
         ).join('') +
-        `</div>` + body;
+        `</div>${window.acCloseHtml ? acCloseHtml() : ''}</div>` + body;
       box.classList.add('recents');
       box.hidden = false;
       if (state.tab === 'calendar') {

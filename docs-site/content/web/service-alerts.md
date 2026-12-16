@@ -1,6 +1,6 @@
 ---
 title: Service alerts
-description: See train disruptions, traffic incidents and the newsfeed of bus and train notices, and get notified about them even with the app closed.
+description: See train disruptions, bus diversions, traffic incidents and the newsfeed of bus and train notices, and get notified about them even with the app closed.
 ---
 
 Service alerts cover what throws a bus journey off: trains, whose disruptions
@@ -11,14 +11,14 @@ newsfeed.
 ## See what's happening now
 
 <figure>
-<img src="/screenshots/web/service-alerts-tabs.png" alt="Service alerts with its tabs along the top: All, Trains, Station lifts, Roads, Newsfeed and Notifications. Under All, Trains, with LTA's notices, then Station lifts out of service, then Roads." width="420" height="900" loading="lazy">
-<figcaption>Trains, lifts and roads, as LTA reports them right now, with a tab for each.</figcaption>
+<img src="/screenshots/web/service-alerts-tabs.png" alt="Service alerts with its tabs along the top: All, Trains, Buses, Station lifts, Roads, Newsfeed and Notifications. Under All, Trains, with LTA's notices, then Buses, then Station lifts out of service, then Roads." width="420" height="900" loading="lazy">
+<figcaption>Trains, buses, lifts and roads, as LTA reports them right now, with a tab for each.</figcaption>
 </figure>
 
 Tap **Service alerts**, the bell in the Edge Tray. A window opens over the page, with four parts.
 
 The tabs along its top pick what it shows: **All**, or just **Trains**,
-**Station lifts**, **Roads** or the **Newsfeed**, and **Notifications** for what
+**Buses**, **Station lifts**, **Roads** or the **Newsfeed**, and **Notifications** for what
 to be notified of. The tab you were on is the one it opens on next time.
 
 **Trains** says either that every train service is running normally, or, for
@@ -28,6 +28,20 @@ each line with a problem:
 - the stations affected;
 - where free buses and free shuttles are running, if LTA lists them;
 - LTA's service notices, such as planned early closures.
+
+LTA sends its bus messages in the same feed as the trains'. They're under **Buses**, not here.
+
+**Buses** lists LTA's bus messages: services diverted, stops skipped and other
+changes to bus services. If there are none, it says no bus diversions or skipped
+stops are reported. Below them, **Incidents that can stop or reroute a bus**
+lists the traffic incidents that could hold a bus up: accidents, breakdowns,
+road blocks, diversions, obstacles, fires and plant failures. If there are none,
+it says so. **All** shows the bus messages only, so no incident is listed twice.
+
+<figure>
+<img src="/screenshots/web/service-alerts-buses.png" alt="Service alerts on its Buses tab: a bus message saying services 25 and 38 will skip a stop on Bedok North Avenue 3 for road works, then Incidents that can stop or reroute a bus, with an accident on the SLE." width="420" height="900" loading="lazy">
+<figcaption>The Buses tab: LTA's bus messages, then the incidents that can hold a bus up.</figcaption>
+</figure>
 
 **Station lifts** says every station lift is working, or how many are out of
 service, from LTA's lift maintenance list: each with its station, its code, the
@@ -40,7 +54,7 @@ on [Navigate's](nav.md#open-a-way) train rides.
 <figcaption>Station lifts, every station’s.</figcaption>
 </figure>
 
-**Roads** counts the traffic incidents LTA reports across Singapore. Those that
+**Roads** counts every traffic incident LTA reports across Singapore. Those that
 can block or reroute a bus, accidents, breakdowns, road blocks, diversions,
 obstacles, fires and plant failures, are listed in full. The rest, such as heavy
 traffic and roadworks, are counted by type; **Show the other** lists them too.
@@ -92,17 +106,19 @@ which ones and for how long, read from the notice's own table of stops:
 The choices are on the **Notifications** tab.
 
 <figure>
-<img src="/screenshots/web/service-alerts-notify.png" alt="Notify me, even with the app closed: Train service alerts and Traffic alerts, each with Off, All updates and Disruptions only, and a note that notifications are off." width="878" height="217" loading="lazy">
-<figcaption>Train and traffic alerts are chosen separately.</figcaption>
+<img src="/screenshots/web/service-alerts-notify.png" alt="Notify me, even with the app closed: Train service alerts and Traffic alerts, each with Off, All updates and Disruptions only; Bus alerts with Off and All updates; the Newsfeed with Off, All news and Service changes only; Station lifts with Off, Every lift and My navs&#39; stations; and a note that notifications are off." width="846" height="411" loading="lazy">
+<figcaption>Each kind of alert is chosen separately.</figcaption>
 </figure>
 
-Under **Notify me, even with the app closed**, train and traffic alerts and the
-newsfeed are chosen separately, each **Off** or one of two:
+Under **Notify me, even with the app closed**, train, bus and traffic alerts and
+the newsfeed are chosen separately, each **Off** or one of two (**Bus alerts** has
+just **All updates**):
 
 | | All updates | Disruptions only |
 |---|---|---|
-| **Train service alerts** (MRT and LRT) | Every change to train services, including new service notices. | A train disruption starting, changing or clearing. |
-| **Traffic alerts** (roads and buses) | Every new traffic incident anywhere in Singapore. | New incidents that can block or reroute a bus: accidents, breakdowns, road blocks, diversions, obstacles, fires and plant failures. |
+| **Train alerts** (MRT and LRT) | Every change to train services, including new service notices. | A train disruption starting, changing or clearing. |
+| **Bus alerts** | Every new bus diversion or service change message from LTA. | — |
+| **Traffic alerts** (roads) | Every new traffic incident anywhere in Singapore. | New incidents that can block or reroute a bus: accidents, breakdowns, road blocks, diversions, obstacles, fires and plant failures. |
 
 | | All news | Service changes only |
 |---|---|---|
@@ -129,8 +145,11 @@ about your navs does. A nav you unsave takes its stations with it.
 </figure>
 
 So you can, say, hear about every train disruption but only the traffic that can
-hold up a bus, and the newsfeed's service changes. New notices come in one
-notification however many there are, as they're read every hour.
+hold up a bus, and the newsfeed's service changes. Each kind comes as its own notification, so a train update and a bus update don't
+replace each other. New notices come in one notification however many there are,
+as they're read every hour.
+
+Bus messages come under **Bus alerts**, not **Train alerts**.
 
 The first time, your browser asks whether the app may send notifications; allow
 it. The note under the buttons then says what you'll be notified of.
@@ -141,7 +160,7 @@ it. The note under the buttons then says what you'll be notified of.
 > for most people.
 
 Tapping a notification opens the app on the Service alerts window. A new alert
-replaces the one before it in your notification tray rather than piling up.
+of a kind replaces the one before it of the same kind in your notification tray rather than piling up.
 
 ### Which devices can get them
 
@@ -155,19 +174,19 @@ replaces the one before it in your notification tray rather than piling up.
 
 In the [Android app](../android/updates.md#hear-about-new-versions) and the
 [desktop app](../desktop/install.md#updates), a third choice sits
-under these two: **New versions of the app**, **Off** or **On**. On Android it
+under these: **New versions of the app**, **Off** or **On**. On Android it
 sends a notification the moment a new version is out (from Google Play, once
 Google Play has it for your phone), and is off until you turn it on. On a computer it's on to start with, and says when the app has
 found a new version. The website has no choice here, as it updates itself.
 
 ## Turn them off
 
-Pick **Off** for both. The app tells the alerts server to forget this device. To stop the
+Pick **Off** for every kind. The app tells the alerts server to forget this device. To stop the
 browser asking again, you can also block notifications for sgbus.uwuapps.org in
 your browser's site settings, and the app turns the setting off by itself the
 next time it opens.
 
 ## Also in Telegram
 
-The [Telegram bot](../bot/service-alerts.md) has the same three choices, with
+The [Telegram bot](../bot/service-alerts.md) has the same choices, with
 `/sub`, and the same rules for what counts as a disruption.

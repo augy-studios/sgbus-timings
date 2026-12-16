@@ -13,7 +13,7 @@ from .buttons import make_button
 from .format import escape_md
 from .mrt_stations import line_label, station_name
 from .notices import changes_service, coming, day_text, news, source_name, when_text
-from .service_alerts import is_blocking, is_disrupted, train_parts
+from .service_alerts import bus_messages, is_blocking, is_disrupted, rail_value, train_parts
 
 # Telegram caps a message at 4096 characters; LTA's incident messages run to about 100.
 _MAX_INCIDENTS = 15
@@ -126,6 +126,26 @@ def _add_incident_list(doc: _Doc, incidents: list) -> None:
         doc.text(f"...and {len(incidents) - _MAX_INCIDENTS} more.")
 
 
+_MAX_BUS_UPDATES = 3
+
+
+def _bus_texts(messages: list) -> list[str]:
+    return [str(m.get("Content") or "").strip() for m in messages if str(m.get("Content") or "").strip()]
+
+
+def bus_title(n: int) -> str:
+    return "Bus diversion" if n == 1 else f"{n} bus updates"
+
+
+def _add_bus_list(doc: _Doc, messages: list) -> None:
+    """The bus messages as bullets, up to three, then how many more."""
+    texts = _bus_texts(messages)
+    doc.bullets(texts[:_MAX_BUS_UPDATES])
+    if len(texts) > _MAX_BUS_UPDATES:
+        more = len(texts) - _MAX_BUS_UPDATES
+        doc.text(f"And {more} more bus update{'s' if more > 1 else ''}.")
+
+
 def _updated(doc: _Doc) -> None:
     stamp = datetime.now(ZoneInfo("Asia/Singapore")).strftime("%H:%M:%S")
     doc.blank().line(f"_Updated {stamp}_", f"Updated {stamp}")
@@ -181,7 +201,18 @@ def format_alerts_now(train_value, incidents, notices=None, lifts=_NOT_ASKED) ->
     if train_value is None:
         doc.text("Couldn't reach LTA for train alerts. Try Refresh in a minute.")
     else:
-        _add_train(doc, train_value, 3)
+        _add_train(doc, rail_value(train_value), 3)
+
+    # Buses: only its messages here, so no incident is listed twice (Roads lists them).
+    doc.blank().heading(2, "🚌 Buses")
+    if train_value is None:
+        doc.text("Couldn't reach LTA for bus messages. Try Refresh in a minute.")
+    else:
+        buses = _bus_texts(bus_messages(train_value))
+        if buses:
+            doc.bullets(buses)
+        else:
+            doc.text("No bus diversions or skipped stops reported.")
 
     if lifts is not _NOT_ASKED:
         doc.blank().heading(2, "🛗 Station lifts")
@@ -214,13 +245,17 @@ def format_alerts_now(train_value, incidents, notices=None, lifts=_NOT_ASKED) ->
     return doc.build()
 
 
-def format_alert_update(train_value, incidents: list, lifts: "dict | None" = None) -> dict:
-    """What a subscriber is sent: the train update, the lifts gone out of service or back
-    ({"out", "back"}), the new incidents, or any of them together."""
+def format_alert_update(train_value, incidents: list, lifts: "dict | None" = None, buses: "list | None" = None) -> dict:
+    """What a subscriber is sent: the train update, the new bus messages, the lifts gone out of
+    service or back ({"out", "back"}), the new incidents, or any of them together."""
     doc = _Doc().heading(1, "🔔 Service Alerts").blank()
     if train_value is not None:
         doc.heading(2, "🚆 Train service update")
         _add_train(doc, train_value, 3)
+    texts = _bus_texts(buses or [])
+    if texts:
+        doc.blank().heading(2, f"🚌 {bus_title(len(texts))}")
+        _add_bus_list(doc, buses)
     lines = [f"Lift out of service at {l.get('station', '')}: {lift_text(l)}." for l in (lifts or {}).get("out") or []]
     lines += [f"Lift working again at {l.get('station', '')}: {lift_text(l)}." for l in (lifts or {}).get("back") or []]
     if lines:
@@ -237,6 +272,8 @@ _TRAIN_TEXT = {
     "all": "every change to MRT and LRT services, including service notices",
     "disruptions": "train disruptions starting, changing or clearing",
 }
+_BUSES_TEXT = {"all": "every bus diversion and skipped stop LTA announces"}
+BUS_LABELS = {"all": "All", "off": "Off"}
 _TRAFFIC_TEXT = {
     "all": "every new traffic incident reported on Singapore's roads",
     "disruptions": "accidents, breakdowns, road blocks, diversions and other incidents that can block a bus",
@@ -267,10 +304,12 @@ def format_subscription(modes: "dict | None") -> str:
         )
     newsfeed = modes.get("newsfeed", "off")
     lifts = modes.get("lifts", "off")
-    parts = [t for t in (_TRAIN_TEXT.get(modes["train"]), _TRAFFIC_TEXT.get(modes["traffic"]), _NEWSFEED_TEXT.get(newsfeed), _LIFTS_TEXT.get(lifts)) if t]
+    buses = modes.get("buses", "off")
+    parts = [t for t in (_TRAIN_TEXT.get(modes["train"]), _BUSES_TEXT.get(buses), _TRAFFIC_TEXT.get(modes["traffic"]), _NEWSFEED_TEXT.get(newsfeed), _LIFTS_TEXT.get(lifts)) if t]
     return (
         f"🔔 Subscribed to Service Alerts. You'll get an update here for {', and for '.join(parts)}.\n\n"
         f"🚆 Trains: {MODE_LABELS[modes['train']]}\n"
+        f"🚌 Buses: {BUS_LABELS[buses]}\n"
         f"🚧 Traffic: {MODE_LABELS[modes['traffic']]}\n"
         f"📰 Newsfeed: {NEWSFEED_LABELS[newsfeed]}\n"
         f"🛗 Station lifts: {LIFT_LABELS[lifts]}\n\n"
@@ -279,9 +318,9 @@ def format_subscription(modes: "dict | None") -> str:
 
 
 def sub_mode_buttons(modes: "dict | None") -> list:
-    """Four rows under the /sub reply, trains, traffic, the newsfeed and station lifts, the
+    """Five rows under the /sub reply, trains, buses, traffic, the newsfeed and station lifts, the
     choice in force ticked."""
-    modes = {"train": "off", "traffic": "off", "newsfeed": "off", "lifts": "off", **(modes or {})}
+    modes = {"train": "off", "buses": "off", "traffic": "off", "newsfeed": "off", "lifts": "off", **(modes or {})}
 
     def row(kind, icon, middle="Disruptions"):
         def label(value, text):
@@ -301,7 +340,14 @@ def sub_mode_buttons(modes: "dict | None") -> list:
         Button.inline(lift_label("mine", "My navs"), make_button("alerts_mode", {"kind": "lifts", "mode": "mine"})),
         Button.inline(lift_label("off", "Off"), make_button("alerts_mode", {"kind": "lifts", "mode": "off"})),
     ]
-    return [row("train", "🚆"), row("traffic", "🚧"), row("newsfeed", "📰", "Changes"), lifts_row]
+    def bus_label(value, text):
+        return f"{'✅' if modes['buses'] == value else ''}🚌 {text}"
+
+    buses_row = [
+        Button.inline(bus_label("all", "All"), make_button("alerts_mode", {"kind": "buses", "mode": "all"})),
+        Button.inline(bus_label("off", "Off"), make_button("alerts_mode", {"kind": "buses", "mode": "off"})),
+    ]
+    return [row("train", "🚆"), buses_row, row("traffic", "🚧"), row("newsfeed", "📰", "Changes"), lifts_row]
 
 
 def alerts_buttons() -> list:

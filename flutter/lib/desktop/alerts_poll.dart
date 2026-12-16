@@ -1,12 +1,14 @@
 // Service Alerts on the desktop (desktop-features-spec §7), as the site's js/alerts.js does them in
 // the Electron app: there's no push to a computer, so while the app runs (open or in the tray) it
 // checks every minute by the server's own rules (main-site/api/_push/alerts.js: diffTrain,
-// diffTraffic, updateFor):
+// diffTraffic, updateFor), and shows one notification for each kind that changed (trains, buses,
+// roads, lifts, newsfeed), as a phone's categories do (docs/alerts-buses-spec.md §4):
 //
 // - the first look only notes how things are, so starting the app never repeats old news;
-// - after that, a train update when anything about the trains changes ("disruptions": only while
-//   one's on, and as it clears), and each traffic incident not seen in the last six hours
-//   ("disruptions": only those that can block a bus);
+// - after that, a train update when anything about the trains changes, taken over the alerts
+//   without their bus messages ("disruptions": only while one's on, and as it clears); each bus
+//   message whose words weren't in the feed at the last look (Bus alerts "all"); and each traffic
+//   incident not seen in the last six hours ("disruptions": only those that can block a bus);
 // - the newsfeed: what's new since the last look, all of it or only LTA's and the service changes;
 // - Station lifts (diffLifts): each lift gone out of service or back since the last look, every one
 //   ("all") or only those at your favourite navs' stations ("mine", Alerts.liftStations).
@@ -40,6 +42,7 @@ class AlertsPoll {
 
   // How things were at the last look; null until the first.
   static ({String key, bool disrupted})? _train;
+  static Set<String>? _busSeen;
   static Map<String, int>? _seen;
   static Set<String>? _news;
   static Map<String, Map>? _lifts;
@@ -87,7 +90,9 @@ class AlertsPoll {
     if (round != _round) return;
     if (data != null) {
       final out = check(data, modes, DateTime.now().millisecondsSinceEpoch);
-      if (out != null) await DeskNotify.show(title: out.$1, body: out.$2, url: '/#alerts');
+      for (final n in out) {
+        await DeskNotify.show(title: n.title, body: n.body, url: '/#alerts');
+      }
       final train = data['train'];
       if (train is Map) Alerts.bar.value = Alerts.disruptionText(train);
     }
@@ -104,6 +109,7 @@ class AlertsPoll {
     _modesKey = key;
     _round++;
     _train = null;
+    _busSeen = null;
     _seen = null;
     _news = null;
     _lifts = null;
@@ -118,19 +124,42 @@ class AlertsPoll {
     }
   }
 
-  /// What to say for this look, if anything: (title, body). Notes what's been seen for next time.
-  /// One notification sums up the trains and the traffic together, titled "Service Alerts" when
-  /// it has both.
-  static (String, String)? check(Map<String, dynamic> data, Map<String, String> modes, int now, {List<String>? liftStations}) {
+  /// What to say for this look: one notification for each kind that has news, in the order trains,
+  /// buses, roads, lifts. Notes what's been seen for next time.
+  static List<({String kind, String title, String body})> check(Map<String, dynamic> data, Map<String, String> modes, int now, {List<String>? liftStations}) {
     final train = data['train'];
     final traffic = data['traffic'];
     final lifts = data['lifts'];
-    final trainNews = train is Map ? _trainNews(train, modes['train']) : null;
-    final liftNews = lifts is List ? _liftNews(lifts, modes['lifts'], liftStations ?? (modes['lifts'] == 'mine' ? Alerts.liftStations() : const [])) : null;
+    final trainNews = train is Map ? _trainNews(Alerts.railValue(train) as Map, modes['train']) : null;
+    // A choice from before Buses has none: on if the trains were (the same default as Alerts.modes).
+    final busMode = modes['buses'] ?? (modes['train'] == 'off' ? 'off' : 'all');
+    final busNews = train is Map ? _busNews(Alerts.busMessages(train), busMode) : null;
     final trafficNews = traffic is List ? _trafficNews(traffic, modes['traffic'], now) : null;
-    final told = [?trainNews, ?liftNews, ?trafficNews];
-    if (told.length > 1) return (tr('alerts.title', 'Service Alerts'), told.map((t) => t.$2).join('\n'));
-    return told.firstOrNull;
+    final liftNews = lifts is List ? _liftNews(lifts, modes['lifts'], liftStations ?? (modes['lifts'] == 'mine' ? Alerts.liftStations() : const [])) : null;
+    return [
+      if (trainNews != null) (kind: 'trains', title: trainNews.$1, body: trainNews.$2),
+      if (busNews != null) (kind: 'buses', title: busNews.$1, body: busNews.$2),
+      if (trafficNews != null) (kind: 'roads', title: trafficNews.$1, body: trafficNews.$2),
+      if (liftNews != null) (kind: 'lifts', title: liftNews.$1, body: liftNews.$2),
+    ];
+  }
+
+  /// The buses' part of a look, as the server's: (title, body) for each bus message whose words
+  /// weren't in the feed at the last look, up to three told and the rest counted. Notes the
+  /// messages now, for the next look.
+  static (String, String)? _busNews(List<Map> messages, String? mode) {
+    final now = {for (final m in messages) '${m['Content'] ?? ''}'.trim()}..remove('');
+    final was = _busSeen;
+    _busSeen = now;
+    if (was == null || mode != 'all') return null;
+    final fresh = now.where((c) => !was.contains(c)).toList();
+    if (fresh.isEmpty) return null;
+    final more = fresh.length - 3;
+    final body = [
+      ...fresh.take(3),
+      if (more == 1) tr('alerts.moreBusUpdate', 'And 1 more bus update.') else if (more > 1) tr('alerts.moreBusUpdates', 'And {n} more bus updates.', {'n': more}),
+    ].join('\n');
+    return (fresh.length == 1 ? tr('alerts.busDiversion', 'Bus diversion') : tr('alerts.busUpdates', '{n} bus updates', {'n': fresh.length}), body);
   }
 
   /// The lifts' part of a look, as the server's diffLifts and notificationFor: (title, body) for each
@@ -262,6 +291,7 @@ class AlertsPoll {
     _choiceSoon?.cancel();
     _choiceSoon = null;
     _train = null;
+    _busSeen = null;
     _lifts = null;
     _seen = null;
     _news = null;

@@ -135,7 +135,7 @@ Besides favourite stops, buses, routes and navs, the lists hold:
   calendar in the Android app, stays on its device.
 - **Settings**: the ones you've changed from how they start, such as dark mode,
   the colour, where favourites pin, the Edge Tray's side and buttons, the Get Off
-  Alert, Shake to refresh, Shake to report a bug and birthday confetti. Copying one changes that setting
+  Alert, Shake to refresh, Shake to report a bug, birthday confetti, snow and the fireworks. Copying one changes that setting
   on the other device.
 
 Only what the other device can keep is listed: a browser without the Android app

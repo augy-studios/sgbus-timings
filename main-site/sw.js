@@ -1,7 +1,7 @@
 // Bump on every deploy that changes anything this worker serves. The browser
 // compares this file byte for byte, so an unchanged VERSION means nobody is
 // offered the update bar and the old cache keeps answering.
-const VERSION = "v254";
+const VERSION = "v261";
 const CACHE = `sgbus-${VERSION}`;
 
 // The bigger offline map's reader (js/pmtiles-lite.js), for vectorTile below.
@@ -46,6 +46,17 @@ const ASSETS = [
   "/js/ui.js",
   "/js/icon-pick.js",
   "/js/confetti.js",
+  "/js/snow.js",
+  "/js/fireworks.js",
+  "/js/season-icon.js",
+  "/images/season/snow.png",
+  "/images/season/snow-64.png",
+  "/images/season/newyear.png",
+  "/images/season/newyear-64.png",
+  "/images/season/lunar.png",
+  "/images/season/lunar-64.png",
+  "/images/season/national.png",
+  "/images/season/national-64.png",
   "/js/desktop-location.js",
   "/js/geo-retry.js",
   "/js/gta6.js",
@@ -266,12 +277,14 @@ self.addEventListener("push", (event) => {
   if (data?.type === "board") return event.waitUntil(board(data));
   if (data?.type !== "service-alert") return;
 
-  // One tag for every alert, so a burst of traffic incidents replaces one
-  // notification rather than filling the tray; renotify still buzzes for each.
+  // One tag for every alert of a kind, so a burst of traffic incidents replaces one
+  // notification rather than filling the tray; renotify still buzzes for each. A push with a
+  // kind (trains, buses, roads, lifts, newsfeed) has its own tag, so one kind doesn't replace
+  // another.
   event.waitUntil(
     self.registration.showNotification(data.title || "Service Alerts", {
       body: data.body || "",
-      tag: "service-alert",
+      tag: data.kind ? `service-alert-${data.kind}` : "service-alert",
       renotify: true,
       icon: "/sgbusicon1.png",
       badge: "/sgbusnotificon.png",

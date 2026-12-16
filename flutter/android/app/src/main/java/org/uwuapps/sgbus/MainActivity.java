@@ -71,6 +71,9 @@ public class MainActivity extends AppCompatActivity implements FlutterEngineConf
     static final String EXTRA_URL = "org.uwuapps.sgbus.URL";
     private static final String FLUTTER_TAG = "flutter";
 
+    // Whether the app is on screen: the launcher icon only switches while it isn't (SeasonIcon).
+    static volatile boolean inFront;
+
     private Bridge mBridge;
     private FlutterFragment mFlutter;
     // The engine's messenger when the engine came before the bridge: see onCreate.
@@ -84,6 +87,7 @@ public class MainActivity extends AppCompatActivity implements FlutterEngineConf
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
+        SeasonIconWorker.schedule(this);
         mBridge = new Bridge(this);
         mBridge.registerPlugin(SgBusPlugin.class);
         mBridge.registerPlugin(PhoneCalendarPlugin.class);
@@ -149,6 +153,7 @@ public class MainActivity extends AppCompatActivity implements FlutterEngineConf
     @Override
     protected void onStart() {
         super.onStart();
+        inFront = true;
         mBridge.onStart();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ScreenshotWatch.start(this);
     }
@@ -158,6 +163,9 @@ public class MainActivity extends AppCompatActivity implements FlutterEngineConf
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ScreenshotWatch.stop(this);
         mBridge.onStop();
         super.onStop();
+        // The launcher icon follows the season only while the app is off screen (SeasonIcon).
+        inFront = false;
+        SeasonIcon.update(this);
     }
 
     // A screenshot taken while the app's on screen (Android 14 and later, with the
