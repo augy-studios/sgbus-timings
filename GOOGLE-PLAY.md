@@ -552,7 +552,8 @@ keep the package name and the key the same.
 > points 1 and 2, is done: the watch's `versionCode` is the phone's plus 100000, and
 > `build-apk.ps1 -Aab` builds `sg-bus-timings-<version>-watch.aab` beside the phone's bundle. The
 > Play Console steps are in `flutter/PLAY-WEAR.md`. Where this section differs, that's the
-> current state.
+> current state. **18 December 2026:** the watch shares the phone's release tracks: both bundles go
+> into each release, on the same page, not onto a dedicated Wear OS track.
 
 Augy has decided: **the watch app is not going on Google Play for now.** Nothing in the other
 sections depends on it, and the Play build is the phone app alone.
@@ -712,7 +713,7 @@ Size: an app of a few MB is far below Play's limits.
 |---|---|---|
 | App name | 30 characters | `SG Bus Timings` |
 | Short description | 80 characters | e.g. "Live bus arrival timings for every bus stop in Singapore" |
-| Full description | 4,000 characters | Describe the real features from `flutter/README.md`: widget, Get Off Alert, trip following, reminders, NFC card value. Mention the watch app once it's on Play's Wear OS track (`flutter/PLAY-WEAR.md`). Say what it needs. Include the background-location wording only if you keep that feature. Repeated keywords can get the app suspended |
+| Full description | 4,000 characters | Describe the real features from `flutter/README.md`: widget, Get Off Alert, trip following, reminders, NFC card value. Mention the watch app once Play has approved it for Wear OS (`flutter/PLAY-WEAR.md`). Say what it needs. Include the background-location wording only if you keep that feature. Repeated keywords can get the app suspended |
 | App icon | 512 x 512 px, 32-bit PNG with alpha, up to 1024 KB | Make from the launcher icon (`res/mipmap-*`), not scaled up from small PNGs |
 | Feature graphic | 1024 x 500 px, JPEG or 24-bit PNG, **no alpha** | Required |
 | Phone screenshots | 2 to 8 per device type, JPEG or 24-bit PNG, 320 to 3840 px per side | To be considered for recommendations, at least 4 at 1080 px or larger (1080x1920 portrait) |

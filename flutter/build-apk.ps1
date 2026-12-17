@@ -14,7 +14,7 @@
 # never installs an update itself, as Play doesn't allow that: its update page has Play update it,
 # with Play's in-app update (UpdateActivity's BuildConfig.PLAY), and its manifest
 # (android/app/src/play/) drops the installer and its permission, which is checked here.
-# sg-bus-timings-<version>-watch.aab is the Wear OS watch's, for Play's Wear OS track, with its own
+# sg-bus-timings-<version>-watch.aab is the Wear OS watch's, for the same Play release as the phone's, with its own
 # version code (android/wear/build.gradle; flutter/PLAY-WEAR.md). Build the APKs first: a bundle
 # doesn't replace them.
 #
@@ -116,7 +116,7 @@ if ($Aab) {
         throw "The bundle has no R8 mapping: is minifyEnabled still on in app/build.gradle?"
     }
 
-    # The watch's bundle, for Play's Wear OS track: plain Gradle, as for its APK below. Never an old one.
+    # The watch's bundle, for the same Play release as the phone's: plain Gradle, as for its APK below. Never an old one.
     $watchBundle = "$here\build\wear\outputs\bundle\release\wear-release.aab"
     Remove-Item $watchBundle -Force -ErrorAction SilentlyContinue
     $gradle = Start-Process -FilePath "$here\android\gradlew.bat" -ArgumentList ':wear:bundleRelease', '--no-daemon', '-q' `
@@ -148,7 +148,7 @@ if ($Aab) {
     Copy-Item $bundle $out -Force
     Copy-Item $watchBundle $watchOut -Force
     Write-Host "Done: $out"
-    Write-Host "      $watchOut (Play's Wear OS track: see flutter/PLAY-WEAR.md)"
+    Write-Host "      $watchOut (upload it in the same Play release as the phone's: see flutter/PLAY-WEAR.md)"
     return
 }
 

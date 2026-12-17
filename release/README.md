@@ -9,7 +9,7 @@ release/2.5.0/
   sg-bus-timings-2.5.0-watch.apk           Wear OS     the same, built with the phone's (from 2.1.0)
   sg-bus-timings-2.5.0-mapping.txt         Android     the same, for reading the APK's crashes; not uploaded
   sg-bus-timings-2.5.0.aab                 Android     build-apk.ps1 -Aab, for Google Play only
-  sg-bus-timings-2.5.0-watch.aab           Wear OS     the same, for Play's Wear OS track (flutter/PLAY-WEAR.md)
+  sg-bus-timings-2.5.0-watch.aab           Wear OS     the same, in the same Play release (flutter/PLAY-WEAR.md)
   sgbus                                    Linux CLI   node cli/build.mjs, from 2.2.2 (cli/README.md)
   sg-bus-timings-cli-2.5.0-all.deb         Linux CLI   the same
   sgbus-2.5.0-windows.zip                  Windows CLI the same, for Windows with Node
@@ -66,8 +66,8 @@ powershell -ExecutionPolicy Bypass -File flutter\build-apk.ps1
 
 The Android App Bundles for Google Play, the phone's and the watch's, which stay here and never go
 on a GitHub release: `powershell -ExecutionPolicy Bypass -File flutter\build-apk.ps1 -Aab`
-(`flutter/README.md`). The phone's goes on Play's usual tracks, the `-watch.aab` on the Wear OS
-track (`flutter/PLAY-WEAR.md`).
+(`flutter/README.md`). Both go into the same Play release, on the same track: the phone's and
+the watch's share Play's tracks (`flutter/PLAY-WEAR.md`).
 
 The desktop ones (Windows, macOS and Linux) are the same Flutter app, built on GitHub
 (`.github/workflows/build-desktop.yml`): publish the release, and a few minutes later they're

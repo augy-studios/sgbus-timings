@@ -181,8 +181,8 @@ Every app shares one version number. Raise it in all three places together, or t
   languages. `test/i18n_test.dart` checks that, and that every `tr('key'` exists and the app has the
   site's words. A failing `flutter test` stops the release workflow building any desktop installer.
 - **APK:** `powershell -ExecutionPolicy Bypass -File flutter\build-apk.ps1` (the `-Aab` switch makes
-  the Play bundles: the phone's, and the watch's `-watch.aab` for the Wear OS track,
-  `flutter/PLAY-WEAR.md`). The watch's versionCode is the phone's plus 100000. It needs the signing key, which isn't in git. The `.aab` and the `-mapping.txt`
+  the Play bundles: the phone's, and the watch's `-watch.aab`, both in the same release on the same
+  track, `flutter/PLAY-WEAR.md`). The watch's versionCode is the phone's plus 100000. It needs the signing key, which isn't in git. The `.aab` and the `-mapping.txt`
   never go on a GitHub release.
 - **Check anything native on a release build:** R8 only shrinks release builds, so a debug build
   hides what it breaks. Anything found by reflection outside the plugins needs a rule in

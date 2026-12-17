@@ -3,7 +3,7 @@
 Paste the block below into the release's **Release notes** box in Play Console. Each language
 stays under Play's 500 characters. The tags must match the languages the store listing has; if
 Play shows a tag here as one it doesn't know, change it to the one Play lists for that language.
-The same notes suit the Wear OS track's release of the `-watch.aab` (`flutter/PLAY-WEAR.md`).
+They cover both bundles, the `.aab` and the `-watch.aab`, uploaded in the same release (`flutter/PLAY-WEAR.md`).
 
 ```text
 <en-GB>

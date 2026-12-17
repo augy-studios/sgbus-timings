@@ -4,9 +4,13 @@ How to put the watch app (`android/wear/`) on Google Play, in the same listing a
 app. Written on 17 December 2026 from Google's help pages, not from Play Console itself. Button
 names marked *(check)* weren't confirmed, so look for the nearest match.
 
-The watch app goes on Play's **Wear OS only** tracks, as its own bundle,
-`sg-bus-timings-<version>-watch.aab`. The phone's bundle stays on the usual tracks. Google
-reviews the watch app separately: if it's turned down, the phone's app carries on as before.
+The watch app shares the phone's release tracks (as Play Console sets it up, and Augy's choice, 18 December 2026): each release,
+on each track, carries both bundles, `sg-bus-timings-<version>.aab` and
+`sg-bus-timings-<version>-watch.aab`, uploaded together on the same page, with one set of release
+notes. Play gives each device the bundle made for it: a watch gets the one that asks for a watch
+(`android.hardware.type.watch`), a phone the other. Google reviews the watch app separately for
+Wear OS: if it's turned down, watches don't get it *(check whether the phone's release waits for
+it)*.
 
 ## Before you start
 
@@ -34,7 +38,8 @@ reviews the watch app separately: if it's turned down, the phone's app carries o
      gets no favourites. The guide's Wear OS page must then say to install both from the same
      place.
 
-4. **Screenshots.** At least one, of this version running on a watch:
+4. **Screenshots.** At least one, of this version running on a watch (`docs/watch-assets/` has
+   eight):
    - square (1:1), at least 384 × 384 pixels;
    - only the app's screen: no watch frame, text, transparency or round mask;
    - one of the **Bus timings** tile as well (Google recommends it for apps with tiles), and one
@@ -48,29 +53,27 @@ reviews the watch app separately: if it's turned down, the phone's app carries o
 
 1. In Play Console, open SG Bus Timings, then **Test and release** > **Advanced settings**.
 2. Open the **Form factors** tab and click **+ Add form factor**, then **Wear OS**.
-3. In the **Wear OS** section, click **Manage** *(check)*, then under **Releases** choose **Use a
-   dedicated release track for Wear OS**. This makes the **Wear OS only** tracks.
-4. Upload the Wear OS screenshots when it asks, or later in the store listing (step 4).
+3. Wear OS then has no **Manage** button, only **Remove**, and so no choice of track: the watch's
+   bundle goes on the phone's own tracks, beside the phone's (seen 18 December 2026). Under it is a
+   checklist of three steps, done in this order:
+   - **Upload Wear OS screenshots for all store listings** (step 5 below; `docs/watch-assets/`).
+   - **Release a Wear OS app bundle or APK to a testing track** (step 2 below).
+   - **Opt in to Wear OS and agree to the review policy**, locked until the other two are done
+     (step 4 below).
 
 ## 2. Put the watch app on a closed test
 
-Google wants a closed test release before you can opt in to Wear OS.
+Google wants a closed test release with the watch's bundle in it before you can opt in to Wear OS.
 
-1. Open **Test and release** > **Testing** > **Closed testing**.
-2. Switch the track picker at the top from **Phone** *(check)* to **Wear OS only**, and pick or
-   create a closed testing track there.
-3. **Create new release**. Upload `release\<version>\sg-bus-timings-<version>-watch.aab`. Play
-   should show version code `100074` (or that version's).
-4. **Release name**: the version, such as `3.2.0`. **Release notes**: short ones in all four
-   languages, copied from the version's `play-release-notes-<version>.md`, or for the first one:
-
-   ```text
-   <en-GB>
-   SG Bus Timings is now on your Wear OS watch: a tile with the next buses at your nearest favourite stop.
-   </en-GB>
-   ```
-
-5. Add testers (an email list or Google Group), then **Next**, **Save**, and send it for review.
+1. Open **Test and release** > **Testing** > **Closed testing**, and pick or create a closed
+   testing track. There's no track picker to change: it's the phone's track.
+2. **Create new release**. In **App bundles**, upload both bundles from `release\<version>\`,
+   together: `sg-bus-timings-<version>.aab` and `sg-bus-timings-<version>-watch.aab`. Play should
+   list two, with version codes such as `75` and `100075`. It refuses the second if both have the
+   same code, which `build-apk.ps1 -Aab` never makes.
+3. **Release name**: the version, such as `3.3.0`. **Release notes**: one set for both, in all four
+   languages, from the version's `play-release-notes-<version>.md`.
+4. Add testers (an email list or Google Group), then **Next**, **Save**, and send it for review.
 
 ## 3. Declare the bus watch's foreground service
 
@@ -163,20 +166,24 @@ the phone instead.
 
 Once Wear OS shows **Approved**:
 
-1. **Test and release** > **Production**, with the track picker on **Wear OS only**.
-2. Promote the closed test's release, or create one with the same `-watch.aab`, then **Start
-   rollout to Production**.
+1. **Test and release** > **Production**.
+2. Promote the closed test's release, or create one with both bundles, then **Start rollout to
+   Production**. One release, one rollout, for phones and watches alike.
 
 ## Every release after this
 
-Upload both bundles from `release\<version>\`: the phone's `.aab` to the phone tracks as before,
-and the `-watch.aab` to the same track under **Wear OS only**. Each needs its own release notes.
+Upload both bundles from `release\<version>\`, the `.aab` and the `-watch.aab`, into the same
+release's **App bundles**, on whichever track it's going to, with the one set of release notes.
 The watch's version code follows the phone's by itself.
+
+A release with only the phone's bundle leaves watches on the last watch bundle Play had *(check:
+Play may say the release drops the watch's bundle, and ask to keep it)*. So always add both,
+even when the watch hasn't changed.
 
 ## If it's turned down
 
-The email says which rules it broke. Fix them, build a new version, put it on the closed
-test again, and opt in again (step 4). The phone's app isn't held up by it.
+The email says which rules it broke. Fix them, build a new version, put both bundles on the
+closed test again, and opt in again (step 4).
 
 ## Once it's live
 
@@ -186,7 +193,7 @@ test again, and opt in again (step 4). The phone's app isn't held up by it.
 
 ## Sources
 
-- [Manage different form factor releases on dedicated tracks](https://support.google.com/googleplay/android-developer/answer/13295490)
+- [Manage different form factor releases](https://support.google.com/googleplay/android-developer/answer/13295490)
 - [Distribute to Wear OS](https://developer.android.com/distribute/googleplay/wear)
 - [Wear OS app quality](https://developer.android.com/docs/quality-guidelines/wear-app-quality)
 - [Add preview assets (screenshots)](https://support.google.com/googleplay/android-developer/answer/9866151)

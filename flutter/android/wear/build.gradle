@@ -5,7 +5,7 @@ plugins {
 // SG Bus Timings for Wear OS: a tile with the next buses at your nearest favourite stop, and a
 // small screen with all your favourites (wear/README.md). Built alongside the phone's app by
 // flutter/build-apk.ps1, into release/<version>/ as sg-bus-timings-<version>-watch.apk, and with
-// -Aab as sg-bus-timings-<version>-watch.aab for Google Play's Wear OS track (flutter/PLAY-WEAR.md).
+// -Aab as sg-bus-timings-<version>-watch.aab for Google Play, in the same release as the phone's (flutter/PLAY-WEAR.md).
 //
 // The same application id and signing key as the phone's, which the Wearable Data Layer
 // needs to pair the two (the phone hands the watch your favourite stops), and the same
@@ -14,7 +14,7 @@ plugins {
 //
 // Its versionCode is the phone's plus WATCH_CODE_OFFSET (3.2.0+74 is 100074 on the watch):
 // Google Play takes a version code only once across a listing's phones and watches, so the
-// watch's bundle on the Wear OS track can't share the phone's. The APK on GitHub has the same,
+// watch's bundle, in the same release as the phone's, can't share its code. The APK on GitHub has the same,
 // so a watch can go between the two without Android calling one a downgrade. Never lower it.
 def WATCH_CODE_OFFSET = 100000
 def pubspec = file('../../pubspec.yaml').text

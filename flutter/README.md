@@ -106,8 +106,8 @@ bundle.
 | Install unknown apps | First update | `UpdateActivity` |
 
 The Google Play build (`powershell -ExecutionPolicy Bypass -File flutter\build-apk.ps1 -Aab`, into
-`release\<version>\sg-bus-timings-<version>.aab`, with the watch's beside it as `-watch.aab` for
-Play's Wear OS track: `PLAY-WEAR.md`) drops `UpdateActivity`'s installer
+`release\<version>\sg-bus-timings-<version>.aab`, with the watch's beside it as `-watch.aab`, uploaded
+in the same Play release: `PLAY-WEAR.md`) drops `UpdateActivity`'s installer
 (`InstallStatus`) and `REQUEST_INSTALL_PACKAGES`, as Play updates apps itself:
 `app/src/play/AndroidManifest.xml`. It keeps the update bar and page, whose button is Play's flexible in-app update
 rather than a download of the APK (`BuildConfig.PLAY` in `UpdateActivity`, `playOffer`): **Update

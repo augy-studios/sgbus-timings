@@ -32,7 +32,8 @@ and `TripListener.java`, and the capability in `wear.xml`.
   last ones stay if the phone's away.
 - **minSdk 30**, Wear OS 3, the first to take other apps' tiles.
 - **Google Play:** `build-apk.ps1 -Aab` also builds `sg-bus-timings-<version>-watch.aab`, for
-  Play's Wear OS track (`flutter/PLAY-WEAR.md`). The phone's self-updater (`UpdateActivity`,
+  Google Play, uploaded in the same release as the phone's bundle, on the same track
+  (`flutter/PLAY-WEAR.md`). The phone's self-updater (`UpdateActivity`,
   `api/app-release.js`) never offers the watch's APK: it picks `sg-bus-timings-<version>.apk`
   by name, and skips any `-watch` one.
 - **Four languages:** every word on the screen and the tile is in `res/values*/strings.xml`, in
