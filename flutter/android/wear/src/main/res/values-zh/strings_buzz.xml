@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bus watch in Chinese (simplified): values/strings_buzz.xml has the English. -->
+<resources>
+    <string name="buzz_row_desc">%1$s 路巴士还有 %2$d 分钟到站时震动提醒</string>
+    <string name="buzz_started">正在留意 %1$s 路巴士。还有 %2$d 分钟到站时会震动。</string>
+    <string name="buzz_needs_notifications">倒数需要通知权限。巴士接近时仍会震动。</string>
+    <string name="buzz_watching">正在留意 %1$s</string>
+    <string name="buzz_checking">查询中</string>
+    <string name="buzz_stop">停止</string>
+    <string name="buzz_near_title">你的 %1$s 路巴士快到了</string>
+    <string name="buzz_near">你的 %1$s 路巴士还有 %2$d 分钟到 %3$s</string>
+    <string name="buzz_arriving">你的 %1$s 路巴士即将到达 %2$s</string>
+    <string name="buzz_gone_title">已停止留意巴士</string>
+    <string name="buzz_gone">%2$s 的时刻表里已没有 %1$s 路巴士</string>
+    <string name="buzz_offline_title">已停止留意巴士</string>
+    <string name="buzz_offline">没有网络，无法留意 %1$s 路巴士</string>
+    <string name="buzz_gave_up_title">已停止留意巴士</string>
+    <string name="buzz_gave_up">一小时内 %1$s 路巴士都没有接近 %2$s</string>
+    <string name="buzz_channel_watch">留意巴士</string>
+    <string name="buzz_channel_watch_about">你正在留意的巴士的倒数</string>
+    <string name="buzz_channel_near">巴士快到了</string>
+    <string name="buzz_channel_near_about">你留意的巴士快到时通知你</string>
+</resources>

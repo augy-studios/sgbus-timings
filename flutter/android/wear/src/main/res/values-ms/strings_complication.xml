@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The watch-face complication's words in Malay: values/strings_complication.xml has the English and the notes. -->
+<resources>
+    <string name="complication_name">Bas seterusnya</string>
+    <string name="complication_description">Bas seterusnya di perhentian kegemaran anda yang terdekat</string>
+    <string name="complication_long">%1$s dalam ^1</string>
+    <string name="complication_spoken">Bas seterusnya %1$s di %2$s, dalam ^1</string>
+    <string name="complication_arriving">Tiba</string>
+    <string name="complication_arriving_spoken">Bas seterusnya %1$s di %2$s, hampir tiba</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Your trip and the Get Off Alert on the watch, in Tamil: values/strings_trip.xml has the English and the notes. -->
+<resources>
+    <string name="trip_channel">பயணம் நடைபெறுகிறது</string>
+    <string name="trip_channel_about">உங்கள் பயணம் தொலைபேசியில் பின்தொடரப்படும்போது காட்டப்படும்</string>
+    <string name="trip_alert_channel">இறங்கும் எச்சரிக்கை</string>
+    <string name="trip_alert_channel_about">இறங்க வேண்டிய நேரம் வரும்போது, உங்கள் தொலைபேசியின் பயணத்திலிருந்து</string>
+    <string name="trip_default_title">பயணத்தில்</string>
+    <string name="trip_alert_default_title">இறங்கும் எச்சரிக்கை</string>
+    <string name="trip_needs_notifications">உங்கள் பயணத்தையும் இறங்கும் எச்சரிக்கையையும் இங்கே காண அறிவிப்புகளை அனுமதியுங்கள்.</string>
+</resources>

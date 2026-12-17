@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bus watch (BusWatchService, MainActivity): "buzz me when my bus is near". The website's wording is in main-site/i18n. -->
+<resources>
+    <string name="buzz_row_desc">Buzz when %1$s is %2$d minutes away</string>
+    <string name="buzz_started">Watching the %1$s. It buzzes when it is %2$d minutes away.</string>
+    <string name="buzz_needs_notifications">The countdown needs notifications. It will still buzz.</string>
+    <string name="buzz_watching">Watching %1$s</string>
+    <string name="buzz_checking">checking</string>
+    <string name="buzz_stop">Stop</string>
+    <string name="buzz_near_title">Your %1$s is near</string>
+    <string name="buzz_near">Your %1$s is %2$d min away at %3$s</string>
+    <string name="buzz_arriving">Your %1$s is arriving at %2$s</string>
+    <string name="buzz_gone_title">Bus watch stopped</string>
+    <string name="buzz_gone">The %1$s is no longer in the timings at %2$s</string>
+    <string name="buzz_offline_title">Bus watch stopped</string>
+    <string name="buzz_offline">No connection, so the %1$s can\'t be watched</string>
+    <string name="buzz_gave_up_title">Bus watch stopped</string>
+    <string name="buzz_gave_up">The %1$s hasn\'t come near %2$s in an hour</string>
+    <string name="buzz_channel_watch">Bus watch</string>
+    <string name="buzz_channel_watch_about">The countdown to the bus you are watching</string>
+    <string name="buzz_channel_near">Bus is near</string>
+    <string name="buzz_channel_near_about">Tells you when the bus you are watching is near</string>
+</resources>

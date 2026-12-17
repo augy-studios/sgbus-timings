@@ -45,6 +45,7 @@
   function quiet() {
     const root = document.documentElement;
     try { if (localStorage.getItem('sgbus_first_run') === 'ask') return false; } catch { /* asked as usual */ }
+    if (window.Setup?.active()) return false; // nor over Set up the app again's pages
     if (root.hasAttribute('data-net-off')) return false;
     if ((root.getAttribute('data-tray-hide') || '').split(' ').includes('coffee')) return false;
     if (window.Trip?.active()) return false;

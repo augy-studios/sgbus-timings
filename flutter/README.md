@@ -72,6 +72,28 @@ The site keeps its own versions of all of these that a browser can do (the Get O
 with the screen on, Web Push, the iCal calendar link), and only uses the app's when it's
 running in it. The website and PWA lose nothing.
 
+### Tablets, foldables and Chromebooks
+
+The same app, and the same Play bundle, as on a phone. On a window at least 600 dp wide and
+480 dp tall, it uses the desktop app's layouts (`lib/app/adaptive_frame.dart`, Google's window
+size classes):
+
+- **600 to 840 dp:** the navigation rail in place of the Edge Tray, and one pane; a stop or bus
+  opens over the list.
+- **Over 840 dp:** the rail, the list in a 360 to 400 dp pane and the stop or bus beside it
+  (`DeskPanes.androidSplitAbove` to tune).
+- **Under 600 dp, or under 480 dp tall** (a phone on its side): the phone's layout, as before.
+- The navigator is kept across turning, folding, unfolding and resizing (`AppNav.navigatorKey`),
+  so nothing open is lost. Back closes a screen in the detail pane first; Esc closes what's in
+  front; with a mouse, scroll bars and dragging. Text screens such as Settings are held to 840 dp
+  (`lib/widgets/width_cap.dart`).
+- The manifest asks for no touch screen, telephony, camera, microphone, sensors or location
+  hardware (`required="false"`), so Chromebooks and Wi-Fi tablets can install it.
+
+`test/adaptive_layout_test.dart` checks the layouts, folding and turning. Play wants tablet,
+foldable and Chromebook screenshots on the listing (`GOOGLE-PLAY.md`, 11.2); no other track or
+bundle.
+
 ### Permissions
 
 | Permission | Asked | For |
@@ -84,7 +106,8 @@ running in it. The website and PWA lose nothing.
 | Install unknown apps | First update | `UpdateActivity` |
 
 The Google Play build (`powershell -ExecutionPolicy Bypass -File flutter\build-apk.ps1 -Aab`, into
-`release\<version>\sg-bus-timings-<version>.aab`) drops `UpdateActivity`'s installer
+`release\<version>\sg-bus-timings-<version>.aab`, with the watch's beside it as `-watch.aab` for
+Play's Wear OS track: `PLAY-WEAR.md`) drops `UpdateActivity`'s installer
 (`InstallStatus`) and `REQUEST_INSTALL_PACKAGES`, as Play updates apps itself:
 `app/src/play/AndroidManifest.xml`. It keeps the update bar and page, whose button is Play's flexible in-app update
 rather than a download of the APK (`BuildConfig.PLAY` in `UpdateActivity`, `playOffer`): **Update
@@ -160,7 +183,7 @@ screen takes the website's plain path.
 | **The title bar** (40 px, the brand colour): Back and Forward through the app's own history, Reload, the command bar, Copy link, the two screenshots, Restart to update, and on Windows and Linux its own window buttons | `title_bar.dart`, `chrome.dart`, `screenshot.dart`; the history is `app/nav.dart`'s `ViewHistory` |
 | **The command bar** (Ctrl/⌘+K, F, L or F6): stops, buses and the app's commands; a pasted site address, `#address` or `uwu://sgbus/` link opens in the app, another UwU app's link goes to that app, anything else to the browser | `command_bar.dart`, `app/links.dart` (`Links.read`) |
 | **Keyboard shortcuts** on all three systems, and the **macOS menu bar** (App, File, Edit, View, Window, Help) | `menubar.dart` (the full list is in its header) |
-| **Navigation rail and split panes**: from 720 px a rail replaces the Edge Tray; above 1024 px the page's list sits in a 360 to 400 px pane and a stop or bus opens beside it | `rail.dart`, `chrome.dart`, `app/shell.dart`, `app/nav.dart` (`DeskPanes`) |
+| **Navigation rail and split panes**: from 720 px a rail replaces the Edge Tray; above 1024 px the page's list sits in a 360 to 400 px pane and a stop or bus opens beside it | `lib/widgets/nav_rail.dart` (shared with Android's wide windows), `chrome.dart`, `app/shell.dart`, `app/nav.dart` (`DeskPanes`) |
 | **Dialogs and side panels** in place of bottom sheets, **right-click menus** on stop, bus and favourite rows, 400 ms tooltips, Windows and Linux scrolling | `adaptive.dart` (`AppSheet.show`, `DeskContextMenu`, `DeskActions`) |
 | **Make it yours**: language, start at sign-in, light or dark, brand colour or System accent; its own window and engine, its own words in four languages | `welcome.dart` |
 | **The look**: the UwU Apps theme by default (Material You off), or the computer's accent colour (`useSystemAccent`) | `desk_theme.dart`, `theme/theme.dart` |

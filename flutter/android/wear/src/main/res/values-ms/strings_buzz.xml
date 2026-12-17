@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bus watch in Malay: values/strings_buzz.xml has the English. -->
+<resources>
+    <string name="buzz_row_desc">Getar apabila bas %1$s tinggal %2$d minit lagi</string>
+    <string name="buzz_started">Memantau bas %1$s. Ia akan bergetar apabila tinggal %2$d minit lagi.</string>
+    <string name="buzz_needs_notifications">Kira detik memerlukan pemberitahuan. Ia masih akan bergetar.</string>
+    <string name="buzz_watching">Memantau %1$s</string>
+    <string name="buzz_checking">menyemak</string>
+    <string name="buzz_stop">Henti</string>
+    <string name="buzz_near_title">Bas %1$s anda hampir tiba</string>
+    <string name="buzz_near">Bas %1$s anda tinggal %2$d min lagi di %3$s</string>
+    <string name="buzz_arriving">Bas %1$s anda sedang tiba di %2$s</string>
+    <string name="buzz_gone_title">Pemantauan bas dihentikan</string>
+    <string name="buzz_gone">Bas %1$s tiada lagi dalam waktu ketibaan di %2$s</string>
+    <string name="buzz_offline_title">Pemantauan bas dihentikan</string>
+    <string name="buzz_offline">Tiada sambungan, jadi bas %1$s tidak dapat dipantau</string>
+    <string name="buzz_gave_up_title">Pemantauan bas dihentikan</string>
+    <string name="buzz_gave_up">Bas %1$s tidak menghampiri %2$s dalam masa sejam</string>
+    <string name="buzz_channel_watch">Pantau bas</string>
+    <string name="buzz_channel_watch_about">Kira detik untuk bas yang anda pantau</string>
+    <string name="buzz_channel_near">Bas hampir tiba</string>
+    <string name="buzz_channel_near_about">Memberitahu anda apabila bas yang dipantau hampir tiba</string>
+</resources>

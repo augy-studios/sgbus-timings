@@ -1,6 +1,6 @@
 # SG Bus Timings - Patch Notes
 
-**Latest update: 17 December 2026**
+**Latest update: 18 December 2026**
 **Live at: https://sgbus.uwuapps.org**
 **Guide: https://guide.sgbus.uwuapps.org**
 **Telegram bot: https://t.me/sgbus_app**
@@ -8,6 +8,32 @@
 Newest first. Each update covers the web app and the Telegram bot.
 
 ---
+
+## 18 December 2026: Your watch face, and tablets (3.3.0)
+
+### Wear OS 3.3.0
+
+- **Next bus on your watch face** - A complication with the soonest bus at your nearest favourite stop, such as **12** in **3m**, counting down by itself. Press and hold the watch face, **Edit**, then pick **SG Bus Timings** > **Next bus**.
+- **Buzz when your bus is near** - Tap a bus in the watch app. The watch counts down to it on the watch face and buzzes when it's 2 minutes away.
+- **Your trip on your watch** - A trip you follow with the Get Off Alert shows on the watch, with the stops left. When it's time to get off, the watch buzzes, only once.
+- **Your language** - The watch app follows your watch's language: English, Chinese, Malay or Tamil.
+
+### Android app 3.3.0
+
+- **Tablets, foldables and Chromebooks** - On a wide screen the Edge Tray becomes a rail down the side, and on a big one a stop or bus opens beside the list. Turn, fold or unfold it and what's open stays open. Esc closes what's in front, and a mouse gets scroll bars.
+- **Your trip on your watch** - With the watch app there, the phone sends it your trip, and keeps its own alert off the watch so it buzzes once.
+
+### Website, Android and desktop apps 3.3.0
+
+- **Shorter walks across a road** - Where the walking route went up a road to a crossing and back down the other side, it now takes the much shorter way across, with a note to look both ways and take care.
+
+### Website
+
+- **Set up the app again** - No window, such as the IKEA colours or Buy me a coffee, opens over its pages any more.
+
+### Command line 3.3.0
+
+- No changes of its own: numbered 3.3.0 to stay in step.
 
 ## 17 December 2026: Snow, fireworks and bus alerts (3.2.0)
 

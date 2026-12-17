@@ -1127,6 +1127,7 @@
   "map.noWalk": "找不到步行前往的路线。",
   "map.pinned": "标记的地点",
   "map.roadside": "这段步行约有 {m} 米沿着马路，没有人行道。请靠边走，注意来往车辆。",
+  "map.shortcut": "这条路线可能会在没有人行横道的地方过马路。请看清两边来车，小心通过。",
   "map.sharedTrip": "分享的行程",
   "map.slow": "部分路段缓慢",
   "map.slowOn": "{roads} 部分路段缓慢",

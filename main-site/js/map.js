@@ -614,6 +614,7 @@
     note(walk.source === 'line' ? (walkDrive ? I18n.t("map.lineDrive", "Couldn't find the roads for this drive, so this is the straight line there.") : walkCycle ? I18n.t("map.lineRide", "Couldn't find the streets for this ride, so this is the straight line there.") : I18n.t("map.lineWalk", "Couldn't find the streets for this walk, so this is the straight line there."))
       : walk.expressway ? I18n.t('map.expressway', 'It ends on an expressway, where no one may walk, so the walk stops at the nearest footpath.')
       : walk.roadside >= 20 ? I18n.t('map.roadside', 'About {m} m of this walk is along the road, with no footpath. Keep to the side and watch for traffic.', { m: Math.round(walk.roadside / 10) * 10 })
+      : walk.shortcut ? I18n.t('map.shortcut', 'This way crosses a road where there may be no marked crossing. Look both ways and take care.')
       : '');
   }
 

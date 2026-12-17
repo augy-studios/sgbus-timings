@@ -67,7 +67,7 @@
   </header>
 
   <main class="wrap">
-    <p class="meta">Last updated: 14 December 2026</p>
+    <p class="meta">Last updated: 17 December 2026</p>
 
     <p>This policy covers SG Bus Timings in all its forms: the website and web app at
     <a href="https://sgbus.uwuapps.org/">sgbus.uwuapps.org</a>, the Android app (on Google Play and
@@ -93,7 +93,7 @@
       <ol>
         <li><a href="#device">What stays on your device</a></li>
         <li><a href="#location">Your location</a></li>
-        <li><a href="#permissions">The Android app's permissions</a></li>
+        <li><a href="#permissions">The Android and Wear OS apps' permissions</a></li>
         <li><a href="#server">What reaches our server</a></li>
         <li><a href="#others">Other services involved</a></li>
         <li><a href="#bot">The Telegram bot</a></li>
@@ -117,12 +117,24 @@
     the same encrypted connection: Cloudflare sees both devices' IP addresses and how much passes, never what's
     copied, and the other device sees Cloudflare's address instead of yours. Syncing with
     the Telegram bot passes what you pick through our server, held for at most 10 minutes.</p>
+    <p>The Wear OS app keeps, on your watch, the favourite stops (each one's code, name and position) your phone
+    hands it over Wear OS's own link between your phone and your own watch (Google's Wearable Data Layer). When
+    you follow a trip on your phone, the phone also sends that trip to the watch over the same link: the words
+    of its notification (such as "On a trip: 3 stops to Bedok Int"), its line name and colour, and how far along
+    you are, with a time. The watch keeps it only while the trip lasts and deletes it when the trip ends. The
+    Get Off Alert's title and text are sent to the watch as a message, and aren't kept. None of this goes to our
+    server. When the watch app is there, the phone's own alert isn't also copied to the watch. Uninstalling the
+    watch app deletes what it keeps.</p>
 
     <h2 id="location">2. Your location</h2>
     <p>Your location is used on your device to find the stops near you, plan from where you are, follow you on
     the live map and count the stops left on a trip. For a trip's Get Off Alert, the Android app keeps
     following your location with the screen off or the app in the background, for that trip only, and stops
     when the trip ends. That's why it asks for location "all the time".</p>
+    <p>The Wear OS app asks the watch for its approximate location, on the watch, to pick the favourite stop
+    nearest you for its screen, tile and watch-face complication. It's used on the watch only and never sent
+    anywhere, not even to your phone.</p>
+
     <p>Your location leaves your device only:</p>
     <ul>
       <li>while you <strong>Share my ETA</strong>: your latest position goes with your link, every 10 seconds,
@@ -136,7 +148,8 @@
         around it are, sending their hardware addresses and signal strengths, never their names or yours.</li>
     </ul>
 
-    <h2 id="permissions">3. The Android app's permissions</h2>
+    <h2 id="permissions">3. The apps' permissions</h2>
+    <h3>The Android app</h3>
     <p>Each permission is used only for the feature beside it. The ones that need asking are asked for when
     you first use that feature, and can be turned off in Android's settings at any time.</p>
     <div class="table-wrap">
@@ -166,11 +179,31 @@
     card. Whether you rate, and what you rate, goes to Google under Google's privacy policy: the app
     never learns it.</p>
 
+    <h3 id="permissions-wear">The Wear OS app</h3>
+    <p>The same rules apply: each permission is used only for the feature beside it, and can be turned off in
+    the watch's settings.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Permission</th><th>What it's for</th></tr></thead>
+        <tbody>
+          <tr><td>Approximate location</td><td>Picking the favourite stop nearest you. Asked on the watch, used on the watch, never sent. See <a href="#location">Your location</a>.</td></tr>
+          <tr><td>Notifications</td><td>Showing the trip you're following, and the countdown of "Buzz when it's near". Asked on the watch.</td></tr>
+          <tr><td>Vibrate</td><td>Buzzing your wrist for the trip's alert and when a bus you chose is near.</td></tr>
+          <tr><td>Foreground service (special use)</td><td>"Buzz when it's near": while it's on, the watch asks our server for one bus's timings at one stop about every 30 seconds, for an hour at most, and shows a countdown. It stops when the bus is near, when you stop it, or after the hour.</td></tr>
+          <tr><td>Internet and network state</td><td>The timings, over the watch's own connection or through the phone.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
     <h2 id="server">4. What reaches our server</h2>
     <p>Our server is how the apps ask for live data. Like any website it sees your IP address and device's
     browser or app details with each request. Request logs are kept by our host, Vercel, for a short time.
     Beyond that:</p>
     <ul>
+      <li><strong>The Wear OS app:</strong> asks for a stop's timings with its code, as the phone does, for the
+        watch's screen and tile, the watch-face complication (the next bus at your nearest favourite, about every
+        five minutes) and "Buzz when it's near" (about every 30 seconds, for an hour at most). No location and
+        no identifiers go with it. Your followed trip is sent between your phone and your watch, not through us.</li>
       <li><strong>Timings, routes, journeys and searches:</strong> the stop, bus, place or postal code you
         asked about, and the ends of a journey or walk, with the codes of any bus stops you prefer near either
         end. Nothing about you goes with them, and they aren't kept against you.</li>

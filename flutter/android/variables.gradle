@@ -41,4 +41,9 @@ ext {
     appFunctionsVersion = '1.0.0'
     // Java's newer library on older Androids, which flutter_local_notifications needs.
     desugarJdkLibsVersion = '2.1.5'
+    // The watch's complication (wear/'s NextBusComplication): the next bus on a watch face.
+    wearComplicationsVersion = '1.3.0'
+    // The watch's bus watch and trip (wear/BusWatchService, TripListener): their countdowns on
+    // the watch face, as Ongoing Activities.
+    wearOngoingVersion = '1.1.1'
 }

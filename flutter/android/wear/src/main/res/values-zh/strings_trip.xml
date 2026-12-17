@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Your trip and the Get Off Alert on the watch, in Chinese: values/strings_trip.xml has the English and the notes. -->
+<resources>
+    <string name="trip_channel">行程进行中</string>
+    <string name="trip_channel_about">手机正在跟随行程时显示</string>
+    <string name="trip_alert_channel">下车提醒</string>
+    <string name="trip_alert_channel_about">来自手机上的行程，该下车时提醒</string>
+    <string name="trip_default_title">行程中</string>
+    <string name="trip_alert_default_title">下车提醒</string>
+    <string name="trip_needs_notifications">请允许通知，才能在这里看到行程和下车提醒。</string>
+</resources>

@@ -1488,7 +1488,9 @@ class _LiveMapState extends State<LiveMap> {
             ? tr('map.expressway', 'It ends on an expressway, where no one may walk, so the walk stops at the nearest footpath.')
             : roadside >= 20
                 ? tr('map.roadside', 'About {m} m of this walk is along the road, with no footpath. Keep to the side and watch for traffic.', {'m': (roadside / 10).round() * 10})
-                : '';
+                : w['shortcut'] == true
+                    ? tr('map.shortcut', 'This way crosses a road where there may be no marked crossing. Look both ways and take care.')
+                    : '';
     setState(() {});
   }
 

@@ -213,6 +213,8 @@ public class TripService extends Service {
             sPace = new Pace();
             follow();
             hold();
+            // Which watches have the app, looked up now so the Get Off Alert needn't wait for it.
+            new Thread(() -> WearSync.watches(getApplicationContext()), "sgbus-wear").start();
         } else {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(),
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION : 0);
@@ -287,7 +289,13 @@ public class TripService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    // The trip's words and bar to the watch, whenever the notification is made (WearSync.trip).
+    private void tellWatch() {
+        WearSync.trip(this, mTitle, mText, mSub, mColor == null ? null : String.format("#%06X", mColor & 0xFFFFFF), mProgress);
+    }
+
     private Notification notification() {
+        tellWatch();
         PendingIntent end = PendingIntent.getService(this, 1,
                 new Intent(this, TripService.class).setAction(ACTION_END),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -386,6 +394,7 @@ public class TripService extends Service {
     public void onDestroy() {
         sRunning = false;
         sService = null;
+        WearSync.tripEnded(this);
         if (mLocations != null) mLocations.removeLocationUpdates(mCallback);
         if (mWake != null && mWake.isHeld()) mWake.release();
         super.onDestroy();

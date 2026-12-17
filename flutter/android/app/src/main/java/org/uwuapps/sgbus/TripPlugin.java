@@ -193,10 +193,15 @@ public class TripPlugin extends Plugin {
             return;
         }
         boolean now = "now".equals(kind);
+        // To the watch, if it has the app, which buzzes for it: then the phone's own copy isn't
+        // bridged to it as well. This runs off the main thread, so it can wait on Play services.
+        String title = call.getString("title", now ? "Ring the bell NOW" : "Get Off Alert");
+        String body = call.getString("body", "");
+        boolean onWatch = WearSync.alert(getContext(), title, body);
         String channel = now ? (quiet ? Notifications.GET_OFF_NOW_QUIET : Notifications.GET_OFF_NOW)
                 : (quiet ? Notifications.GET_OFF_QUIET : Notifications.GET_OFF);
         out.put("shown", Notifications.post(getContext(), channel, "get-off",
-                call.getString("title", now ? "Ring the bell NOW" : "Get Off Alert"), call.getString("body", ""), null));
+                title, body, null, onWatch));
         Notifications.buzz(getContext(), now ? Notifications.NOW : Notifications.OFF);
         if (quiet) EarBeep.beep(getContext());
         call.resolve(out);

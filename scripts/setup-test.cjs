@@ -23,7 +23,8 @@
 //   9. Back and Esc go to the step before; on step 1 they do nothing. The step is read out.
 //  10. Someone who's used the app: Keep my setup first and picked, Next to the end changes nothing.
 //  11. Not shown over a link, or while a trip's on, or offline: asked on the next open it can be.
-//  12. Settings, Help and extras, Set up the app again opens it at step 1, with Keep picked.
+//  12. Settings, Help and extras, Set up the app again opens it at step 1, with Keep picked, and
+//      no window (the IKEA colours', on a day they're offered) opens over it.
 //  13. No page errors.
 const path = require('path');
 const fs = require('fs');
@@ -46,8 +47,10 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
 
 // `who`: "new" (nothing in storage), "used" (from before setup: the old window answered), or
 // "done". `noPerms` takes away geolocation and Notification.
-async function site(browser, { who = 'new', hash = '', noPerms = false, geo = 'granted', notify = 'granted', setup = '', offline = false } = {}) {
+// `at`: the date the page sees, with its timers left running.
+async function site(browser, { who = 'new', hash = '', noPerms = false, geo = 'granted', notify = 'granted', setup = '', offline = false, at = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 400, height: 820 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  if (at) await context.clock.setFixedTime(at);
   await context.addInitScript(([who, noPerms, geo, notify]) => {
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
@@ -349,7 +352,8 @@ const keys = (page) => page.evaluate(() => Object.fromEntries(Object.keys(localS
 
   // ---- 12. Settings, Set up the app again ----
   {
-    const { context, page, errors } = await site(browser, { who: 'done' });
+    // A day the IKEA colours are offered (js/gta6.js), so their window is waiting for a quiet moment.
+    const { context, page, errors } = await site(browser, { who: 'done', at: new Date('2026-12-20T12:00:00+08:00') });
     await page.waitForTimeout(1500);
     ok('12. done before: not shown', !(await page.$('#setupRoot')));
     await page.click('#settingsBtn');
@@ -358,6 +362,8 @@ const keys = (page) => page.evaluate(() => Object.fromEntries(Object.keys(localS
     await page.click('#settingsSetup');
     await page.waitForSelector('#setupRoot');
     ok('12. opens at step 1, 1 / 6', (await pill(page)).trim() === '1 / 6' && (await title(page)) === 'App language');
+    await page.waitForTimeout(4000); // past js/gta6.js's WAIT_MS and a TRY_MS
+    ok('12. no window opens over it', await page.evaluate(() => document.getElementById('ikeaModal').classList.contains('hidden') && !document.body.classList.contains('modal-open')));
     await toStep(page, 3);
     ok('12. Keep my setup picked', await page.evaluate(() => document.querySelector('input[name="setupAmount"]:checked').value === 'keep'));
     await page.click('#setupRoot .setupSkip');

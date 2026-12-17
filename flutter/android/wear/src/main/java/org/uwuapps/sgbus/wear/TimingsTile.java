@@ -54,7 +54,7 @@ public class TimingsTile extends TileService {
                 try {
                     done.set(tile(layout()));
                 } catch (Exception e) {
-                    done.set(tile(message("Couldn’t get the timings just now.")));
+                    done.set(tile(message(getString(R.string.failed))));
                 }
             });
             return "timings tile";
@@ -88,7 +88,7 @@ public class TimingsTile extends TileService {
         if (Store.favourites(this).length() == 0) Store.pullFavourites(this);
         Location here = Store.where(this);
         List<JSONObject> stops = Store.byDistance(this, here);
-        if (stops.isEmpty()) return message("Star your stops in SG Bus Timings on your phone, and they show up here.");
+        if (stops.isEmpty()) return message(getString(R.string.no_favourites));
         JSONObject stop = stops.get(0);
         String code = stop.optString("code");
         List<Store.Bus> buses = Store.timings(code);
@@ -97,9 +97,9 @@ public class TimingsTile extends TileService {
                 .setWidth(DimensionBuilders.expand())
                 .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
                 .addContent(text(stop.optString("name", code), 14, BRAND, true))
-                .addContent(text(here == null ? code + " · first favourite" : code + " · nearest favourite", 11, GREY, false))
+                .addContent(text(getString(here == null ? R.string.code_first_favourite : R.string.code_nearest_favourite, code), 11, GREY, false))
                 .addContent(gap(6));
-        if (buses.isEmpty()) col.addContent(text("No buses due right now", 13, WHITE, false));
+        if (buses.isEmpty()) col.addContent(text(getString(R.string.none_due), 13, WHITE, false));
         for (int i = 0; i < buses.size() && i < ROWS; i++) {
             Store.Bus b = buses.get(i);
             LayoutElementBuilders.Row.Builder row = new LayoutElementBuilders.Row.Builder()
@@ -115,17 +115,18 @@ public class TimingsTile extends TileService {
         return col.build();
     }
 
-    // Minutes to `at`, counting down on the watch: "Arr" once it's due.
+    // Minutes to `at`, counting down on the watch: "Arr" once it's due, in the watch's language.
     private LayoutElementBuilders.LayoutElement countdown(long at, int color) {
+        String unit = " " + getString(R.string.min_unit);
         DynamicBuilders.DynamicInt32 mins = DynamicBuilders.DynamicInstant.platformTimeWithSecondsPrecision()
                 .durationUntil(DynamicBuilders.DynamicInstant.withSecondsPrecision(Instant.ofEpochMilli(at)))
                 .toIntMinutes();
         DynamicBuilders.DynamicString said = DynamicBuilders.DynamicString.onCondition(mins.lte(0))
-                .use("Arr")
-                .elseUse(mins.format().concat(DynamicBuilders.DynamicString.constant(" min")));
+                .use(getString(R.string.arriving))
+                .elseUse(mins.format().concat(DynamicBuilders.DynamicString.constant(unit)));
         return new LayoutElementBuilders.Text.Builder()
-                .setText(new TypeBuilders.StringProp.Builder(Store.minutes(at)).setDynamicValue(said).build())
-                .setLayoutConstraintsForDynamicText(new TypeBuilders.StringLayoutConstraint.Builder("00 min").build())
+                .setText(new TypeBuilders.StringProp.Builder(Store.minutes(this, at)).setDynamicValue(said).build())
+                .setLayoutConstraintsForDynamicText(new TypeBuilders.StringLayoutConstraint.Builder("00" + unit).build())
                 .setFontStyle(style(14, color, false))
                 .build();
     }

@@ -9,11 +9,14 @@
 # sg-bus-timings-<version>.apk and sg-bus-timings-<version>-watch.apk. The version is
 # pubspec.yaml's.
 #
-# With -Aab, instead: the Android App Bundle for Google Play, sg-bus-timings-<version>.aab, kept out
-# of git as the APKs are. It's the phone's app only, signed with the same key, and it never installs an
-# update itself, as Play doesn't allow that: its update page has Play update it, with Play's in-app
-# update (UpdateActivity's BuildConfig.PLAY), and its manifest (android/app/src/play/) drops the installer and
-# its permission, which is checked here. Build the APKs first: a bundle doesn't replace them.
+# With -Aab, instead: the Android App Bundles for Google Play, committed in release/<version>/ (the
+# APKs aren't). sg-bus-timings-<version>.aab is the phone's app, signed with the same key, and it
+# never installs an update itself, as Play doesn't allow that: its update page has Play update it,
+# with Play's in-app update (UpdateActivity's BuildConfig.PLAY), and its manifest
+# (android/app/src/play/) drops the installer and its permission, which is checked here.
+# sg-bus-timings-<version>-watch.aab is the Wear OS watch's, for Play's Wear OS track, with its own
+# version code (android/wear/build.gradle; flutter/PLAY-WEAR.md). Build the APKs first: a bundle
+# doesn't replace them.
 #
 # Needs Flutter on the PATH (or FLUTTER_ROOT), a JDK 21 or later and the Android SDK. It finds
 # the JDK and SDK in JAVA_HOME and ANDROID_HOME if they're set, or else the newest JDK under
@@ -112,10 +115,40 @@ if ($Aab) {
     if (-not ($entries -contains 'BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map')) {
         throw "The bundle has no R8 mapping: is minifyEnabled still on in app/build.gradle?"
     }
+
+    # The watch's bundle, for Play's Wear OS track: plain Gradle, as for its APK below. Never an old one.
+    $watchBundle = "$here\build\wear\outputs\bundle\release\wear-release.aab"
+    Remove-Item $watchBundle -Force -ErrorAction SilentlyContinue
+    $gradle = Start-Process -FilePath "$here\android\gradlew.bat" -ArgumentList ':wear:bundleRelease', '--no-daemon', '-q' `
+        -WorkingDirectory "$here\android" -NoNewWindow -Wait -PassThru
+    if ($gradle.ExitCode -ne 0) { throw "Gradle failed for the watch's bundle (exit $($gradle.ExitCode)). Its messages are above." }
+    if (-not (Test-Path $watchBundle)) { throw "Gradle made no bundle for the watch." }
+    # The phone's key too, or Play's watch app can't hand favourites over with the phone's.
+    $ErrorActionPreference = 'Continue'
+    $certs = & "$env:JAVA_HOME\bin\keytool.exe" -printcert -jarfile $watchBundle 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
+    if ($certs -notmatch 'SHA256:\s*4E:D5:3F:F1:F4:CB:4E:5E:A7:CB:C1:28:46:48:F6:2E:B3:90:47:EB:C2:9B:25:20:F5:7D:FE:5B:76:CB:44:EB') {
+        throw "The watch's bundle isn't signed with the app's key: is keystore.properties right?"
+    }
+    # And it is the watch's: Play puts a bundle on watches only if it asks for one.
+    $zip = [IO.Compression.ZipFile]::OpenRead($watchBundle)
+    try {
+        $stream = $zip.GetEntry('base/manifest/AndroidManifest.xml').Open()
+        $reader = New-Object IO.StreamReader($stream, [Text.Encoding]::GetEncoding(28591))
+        $watchManifest = $reader.ReadToEnd()
+        $reader.Dispose()
+    } finally {
+        $zip.Dispose()
+    }
+    if ($watchManifest -notmatch 'android\.hardware\.type\.watch') { throw "The watch's bundle doesn't ask for a watch in its manifest." }
+
     New-Item -ItemType Directory -Force "$root\release\$version" | Out-Null
     $out = "$root\release\$version\sg-bus-timings-$version.aab"
+    $watchOut = "$root\release\$version\sg-bus-timings-$version-watch.aab"
     Copy-Item $bundle $out -Force
+    Copy-Item $watchBundle $watchOut -Force
     Write-Host "Done: $out"
+    Write-Host "      $watchOut (Play's Wear OS track: see flutter/PLAY-WEAR.md)"
     return
 }
 

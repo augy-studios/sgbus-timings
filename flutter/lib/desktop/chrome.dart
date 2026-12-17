@@ -12,7 +12,7 @@
 //   title and, clicked (or Ctrl+K, Ctrl+F, Ctrl+L, F6; ⌘ on a Mac), searches stops, buses and
 //   the app's commands, or opens a pasted link. The bar's short messages ("Link copied",
 //   DeskChrome.say) show over it for 1.5 s.
-// - rail.dart: the navigation rail down the window's left, in the Edge Tray's place.
+// - widgets/nav_rail.dart: the navigation rail down the window's left, in the Edge Tray's place.
 //
 // Below the bar, by the window's width (app/nav.dart's DeskPanes): under 720 px the phone's shell
 // as it is, with the Edge Tray; from 720 px the rail takes the Edge Tray's place; above 1024 px
@@ -42,11 +42,11 @@ import '../data/network.dart';
 import '../data/stops.dart';
 import '../i18n/i18n.dart';
 import '../theme/theme.dart';
+import '../widgets/nav_rail.dart';
 import 'command_bar.dart';
 import 'desk_theme.dart';
 import 'desktop.dart';
 import 'menubar.dart';
-import 'rail.dart';
 import 'screenshot.dart';
 import 'title_bar.dart';
 

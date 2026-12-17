@@ -231,6 +231,21 @@ class DeskPanes {
     return DeskLayout.split;
   }
 
+  /// On Android (a tablet, an unfolded foldable, a Chromebook window) Google's window size
+  /// classes decide instead: the phone's layout under 600 dp wide (compact) or under 480 dp tall,
+  /// the rail from 600 dp (medium), and the panes above 840 dp (expanded). A phone held sideways
+  /// is short, so it keeps the phone's layout.
+  static const androidRailFrom = 600.0;
+  static const androidSplitAbove = 840.0;
+  static const androidMinHeight = 480.0;
+
+  /// The layout for an Android window [width] by [height] dp.
+  static DeskLayout layoutForWindow(double width, double height) {
+    if (width < androidRailFrom || height < androidMinHeight) return DeskLayout.phone;
+    if (width <= androidSplitAbove) return DeskLayout.rail;
+    return DeskLayout.split;
+  }
+
   /// The list pane's width in the split layout, for [area] px of room beside the rail: about a
   /// third of it, kept between 360 and 400 px.
   static double listWidth(double area) => (area * 0.34).clamp(listMin, listMax);

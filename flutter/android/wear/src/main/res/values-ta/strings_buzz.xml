@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bus watch in Tamil: values/strings_buzz.xml has the English. -->
+<resources>
+    <string name="buzz_row_desc">%1$s பேருந்து %2$d நிமிடத்தில் வரும்போது அதிர்வு</string>
+    <string name="buzz_started">%1$s பேருந்தைக் கவனிக்கிறது. %2$d நிமிடத்தில் வரும்போது அதிரும்.</string>
+    <string name="buzz_needs_notifications">கவுண்ட்டவுனுக்கு அறிவிப்புகள் தேவை. அதிர்வு தொடர்ந்து வரும்.</string>
+    <string name="buzz_watching">%1$s கவனிக்கிறது</string>
+    <string name="buzz_checking">சரிபார்க்கிறது</string>
+    <string name="buzz_stop">நிறுத்து</string>
+    <string name="buzz_near_title">உங்கள் %1$s பேருந்து அருகில் உள்ளது</string>
+    <string name="buzz_near">உங்கள் %1$s பேருந்து %3$s நிறுத்தத்திற்கு %2$d நிமிடத்தில் வரும்</string>
+    <string name="buzz_arriving">உங்கள் %1$s பேருந்து %2$s நிறுத்தத்திற்கு வருகிறது</string>
+    <string name="buzz_gone_title">பேருந்துக் கண்காணிப்பு நின்றது</string>
+    <string name="buzz_gone">%2$s நிறுத்தத்தின் நேரங்களில் %1$s பேருந்து இனி இல்லை</string>
+    <string name="buzz_offline_title">பேருந்துக் கண்காணிப்பு நின்றது</string>
+    <string name="buzz_offline">இணைப்பு இல்லை, எனவே %1$s பேருந்தைக் கவனிக்க முடியவில்லை</string>
+    <string name="buzz_gave_up_title">பேருந்துக் கண்காணிப்பு நின்றது</string>
+    <string name="buzz_gave_up">ஒரு மணி நேரத்தில் %1$s பேருந்து %2$s நிறுத்தத்தை நெருங்கவில்லை</string>
+    <string name="buzz_channel_watch">பேருந்துக் கண்காணிப்பு</string>
+    <string name="buzz_channel_watch_about">நீங்கள் கவனிக்கும் பேருந்தின் கவுண்ட்டவுன்</string>
+    <string name="buzz_channel_near">பேருந்து அருகில்</string>
+    <string name="buzz_channel_near_about">நீங்கள் கவனிக்கும் பேருந்து அருகில் வரும்போது அறிவிக்கும்</string>
+</resources>

@@ -3,10 +3,10 @@
 // js/trip.js). A drive under way adds &heading=degrees, the way it's going, to start on that road.
 //
 // Answers { distance (metres), minutes, path: [[lat, lng], ...], steps: [{ text, at: [lat,
-// lng], distance }], source, roadside?, expressway? }, from OneMap's router, or OSRM's, or a
+// lng], distance }], source, roadside?, expressway?, shortcut? }, from OneMap's router, or OSRM's, or a
 // straight line, source "line", so the map still points the way. `roadside` is the metres of
-// it along a road with no footpath, and `expressway` that it stops short of an expressway
-// (api/_lib/foot.js).
+// it along a road with no footpath, `expressway` that it stops short of an expressway, and
+// `shortcut` that it's OSM's way across a road OneMap went the long way round (api/_lib/foot.js).
 //
 // The ends are rounded to about 10 m, so routes from much the same place share Vercel's cache.
 

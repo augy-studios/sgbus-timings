@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The watch-face complication's words (NextBusComplication). ^1 is where the watch puts the minutes counting down. -->
+<resources>
+    <string name="complication_name">Next bus</string>
+    <string name="complication_description">The next bus at your nearest favourite stop</string>
+    <!-- Bus number, then the minutes: "12 in 3 min". -->
+    <string name="complication_long">%1$s in ^1</string>
+    <!-- Read out by a screen reader: bus number, stop, then the minutes. -->
+    <string name="complication_spoken">Next bus %1$s at %2$s, in ^1</string>
+    <string name="complication_arriving">Arr</string>
+    <string name="complication_arriving_spoken">Next bus %1$s at %2$s, arriving</string>
+</resources>

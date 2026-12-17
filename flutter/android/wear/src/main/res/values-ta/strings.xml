@@ -3,4 +3,18 @@
 <resources>
     <string name="tile_name">பேருந்து நேரங்கள்</string>
     <string name="tile_description">உங்களுக்கு மிக அருகிலுள்ள பிடித்த நிறுத்தத்தில் அடுத்த பேருந்துகள்</string>
+    <string name="loading">நேரங்களைப் பெறுகிறது…</string>
+    <string name="failed">இப்போது நேரங்களைப் பெற முடியவில்லை.</string>
+    <string name="no_favourites">உங்கள் ஃபோனில் உள்ள SG Bus Timings-இல் நிறுத்தங்களுக்கு நட்சத்திரமிடுங்கள், அவை இங்கே தெரியும்.</string>
+    <string name="none_due">இப்போது பேருந்து எதுவும் வரவில்லை.</string>
+    <string name="code_nearest">%1$s · அருகிலுள்ளது</string>
+    <string name="code_nearest_favourite">%1$s · அருகிலுள்ள பிடித்தது</string>
+    <string name="code_first_favourite">%1$s · முதல் பிடித்தது</string>
+    <string name="refresh">புதுப்பி</string>
+    <string name="other_stops">உங்கள் மற்ற நிறுத்தங்கள்</string>
+    <string name="privacy">தனியுரிமைக் கொள்கை</string>
+    <string name="privacy_opened">உங்கள் ஃபோனில் திறக்கப்பட்டது</string>
+    <string name="privacy_open_there">உங்கள் ஃபோனில் திறக்கவும்</string>
+    <string name="arriving">வருகை</string>
+    <string name="min_unit">நிமி.</string>
 </resources>

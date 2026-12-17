@@ -151,10 +151,10 @@ final class Store {
         }
     }
 
-    // "Arr", or minutes, from now.
-    static String minutes(long at) {
+    // "Arr", or minutes, from now, in the watch's language (res/values*/strings.xml).
+    static String minutes(Context context, long at) {
         long m = (at - System.currentTimeMillis()) / 60000;
-        return m <= 0 ? "Arr" : m + " min";
+        return m <= 0 ? context.getString(R.string.arriving) : m + " " + context.getString(R.string.min_unit);
     }
 
     private static String get(String url) throws IOException {

@@ -1,10 +1,13 @@
 /*
  * Your favourite stops arriving from the phone's app (its WearSync.java puts them on the
- * Wearable Data Layer each time they change), kept for the tile, which is then drawn again.
+ * Wearable Data Layer each time they change), kept for the tile and the complication, which are then drawn again.
  */
 package org.uwuapps.sgbus.wear;
 
+import android.content.ComponentName;
+
 import androidx.wear.tiles.TileService;
+import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester;
 
 import com.google.android.gms.wearable.DataEvent;
 import com.google.android.gms.wearable.DataEventBuffer;
@@ -20,5 +23,6 @@ public class FavouritesListener extends WearableListenerService {
             if (stops != null) Store.setFavourites(this, stops);
         }
         TileService.getUpdater(this).requestUpdate(TimingsTile.class);
+        ComplicationDataSourceUpdateRequester.create(this, new ComponentName(this, NextBusComplication.class)).requestUpdateAll();
     }
 }

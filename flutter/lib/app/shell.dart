@@ -3,7 +3,8 @@
 // back to home, and with nothing left, "Press back again to exit" (2.2.7's, backtwice): a second
 // press within two seconds sends the app to the background, so a trip carries on.
 //
-// In the desktop app, from 720 px wide, the navigation rail (desktop/rail.dart) takes the Edge
+// On a tablet, an unfolded foldable or a Chromebook window the same layouts come from 600 dp
+// (app/adaptive_frame.dart). In the desktop app, from 720 px wide, the navigation rail (widgets/nav_rail.dart) takes the Edge
 // Tray's place, and the page shares the room with a detail pane, a navigator of its own where a
 // stop, a bus or a shared link opens (app/nav.dart's push and DeskPanes): above 1024 px the page's list sits in
 // a 360-400 px pane on the left with the detail beside it; from 720 to 1024 px the detail covers
@@ -161,6 +162,12 @@ class _ShellState extends State<Shell> {
   /// Android's Back, with nothing open over the shell: home first, then "Press back again to
   /// exit".
   void _back() {
+    // A screen open in the detail pane (a tablet, a foldable opened out) closes first.
+    final pane = AppNav.pane;
+    if (pane != null && pane.canPop()) {
+      pane.pop();
+      return;
+    }
     final home = Pages.home();
     if (AppNav.page.value != home) {
       AppNav.page.value = home;
@@ -323,12 +330,14 @@ class _PaneNote extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(color: sg.muted, fontSize: 16),
             ),
-            const SizedBox(height: 6),
-            Text(
-              tr('desktop.pane.search', 'Or search for one with {keys}.', {'keys': Theme.of(context).platform == TargetPlatform.macOS ? '⌘K' : 'Ctrl+K'}),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: sg.muted.withValues(alpha: .8), fontSize: 14),
-            ),
+            // The command bar is the computer's; a tablet or a Chromebook has none.
+            if (Native.has('desktop')) const SizedBox(height: 6),
+            if (Native.has('desktop'))
+              Text(
+                tr('desktop.pane.search', 'Or search for one with {keys}.', {'keys': Theme.of(context).platform == TargetPlatform.macOS ? '⌘K' : 'Ctrl+K'}),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: sg.muted.withValues(alpha: .8), fontSize: 14),
+              ),
           ]),
         ),
       ),

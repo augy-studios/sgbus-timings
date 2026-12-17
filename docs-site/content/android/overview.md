@@ -55,6 +55,29 @@ The app does what the website does, but some things are in a different place:
 - Your phone's **Back** button closes what's open, then goes back to your home
   page. See [Going back](main-screen.md#going-back).
 
+## Tablets, foldables and Chromebooks
+
+The app works on Android tablets, foldables and Chromebooks too, from Google Play like on a
+phone. On a wide screen it spreads out:
+
+- The **Edge Tray becomes a rail** down the side.
+- On a big enough screen, a **stop or bus opens beside the list**, so you can look at one
+  without losing your place in the other.
+- **Turn, fold or unfold** it, or resize its window on a Chromebook, and what you had open stays
+  open.
+- With a **keyboard**, Esc closes what's in front. With a **mouse**, you get scroll bars.
+
+Held sideways, a phone keeps its usual layout.
+
+<img src="/screenshots/android/tablet.png" alt="The Android app on a tablet held sideways: the rail down the left with Favourites picked, the saved stops and buses in the middle, and Bedok Int's timings open beside them." width="1280" height="800" loading="lazy">
+
+On a smaller tablet, or one held upright, the rail stays and the page fills the rest. A stop or
+bus opens over it, as on a phone.
+
+<img src="/screenshots/android/tablet-portrait.png" alt="The Android app on a tablet held upright: the rail down the left, and Glance filling the rest, with the next bus, 196 in 1 min, the weather and two saved stops." width="800" height="1280" loading="lazy">
+
+<img src="/screenshots/android/foldable.png" alt="The Android app on a foldable opened out, in dark mode: the rail, Bus timings with Stops near me, and bus 14's route beside it." width="884" height="1000" loading="lazy">
+
 ## iPhone and iPad
 
 There's no iPhone app. Add the website to your home screen instead: see

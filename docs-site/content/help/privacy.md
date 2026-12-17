@@ -219,6 +219,43 @@ is what's sent to SG Bus Timings' server in place of a browser's push
 subscription, for the same purposes and kept the same way. Google carries each
 notification to the phone.
 
+### The Wear OS app
+
+The Wear OS watch app is an app of its own, and keeps its own storage on your watch. It
+reads nothing about you on its own.
+
+**Your favourites** come from the Android app on your phone, over Wear OS's own link
+between your phone and your own watch (Google's Wearable Data Layer). For each favourite
+stop it gets the code, name and position, and keeps them on the watch. Nothing goes
+through SG Bus Timings' server. Uninstalling the watch app deletes them.
+
+**Your location** is asked for on the watch, as approximate location, and used there
+only, to pick the favourite stop nearest you for the watch's screen, its tile and its
+watch-face complication. It's never sent anywhere, not even to your phone.
+
+**Timings** are fetched by the watch from SG Bus Timings' server with a stop's code,
+exactly as the phone does. No location and no identifiers go with it, only what any
+app sees, such as an IP address. The tile and the complication refresh this way about
+every five minutes, and the watch's screen when you open it.
+
+**A trip you follow on your phone** (the [Get Off Alert](#get-off-alert)) shows on the
+watch too. The phone sends the words of the trip's notification (such as "On a trip: 3
+stops to Bedok Int"), its line name, the line's colour and how far along the progress
+bar is, with a time, to your own watch over the same link. The watch keeps them only
+while the trip lasts and deletes them when it ends. The alert's title and text are sent
+to the watch as a message, and aren't kept. None of this goes to SG Bus Timings' server.
+When the watch app is there, the phone's own alert isn't also copied to the watch.
+
+**Buzz when it's near** watches one bus at one stop. While it's on, the watch asks SG
+Bus Timings' server for that stop's timings about every 30 seconds, for an hour at most,
+and shows a countdown. It stops when the bus is near, when you stop it, or after the
+hour. Nothing about you goes with the requests.
+
+The watch asks for these permissions: approximate location, notifications (for the trip
+and the countdown), vibrate, internet and network state, and a foreground service of the
+special-use kind, which keeps the countdown running. Each can be turned off in the
+watch's settings.
+
 ### The desktop app
 
 The [Windows, Mac and Linux app](../desktop/overview.md) is an app of its own, like the

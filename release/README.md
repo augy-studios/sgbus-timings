@@ -8,6 +8,8 @@ release/2.5.0/
   sg-bus-timings-2.5.0.apk                 Android     flutter\build-apk.ps1
   sg-bus-timings-2.5.0-watch.apk           Wear OS     the same, built with the phone's (from 2.1.0)
   sg-bus-timings-2.5.0-mapping.txt         Android     the same, for reading the APK's crashes; not uploaded
+  sg-bus-timings-2.5.0.aab                 Android     build-apk.ps1 -Aab, for Google Play only
+  sg-bus-timings-2.5.0-watch.aab           Wear OS     the same, for Play's Wear OS track (flutter/PLAY-WEAR.md)
   sgbus                                    Linux CLI   node cli/build.mjs, from 2.2.2 (cli/README.md)
   sg-bus-timings-cli-2.5.0-all.deb         Linux CLI   the same
   sgbus-2.5.0-windows.zip                  Windows CLI the same, for Windows with Node
@@ -62,8 +64,10 @@ project root:
 powershell -ExecutionPolicy Bypass -File flutter\build-apk.ps1
 ```
 
-The Android App Bundle for Google Play, which stays here and never goes on a GitHub release:
-`powershell -ExecutionPolicy Bypass -File flutter\build-apk.ps1 -Aab` (`flutter/README.md`).
+The Android App Bundles for Google Play, the phone's and the watch's, which stay here and never go
+on a GitHub release: `powershell -ExecutionPolicy Bypass -File flutter\build-apk.ps1 -Aab`
+(`flutter/README.md`). The phone's goes on Play's usual tracks, the `-watch.aab` on the Wear OS
+track (`flutter/PLAY-WEAR.md`).
 
 The desktop ones (Windows, macOS and Linux) are the same Flutter app, built on GitHub
 (`.github/workflows/build-desktop.yml`): publish the release, and a few minutes later they're
@@ -85,7 +89,7 @@ one won't take it as an update: `flutter/README.md`, "Build the APK"), `appVersi
 
 ## Put it on GitHub
 
-1. Commit and push your changes, with the `.aab` and `-mapping.txt` in `release/<version>/`, so
+1. Commit and push your changes, with the `.aab` files and `-mapping.txt` in `release/<version>/`, so
    the release points at the code it was built from. The APKs stay out of the commit: step 6's
    upload is where they go.
 2. Open <https://github.com/augy-studios/sgbus-timings/releases/new>.

@@ -301,6 +301,12 @@ final class Notifications {
     // A notification on `channel`, replacing any other with the same tag.
     @SuppressWarnings("MissingPermission") // allowed() is checked first
     static boolean post(Context context, String channel, String tag, String title, String body, String url) {
+        return post(context, channel, tag, title, body, url, false);
+    }
+
+    // `localOnly`: kept off a paired watch, as the watch's own app buzzes for it (WearSync.alert).
+    @SuppressWarnings("MissingPermission") // allowed() is checked first
+    static boolean post(Context context, String channel, String tag, String title, String body, String url, boolean localOnly) {
         if (!allowed(context)) return false;
         boolean getOff = GET_OFF.equals(channel) || GET_OFF_QUIET.equals(channel);
         boolean lastCall = GET_OFF_NOW.equals(channel) || GET_OFF_NOW_QUIET.equals(channel);
@@ -310,6 +316,7 @@ final class Notifications {
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
+                .setLocalOnly(localOnly)
                 .setContentIntent(open(context, url, tag.hashCode()));
         if (getOff) {
             n.setPriority(NotificationCompat.PRIORITY_MAX)

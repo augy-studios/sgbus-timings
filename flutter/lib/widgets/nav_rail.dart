@@ -1,10 +1,11 @@
-// The desktop app's navigation rail (desktop-features-spec §5): the column of page buttons down
-// the main window's left from 720 px wide, in place of the phone's Edge Tray. The pages come
+// The navigation rail (desktop-features-spec §5): the column of page buttons down the window's
+// left, in place of the phone's Edge Tray. On the desktop it's from 720 px wide; on a tablet, an
+// unfolded foldable or a Chromebook window, from 600 dp (app/adaptive_frame.dart). The pages come
 // first, with the one on show picked and Favourites' count on its icon; then the Edge Tray's
 // extras that are turned on (SimplyGo, uwuCoins…), then Settings and Theme. Picking a page shows
 // it and clears the detail pane, as the Edge Tray does.
 //
-// How it fits with chrome.dart: chrome.dart lays out the window and puts DeskRail left of the
+// How it fits with desktop/chrome.dart: chrome.dart lays out the window and puts DeskRail left of the
 // content, unless the window is under 720 px wide (the phone layout, app/nav.dart's DeskPanes)
 // or full screen. The rail reads the pages from app/pages.dart and the extras from
 // app/edge_tray.dart, so it always offers what the Edge Tray would.
@@ -21,13 +22,18 @@ import '../data/store.dart';
 import '../features/tour/tour.dart';
 import '../i18n/i18n.dart';
 import '../theme/theme.dart';
-import '../widgets/place_icon.dart';
+import 'place_icon.dart';
 
 /// The navigation rail down the window's left, from 720 px wide, in place of the Edge Tray
 /// (app/edge_tray.dart): the pages first, the one on show picked, then the Edge Tray's extras
 /// that are on, Settings and Theme.
 class DeskRail extends StatefulWidget {
-  const DeskRail({super.key});
+  const DeskRail({super.key, this.safe = false});
+
+  /// Keeps clear of the system bars and a cutout along the left, top and bottom, with the rail's
+  /// own colour behind them: for Android, where the rail's under the bars (the desktop's window
+  /// has none).
+  final bool safe;
 
   @override
   State<DeskRail> createState() => _RailState();
@@ -90,7 +96,7 @@ class _RailState extends State<DeskRail> {
         : desk == DeskStyle.fluent
             ? Colors.transparent
             : sg.surface;
-    final rail = NavigationRail(
+    Widget rail = NavigationRail(
       backgroundColor: background,
       selectedIndex: picked < 0 ? null : picked,
       labelType: NavigationRailLabelType.all,
@@ -116,6 +122,7 @@ class _RailState extends State<DeskRail> {
         const SizedBox(height: 8),
       ]),
     );
+    if (widget.safe) rail = SafeArea(right: false, child: rail);
     return DecoratedBox(
       decoration: BoxDecoration(color: background, border: Border(right: BorderSide(color: sg.border))),
       child: rail,

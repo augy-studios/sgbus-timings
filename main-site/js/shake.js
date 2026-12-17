@@ -101,6 +101,7 @@
   function askBug() {
     if (!window.BugReport || document.body.classList.contains('modal-open') || document.body.classList.contains('touring')) return;
     try { if (localStorage.getItem('sgbus_first_run') === 'ask') return; } catch { /* asked anyway */ }
+    if (window.Setup?.active()) return; // nor over setup's pages
     navigator.vibrate?.([40, 60, 40]);
     window.openModal('shakeBugModal');
     setTimeout(() => $('#shakeBugGo')?.focus(), 50);

@@ -4,6 +4,21 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Tablets, foldables and Chromebooks: nothing here needs a touch screen, a phone's radio or a
+         particular camera, so none is required, or Google Play would hide the app from the
+         Chromebooks and tablets without them. The permissions below imply some of these as
+         required unless they're named false. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.faketouch" android:required="false" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />
     <!-- Scan a stop's code (features/scan/): the camera's preview and stills, never sound or files.
          The camera plugin asks for these too; the app doesn't need them. -->
     <uses-permission android:name="android.permission.CAMERA" />

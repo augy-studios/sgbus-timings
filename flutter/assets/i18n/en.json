@@ -751,6 +751,7 @@
   "map.pinned": "Pinned place",
   "map.roadside": "About {m} m of this walk is along the road, with no footpath. Keep to the side and watch for traffic.",
   "map.sharedTrip": "Shared trip",
+  "map.shortcut": "This way crosses a road where there may be no marked crossing. Look both ways and take care.",
   "map.slow": "Slow in places",
   "map.slowOn": "Slow in places on {roads}",
   "map.step.arrive": "You've arrived",

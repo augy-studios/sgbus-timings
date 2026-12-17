@@ -13,6 +13,14 @@
 // estates, void decks and covered linkways wherever they're mapped, as people do. Only the
 // straight-line fallback allows for none of that, with DETOUR for the corners.
 //
+// OneMap's network has gaps where a road can be crossed, and then its walk goes the long way
+// round: up one side of the road to a junction, across, and back down the other (bug report
+// 20261217-6Q85: 1.36 km for a place 225 m away, where OSM's walk is 250 m). So a walk of
+// OneMap's that's LONG_WAY times the straight line, and LONG_WAY_M more, is asked of OSRM too,
+// and OSRM's is taken if it's SHORTER times OneMap's or less (longWay, shorterWalk), with
+// `shortcut` true: OSM's way across may be no marked crossing, and the live map says to take care.
+// An everyday walk isn't asked twice.
+//
 // Nor is it kept off them where there's nothing else. The walking routers stop where the
 // footpaths do, so a place out on a road with none (an industrial road in Tuas, a lamp post
 // along a road) is left short of. More than GAP_M short of it, and the last stretch goes along
@@ -51,6 +59,11 @@ const ROAD_EXTRA_M = 300;
 // How far from the fix the road going that way can be, and how far off that way it can point.
 const HEADING_RADIUS_M = 50;
 const HEADING_TOLERANCE = 45;
+// A OneMap walk this many times the straight line, and this much longer, may be the long way round.
+const LONG_WAY = 2;
+const LONG_WAY_M = 300;
+// OSM's walk is taken in its place if it's this much of it or less.
+const SHORTER = 0.7;
 const EXPRESSWAY_RE = /expressway|\b(PIE|CTE|AYE|ECP|KJE|KPE|MCE|SLE|TPE|BKE|NSC)\b/i;
 
 export function metres(a, b) {
@@ -194,6 +207,17 @@ async function reachByRoad(route, to) {
   route.roadside = road.distance;
 }
 
+// Whether `route` (OneMap's) is long enough for OSM's walk to be asked too.
+export function longWay(route, from, to) {
+  const line = metres([from.lat, from.lng], [to.lat, to.lng]);
+  return route.distance > Math.max(line * LONG_WAY, line + LONG_WAY_M);
+}
+
+// OneMap's walk, or OSM's if that's much shorter: the one to go by.
+export function shorterWalk(onemap, osm) {
+  return osm && osm.distance > 0 && osm.distance <= onemap.distance * SHORTER ? osm : onemap;
+}
+
 export function straight(from, to, mode = "walk") {
   const d = metres([from.lat, from.lng], [to.lat, to.lng]) * DETOUR;
   return {
@@ -228,6 +252,14 @@ export async function footRoute(from, to, { mode = "walk", heading = null } = {}
     }
   }
   if (mode === "walk") {
+    if (route?.source === "onemap" && longWay(route, from, to)) {
+      try {
+        const osm = await osrm(from, to, "walk");
+        if (shorterWalk(route, osm) === osm) route = { ...osm, shortcut: true };
+      } catch (err) {
+        console.warn(`[walk] OSRM, for a long way round: ${err.message}`);
+      }
+    }
     if (route) {
       await reachByRoad(route, to);
     } else {

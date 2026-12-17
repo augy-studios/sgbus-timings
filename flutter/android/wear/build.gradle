@@ -4,12 +4,19 @@ plugins {
 
 // SG Bus Timings for Wear OS: a tile with the next buses at your nearest favourite stop, and a
 // small screen with all your favourites (wear/README.md). Built alongside the phone's app by
-// flutter/build-apk.ps1, into release/<version>/ as sg-bus-timings-<version>-watch.apk.
+// flutter/build-apk.ps1, into release/<version>/ as sg-bus-timings-<version>-watch.apk, and with
+// -Aab as sg-bus-timings-<version>-watch.aab for Google Play's Wear OS track (flutter/PLAY-WEAR.md).
 //
 // The same application id and signing key as the phone's, which the Wearable Data Layer
 // needs to pair the two (the phone hands the watch your favourite stops), and the same
-// version, read from the Flutter app's pubspec.yaml (version: 2.4.0+27) so it's only ever
+// version, read from the Flutter app's pubspec.yaml (version: 3.2.0+74) so it's only ever
 // raised there.
+//
+// Its versionCode is the phone's plus WATCH_CODE_OFFSET (3.2.0+74 is 100074 on the watch):
+// Google Play takes a version code only once across a listing's phones and watches, so the
+// watch's bundle on the Wear OS track can't share the phone's. The APK on GitHub has the same,
+// so a watch can go between the two without Android calling one a downgrade. Never lower it.
+def WATCH_CODE_OFFSET = 100000
 def pubspec = file('../../pubspec.yaml').text
 def phoneVersion = (pubspec =~ /(?m)^version:\s*([^+\s]+)\+(\d+)/)[0]
 def phoneVersionName = phoneVersion[1]
@@ -23,7 +30,7 @@ android {
         // Wear OS 3, the first with tiles from other apps.
         minSdk = 30
         targetSdk = rootProject.ext.targetSdkVersion
-        versionCode = phoneVersionCode
+        versionCode = WATCH_CODE_OFFSET + phoneVersionCode
         versionName = phoneVersionName
     }
     // The phone's key: flutter/keystore.properties and flutter/android.keystore.
@@ -61,4 +68,8 @@ dependencies {
     implementation "androidx.concurrent:concurrent-futures:$concurrentFuturesVersion"
     implementation "com.google.android.gms:play-services-wearable:$playServicesWearableVersion"
     implementation "com.google.android.gms:play-services-location:$playServicesLocationVersion"
+    // The watch-face complication (NextBusComplication).
+    implementation "androidx.wear.watchface:watchface-complications-data-source:$wearComplicationsVersion"
+    // The bus watch's and the trip's countdowns on the watch face (BusWatchService, TripListener).
+    implementation "androidx.wear:wear-ongoing:$wearOngoingVersion"
 }

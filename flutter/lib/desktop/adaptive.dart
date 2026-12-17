@@ -24,7 +24,7 @@
 // the phone app; tests and the guide's screenshots turn it on with `Native.fake(['desktop'], ...)`.
 //
 // This file, and the shared screens, never import the desktop layer itself (desktop.dart,
-// glance.dart, chrome.dart, title_bar.dart, command_bar.dart, rail.dart, widgets_window.dart):
+// glance.dart, chrome.dart, title_bar.dart, command_bar.dart, ../widgets/nav_rail.dart, widgets_window.dart):
 // those bring in the window and tray packages, which a phone build and the screens' tests don't
 // need. What only the desktop can do (the tray countdown, a desktop widget, full screen) goes
 // through the bridge instead, as Share and Notify do, and host.dart answers it.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The watch-face complication's words in Tamil: values/strings_complication.xml has the English and the notes. -->
+<resources>
+    <string name="complication_name">அடுத்த பேருந்து</string>
+    <string name="complication_description">உங்களுக்கு மிக அருகிலுள்ள பிடித்த நிறுத்தத்தில் அடுத்த பேருந்து</string>
+    <string name="complication_long">%1$s · ^1</string>
+    <string name="complication_spoken">%2$s இல் அடுத்த பேருந்து %1$s, ^1 இல்</string>
+    <string name="complication_arriving">வருகை</string>
+    <string name="complication_arriving_spoken">%2$s இல் அடுத்த பேருந்து %1$s, வந்துகொண்டிருக்கிறது</string>
+</resources>

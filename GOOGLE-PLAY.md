@@ -548,6 +548,12 @@ keep the package name and the key the same.
 
 ## 8. Step 4: The Wear OS app (left out for now)
 
+> **17 December 2026:** the watch app is being added to Play. "What adding it later would take",
+> points 1 and 2, is done: the watch's `versionCode` is the phone's plus 100000, and
+> `build-apk.ps1 -Aab` builds `sg-bus-timings-<version>-watch.aab` beside the phone's bundle. The
+> Play Console steps are in `flutter/PLAY-WEAR.md`. Where this section differs, that's the
+> current state.
+
 Augy has decided: **the watch app is not going on Google Play for now.** Nothing in the other
 sections depends on it, and the Play build is the phone app alone.
 
@@ -706,11 +712,11 @@ Size: an app of a few MB is far below Play's limits.
 |---|---|---|
 | App name | 30 characters | `SG Bus Timings` |
 | Short description | 80 characters | e.g. "Live bus arrival timings for every bus stop in Singapore" |
-| Full description | 4,000 characters | Describe the real features from `flutter/README.md`: widget, Get Off Alert, trip following, reminders, NFC card value. Leave out the watch app, which is not on Play. Say what it needs. Include the background-location wording only if you keep that feature. Repeated keywords can get the app suspended |
+| Full description | 4,000 characters | Describe the real features from `flutter/README.md`: widget, Get Off Alert, trip following, reminders, NFC card value. Mention the watch app once it's on Play's Wear OS track (`flutter/PLAY-WEAR.md`). Say what it needs. Include the background-location wording only if you keep that feature. Repeated keywords can get the app suspended |
 | App icon | 512 x 512 px, 32-bit PNG with alpha, up to 1024 KB | Make from the launcher icon (`res/mipmap-*`), not scaled up from small PNGs |
 | Feature graphic | 1024 x 500 px, JPEG or 24-bit PNG, **no alpha** | Required |
 | Phone screenshots | 2 to 8 per device type, JPEG or 24-bit PNG, 320 to 3840 px per side | To be considered for recommendations, at least 4 at 1080 px or larger (1080x1920 portrait) |
-| Tablet / Chromebook | At least 4, 1080 to 7680 px, 16:9 or 9:16 | The app runs resizable, so show it on a tablet |
+| Tablet / Chromebook | At least 4, 1080 to 7680 px, 16:9 or 9:16 | The app uses the rail and side-by-side panes on wide windows (`flutter/README.md`, Tablets, foldables and Chromebooks), so show those: a 7-inch and a 10-inch tablet, portrait and landscape, and a Chromebook at about 1600 x 900. An unfolded foldable with a stop open beside the list is worth one too. Android Studio's emulators: Tablet > Medium Tablet, Phone > Pixel Fold, Desktop |
 | Promo video | Optional | A public or unlisted YouTube link with ads off, not age-restricted. Only the first 30 seconds autoplay. A short screen recording of a trip is enough |
 | Category | One | Choose a transport / maps category |
 | Tags | Up to **5** | Console: Grow users, Store presence, Store settings, App category, **Manage tags**. Pick only tags that clearly fit (public transport and the like) ([tags][tags]). Changes can take 24 hours to show |

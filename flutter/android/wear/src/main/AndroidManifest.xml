@@ -10,6 +10,16 @@
     <!-- Which favourite stop is nearest: roughly is enough. Asked on the watch's own screen. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <!-- Your trip and the Get Off Alert (TripListener.java), and the bus watch's countdown and "bus is
+         near" notice (BusWatchService.java). Asked on the watch's own screen: once after location,
+         and when you first tap a bus. The buzz works without it. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- The bus watch (BusWatchService): a foreground service, of the special use type, that
+         counts down to the bus you tap and buzzes the watch when it's near. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
         android:allowBackup="true"
@@ -54,5 +64,55 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/favourites" />
             </intent-filter>
         </service>
+
+        <!-- The watch-face complication, the next bus at your nearest favourite stop
+             (NextBusComplication.java). Only Wear OS binds it. Updated every five minutes at most
+             (the least Wear OS allows); the minutes count down on the face between. -->
+        <service
+            android:name=".NextBusComplication"
+            android:exported="true"
+            android:icon="@drawable/ic_complication"
+            android:label="@string/complication_name"
+            android:description="@string/complication_description"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT,LONG_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="300" />
+        </service>
+
+        <!-- The bus watch (BusWatchService.java). Started from a bus row on the watch's screen. -->
+        <service
+            android:name=".BusWatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Watches one bus's arrival time and buzzes when it's near" />
+        </service>
+
+        <!-- Your trip and the Get Off Alert from the phone (TripListener.java), added with the
+             watch's trip feature: the trip's data at /trip, and the alert as a message at /trip/alert. -->
+        <service
+            android:name=".TripListener"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:path="/trip" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:path="/trip/alert" />
+            </intent-filter>
+        </service>
+
+        <!-- Tapping the trip: SG Bus Timings on the phone, with no screen of its own (OpenOnPhone.java). -->
+        <activity
+            android:name=".OpenOnPhone"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
     </application>
 </manifest>

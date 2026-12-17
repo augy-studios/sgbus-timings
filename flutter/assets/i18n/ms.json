@@ -1127,6 +1127,7 @@
   "map.noWalk": "Tidak dapat mencari jalan untuk berjalan ke sana.",
   "map.pinned": "Tempat yang disematkan",
   "map.roadside": "Kira-kira {m} m perjalanan kaki ini di sepanjang jalan raya, tanpa laluan pejalan kaki. Jalan di tepi dan berhati-hati dengan kenderaan.",
+  "map.shortcut": "Laluan ini mungkin melintas jalan di tempat tanpa lintasan pejalan kaki. Lihat kiri dan kanan, dan berhati-hati.",
   "map.sharedTrip": "Perjalanan yang dikongsi",
   "map.slow": "Perlahan di beberapa tempat",
   "map.slowOn": "Perlahan di beberapa tempat di {roads}",

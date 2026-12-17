@@ -21,6 +21,7 @@ import '../native/native_bridge.dart';
 import '../theme/theme.dart';
 import '../widgets/fireworks.dart';
 import '../widgets/snow.dart';
+import 'adaptive_frame.dart';
 import 'links.dart';
 import 'nav.dart';
 import 'shell.dart';
@@ -37,6 +38,9 @@ class SgBusApp extends StatefulWidget {
 
 /// Follows the look, the language, links opened and the app coming back to the front.
 class _SgBusAppState extends State<SgBusApp> with WidgetsBindingObserver {
+  /// Watches the app's navigator, for the shell to know when a full-screen screen is open over
+  /// it (the desktop's chrome has its own).
+  final _watcher = RouteWatcher();
   NativeListener? _open;
   NativeListener? _language;
 
@@ -46,6 +50,7 @@ class _SgBusAppState extends State<SgBusApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (!Desktop.on) AppNav.rootWatcher = _watcher;
     AppLook.I.addListener(_redraw);
     I18n.I.addListener(_newLanguage);
     // Links the app's opened with, now and later, once the first frame's up.
@@ -73,6 +78,7 @@ class _SgBusAppState extends State<SgBusApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (AppNav.rootWatcher == _watcher) AppNav.rootWatcher = null;
     AppLook.I.removeListener(_redraw);
     I18n.I.removeListener(_newLanguage);
     _open?.cancel();
@@ -120,10 +126,11 @@ class _SgBusAppState extends State<SgBusApp> with WidgetsBindingObserver {
           debugShowCheckedModeBanner: false,
           navigatorKey: AppNav.navigatorKey,
           // The desktop's title bar keeps its own history (desktop/chrome.dart).
-          navigatorObservers: [if (Desktop.on) DeskChrome.observer],
+          navigatorObservers: [if (Desktop.on) DeskChrome.observer else _watcher],
           // Windows and Linux: scrolling as theirs (no Android glow, a scroll bar). macOS keeps
           // Flutter's own, which already scrolls as a Mac does.
-          scrollBehavior: Desktop.on && !Desktop.mac ? const DeskScrollBehavior() : null,
+          // Android: the wheel and a scroll bar for a mouse on a tablet or a Chromebook.
+          scrollBehavior: Desktop.on ? (Desktop.mac ? null : const DeskScrollBehavior()) : const PointerScrollBehavior(),
           scaffoldMessengerKey: AppNav.messengerKey,
           theme: look.theme(Brightness.light, contrast: contrast),
           darkTheme: look.theme(Brightness.dark, contrast: contrast),
@@ -137,7 +144,13 @@ class _SgBusAppState extends State<SgBusApp> with WidgetsBindingObserver {
           ],
           builder: (context, child) {
             // The tooltips wrap the chrome too, so the title bar's and the rail's wait as well.
-            if (Desktop.on) child = DeskTooltips(child: DeskChrome.wrap(context, child!));
+            if (Desktop.on) {
+              child = DeskTooltips(child: DeskChrome.wrap(context, child!));
+            } else {
+              // Android: the rail beside the app on a tablet, a foldable opened out or a Chromebook
+              // window (app/adaptive_frame.dart); a phone's untouched.
+              child = AdaptiveFrame(child: child!);
+            }
             final dark = Theme.of(context).brightness == Brightness.dark;
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(

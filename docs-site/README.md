@@ -117,6 +117,12 @@ National Day's is in dark mode, as white sparks hardly show on a light page. The
 are random, so look at each one before keeping it. The app's have the same names in
 `shots_test.dart`, and the desktop's `snow` and `alerts-buses` are at 3x.
 
+18 December 2026's `tablet`, `tablet-portrait` and `foldable` (the Android app on a 10-inch tablet
+either way up and a foldable opened out, with the rail and the detail pane) are the app's own
+`adaptive_frame.dart` around the shell, at 3x: from `flutter/`, `flutter test
+test/shots/tablet_shots_test.dart`. The Wear OS app is native, not Flutter, so its screens can't be
+drawn this way.
+
 `STILL=1` takes any group still instead: the page's clock stopped on a Friday morning
 (`STILL_AT`) and every stop's timings made up from its real routes, so a shot comes out the
 same whenever it's taken. The help desk #13 groups (`near-me`, `bug-report`, `explorer-back`,

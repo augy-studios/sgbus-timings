@@ -3,4 +3,18 @@
 <resources>
     <string name="tile_name">Waktu bas</string>
     <string name="tile_description">Bas seterusnya di perhentian kegemaran anda yang terdekat</string>
+    <string name="loading">Mendapatkan waktu…</string>
+    <string name="failed">Tidak dapat mendapatkan waktu sekarang.</string>
+    <string name="no_favourites">Bintangkan perhentian anda dalam SG Bus Timings pada telefon anda, dan ia akan muncul di sini.</string>
+    <string name="none_due">Tiada bas akan tiba sekarang.</string>
+    <string name="code_nearest">%1$s · terdekat</string>
+    <string name="code_nearest_favourite">%1$s · kegemaran terdekat</string>
+    <string name="code_first_favourite">%1$s · kegemaran pertama</string>
+    <string name="refresh">Muat semula</string>
+    <string name="other_stops">Perhentian anda yang lain</string>
+    <string name="privacy">Dasar privasi</string>
+    <string name="privacy_opened">Dibuka pada telefon anda</string>
+    <string name="privacy_open_there">Bukanya pada telefon anda</string>
+    <string name="arriving">Tiba</string>
+    <string name="min_unit">min</string>
 </resources>

@@ -3,4 +3,22 @@
     <string name="app_name" translatable="false">SG Bus Timings</string>
     <string name="tile_name">Bus timings</string>
     <string name="tile_description">The next buses at your nearest favourite stop</string>
+
+    <!-- The watch's screen (MainActivity) and tile (TimingsTile). Every one is in all four
+         languages: values-zh, values-ms and values-ta. Where the site says the same thing, its
+         words are used (main-site/i18n), so the watch and the phone read alike. -->
+    <string name="loading">Getting the timings…</string>
+    <string name="failed">Couldn’t get the timings just now.</string>
+    <string name="no_favourites">Star your stops in SG Bus Timings on your phone, and they show up here.</string>
+    <string name="none_due">No buses due right now.</string>
+    <string name="code_nearest">%1$s · nearest</string>
+    <string name="code_nearest_favourite">%1$s · nearest favourite</string>
+    <string name="code_first_favourite">%1$s · first favourite</string>
+    <string name="refresh">Refresh</string>
+    <string name="other_stops">Your other stops</string>
+    <string name="privacy">Privacy policy</string>
+    <string name="privacy_opened">Opened on your phone</string>
+    <string name="privacy_open_there">Open it on your phone</string>
+    <string name="arriving">Arr</string>
+    <string name="min_unit">min</string>
 </resources>

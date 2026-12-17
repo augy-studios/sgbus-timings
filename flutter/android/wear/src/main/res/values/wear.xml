@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Tells the phone's app this watch has the app, so it leaves the Get Off Alert to the watch
+         and doesn't bridge its own copy too (WearSync.TRIP_CAPABILITY on the phone). Play services reads it by name. -->
+    <string-array name="android_wear_capabilities" tools:ignore="UnusedResources">
+        <item>sgbus_trip</item>
+    </string-array>
+</resources>

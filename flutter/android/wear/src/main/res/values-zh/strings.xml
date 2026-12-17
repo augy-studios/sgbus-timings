@@ -3,4 +3,18 @@
 <resources>
     <string name="tile_name">巴士时刻</string>
     <string name="tile_description">离你最近的收藏巴士站的下几班巴士</string>
+    <string name="loading">正在获取时刻…</string>
+    <string name="failed">暂时无法获取时刻。</string>
+    <string name="no_favourites">在手机上的 SG Bus Timings 给巴士站加星，就会显示在这里。</string>
+    <string name="none_due">目前没有巴士即将到站。</string>
+    <string name="code_nearest">%1$s · 最近</string>
+    <string name="code_nearest_favourite">%1$s · 最近的收藏</string>
+    <string name="code_first_favourite">%1$s · 第一个收藏</string>
+    <string name="refresh">刷新</string>
+    <string name="other_stops">你的其他巴士站</string>
+    <string name="privacy">隐私政策</string>
+    <string name="privacy_opened">已在手机上打开</string>
+    <string name="privacy_open_there">请在手机上打开</string>
+    <string name="arriving">到</string>
+    <string name="min_unit">分钟</string>
 </resources>

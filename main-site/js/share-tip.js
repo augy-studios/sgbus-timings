@@ -21,7 +21,8 @@
   const due = () => !get(KEY) && (window.TripHistory?.list() || []).length > 0 && !!window.MainScreen?.shows('trips');
 
   function quiet() {
-    if (get('sgbus_first_run') === 'ask') return false;
+    // Nor over setup's pages, Set up the app again's included, once the first run's done.
+    if (get('sgbus_first_run') === 'ask' || window.Setup?.active()) return false;
     if (window.Trip?.active() || window.LiveMap?.isOpen()) return false;
     if (document.body.classList.contains('touring') || document.body.classList.contains('modal-open')) return false;
     return document.visibilityState === 'visible';

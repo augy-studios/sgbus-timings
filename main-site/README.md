@@ -271,6 +271,7 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `privacy-tray-test.mjs`: the privacy policy at `/privacy` (every Android permission explained, its links) and the Edge Tray's icons on the website and in the app
 - `trip-live-test.mjs`: the Get Off Alert's server half leaves a trip to the app while the app has your location
 - `walk-steps-test.mjs`: a walk's turns on the live map in your language, from the routers' `turn`, `road` and `exit`, or an older answer's English
+- `walk-detour-test.mjs`: a walk OneMap sends the long way round, up a road to a crossing and back, swapped for OSM's much shorter one; an everyday walk not asked twice
 - `trip-last-call-test.mjs`: the Get Off Alert's server half sends the last call ("Ring the bell NOW", "Get off at the next station") only once it's sure you've left the stop before yours, and the trip's end, only to an app that has them
 - `crowd-test.mjs`: `api/_crowd/lta.js`'s crowd levels and forecast made compact (a stopped line left out), and the Circle Line's change to the Dhoby Ghaut shuttle at the least crowded of Stadium, Nicoll Highway and Promenade
 - `crowd-test.cjs`: crowd levels on Explorer's station card (light and dark, WCAG AA), a station's ring, and Navigate's train rides and shuttle change; lifts out of service on the card, Navigate and Service Alerts (`SHOTS=<folder>` saves screenshots)

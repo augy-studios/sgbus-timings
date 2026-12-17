@@ -57,6 +57,38 @@ and pick **Bus timings**.
 > No computer? Apps on the Play Store that install apps on a watch over its wireless
 > debugging can do the same from your phone.
 
+## On your watch face
+
+The **Next bus** complication puts the soonest bus at your nearest favourite stop on your watch
+face, such as **12** and **3m**, or on a wider slot **12 in 3 min** with the stop's name. Press
+and hold the watch face, tap **Edit**, pick a slot, then **SG Bus Timings** > **Next bus**. The
+minutes count down by themselves, and it fetches again every five minutes or so. Tap it to
+open the watch app.
+
+## Buzz when your bus is near
+
+In the watch app, tap a bus. The watch counts down to it on the watch face, and buzzes three
+times when it's 2 minutes away. Then it stops by itself. It watches one bus at a time: tap
+another to switch, or **Stop** on its notification to end it. It also stops after an hour, or if
+the bus drops out of the timings.
+
+The first time, the watch asks to show notifications. Say yes to see the countdown. Without
+it, the watch still buzzes.
+
+## Your trip on your watch
+
+When you follow a trip on your phone, with the [Get Off Alert](get-off-alert.md), the watch
+shows it too: how many stops are left, with a bar, and on the watch face. When it's time to get
+off, the watch buzzes a long pattern and shows the alert, and your phone doesn't send its own
+copy to the watch, so it only buzzes once. Tap the trip on the watch to open the app on your
+phone.
+
+The watch needs the app on your phone, paired with it, and notifications allowed on the watch.
+
+## Your language
+
+The watch app follows your watch's language: English, Chinese, Malay or Tamil.
+
 ## Good to know
 
 - The tile fetches the timings again when you swipe to it after a minute or more. In between,

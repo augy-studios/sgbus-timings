@@ -39,6 +39,7 @@ import '../data/gta6.dart';
 import '../data/store.dart';
 import '../i18n/i18n.dart';
 import '../native/native_bridge.dart';
+import '../widgets/width_cap.dart';
 import 'colours.dart';
 
 /// The site's colour tokens, as both looks have them.
@@ -676,7 +677,7 @@ class AppLook extends ChangeNotifier {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+        TargetPlatform.android: CappedTransitions(PredictiveBackPageTransitionsBuilder()),
       }),
     );
   }

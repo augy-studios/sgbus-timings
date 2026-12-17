@@ -50,7 +50,7 @@ void main() {
       expect(ids, contains(a.substring(1)), reason: '$a has no heading');
     }
     final tables = page.all('table').toList();
-    expect(tables, hasLength(2));
+    expect(tables, hasLength(3)); // the Android app, Wear OS, and how long it is kept
     expect(tables[0].all('tr').length, greaterThan(10));
     expect(page.plain, isNot(contains('box-sizing'))); // the <style> left out
     expect(page.plain, isNot(contains('&amp;')));
