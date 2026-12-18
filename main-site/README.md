@@ -256,6 +256,7 @@ Copy `.env.example` to `.env.local` and set at least `LTA_ACCOUNT_KEY`, your [LT
 From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chrome under Playwright (installed outside the repo, as the guide's screenshots need); the `.mjs` ones need no browser.
 
 - `i18n-check.mjs`: the language files against the site's English (`--write` rewrites `en.json` and `WORDS_REV`)
+- `games-test.cjs`: the mini games: the ways in, the picker, Back, the tiniest buzz on a tap, coins, best scores and sync, and a round of each game in light, dark and High contrast (`node scripts/games-test.cjs snake` for one)
 - `season-icon-test.cjs`: the seasonal app icon: which picture on each day (snow, the fireworks, the language gate), the tab's icon and the greeting's logo, and Settings' switch
 - `nav-exits-test.mjs`: walks to and from a station's nearest exit
 - `nav-far-end-test.mjs`: Navigate reaches places far from any stop; `LIVE=1` adds a trip on the real network
@@ -284,6 +285,7 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `trains-a11y-test.cjs`: train times, the map's station card, a Navigate ride's trains and the place form meet WCAG AA contrast in light, dark and High contrast, and say in words what their colours mean (`SHOTS=<folder>` saves each)
 - `trains-test.mjs`: `api/trains.js` and `api/trains-all.js`'s train times from a made-up timetable and disruption feed: which days run which trains, after midnight, interchanges, and a disruption's cancellations and delays
 - `achievements-words-test.cjs`: Achievements' feats and notes in every language
+- `achievement-parts-test.cjs`: each feat opening to what's done and what's left, in every language, and rides counted with a bus set's egg already found
 - `auto-update-test.cjs`: a new version put in at a safe moment, and no words from before an update
 - `sync-relay-test.cjs`: Sync's relay fallback on the joining device, with a stand-in for WebRTC: one relay attempt after an unreachable direct one, Trying another route… and never Could not reach in between, through a relay said when it is, the code remembered for the tab, no relay for a wrong code, the relay unavailable or cancelled, and `forceRelay`
 - `bug-report-test.cjs`: Report a bug, and the function that sends it (stand-ins for Telegram and Redis)
@@ -297,8 +299,10 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `glance-list-test.cjs`: Glance on a list of more than four stops
 - `place-stops-test.cjs`: a place's preferred stops: ticked in its form from those within 400 m, their next buses under it and on Glance, Navigate's Your stop and `pfrom`/`pto`, and sync's stops (`SHOTS=<folder>` saves screenshots)
 - `alerts-buses-test.cjs`: Service alerts' Buses filter and Bus alerts setting: the tabs in order, bus messages out of Trains and into Buses (with the incidents that can stop a bus, only there), All listing each once, the Bus alerts row and the `buses` and `split` the page sends, the default for a choice stored before buses
+- `search-multilingual-test.cjs` (and `.mjs`, no browser): stop and station search in other languages: a station by its Chinese or Tamil name, its pinyin (joined or spaced) or its Tamil in Latin letters spelt either way, the stops named after it (Stn, Int...), the app's language ranking first in each of the four, and the name shown with its `lang` and the English beside it, in Bus timings and Navigate; the `.mjs` also checks `/api/places`. The app's is `flutter/test/search_multilingual_test.dart`, the bot's `scripts/bot-search-multilingual-test.py`, the command line's cases are in `cli-crowd-lifts-test.mjs`
 - `search-close-test.cjs`: the X at the top right of the search boxes' lists: beside past searches' tabs and above the suggestions, closing the list without picking, in Bus timings and Navigate; Escape and picking a past search still work
 - `place-icons-test.cjs`: your places dragged and moved by key into order, Home and Work fixed; icons for places and lists and where they show; the search boxes' Favourites and Places tabs; Service alerts' tabs; the stats picture; sync's order and icons (`SHOTS=<folder>` saves screenshots)
+- `routines-stop-picker-test.cjs`: Routines' stop picker (js/reminders.js; the app's is `flutter/lib/features/reminders/stop_picker.dart`, tested by `test/routines_stop_picker_test.dart`, the bot's by `scripts/bot-routine-stop-test.py`): a search by name or code (the main search's own), stops near you only when location is already allowed and never asked for, recent stops (the main search's `sgbus_recents`, last eight, newest first, once each), and favourites, each a button; the stop's buses to tick, an edited routine keeping the buses that also call at its new stop; and the keyboard (Down, Up, Enter, Esc)
 - `i18n-routines-test.cjs`: Routines' form and the location messages in each language
 - `layers-test.cjs`: Explorer's Layers, and Discontinued shuttles once a shuttle has ended
 - `layout-check-test.cjs`: the phone layout with the Edge Tray open on both sides
@@ -319,9 +323,12 @@ From the repo's root, `node scripts/<name>`. The `.cjs` ones run the page in Chr
 - `desktop-map-pointer-test.cjs`: the desktop app's map page: a hand over the stops, shuttle stops, stations and dots a click opens, as on the website's map
 - `guide-jxl-test.cjs`: the guide's JPEG XL screenshots: each current, lossless, in a `<picture>` with the PNG as the fallback, and shown in Chromium with JPEG XL and without it; builds `docs-site/dist`
 - `team-run-test.cjs`: team runs, on three phones
+- `nav-back-eta-test.cjs`: Back with a way open in Navigate goes to All ways, and a live progress link opens once
+- `greeting-wrap-test.cjs`: the home page's greeting wrapping on narrow phones, with long names, in English and Tamil
 - `train-handoff-test.cjs`: trains on a trip, and the stop on the way
 - `trains-test.cjs`: train times from a station search, a disruption's changes, offline at a station never opened, and the last train and last three marked on the window, the map's station card and a Navigate ride (`SHOTS=<folder>` saves screenshots)
 - `trip-approximate-test.cjs`: a trip on approximate location: your bus followed by LTA, "On Bus 14?", I'm here, and Change here's ways followed whichever you take
+- `trip-final-ride-test.cjs`: a trip's end held until a fix at the last stop, and a last ride seen aboard still counted when the trip ends early
 - `trip-end-by-hand-test.cjs`: End trip once off at the last stop earns the trip's uwuCoins and keeps it as arrived; ended sooner, or by starting another trip, the rides so far (a real ride in full, the one on by its stops seen, unless faster than it goes), said in History; with the ride skipped with Next, or before moving, nothing
 - `trip-change-dest-test.cjs`: Change destination on a trip opens Navigate for it, and Go this way sends the same trip on to the new place from where you are: its title, end and Your trips with it, the ride you were on cut short at the stop passed and still counted, arriving there paid in full, and Undo
 - `route-get-off-test.cjs`: on a trip, Route from here picks out the stop the trip gets off a bus at ("Get off here"), on both tabs, and scrolls to it; only if the bus shown stops there after here, and never with no trip.

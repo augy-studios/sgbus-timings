@@ -17,6 +17,8 @@
 //   8. Lunar New Year (English and Chinese only, red and gold) and National Day (every language,
 //      red and white): days, languages, switches, palettes, greetings, Settings.
 //   9. No errors on the page.
+//  10. Diwali (English and Tamil only, saffron and gold; Deepavali and its eve) and Christmas (every
+//      language, 24 and 25 December, no fireworks): days, languages, switches, greetings, Settings.
 const path = require('path');
 const fs = require('fs');
 
@@ -46,7 +48,7 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
   const browser = await playwright.chromium.launch({ headless: true, ...(process.env.CHROME && { executablePath: process.env.CHROME }) });
   const errors = [];
 
-  async function open({ at = JAN_1, tz = SG, fw = 'on', snow = 'on', reduce = false, webdriver, name = '', lang = '', lny = 'on', ndp = 'on' } = {}) {
+  async function open({ at = JAN_1, tz = SG, fw = 'on', snow = 'on', reduce = false, webdriver, name = '', lang = '', lny = 'on', ndp = 'on', dw = 'on', xm = 'on' } = {}) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', timezoneId: tz, reducedMotion: reduce ? 'reduce' : 'no-preference' });
     await context.addInitScript((s) => {
       if (sessionStorage.getItem('seeded')) return;
@@ -64,7 +66,9 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
       if (s.lang) localStorage.setItem('sgbus_lang', s.lang);
       if (s.lny) set('sgbus_fireworks_lny', s.lny);
       if (s.ndp) set('sgbus_fireworks_ndp', s.ndp);
-    }, { fw, snow, name, lang, lny, ndp });
+      if (s.dw) set('sgbus_fireworks_diwali', s.dw);
+      if (s.xm) set('sgbus_christmas', s.xm);
+    }, { fw, snow, name, lang, lny, ndp, dw, xm });
     if (webdriver === false) await context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
     await context.clock.setFixedTime(new Date(at));
     await context.route(`${ORIGIN}/**`, async (route) => {
@@ -276,7 +280,7 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
   page = await open({ at: LNY_1, lang: 'en', lny: '', webdriver: false });
   await page.evaluate(() => window.Fireworks.stop());
   await page.evaluate(() => openSettings('you'));
-  ok('8. the LNY switch shows in English', await page.evaluate(() => { const r = document.querySelector('[data-fireworks-lny-row]'); return !r.hidden && r.getBoundingClientRect().height > 0; }));
+  ok('8. the LNY switch shows in English', await page.evaluate(() => { const r = document.querySelector('[data-fireworks-lny-row]'); const b = document.querySelector('[data-fireworks-lny="on"]'); return !r.hidden && b.getBoundingClientRect().height > 0; })); // the row is display: contents, so it has no box itself
   await page.evaluate(() => document.querySelector('[data-fireworks-lny="off"]').click());
   ok('8. LNY Off kept', await page.evaluate(() => localStorage.getItem('sgbus_fireworks_lny')) === 'off');
   await page.evaluate(() => document.querySelector('[data-fireworks-lny="on"]').click());
@@ -319,6 +323,90 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
   await close(page);
   page = await open({ at: NDP, name: 'Sam', fw: 'off' });
   ok('8. the 1 January switch does not turn National Day off', await has(page));
+  await close(page);
+
+  // ---------- 10. Diwali and Christmas ----------
+  const DW_EVE = '2026-11-07T04:00:00Z', DW_DAY = '2026-11-08T04:00:00Z', DW_BEFORE = '2026-11-06T04:00:00Z', DW_AFTER = '2026-11-09T04:00:00Z';
+  for (const [name, at, lang, want] of [
+    ['Diwali eve, English', DW_EVE, 'en', true], ['Deepavali, English', DW_DAY, 'en', true],
+    ['Diwali eve, Tamil', DW_EVE, 'ta', true], ['Deepavali, Tamil', DW_DAY, 'ta', true],
+    ['Deepavali, Chinese', DW_DAY, 'zh-SG', false], ['Deepavali, Malay', DW_DAY, 'ms', false],
+    ['two days before, English', DW_BEFORE, 'en', false], ['the day after, English', DW_AFTER, 'en', false],
+  ]) {
+    page = await open({ at, lang, name: 'Sam' });
+    ok(`10. ${name}: ${want ? 'plays' : 'none'}`, (await has(page)) === want);
+    if (want) {
+      ok(`10. ${name}: saffron and gold palette`, await page.evaluate(() => window.Fireworks.kind() === 'diwali' && window.Fireworks.colours().join() === '#ff9933,#ffd166,#ffb703,#e0218a'));
+      if (lang === 'en' && at === DW_DAY) {
+        await page.waitForTimeout(2500);
+        const b = await blueish(page);
+        ok('10. Diwali sparks are warm, not blue', b === 0, String(b));
+      }
+    }
+    const g = await greeting(page);
+    if (want) ok(`10. ${name}: greeting`, g === (lang === 'en' ? 'Happy Diwali, Sam! \u{1FA94}' : 'இனிய தீபாவளி நல்வாழ்த்துகள், Sam! \u{1FA94}'), g);
+    else ok(`10. ${name}: no Diwali greeting`, !g.includes('\u{1FA94}'), g);
+    if (want) ok(`10. ${name}: the icon is Diwali's`, await page.evaluate(() => window.SeasonIcon.kind() === 'diwali' && document.querySelector('link[rel="icon"]').getAttribute('href') === '/images/season/diwali-64.png'));
+    await close(page);
+  }
+  page = await open({ at: DW_DAY });
+  ok('10. Diwali without a name: greeting', (await greeting(page)) === 'Happy Diwali! \u{1FA94}', await greeting(page));
+  await close(page);
+  page = await open({ at: DW_DAY, dw: 'off', name: 'Sam' });
+  ok('10. Diwali switch off: none, greeting stays, no icon', !(await has(page)) && (await greeting(page)) === 'Happy Diwali, Sam! \u{1FA94}' && (await page.evaluate(() => window.SeasonIcon.kind())) !== 'diwali');
+  await close(page);
+  page = await open({ at: DW_DAY, dw: '' });
+  ok('10. Diwali under webdriver with no key: none', !(await has(page)));
+  await close(page);
+  page = await open({ at: DW_DAY, lang: 'zh-SG' });
+  await page.evaluate(() => openSettings('you'));
+  ok('10. the Diwali switch is hidden in Chinese', await page.evaluate(() => { const r = document.querySelector('[data-fireworks-diwali-row]'); return r.hidden || getComputedStyle(r).display === 'none'; }));
+  await close(page);
+  page = await open({ at: DW_DAY, lang: 'ms' });
+  await page.evaluate(() => openSettings('you'));
+  ok('10. the Diwali switch is hidden in Malay', await page.evaluate(() => { const r = document.querySelector('[data-fireworks-diwali-row]'); return r.hidden || getComputedStyle(r).display === 'none'; }));
+  await close(page);
+  page = await open({ at: DW_DAY, lang: 'ta', dw: '', webdriver: false });
+  await page.evaluate(() => window.Fireworks.stop());
+  await page.evaluate(() => openSettings('you'));
+  ok('10. the Diwali switch shows in Tamil, starting On', await page.evaluate(() => { const r = document.querySelector('[data-fireworks-diwali-row]'); const b = document.querySelector('[data-fireworks-diwali="on"]'); return !r.hidden && b.getBoundingClientRect().height > 0 && b.classList.contains('active'); }));
+  await page.evaluate(() => document.querySelector('[data-fireworks-diwali="off"]').click());
+  ok('10. Diwali Off kept', await page.evaluate(() => localStorage.getItem('sgbus_fireworks_diwali')) === 'off');
+  await page.evaluate(() => document.querySelector('[data-fireworks-diwali="on"]').click());
+  ok('10. Diwali On during the day: starts at once', await has(page));
+  await close(page);
+
+  const XM_EVE = '2026-12-24T04:00:00Z', XM_DAY = '2026-12-25T04:00:00Z', XM_BEFORE = '2026-12-23T04:00:00Z', XM_AFTER = '2026-12-26T04:00:00Z';
+  const xmasWant = { en: 'Merry Christmas, Sam! \u{1F384}', 'zh-SG': '圣诞快乐, Sam! \u{1F384}', ms: 'Selamat Hari Krismas, Sam! \u{1F384}', ta: 'இனிய கிறிஸ்துமஸ் வாழ்த்துகள், Sam! \u{1F384}' };
+  for (const [at, lang] of [[XM_EVE, 'en'], [XM_DAY, 'en'], [XM_EVE, 'zh-SG'], [XM_DAY, 'ms'], [XM_EVE, 'ta']]) {
+    page = await open({ at, lang, name: 'Sam' });
+    const g = await greeting(page);
+    ok(`10. Christmas ${at.slice(0, 10)}, ${lang}: greeting`, g === xmasWant[lang], g);
+    ok(`10. Christmas ${at.slice(0, 10)}, ${lang}: icon`, await page.evaluate(() => window.SeasonIcon.kind() === 'christmas' && document.querySelector('link[rel="icon"]').getAttribute('href') === '/images/season/christmas-64.png' && document.querySelector('img.logo').getAttribute('src') === '/images/season/christmas.png'));
+    ok(`10. Christmas ${at.slice(0, 10)}, ${lang}: no fireworks`, !(await has(page)));
+    ok(`10. Christmas ${at.slice(0, 10)}, ${lang}: snow keeps falling`, await page.evaluate(() => window.Snow.running()));
+    await close(page);
+  }
+  for (const [name, at] of [['23 December', XM_BEFORE], ['26 December', XM_AFTER]]) {
+    page = await open({ at, name: 'Sam' });
+    const g = await greeting(page);
+    ok(`10. ${name}: no Christmas greeting`, !g.includes('Christmas') && !g.includes('\u{1F384}'), g);
+    ok(`10. ${name}: snow's icon, not Christmas's`, (await page.evaluate(() => window.SeasonIcon.kind())) === 'snow');
+    await close(page);
+  }
+  page = await open({ at: XM_DAY, xm: 'off', name: 'Sam' });
+  ok('10. Christmas switch off: the usual greeting, snow icon', !(await greeting(page)).includes('Christmas') && (await page.evaluate(() => window.SeasonIcon.kind())) === 'snow');
+  await close(page);
+  page = await open({ at: XM_DAY, xm: '', name: 'Sam' });
+  ok('10. Christmas under webdriver with no key: off', !(await greeting(page)).includes('Christmas'));
+  await close(page);
+  page = await open({ at: XM_DAY, xm: '', name: 'Sam', webdriver: false });
+  await page.evaluate(() => openSettings('you'));
+  ok('10. the Christmas switch is shown in every language, starting On', await page.evaluate(() => { const b = document.querySelector('[data-christmas="on"]'); return b.classList.contains('active') && b.getBoundingClientRect().height > 0; }));
+  await page.evaluate(() => document.querySelector('[data-christmas="off"]').click());
+  ok('10. Christmas Off kept, greeting goes at once', await page.evaluate(() => localStorage.getItem('sgbus_christmas')) === 'off' && !(await greeting(page)).includes('Christmas'));
+  await page.evaluate(() => document.querySelector('[data-christmas="on"]').click());
+  ok('10. Christmas On: greeting back at once', (await greeting(page)) === 'Merry Christmas, Sam! \u{1F384}', await greeting(page));
   await close(page);
 
   ok('9. no errors on the page', errors.length === 0, errors.join(' | '));

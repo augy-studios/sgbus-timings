@@ -110,7 +110,7 @@ starred and come first.
   `-w 15` for every 15. Ctrl+C stops it.
 
 Not sure of the code? `sgbus bedok int` finds a stop by name or road, with LTA's short forms
-(`bukit batok` finds Bt Batok), `sgbus 'Bedok MRT'` lists the stops at a station, and
+(`bukit batok` finds Bt Batok), `sgbus 'Bedok MRT'` lists the stops at a station (so do `sgbus 勿洛`, `sgbus wuluo` and `sgbus pitok`, which find it by its Chinese or Tamil name, or those in Latin letters, and the stops named after it), and
 `sgbus 519599` the stops nearest a postal code. `sgbus 22` shows bus 22's route.
 `sgbus trains tampines` (or `sgbus trains EW2`) lists a station's next trains on every line,
 each way, as [the web app's train times](search.md#train-times-at-a-station) do.
@@ -178,7 +178,7 @@ a step, as [Navigate does](nav.md#across-the-causeway): by the time of day, or y
 | `sgbus fav add 84009` | Saves a stop. `sgbus fav rm` removes it, `sgbus fav bus add 14` saves a bus. |
 | `sgbus favs` | Every favourite stop's timings at once. `-w` keeps them on screen. |
 | `sgbus place set home 519599` | Sets Home, Work, or a place of your own (`sgbus place set Gym 'Our Tampines Hub'`). `sgbus places` lists them. |
-| `sgbus routine add 84009 07:45 --buses 14,60` | A [routine](../bot/routines.md): the stop's next buses at 7:45, on weekdays unless `--days` says otherwise (`weekends`, `daily`, `mon,wed,fri`). `--buses 22*` takes every bus starting 22. `sgbus routines` lists them; `sgbus routine edit 1 --time 08:00` changes one. |
+| `sgbus routine add 84009 07:45 --buses 14,60` | A [routine](../bot/routines.md): the stop's next buses at 7:45, on weekdays unless `--days` says otherwise (`weekends`, `daily`, `mon,wed,fri`). The stop can be any stop, by its code or part of its name, with a numbered list to pick from when several match. `--buses 22*` takes every bus starting 22. `sgbus routines` lists them; `sgbus routine edit 1 --time 08:00` changes one, and `--stop` moves it to another stop, keeping the buses that also call there. |
 | `sgbus alerts` | Train disruptions and traffic incidents, as in [Service alerts](service-alerts.md). |
 | `sgbus weather` | Today's weather, PSI and PM2.5, as the web app's [weather button](weather.md). |
 | `sgbus calendar set <link>` | Links your [calendar](calendar.md) by its private iCal link. `sgbus calendar` lists your events with a place, and `sgbus calendar nav 1` plans the way to the first, to arrive by its start. |

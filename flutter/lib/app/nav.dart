@@ -89,6 +89,15 @@ class AppNav {
     page.value = id;
   }
 
+  /// What Back does inside a page before it leaves it, by the page's id: Navigate's one way open
+  /// goes back to All ways. Each returns whether it went back a step. The page registers it while
+  /// it's built (features/nav/nav_page.dart), as the site's Back steps through the same.
+  static final Map<String, bool Function()> pageBacks = {};
+
+  /// Steps back inside the page on show (Android's Back, the desktop's Back and Esc). False when
+  /// the page has nothing of its own to go back from, so Back leaves it as usual.
+  static bool pageBack() => pageBacks[page.value]?.call() ?? false;
+
   /// Opens a screen over the page. [name] says which screen it is; [address] is the site's own
   /// address for it (#84009, #bus/22), which the desktop app's title bar shows and copies
   /// (desktop/chrome.dart). On a wide desktop window a screen with an address opens in the

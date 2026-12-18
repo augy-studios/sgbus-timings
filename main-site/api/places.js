@@ -11,7 +11,11 @@ import { findMapsLink, MapsLinkError, placeFromMapsLink } from "./_lib/gmaps.js"
 import { addressOf, search, titleCase } from "./_lib/onemap.js";
 import { findPoint, PointError } from "./_lib/points.js";
 import { matchStops } from "./_lib/stop-search.js";
+import "../js/station-search.js";
 import { getGraph, originOf, rail } from "./_nav/network.js";
+
+const { StationSearch } = globalThis;
+StationSearch.use(rail.stations);
 
 const LIMIT = 10;
 const STOP_LIMIT = 4;
@@ -46,18 +50,31 @@ export default async function handler(req, res) {
 
   const lower = q.toLowerCase();
 
-  const stations = rail.stations
-    .filter((s) => s.name.toLowerCase().includes(lower) || s.codes.some((c) => c.toLowerCase() === lower))
-    .slice(0, 4)
-    .map((s) => ({ kind: "station", label: `${s.name} station`, sub: s.codes.join(" / "), code: s.codes.join("/"), lat: s.lat, lng: s.lng }));
+  // The app's language (en, zh-SG, ms, ta): a station found through its name in that language
+  // ranks first, and its Chinese or Tamil name goes with it to show (js/station-search.js).
+  const lang = ["en", "zh-SG", "ms", "ta"].find((l) => l.toLowerCase() === String(req.query.lang || "").toLowerCase()) || "en";
 
   const [graph, hits] = await Promise.all([
     getGraph(originOf(req)).catch(() => null),
     search(q).catch(() => []),
   ]);
 
-  const stops = (graph ? matchStops(graph.nodes, q, STOP_LIMIT) : [])
-    .map((n) => ({ kind: "stop", label: n.name, sub: `Bus stop ${n.code}${n.road ? ` · ${n.road}` : ""}`, code: n.code, lat: n.lat, lng: n.lng }));
+  const found = graph ? matchStops(graph.nodes, q, STOP_LIMIT) : [];
+  const stationHits = StationSearch.match(q, lang);
+  // A station by its English name or code, or another language's (not pinyin or Tamil in Latin
+  // letters for a few letters that already found stops: StationSearch.named).
+  const stations = stationHits
+    .filter((h) => h.via.includes("en") || StationSearch.named([h], lang, found.length).length)
+    .slice(0, 4)
+    .map(({ station: s }) => ({ kind: "station", label: `${s.name} station`, sub: s.codes.join(" / "), code: s.codes.join("/"), lat: s.lat, lng: s.lng, ...(s.zh && { zh: s.zh }), ...(s.ta && { ta: s.ta }) }));
+
+  // Stops named after a station that was found by another language's name ("Bedok Stn Exit B").
+  const stopNodes = graph ? graph.nodes.filter((n) => n.kind === "stop") : [];
+  const byCode = new Map(stopNodes.map((n) => [n.code, n]));
+  const through = StationSearch.named(stationHits, lang, found.length).slice(0, 3).flatMap((h) =>
+    StationSearch.stopsNamed(h.station, stopNodes).map((code) => ({ stop: byCode.get(code), station: h.station, device: StationSearch.inLang(h.via, lang) })));
+  const stops = StationSearch.combine(found, through, lang, STOP_LIMIT)
+    .map((n) => ({ kind: "stop", label: n.name, sub: `Bus stop ${n.code}${n.road ? ` · ${n.road}` : ""}`, code: n.code, lat: n.lat, lng: n.lng, ...(n.via?.zh && { zh: n.via.zh }), ...(n.via?.ta && { ta: n.via.ta }) }));
 
   const places = hits
     .filter((h) => h.LATITUDE && h.LONGITUDE)

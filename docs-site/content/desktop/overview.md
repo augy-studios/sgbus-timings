@@ -29,7 +29,7 @@ updates to the new app by itself and brings across everything you'd saved: see
 
 ## Snow, fireworks and the seasonal icon
 
-From 1 December to New Year's Day, snowflakes drift down over the window. On New Year's Day, Lunar New Year and National Day, fireworks burst over it. The icon by the greeting and on the opening splash wears the season too. The switches are under **You** in [Settings](../android/settings.md#you), and [Snow](../android/settings.md#snow) and [New Year fireworks](../android/settings.md#new-year-fireworks) say more.
+From 1 December to New Year's Day, snowflakes drift down over the window. On New Year's Day, Lunar New Year, National Day and (in English or Tamil) Deepavali, fireworks burst over it, and Christmas Eve and Day get a greeting and a Santa hat. The icon by the greeting and on the opening splash wears the season too. The switches are under **You** in [Settings](../android/settings.md#you), and [Snow](../android/settings.md#snow) and [New Year fireworks](../android/settings.md#new-year-fireworks) say more.
 
 <figure>
 <img src="/screenshots/desktop/snow.png" alt="The desktop window on Glance in December: pale blue dots and a few six-armed snowflakes falling over the title bar, the list and the empty detail pane, and the icon by Good Morning, Sam! wearing snow." width="1280" height="860" loading="lazy">

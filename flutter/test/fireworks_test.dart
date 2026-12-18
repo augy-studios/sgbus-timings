@@ -8,6 +8,7 @@ import 'package:sgbus_timings/data/when.dart';
 import 'package:sgbus_timings/i18n/i18n.dart';
 import 'package:sgbus_timings/features/timings/greeting.dart';
 import 'package:sgbus_timings/theme/theme.dart';
+import 'package:sgbus_timings/widgets/christmas.dart';
 import 'package:sgbus_timings/widgets/fireworks.dart';
 import 'package:sgbus_timings/widgets/snow.dart';
 
@@ -285,6 +286,123 @@ void main() {
       When.now = () => DateTime(2027, 8, 9, 9, 0);
       await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: const Scaffold(body: Greeting())));
       expect(find.text('Happy National Day, Sam!'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('Diwali', () {
+    const on = {'sgbus_fireworks_diwali': 'on'};
+
+    test('Deepavali and its eve, local, not the day before the eve or the day after', () async {
+      Store.memory(on);
+      expect(FireworksKind.wanted(DateTime(2026, 11, 6, 23, 59)), isNull);
+      expect(FireworksKind.wanted(DateTime(2026, 11, 7, 0, 0)), FireworksKind.diwali);
+      expect(FireworksKind.wanted(DateTime(2026, 11, 8, 23, 59)), FireworksKind.diwali);
+      expect(FireworksKind.wanted(DateTime(2026, 11, 9, 0, 0)), isNull);
+      expect(FireworksKind.wanted(DateTime(2027, 10, 27, 12)), FireworksKind.diwali);
+      expect(FireworksKind.wanted(DateTime(2027, 10, 28, 12)), FireworksKind.diwali);
+      expect(FireworksKind.wanted(DateTime(2027, 10, 29, 12)), isNull);
+      expect(FireworksKind.wanted(DateTime(2040, 11, 4, 12)), FireworksKind.diwali);
+    });
+
+    test('English and Tamil only, and its own switch', () async {
+      Store.memory(on);
+      final d = DateTime(2026, 11, 8, 12);
+      for (final l in ['en', 'ta']) {
+        await I18n.I.use(l, remember: false);
+        expect(FireworksKind.wanted(d), FireworksKind.diwali, reason: l);
+        expect(FireworksKind.greetingFor(d), isNotNull, reason: l);
+        expect(Fireworks.diwaliLangOk(), isTrue);
+      }
+      for (final l in ['zh-SG', 'ms']) {
+        await I18n.I.use(l, remember: false);
+        expect(FireworksKind.wanted(d), isNull, reason: l);
+        expect(FireworksKind.greetingFor(d), isNull, reason: l);
+        expect(Fireworks.diwaliLangOk(), isFalse);
+      }
+      await I18n.I.use('en', remember: false);
+      Store.memory({'sgbus_fireworks_diwali': 'off'});
+      expect(FireworksKind.wanted(d), isNull);
+      expect(FireworksKind.greetingFor(d), 'Happy Diwali'); // the greeting stays
+      expect(FireworksKind.emojiFor(d), '\u{1FA94}');
+      Store.memory(); // under automation, only `on` plays
+      expect(FireworksKind.wanted(d), isNull);
+    });
+
+    testWidgets('a show plays on both days, and not in Chinese', (t) async {
+      Store.memory(on);
+      for (final day in [DateTime(2026, 11, 7, 12), DateTime(2026, 11, 8, 12)]) {
+        When.now = () => day;
+        await t.pumpWidget(_app());
+        expect(_painter, findsOneWidget);
+        await _play(t, 1);
+        expect(_fw.launches, greaterThan(0));
+        await _play(t, 9);
+        expect(_painter, findsNothing);
+        expect(t.binding.transientCallbackCount, 0);
+        await t.pumpWidget(const SizedBox());
+      }
+      await t.runAsync(() => I18n.I.use('zh-SG', remember: false));
+      await t.pumpWidget(_app());
+      expect(_painter, findsNothing);
+    });
+
+    test('saffron, gold, marigold and magenta, with a gold inner ring', () {
+      const k = FireworksKind.diwali;
+      expect(k.colours, [0xFF9933, 0xFFD166, 0xFFB703, 0xE0218A]);
+      expect(k.colours[k.inner.single], 0xFFD166);
+      expect(k.colours[k.special], 0xE0218A);
+      expect(k.specialP, 1 / 8);
+    });
+
+    testWidgets('the greeting has a diya, with and without a name, and in Tamil', (t) async {
+      Store.memory({'sgbus_name': 'Sam'});
+      When.now = () => DateTime(2026, 11, 8, 9, 0);
+      await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: const Scaffold(body: Greeting())));
+      expect(find.text('Happy Diwali, Sam! \u{1FA94}'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      Store.memory({'sgbus_name': ''});
+      await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: const Scaffold(body: Greeting())));
+      expect(find.text('Happy Diwali! \u{1FA94}'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.runAsync(() => I18n.I.use('ta', remember: false));
+      await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: const Scaffold(body: Greeting())));
+      expect(find.textContaining('தீபாவளி'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('Christmas', () {
+    test('24 and 25 December, not the 23rd or 26th, local', () {
+      expect(Christmas.isDay(DateTime(2026, 12, 23, 23, 59)), isFalse);
+      expect(Christmas.isDay(DateTime(2026, 12, 24, 0, 0)), isTrue);
+      expect(Christmas.isDay(DateTime(2026, 12, 25, 23, 59)), isTrue);
+      expect(Christmas.isDay(DateTime(2026, 12, 26, 0, 0)), isFalse);
+    });
+
+    test('its own switch, and under automation only `on`', () {
+      Store.memory({'sgbus_christmas': 'on'});
+      expect(Christmas.greetingFor(DateTime(2026, 12, 25, 12)), 'Merry Christmas');
+      expect(Christmas.greetingFor(DateTime(2026, 12, 26, 12)), isNull);
+      Store.memory({'sgbus_christmas': 'off'});
+      expect(Christmas.greetingFor(DateTime(2026, 12, 25, 12)), isNull);
+      Store.memory();
+      expect(Christmas.greetingFor(DateTime(2026, 12, 25, 12)), isNull);
+    });
+
+    testWidgets('the greeting has a tree, and a birthday wins', (t) async {
+      Store.memory({'sgbus_name': 'Sam', 'sgbus_christmas': 'on'});
+      When.now = () => DateTime(2026, 12, 24, 9, 0);
+      await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: const Scaffold(body: Greeting())));
+      expect(find.text('Merry Christmas, Sam! \u{1F384}'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      Store.memory({'sgbus_name': 'Sam', 'sgbus_christmas': 'on', 'sgbus_birthday': '2000-12-24'});
+      await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: const Scaffold(body: Greeting())));
+      expect(find.textContaining('Birthday'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      Store.memory({'sgbus_name': 'Sam', 'sgbus_christmas': 'off'});
+      await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: const Scaffold(body: Greeting())));
+      expect(find.textContaining('Christmas'), findsNothing);
       await t.pumpWidget(const SizedBox());
     });
   });

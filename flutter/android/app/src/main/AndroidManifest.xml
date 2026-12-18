@@ -265,6 +265,32 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
+            android:name=".IconDiwali"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_diwali"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias
+            android:name=".IconChristmas"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_christmas"
+            android:label="@string/title_activity_main"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
+        <activity-alias
             android:name=".IconLunar"
             android:targetActivity=".MainActivity"
             android:icon="@mipmap/ic_launcher_lunar"

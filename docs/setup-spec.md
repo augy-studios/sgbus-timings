@@ -79,6 +79,10 @@ reference screenshots:
    really light green, Not green 1 to 5, and an event's colours only where they can be picked
    now); the picked one outlined in the brand colour. Locked colours aren't shown.
 
+   In the desktop app, where a mouse wheel can't scroll a row sideways, they're a list down the
+   page instead: each row a button at least 56 high, rounded, with a round dot in its colour and
+   its name, and the picked one outlined in the brand colour, with a tick.
+
 3. **How much of the app?** (`setup.amount.title`; line `setup.amount.sub`; icon: a grid of
    apps). Radio rows, as the first-run window has them, with their notes:
    **Simple (Lite)** (`html.minimal`), **Normal** (`html.standard`), **Advanced Super App**

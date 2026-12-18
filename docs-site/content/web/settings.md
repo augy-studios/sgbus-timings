@@ -23,10 +23,12 @@ straight to one.
 | **Birthday** | On the day, the greeting becomes "Happy 28th Birthday, Sam!", on two lines so your whole name shows. The age comes from the year you were born. **Clear** removes it. |
 | **Birthday confetti** | **On** (the default) or **Off**: confetti each time you open the app on your birthday. |
 | **Snow** | **On** (the default) or **Off**: snowflakes falling over the app from 1 December to New Year's Day. See [Snow](#snow). |
+| **Christmas** | **On** (the default) or **Off**: a Christmas greeting and icon on 24 and 25 December. See [Christmas](#christmas). |
 | **New Year fireworks** | **On** (the default) or **Off**: fireworks each time you open the app on New Year's Day. See [New Year fireworks](#new-year-fireworks). |
 | **Lunar New Year fireworks** | **On** (the default) or **Off**: red and gold fireworks on the first two days of Lunar New Year. Only in English and Chinese. See [Other fireworks](#other-fireworks). |
 | **National Day fireworks** | **On** (the default) or **Off**: red and white fireworks on National Day, 9 August. See [Other fireworks](#other-fireworks). |
-| **Seasonal app icon** | **On** (the default) or **Off**: the tab's icon and the logo by the greeting wear snowflakes while it snows, and fireworks on a fireworks day. See [Seasonal app icon](#seasonal-app-icon). |
+| **Diwali fireworks** | **On** (the default) or **Off**: gold and saffron fireworks on Deepavali and its eve. Only in English and Tamil. See [Other fireworks](#other-fireworks). |
+| **Seasonal app icon** | **On** (the default) or **Off**: the tab's icon and the logo by the greeting wear snowflakes while it snows, and fireworks on a fireworks day, and a Santa hat at Christmas. See [Seasonal app icon](#seasonal-app-icon). |
 | **Home, Work and your places** | **Open Places** opens [Places](places.md), where Home, Work and your other places are set. |
 | **Calendar** | **Calendar settings** links your calendar: see [Calendar](calendar.md). |
 | **sgbus terminal** | **Open the sgbus terminal** opens the Linux app's `sgbus>` prompt, full screen: see [The sgbus terminal](terminal.md). |
@@ -34,6 +36,7 @@ straight to one.
 | **Report a bug** | In **Help and extras**: tell Augy what went wrong, and it reaches him on Telegram. See [Report a bug](#report-a-bug). |
 | **Privacy policy** | In **Help and extras**: opens the [privacy policy](https://sgbus.uwuapps.org/privacy), what SG Bus Timings keeps about you, where, and how to have it deleted. See also [Privacy and your data](../help/privacy.md). |
 | **uwuCoins** | In **Help and extras**: your coins and the wheel to spin them on. See [uwuCoins](uwucoins.md). |
+| **Mini games** | In **Help and extras**: **Play mini games**, eight short games that earn uwuCoins. See [Mini games](mini-games.md). |
 | **Achievements** | The feats, each with how far along you are, and the Easter eggs found. See [uwuCoins](uwucoins.md#achievements). |
 | **Show me around** | A button for each page's [tour](main-screen.md#the-tours), to see it again as it shows the first time that page opens. |
 | **Next bus at a glance** | **On** (the default) or **Off**: the Glance page, with the next bus in big letters and your stops' buses. Off takes it out of the Edge Tray, and the app opens on Bus timings. See [Your main screen](main-screen.md#glance). |
@@ -110,7 +113,7 @@ set to reduce motion, there's no confetti.
 ### Snow
 
 <figure>
-<img src="/screenshots/web/settings-seasons.png" alt="Settings' You group showing five switches, each with On highlighted: Snow, New Year fireworks, Lunar New Year fireworks, National Day fireworks and Seasonal app icon, each with a one-line note under it." width="396" height="663" loading="lazy">
+<img src="/screenshots/web/settings-seasons.png" alt="Settings' You group showing seven switches, each with On highlighted: Snow, Christmas, New Year fireworks, Lunar New Year fireworks, National Day fireworks, Diwali fireworks and Seasonal app icon, each with a one-line note under it." width="396" height="914" loading="lazy">
 <figcaption>The seasonal switches, under You.</figcaption>
 </figure>
 
@@ -131,6 +134,18 @@ device struggles to keep up, half of them go.
 
 On New Year's Day the fireworks take over, and the snow stops at your midnight.
 With **New Year fireworks** off, it snows through New Year's Day instead.
+
+### Christmas
+
+<figure>
+<img src="/screenshots/web/christmas.png" alt="Bus timings on Christmas Day: the greeting says Merry Christmas, Sam! with a tree after it, the logo beside it wears a red Santa hat, and snowflakes drift over the cards." width="420" height="900" loading="lazy">
+<figcaption>Christmas: the greeting, the Santa hat, and the snow.</figcaption>
+</figure>
+
+On 24 and 25 December, by your device's own date, the greeting says "Merry Christmas" with a tree after it (圣诞快乐,
+Selamat Hari Krismas, இனிய கிறிஸ்துமஸ் வாழ்த்துகள்), in every language, and the icon wears a Santa hat. There are no
+fireworks, and the snow keeps falling as usual. A birthday's greeting still comes first. Turn it off with **Christmas** in
+Settings, under **You**, and the usual greeting and icon come back at once. The icon is the snow's while it snows.
 
 ### New Year fireworks
 
@@ -154,7 +169,7 @@ spread slowly and fade, with no rockets.
 
 ### Other fireworks
 
-The same fireworks go off on two more occasions each year, each with its own
+The same fireworks go off on three more occasions each year, each with its own
 switch under **You** in Settings:
 
 - **Lunar New Year**, on its first two days, in red and gold, with the greeting
@@ -162,9 +177,17 @@ switch under **You** in Settings:
   in Malay or Tamil there are none, and the switch isn't shown.
 - **National Day**, 9 August, in the flag's red and white, with the greeting
   "Happy National Day", in every language.
+- **Deepavali** and the evening before it, in saffron and gold, with the greeting
+  "Happy Diwali" (இனிய தீபாவளி நல்வாழ்த்துகள்) and a lamp, 🪔, after it. Only when
+  the app's in English or Tamil: in Chinese or Malay there are none, and the
+  switch isn't shown.
 
-Each goes by your device's own date, and stops on a tap or scroll, as on New
-Year's Day.
+<figure>
+<img src="/screenshots/web/diwali.png" alt="Bus timings in dark mode on Deepavali: the greeting says Happy Diwali, Sam! with a lamp after it, the logo beside it glows with diyas, and rings of gold and saffron sparks burst over the page." width="420" height="900" loading="lazy">
+<figcaption>Deepavali: the lamp greeting, and gold and saffron fireworks.</figcaption>
+</figure>
+
+Each goes by your device's own date, and stops on a tap or scroll, as on New Year's Day.
 
 <figure>
 <img src="/screenshots/web/fireworks-lny.png" alt="The top of the app on Lunar New Year, the greeting saying Happy Lunar New Year, Sam! beside a red icon with gold fireworks, with red and gold fireworks bursting over the bus timings." width="420" height="900" loading="lazy">
@@ -179,18 +202,20 @@ Year's Day.
 ### Seasonal app icon
 
 <figure>
-<img src="/screenshots/android/season-icons.png" alt="The app's icon four ways: the bus with snow on its roof among snowflakes; on a night sky with gold, pink and blue fireworks; on red with gold fireworks; and on a night sky with red and white fireworks." width="412" height="112" loading="lazy">
-<figcaption>Snow, New Year, Lunar New Year and National Day.</figcaption>
+<img src="/screenshots/android/season-icons.png" alt="The app's icon six ways: the bus with snow on its roof among snowflakes; with a Santa hat on a snowy evening sky; on a night sky with gold, pink and blue fireworks; among glowing lamps under gold and saffron fireworks; on red with gold fireworks; and on a night sky with red and white fireworks." width="412" height="67" loading="lazy">
+<figcaption>Snow, Christmas, New Year, Diwali, Lunar New Year and National Day.</figcaption>
 </figure>
 
 The app's icon follows the snow and the fireworks. While it snows, the bus wears
 snow on its roof among falling flakes. On a fireworks day it stands under that
-day's fireworks. On the website that's the tab's icon and the logo beside the
+day's fireworks, and on Deepavali among glowing lamps. On 24 and 25 December it
+wears a Santa hat. On the website that's the tab's icon and the logo beside the
 greeting. An installed web app's own icon is set by your browser and doesn't
 change.
 
 The icon only wears what the app shows: with **Snow** off there's no snowy icon,
-and with a day's fireworks off, no fireworks icon that day. Turn it off with
+with **Christmas** off no Santa hat, and with a day's fireworks off, no fireworks
+icon that day. Turn it off with
 **Seasonal app icon** in Settings, under **You**. It's kept on this device, not
 synced.
 

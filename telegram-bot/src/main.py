@@ -77,6 +77,7 @@ async def main() -> None:
     register_settings(client)  # its text and location interceptors (Home and Work), likewise
     register_places(client)  # its text and location interceptors (your own places), likewise
     register_calendar(client)  # its text interceptor (the calendar's link), before register_search
+    register_addroutine(client)  # its text and location interceptors, before register_nearme and register_search
     register_nearme(client)
     register_favstops(client)
     register_addfavbus(client)  # includes the flow text-interceptor, must come before register_search
@@ -85,7 +86,6 @@ async def main() -> None:
     register_unfavstop(client)
     register_favouritepref(client)
     register_setname(client)
-    register_addroutine(client)  # includes the flow text-interceptor, must come before register_search
     register_routines(client)
     register_favroutes(client)
     register_servicealerts(client)

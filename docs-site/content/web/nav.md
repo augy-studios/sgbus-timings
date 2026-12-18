@@ -529,6 +529,20 @@ and Home to Work by way of the gym are two favourites, and Favourites shows the
 second as **Home → Gym → Work**. A saved nav and its stop sync to your other
 devices and the [Telegram bot](../bot/nav.md#save-it).
 
+<figure>
+<img src="/screenshots/web/nav-save-here.png" alt="The top of Navigate with From set to Your location and To Changi Airport: Refresh, Share and Saved with a filled star, then Bus and train picked, and the Home, Work, Gym and Mum's buttons under each box." width="342" height="465" loading="lazy">
+<figcaption>Saving a nav that starts from where you are.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/web/favourites-nav-here.png" alt="Favourites, with the nav just saved last under Navs: Near Bedok Stn Exit B to Changi Airport, after Botanic Gardens station to One Raffles Place." width="342" height="583" loading="lazy">
+<figcaption>In Favourites, it's named after the nearest stop.</figcaption>
+</figure>
+
+With **From** set to your location, **Save nav** keeps the spot you were at when
+the ways were planned, as a favourite can't follow you. It's named after the
+nearest stop, such as **Near Bedok Stn Exit B**.
+
 A saved nav doesn't keep a time.
 
 ## Share it

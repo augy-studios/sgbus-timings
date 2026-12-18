@@ -72,11 +72,21 @@ Future<void> loadFonts() async {
   // The wheel's egg and palette, as Android's own emoji.
   if (File('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf').existsSync()) await _font('Noto Color Emoji', ['/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf']);
   await _font('monospace', [fonts.mono]);
+  // Windows' own colour emoji (greetings' tree and lamp), where there's no Noto's.
+  if (File('C:/Windows/Fonts/seguiemj.ttf').existsSync()) await _font('Noto Color Emoji', ['C:/Windows/Fonts/seguiemj.ttf']);
   // Chinese and Tamil, for the languages' names in their own scripts (setup's first step), as a
   // phone's own fonts draw them: Noto's, where the computer has them (fonts-noto-cjk, fonts-noto-core).
   const noto = '/usr/share/fonts';
   if (File('$noto/opentype/noto/NotoSansCJK-Regular.ttc').existsSync()) {
     await _font('Noto Sans CJK SC', ['$noto/opentype/noto/NotoSansCJK-Regular.ttc', '$noto/opentype/noto/NotoSansCJK-Bold.ttc']);
+  }
+  // On Windows, its own Microsoft YaHei and Nirmala UI stand in for Noto's.
+  // (DengXian is a plain .ttf, which Flutter's font loader takes, as it does not a .ttc.)
+  if (File('C:/Windows/Fonts/Deng.ttf').existsSync()) {
+    await _font('Noto Sans CJK SC', ['C:/Windows/Fonts/Deng.ttf', if (File('C:/Windows/Fonts/Dengb.ttf').existsSync()) 'C:/Windows/Fonts/Dengb.ttf']);
+  }
+  if (File('C:/Windows/Fonts/Nirmala.ttc').existsSync()) {
+    await _font('Noto Sans Tamil', ['C:/Windows/Fonts/Nirmala.ttc', if (File('C:/Windows/Fonts/NirmalaB.ttf').existsSync()) 'C:/Windows/Fonts/NirmalaB.ttf']);
   }
   if (File('$noto/truetype/noto/NotoSansTamil-Regular.ttf').existsSync()) {
     await _font('Noto Sans Tamil', ['$noto/truetype/noto/NotoSansTamil-Regular.ttf', '$noto/truetype/noto/NotoSansTamil-Bold.ttf']);
@@ -267,7 +277,7 @@ Future<void> settle(WidgetTester tester) async {
 
 /// Takes one shot of a widget as the app would show it, in a look and mode.
 Future<void> shot(WidgetTester tester, String name, Widget Function() build,
-    {bool material = true, Brightness brightness = Brightness.light, Future<void> Function(WidgetTester t)? then, Size size = shotSize, bool withNav = false}) async {
+    {bool material = true, Brightness brightness = Brightness.light, Future<void> Function(WidgetTester t)? then, Size size = shotSize, bool withNav = false, bool scripts = false}) async {
   if (!want(name)) return;
   AppLook.I.materialYou = material;
   // Material You's colours from a wallpaper of the site's green, as a phone would have them.
@@ -284,14 +294,14 @@ Future<void> shot(WidgetTester tester, String name, Widget Function() build,
     child: MediaQuery(
       data: MediaQueryData(size: size, devicePixelRatio: shotRatio, padding: const EdgeInsets.only(top: 24, bottom: 16)),
       child: Theme(
-        data: AppLook.I.theme(brightness),
+        data: scripts ? _withScripts(AppLook.I.theme(brightness)) : AppLook.I.theme(brightness),
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           // Sheets and tours open through AppNav, as in the app.
           navigatorKey: withNav ? AppNav.navigatorKey : null,
           scaffoldMessengerKey: withNav ? AppNav.messengerKey : null,
-          theme: AppLook.I.theme(Brightness.light),
-          darkTheme: AppLook.I.theme(Brightness.dark),
+          theme: scripts ? _withScripts(AppLook.I.theme(Brightness.light)) : AppLook.I.theme(Brightness.light),
+          darkTheme: scripts ? _withScripts(AppLook.I.theme(Brightness.dark)) : AppLook.I.theme(Brightness.dark),
           themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
           home: build(),
         ),
@@ -322,4 +332,13 @@ Future<void> shot(WidgetTester tester, String name, Widget Function() build,
 Widget onPage(String id, Widget page) {
   AppNav.page.value = id;
   return Scaffold(body: EdgeTray(child: page));
+}
+
+/// Chinese and Tamil letters as a phone falls back to them, for a shot of text in those scripts.
+ThemeData _withScripts(ThemeData t) {
+  const fallback = ['Roboto', 'Noto Sans', 'Noto Sans CJK SC', 'Noto Sans Tamil'];
+  return t.copyWith(
+    textTheme: t.textTheme.apply(fontFamilyFallback: fallback),
+    primaryTextTheme: t.primaryTextTheme.apply(fontFamilyFallback: fallback),
+  );
 }

@@ -2774,6 +2774,17 @@
     if (trip.past === i) trip.past = null;
   }
 
+  // The ride on now, the last before the trip's end or a walk to it, reads as at its last stop
+  // (the clock, or a fix a stop or two short), but the location, which saw you board, hasn't yet
+  // seen you there: the trip doesn't end or move on yet, so the ride isn't cut off while you're
+  // still on the bus (js/rides.js, holdEnd). With no location, the clock's word stands.
+  function endHeld(leg) {
+    if (isWalk(leg) || clockOnly()) return false;
+    const next = trip.legs[trip.leg + 1];
+    if (next && !isWalk(next)) return false;
+    return Boolean(window.RideCheck?.holdEnd(leg, trip.seen?.[trip.leg], Date.now() - (trip.legStartedAt || Date.now())));
+  }
+
   function stopsLeft() {
     const leg = trip.legs[trip.leg];
     return Math.max(0, leg.points.length - 1 - trip.at);
@@ -2798,13 +2809,13 @@
     // train line to the next at an interchange, where underground nothing but the clock can say
     // you've changed: otherwise the first line's ride ran on through the change and the next.
     // And with no location, or only approximate location, where no fix will come to say so.
-    if (left === 0 && next && (isWalk(leg) || isWalk(next) || (leg.kind === "train" && next.kind === "train") || clockOnly())) {
+    if (left === 0 && next && !(isWalk(next) && endHeld(leg)) && (isWalk(leg) || isWalk(next) || (leg.kind === "train" && next.kind === "train") || clockOnly())) {
       nextLeg();
       render();
       return;
     }
-    // At the last stop of the last leg: the trip's done.
-    if (left === 0 && trip.leg === trip.legs.length - 1) {
+    // At the last stop of the last leg: the trip's done, once the location has seen you there.
+    if (left === 0 && trip.leg === trip.legs.length - 1 && !endHeld(leg)) {
       if (!trip.arrived) {
         trip.arrived = true;
         endLegTime(stale() && underWay(leg) ? "clock" : null);

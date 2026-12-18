@@ -173,6 +173,8 @@ Speedrunning every feat is easier as a team. In Settings, **Achievements**,
 3. Go. Every real ride and every trip taken with the Get Off Alert to the end,
    by any of you, counts for the whole team. When the team finishes a feat,
    everyone in it gets the feat and its 100 uwuCoins, said as the team's.
+   A feat you do another way, such as the one a Prestige does for you, counts
+   for the team too.
 
 A trip can be **handed on**: when a teammate's trip ends, start yours within
 400 m of where they got to and within 30 minutes, and the two count as one

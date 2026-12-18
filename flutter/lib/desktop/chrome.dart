@@ -218,6 +218,8 @@ class DeskChrome {
       await history.close(nav, observer);
     } else if (pane != null && pane.canPop()) {
       await history.close(pane, DeskPanes.observer);
+    } else if (AppNav.pageBack()) {
+      // A way open in Navigate: back to All ways, before leaving the page.
     } else {
       final page = history.backAPage();
       if (page == null) return;

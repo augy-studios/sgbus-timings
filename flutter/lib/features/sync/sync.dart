@@ -27,6 +27,7 @@ import '../../app/nav.dart';
 import '../../app/pages.dart';
 import '../../data/calendar.dart';
 import '../../data/rewards.dart';
+import '../../data/mini_games.dart';
 import '../../data/favs.dart';
 import '../../data/network.dart';
 import '../../data/places.dart';
@@ -102,6 +103,9 @@ final _kinds = <_Kind>[
   // Easter eggs, feats and Prestige: one item, { level, eggs, ever, feats }; taking it merges, never
   // takes away (Feats.mergeSync). In step with the site's js/sync.js, kind eggs. Not the bot's.
   _Kind('eggs', 'eggs', () => tr('sync.kind.eggs', 'Easter eggs and feats'), (e) => Feats.syncKey(e as Map)),
+  // Mini games' best scores: one item, { best }; taking it keeps the higher best of each game
+  // (MiniGames.merge). In step with the site's js/sync.js, kind games. Not the bot's.
+  _Kind('games', 'games', () => tr('sync.kind.games', 'Mini games’ best scores'), (g) => MiniGames.syncKey(g as Map)),
 ];
 
 const _legacyKinds = ['profile', 'stop', 'bus', 'route', 'nav', 'place', 'trip', 'search'];
@@ -157,12 +161,16 @@ final _settings = <String, _Setting>{
       (v) => Store.I.put('sgbus_confetti', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff),
   'snow': _Setting(() => tr('settings.snow', 'Snow'), 'on', () => Store.I.get('sgbus_snow') == 'off' ? 'off' : 'on',
       (v) => Store.I.put('sgbus_snow', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff),
+  'christmas': _Setting(() => tr('settings.short.christmas', 'Christmas'), 'on', () => Store.I.get('sgbus_christmas') == 'off' ? 'off' : 'on',
+      (v) => Store.I.put('sgbus_christmas', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff),
   'fireworks': _Setting(() => tr('settings.short.fireworks', 'Fireworks'), 'on', () => Store.I.get('sgbus_fireworks') == 'off' ? 'off' : 'on',
       (v) => Store.I.put('sgbus_fireworks', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff),
   'fireworks.lny': _Setting(() => tr('settings.short.fireworks_lny', 'Lunar New Year'), 'on', () => Store.I.get('sgbus_fireworks_lny') == 'off' ? 'off' : 'on',
       (v) => Store.I.put('sgbus_fireworks_lny', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff, here: () => Fireworks.langOk()),
   'fireworks.ndp': _Setting(() => tr('settings.short.fireworks_ndp', 'National Day'), 'on', () => Store.I.get('sgbus_fireworks_ndp') == 'off' ? 'off' : 'on',
       (v) => Store.I.put('sgbus_fireworks_ndp', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff),
+  'fireworks.diwali': _Setting(() => tr('settings.short.fireworks_diwali', 'Diwali'), 'on', () => Store.I.get('sgbus_fireworks_diwali') == 'off' ? 'off' : 'on',
+      (v) => Store.I.put('sgbus_fireworks_diwali', v == 'off' ? 'off' : null), values: () => const ['on', 'off'], text: _onOff, here: () => Fireworks.diwaliLangOk()),
   'tray.side': _Setting(() => tr('settings.edge_tray_side', 'Edge Tray side'), 'right', () => Store.I.get('sgbus_tray_side') == 'left' ? 'left' : 'right',
       (v) => Store.I.put('sgbus_tray_side', v == 'left' ? 'left' : null),
       values: () => const ['left', 'right'], text: (v) => v == 'left' ? tr('settings.left', 'Left') : tr('settings.right', 'Right')),
@@ -236,7 +244,7 @@ List<Map<String, String>> _ownSettings() => [
     ];
 
 List<String> _ownKinds() => [
-      ..._legacyKinds, 'calendar', 'stopbus', 'favlist', 'coins', 'eggs', 'arrange:places', 'arrange:lists', 'arrange:stops', 'arrange:buses',
+      ..._legacyKinds, 'calendar', 'stopbus', 'favlist', 'coins', 'eggs', 'games', 'arrange:places', 'arrange:lists', 'arrange:stops', 'arrange:buses',
       if (Native.has('routines')) 'routine',
       if (Native.has('lastbus')) 'lastbus',
       for (final f in _settings.keys) if (_here(f)) 'setting:$f',
@@ -302,6 +310,7 @@ Map<String, List<Object?>> ownFavs() {
     'settings': _ownSettings(),
     'coins': Coins.syncList(),
     'eggs': Feats.syncList(),
+    'games': MiniGames.syncList(),
     'arrange': _ownArrange(),
   };
 }
@@ -421,6 +430,9 @@ Map<String, List<Object?>>? cleanFavs(Object? raw) {
     'eggs': [
       for (final e in list(raw['eggs']).whereType<Map>().take(1)) ?Feats.syncClean(e),
     ],
+    'games': [
+      for (final e in list(raw['games']).whereType<Map>().take(1)) ?MiniGames.syncClean(e),
+    ],
     'arrange': [
       for (final a in list(raw['arrange']).whereType<Map>())
         if (_arrangeOk(a) && once('arrange:${a['field']}')) {'field': a['field'], 'value': a['value']},
@@ -498,6 +510,8 @@ int mergeFavs(Map<String, List<Object?>> favs) {
         }
       case 'eggs':
         if (Feats.mergeSync(item as Map)) added++;
+      case 'games':
+        if (MiniGames.merge(item as Map)) added++;
       case 'setting':
         _settings['${(item as Map)['field']}']!.set('${item['value']}');
         added++;
@@ -1033,6 +1047,7 @@ class _SyncScreenState extends State<SyncScreen> {
       'calendar' => tr('sync.calendarLink', 'Your calendar’s link'),
       'coins' => tr('sync.coinsN', '{n} uwuCoins', {'n': m['balance']}),
       'eggs' => tr('sync.kind.eggs', 'Easter eggs and feats'),
+      'games' => tr('sync.kind.games', 'Mini games’ best scores'),
       'setting' => _settings['${m['field']}']?.label() ?? '${m['field']}',
       'arrange' => m['field'] == 'places'
           ? tr('sync.arrangePlaces', 'Your places’ order and icons')
@@ -1070,6 +1085,7 @@ class _SyncScreenState extends State<SyncScreen> {
           'eggs': (m['eggs'] as Map).length,
           'feats': (m['feats'] as Map).length,
         }),
+      'games' => tr('sync.gamesSub', 'Best scores in {n} games', {'n': ((m['best'] as Map?) ?? const {}).length}),
       'setting' => _settings['${m['field']}']?.text?.call('${m['value']}') ?? '${m['value']}',
       // The lists by name, in order; places by how many, as their names are the other's.
       'arrange' => m['field'] == 'lists'

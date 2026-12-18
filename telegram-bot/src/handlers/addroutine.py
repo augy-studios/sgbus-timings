@@ -3,7 +3,7 @@ import re
 from telethon import Button, events
 
 from ..bus_routes import services_for_stop
-from ..bus_stops import get_bus_stop_by_code, search_bus_stops
+from ..bus_stops import get_bus_stop_by_code, nearest_bus_stops, search_bus_stops
 from ..buttons import make_button
 from ..favourite_buses import list_favourite_buses
 from ..favourite_prefs import get_pref, pin_favourites
@@ -58,18 +58,71 @@ def _stop_label(stop) -> str:
     return label if len(label) <= 64 else f"{label[:61]}..."
 
 
+# How many stops 📍 Nearby lists.
+NEARBY_LIMIT = 5
+
+
 async def _prompt_for_stop(client, chat_id):
+    """Asks which stop: any, by code or part of its name (the shared stop search, as everywhere in
+    the bot), 📍 Nearby, or one of the favourites. The bot keeps no list of recent stops, so
+    there are none to offer here."""
     favs = list_favourites(chat_id)
     if favs:
-        text = "Which bus stop? Pick one of your favourites, or send a bus stop code or part of its name."
-        buttons = [
-            [Button.inline(_stop_label(f), make_button("routine_stop_pick", {"code": f["code"], "name": f["name"]}))]
-            for f in favs
-        ]
+        text = (
+            "Which bus stop? Pick one of your favourites, tap 📍 Nearby, or send any bus stop code "
+            "or part of its name."
+        )
     else:
-        text = "Which bus stop? Send a bus stop code or part of its name."
-        buttons = None
+        text = "Which bus stop? Tap 📍 Nearby, or send any bus stop code or part of its name."
+    buttons = [
+        [Button.inline(_stop_label(f), make_button("routine_stop_pick", {"code": f["code"], "name": f["name"]}))]
+        for f in favs
+    ]
+    buttons.append([Button.inline("📍 Nearby", make_button("routine_stop_nearby"))])
     await client.send_message(chat_id, text, buttons=buttons)
+
+
+async def ask_nearby(client, chat_id):
+    """Asks for a location, with Telegram's own share button. A location sent in the stop step is
+    listed by offer_nearby, whether or not this was tapped."""
+    draft = get_draft(chat_id)
+    if not draft or draft["step"] != "stop":
+        return False
+    await client.send_message(
+        chat_id,
+        "Tap the button below to share your location, and I'll list the bus stops near you.",
+        buttons=[Button.request_location("📍 Share my location", single_use=True, resize=True)],
+    )
+    return True
+
+
+def _distance_text(metres) -> str:
+    metres = round(metres)
+    return f"{metres / 1000:.1f} km" if metres >= 1000 else f"{metres} m"
+
+
+async def offer_nearby(client, chat_id, lat, lng):
+    """The stops nearest a shared location, nearest first with their distance, each a button that
+    picks it as the routine's stop."""
+    await client.send_message(chat_id, "Looking for bus stops near you...", buttons=Button.clear())
+    nearby = nearest_bus_stops(lat, lng, NEARBY_LIMIT)
+    if not nearby:
+        await client.send_message(
+            chat_id,
+            "No bus stops found nearby. The bus stop cache may still be loading, please try again shortly. "
+            "You can still send a bus stop code or part of its name.",
+        )
+        return
+    buttons = [
+        [
+            Button.inline(
+                f"{stop['name']} ({stop['code']}) · {_distance_text(stop['distance'])}"[:64],
+                make_button("routine_stop_pick", {"code": stop["code"], "name": stop["name"]}),
+            )
+        ]
+        for stop in nearby
+    ]
+    await client.send_message(chat_id, "Bus stops near you, nearest first:", buttons=buttons)
 
 
 def build_bus_picker(chat_id: int, page: int = 0):
@@ -200,6 +253,19 @@ def register_addroutine(client):
         start_draft(event.chat_id, step="time")
         set_flow(event.chat_id, FLOW)
         await event.respond("Let's set up a new routine! " + TIME_PROMPT)
+
+    @client.on(events.NewMessage(func=lambda e: e.message.geo is not None))
+    async def collect_location(event):
+        # A location sent while the routine asks for its stop (registered before /nearme's, which
+        # would list the stops without picking one).
+        if get_flow(event.chat_id) != FLOW:
+            return
+        draft = get_draft(event.chat_id)
+        if not draft or draft["step"] != "stop":
+            return
+        geo = event.message.geo
+        await offer_nearby(client, event.chat_id, geo.lat, geo.long)
+        raise events.StopPropagation
 
     @client.on(events.NewMessage(func=lambda e: bool(e.message.text) and not e.message.text.startswith("/")))
     async def collect(event):

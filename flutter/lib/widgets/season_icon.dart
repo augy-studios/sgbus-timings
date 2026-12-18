@@ -4,11 +4,12 @@
 // the fireworks' own (`Snow.inSeason`, `FireworksKind.wanted`), so a switch or a language that
 // takes those away takes the icon away too.
 import '../data/store.dart';
+import 'christmas.dart';
 import 'fireworks.dart';
 import 'snow.dart';
 
 /// The icons for a season, the file's name each.
-enum SeasonIconKind { snow, newyear, lunar, national }
+enum SeasonIconKind { snow, newyear, lunar, national, diwali, christmas }
 
 class SeasonIcon {
   SeasonIcon._();
@@ -31,9 +32,13 @@ class SeasonIcon {
         return SeasonIconKind.lunar;
       case FireworksKind.national:
         return SeasonIconKind.national;
+      case FireworksKind.diwali:
+        return SeasonIconKind.diwali;
       case null:
         break;
     }
+    // Christmas Eve and Day, with its switch on, before the snow.
+    if (Christmas.wanted(now)) return SeasonIconKind.christmas;
     // Snow's season on Singapore's date; on New Year's Day with its fireworks off, the snow still falls.
     return Snow.allowed() && Snow.inSeason(now) ? SeasonIconKind.snow : null;
   }

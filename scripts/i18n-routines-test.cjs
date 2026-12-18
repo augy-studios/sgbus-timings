@@ -10,7 +10,7 @@
 //
 // What it checks, in English, Chinese, Malay and Tamil:
 //   1. Routines' form: its heading, the buses placeholder and the note under it.
-//   2. With no stop open and no favourites, the stop list says to open or save one first.
+//   2. With no stop open, the stop picker says to pick one, and has its search.
 //   3. Changing a routine heads the form Edit routine; Cancel puts Add a routine back.
 //   4. Location not allowed: Bus timings' Stops near me says so, ending on what it was for.
 //   5. Location not found: Glance's Nearby says to check Location is on.
@@ -122,9 +122,10 @@ const text = (page, sel) => page.evaluate((s) => document.querySelector(s)?.text
       ok(`${tag} 1. buses placeholder`, placeholder === say('routine.new.buses'), placeholder);
       const note = await text(page, '[data-i18n="routine.explain.notification"]');
       ok(`${tag} 1. note under the form`, note === say('routine.explain.notification'), note);
-      const option = await text(page, '#routineStop option');
-      ok(`${tag} 2. no stop to pick says so`, option === say('routine.new.stop_required'), option);
-      ok(`${tag} 2. and Add is off`, await page.evaluate(() => document.getElementById('routineSave').disabled));
+      const chosen = await text(page, '#routineStopChosen');
+      ok(`${tag} 2. no stop picked says so`, chosen === say('routine.pickStop'), chosen);
+      const search = await page.getAttribute('#routineStopSearch', 'placeholder');
+      ok(`${tag} 2. and the stop search is there to find one`, search === say('routine.stop.search'), search);
       await page.evaluate(() => closeModal('routineModal'));
 
       // 4. Not allowed: Stops near me, as Bus timings asks for it.

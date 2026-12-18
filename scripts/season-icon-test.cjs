@@ -11,6 +11,8 @@
 //      Day, and the usual icon on any other day.
 //   2. The tab's icon (both <link>s) and the greeting's logo follow it.
 //   3. sgbus_season_icon off: the usual icon, even in snow.
+//   1b. Deepavali and its eve (English and Tamil only) and Christmas Eve and Day (every language, its
+//      own switch, before snow's icon).
 //   4. Settings' Seasonal app icon buttons change the tab's icon at once, and are kept.
 //   5. No errors on the page.
 const path = require('path');
@@ -33,6 +35,8 @@ const DEC_15 = '2026-12-15T04:00:00Z';
 const JAN_1 = '2027-01-01T04:00:00Z';
 const LNY = '2027-02-06T04:00:00Z';
 const NDP = '2026-08-09T04:00:00Z';
+const DW_EVE = '2026-11-07T04:00:00Z', DW_DAY = '2026-11-08T04:00:00Z', DW_AFTER = '2026-11-09T04:00:00Z';
+const XM_23 = '2026-12-23T04:00:00Z', XM_24 = '2026-12-24T04:00:00Z', XM_25 = '2026-12-25T04:00:00Z', XM_26 = '2026-12-26T04:00:00Z';
 const JUNE = '2026-06-10T04:00:00Z';
 let fails = 0;
 const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra && !cond ? ` :: ${extra}` : ''}`); if (!cond) fails++; };
@@ -43,7 +47,7 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
 
   // A fresh page at a fixed moment. Each switch is its stored value ('' for none). Under
   // automation the snow and fireworks need 'on', so the cases say so.
-  async function open({ at, snow = '', fw = '', lny = '', ndp = '', icon = '', lang = 'en' } = {}) {
+  async function open({ at, snow = '', fw = '', lny = '', ndp = '', dw = '', xm = '', icon = '', lang = 'en' } = {}) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', timezoneId: 'Asia/Singapore' });
     await context.addInitScript((s) => {
       if (sessionStorage.getItem('seeded')) return;
@@ -60,8 +64,10 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
       if (s.fw) set('sgbus_fireworks', s.fw);
       if (s.lny) set('sgbus_fireworks_lny', s.lny);
       if (s.ndp) set('sgbus_fireworks_ndp', s.ndp);
+      if (s.dw) set('sgbus_fireworks_diwali', s.dw);
+      if (s.xm) set('sgbus_christmas', s.xm);
       if (s.icon) set('sgbus_season_icon', s.icon);
-    }, { snow, fw, lny, ndp, icon, lang });
+    }, { snow, fw, lny, ndp, dw, xm, icon, lang });
     await context.clock.setFixedTime(new Date(at));
     await context.route(`${ORIGIN}/**`, async (route) => {
       const url = new URL(route.request().url());
@@ -114,6 +120,23 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
   await expectIcon('9 Aug, ndp on', { at: NDP, ndp: 'on' }, 'national');
   await expectIcon('9 Aug, ndp on, ms', { at: NDP, ndp: 'on', lang: 'ms' }, 'national');
   await expectIcon('9 Aug, ndp off', { at: NDP, ndp: 'off' }, 'default');
+  await expectIcon('Diwali eve, en', { at: DW_EVE, dw: 'on', lang: 'en' }, 'diwali');
+  await expectIcon('Deepavali, en', { at: DW_DAY, dw: 'on', lang: 'en' }, 'diwali');
+  await expectIcon('Deepavali, ta', { at: DW_DAY, dw: 'on', lang: 'ta' }, 'diwali');
+  await expectIcon('Deepavali, zh-SG', { at: DW_DAY, dw: 'on', lang: 'zh-SG' }, 'default');
+  await expectIcon('Deepavali, ms', { at: DW_DAY, dw: 'on', lang: 'ms' }, 'default');
+  await expectIcon('Deepavali, switch off', { at: DW_DAY, dw: 'off' }, 'default');
+  await expectIcon('the day after Deepavali', { at: DW_AFTER, dw: 'on' }, 'default');
+  await expectIcon('Deepavali, season icon off', { at: DW_DAY, dw: 'on', icon: 'off' }, 'default');
+  await expectIcon('23 Dec, christmas on, snow on', { at: XM_23, xm: 'on', snow: 'on' }, 'snow');
+  await expectIcon('24 Dec, christmas on, snow on', { at: XM_24, xm: 'on', snow: 'on' }, 'christmas');
+  await expectIcon('25 Dec, christmas on, snow off', { at: XM_25, xm: 'on', snow: 'off' }, 'christmas');
+  for (const lang of ['zh-SG', 'ms', 'ta']) await expectIcon(`25 Dec, ${lang}`, { at: XM_25, xm: 'on', lang }, 'christmas');
+  await expectIcon('26 Dec, christmas on, snow on', { at: XM_26, xm: 'on', snow: 'on' }, 'snow');
+  await expectIcon('25 Dec, christmas off, snow on', { at: XM_25, xm: 'off', snow: 'on' }, 'snow');
+  await expectIcon('25 Dec, christmas off, snow off', { at: XM_25, xm: 'off', snow: 'off' }, 'default');
+  await expectIcon('25 Dec, christmas not set (automation)', { at: XM_25, snow: 'on' }, 'snow');
+  await expectIcon('25 Dec, season icon off', { at: XM_25, xm: 'on', snow: 'on', icon: 'off' }, 'default');
   await expectIcon('June', { at: JUNE, snow: 'on', fw: 'on', lny: 'on', ndp: 'on' }, 'default');
   await expectIcon('15 Dec, season icon off', { at: DEC_15, snow: 'on', icon: 'off' }, 'default');
   await expectIcon('1 Jan, season icon off', { at: JAN_1, fw: 'on', snow: 'on', icon: 'off' }, 'default');

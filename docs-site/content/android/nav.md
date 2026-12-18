@@ -231,6 +231,14 @@ Tap the **star** at the top of Navigate to add it to your [favourites](favourite
 **Navs**, with its stop on the way if it has one. A nav and its reverse are two favourites, and a
 saved nav doesn't keep a time.
 
+With **From** set to **Your location**, the star saves the spot the ways were planned from, named after the
+nearest stop: **Near Bedok Int**. A favourite can't follow you, so it keeps that spot.
+
+<figure>
+<img src="/screenshots/android/nav-save-here.png" alt="Navigate with From set to Your location and To One Raffles Place, the ways listed below, and the star at the top filled in as saved." width="412" height="892" loading="lazy">
+<figcaption>The star filled in: saved as Near, and the nearest stop's name.</figcaption>
+</figure>
+
 ## Share it
 
 <figure>

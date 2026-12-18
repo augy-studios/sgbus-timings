@@ -3,8 +3,8 @@
 <resources>
     <string name="complication_name">下一班巴士</string>
     <string name="complication_description">离你最近的收藏巴士站的下一班巴士</string>
-    <string name="complication_long">%1$s 路 ^1后</string>
-    <string name="complication_spoken">%2$s 的下一班巴士 %1$s 路，^1后到</string>
+    <string name="complication_long">%1$s 号 ^1后</string>
+    <string name="complication_spoken">%2$s 的下一班巴士 %1$s 号，^1后到</string>
     <string name="complication_arriving">到</string>
-    <string name="complication_arriving_spoken">%2$s 的下一班巴士 %1$s 路，即将到站</string>
+    <string name="complication_arriving_spoken">%2$s 的下一班巴士 %1$s 号，即将到站</string>
 </resources>

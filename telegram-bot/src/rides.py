@@ -19,6 +19,12 @@ from .db import db
 
 START_M = 300
 END_M = 300
+# At the stop you get off at (plus the fix's own wobble, at most WOBBLE_M), for a trip's end to fire
+# on its last ride; and how long a trip waits for such a fix, past the ride's planned time.
+AT_END_M = 100
+WOBBLE_M = 40
+HOLD_SHARE = 1.5
+HOLD_SLACK_MS = 5 * 60 * 1000
 ALONG_M = 250
 FIX_M = 150
 MIN_SHARE = 0.5
@@ -75,6 +81,9 @@ def see(seen: list, legs: list, i: int, here, accuracy=None, now: "int | None" =
         s["startAt"] = t
     if s["startAt"] is not None and s["endAt"] is None and metres(here, pts[last]) <= END_M and t > s["startAt"]:
         s["endAt"] = t
+    # At its stop, not only near it: what a trip waits for before ending on this ride (hold_end).
+    if s["startAt"] is not None and metres(here, pts[last]) <= AT_END_M + min(accuracy or 0, WOBBLE_M):
+        s["atEnd"] = True
     if s["startAt"] is not None and s["endAt"] is None:
         for k in range(1, last):
             if k in s["along"] or metres(here, pts[k]) > ALONG_M:
@@ -122,8 +131,21 @@ def verdict(leg, s) -> dict:
     return {"ok": True, "why": ""}
 
 
-def judge(seen: list, legs: list, i: int) -> "bool | None":
-    """Ride i judged, once: True when it was real. None for a part that isn't a ride."""
+def hold_end(leg, s, since_ms: float) -> bool:
+    """Whether a trip should wait before ending on ride `leg`, the last before its end: the
+    location saw them board, and hasn't seen them at its last stop (atEnd), nor has it been
+    `since_ms` so long past the ride's planned time that no fix is coming. In step with
+    RideCheck.holdEnd (js/rides.js)."""
+    if not is_ride(leg) or not s or s.get("startAt") is None or s.get("atEnd") or s.get("judged"):
+        return False
+    return since_ms < ((leg.get("wait") or 0) + (leg.get("minutes") or 1)) * 60000 * HOLD_SHARE + HOLD_SLACK_MS
+
+
+def judge(seen: list, legs: list, i: int, arrived: bool = False) -> "bool | None":
+    """Ride i judged, once: True when it was real. None for a part that isn't a ride. With
+    `arrived` (the trip ran to its end on it), a ride seen to board and go along it, but not to
+    its end, ended there: the end that came a little early is no reason to call it false, as the
+    site's done (js/rides.js)."""
     if not 0 <= i < len(legs) or not is_ride(legs[i]):
         return None
     while len(seen) <= i:
@@ -131,6 +153,8 @@ def judge(seen: list, legs: list, i: int) -> "bool | None":
     s = seen[i] = seen[i] or _blank()
     if s.get("judged"):
         return s.get("ok")
+    if arrived and s.get("startAt") is not None and s.get("endAt") is None and s.get("along"):
+        s["endAt"] = int(time.time() * 1000)
     v = verdict(legs[i], s)
     s.update(judged=True, ok=v["ok"], why=v["why"])
     return v["ok"]

@@ -163,3 +163,39 @@ Fireworks on Singapore's National Day, 9 August, every year, in every language.
   - Under automation it only plays with `sgbus_fireworks_ndp` set to `on`.
 - **Checks:** a show on 9 August in every language, with red and white sparks. None on 8 or
   10 August, none with its switch off. The greeting shows on the day.
+
+## Diwali
+
+Fireworks on Deepavali and its eve, for those using the app in English or Tamil.
+
+- **The days:** Deepavali (Singapore's public holiday) and the day before it, by the device's local
+  date, as the other days. The days are kept in a table in `fireworks.js`, `fireworks.dart` and
+  Android's `SeasonIcon.java`, in step, through 2040. Add the years after that before 2040 ends.
+  - 2026-11-08, 2027-10-28 (both MOM's), 2028-10-17, 2029-11-05, 2030-10-26
+  - 2031-11-14, 2032-11-02, 2033-10-22, 2034-11-11, 2035-10-31
+  - 2036-10-19, 2037-11-07, 2038-10-27, 2039-10-17, 2040-11-04
+  - Singapore follows the Tamil observance, which is sometimes a day before North India's Lakshmi
+    Puja. The years after 2027 are calendar-based: check each against MOM's list when it's
+    published, and correct the three tables together.
+  - When Deepavali falls on a Sunday, the Monday in lieu (2026-11-09) is not a show day.
+- **Only in English or Tamil:** `en` or `ta`. In Chinese or Malay there are no Diwali fireworks,
+  greeting or icon, and its switch is hidden.
+- **Shows:** as on 1 January, with the same triggers, stopping, reduce motion and limits, on both
+  days.
+- **Lamp colours:** saffron `#ff9933`, gold `#ffd166` and marigold `#ffb703`, with magenta
+  `#e0218a` now and then (one burst in eight). The inner ring is always gold.
+- **Greeting:** "Happy Diwali, Sam! 🪔" (`greet.diwali`, "Happy Diwali"; the 🪔 is added after the
+  greeting, and the name as the other greetings have it). Without a name, "Happy Diwali! 🪔". In
+  Tamil இனிய தீபாவளி நல்வாழ்த்துகள். On both days, whether or not the fireworks are on. A
+  birthday wins.
+- **Its own switch:** `sgbus_fireworks_diwali`, where missing means on and `off` means off.
+  - Settings, **You**, right after National Day fireworks: **Diwali fireworks**, On and Off
+    (`data-fireworks-diwali`), shown only in English or Tamil.
+  - The note says "Gold and saffron fireworks each time you open the app on Deepavali and its eve."
+  - Words: `settings.fireworks_diwali`, `settings.fireworks_diwali_note` and
+    `settings.short.fireworks_diwali` ("Diwali").
+  - Synced as `fireworks.diwali`.
+  - Under automation it only plays with `sgbus_fireworks_diwali` set to `on`.
+- **Checks:** a show on each of the two days in English and Tamil, with warm sparks. None in Chinese
+  or Malay, none on the day after or two days before, none with its switch off. The switch is hidden
+  in Chinese and Malay. The greeting follows the same rules.

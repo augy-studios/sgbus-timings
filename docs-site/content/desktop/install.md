@@ -141,7 +141,7 @@ centred column. Anyone updating from an earlier version sees them once too, with
 picked already:
 
 <figure>
-<img src="/screenshots/desktop/setup.png" alt="The setup pages in the desktop app&#39;s window, under its title bar and beside its rail: step 2 of 6, Theme, with System default, Dark, Light, which is picked, and Time-based, a Use system accent colour switch, off, and the brand colour cards, Classic picked; Skip at the top, and Back, the dots and Next at the bottom." width="1280" height="940" loading="lazy">
+<img src="/screenshots/desktop/setup.png" alt="The setup pages in the desktop app&#39;s window, under its title bar and beside its rail: step 2 of 6, Theme, with System default, Dark, Light, which is picked, and Time-based, a Use system accent colour switch, off, and the brand colours in a list down the page, Classic picked; Skip at the top, and Back, the dots and Next at the bottom." width="1280" height="940" loading="lazy">
 <figcaption>The second step, Theme.</figcaption>
 </figure>
 

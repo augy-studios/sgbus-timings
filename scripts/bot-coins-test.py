@@ -182,9 +182,13 @@ async def main():
                               'data': {'start': [1.35, 103.85], 'end': feats.KTM['woodlands'], 'via': None, 'startedAt': t0, 'endedAt': t0 + 2 * 3600000}})
     team_db['events'].append({'eid': 'x2', 'member': team_db['members'][1]['id'], 'kind': 'trip', 'at': NOW,
                               'data': {'start': feats.KTM['woodlands'], 'end': feats.KTM['cantonment'], 'via': None, 'startedAt': t0 + 2 * 3600000 + 10 * MIN, 'endedAt': t0 + 3 * 3600000 + 30 * MIN}})
+    # A feat sent as itself (the web app's wheel, or its catch-up), with no ride behind it.
+    team_db['events'].append({'eid': 'x3', 'member': team_db['members'][1]['id'], 'kind': 'feat', 'at': NOW, 'data': {'feat': 'hundred'}})
+    team_db['events'].append({'eid': 'x4', 'member': team_db['members'][1]['id'], 'kind': 'feat', 'at': NOW, 'data': {'feat': 'nope'}})
     client = FakeClient()
     folded = await team_view.refresh('nightowls1', client)
     ok('the team\'s feats: every line, the long way round and the old railway, handed on', {'lines', 'long', 'ktm'} <= set(folded['done']), folded['done'])
+    ok('a feat sent as itself is done for the team, its progress full; an unknown one isn\'t', 'hundred' in folded['done'] and folded['have']['hundred'] == [100, 100] and 'nope' not in folded['done'], folded['have'].get('hundred'))
     ok('Bea gets them, as the team\'s', {'lines', 'long', 'ktm'} <= set(feats.done(B)) and feats.done(B)['lines']['team'] == 'Night Owls')
     ok('and is told', any(c == B and 'Night Owls' in t and 'Every line ridden' in t for c, t in client.sent))
     edited = json.loads(tg('editSharedWidgetData')[-1][4]['public_data'])

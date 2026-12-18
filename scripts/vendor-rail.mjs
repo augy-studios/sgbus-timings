@@ -9,10 +9,13 @@
 // branch, the Circle Line's closed loop, the LRT loops). Stations and exits come from
 // cheeaun/sgraildata's data/v1/sg-rail.geojson.
 //
+// Their names in Chinese and Tamil are scripts/vendor-rail-names.mjs's (main-site/data/rail-names.json).
+//
 // Run: node scripts/vendor-rail.mjs <mrtroute-game clone> <sg-rail.geojson>
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readNames, withNames } from "./_rail-names.mjs";
 
 const [mrtroute, sgRailPath] = process.argv.slice(2);
 if (!mrtroute || !sgRailPath) {
@@ -61,13 +64,15 @@ const lines = network.lines.map((line) => {
   return { code: line.code, name: line.name, color: line.color, codes: line.stations.map((s) => s.code), stops, links: line.links };
 });
 
-const out = { source: `${network.source} (sgraildata, via mrtroute-game)`, stations, lines };
+// The stations' Chinese and Tamil names, vendored by scripts/vendor-rail-names.mjs, kept on every remake.
+const names = readNames();
+const out = { source: `${network.source} (sgraildata, via mrtroute-game)`, stations: stations.map((s) => withNames(s, names)), lines };
 writeFileSync("main-site/data/rail.json", JSON.stringify(out));
 
 // The Telegram bot's copy and the web app's: just the stations and their exits, so a search
 // for "Bedok MRT" can list the bus stops at the station (telegram-bot/src/stations.py,
 // main-site/js/station-search.js).
-const botStations = stations.map(({ name, codes, lat, lng, exits }) => ({ name: name.trim(), codes, lat, lng, exits }));
+const botStations = stations.map((s) => withNames({ name: s.name.trim(), codes: s.codes, lat: s.lat, lng: s.lng, exits: s.exits }, names));
 const stationsJson = JSON.stringify({ source: out.source, stations: botStations });
 writeFileSync("telegram-bot/src/rail_stations.json", stationsJson);
 writeFileSync("main-site/data/rail-stations.json", stationsJson);

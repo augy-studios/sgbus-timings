@@ -658,6 +658,7 @@
                     <div id="placeStops" class="placeStops" role="group" data-i18n-aria-label="places.stops" aria-label="Stops you like to use here (optional)"></div>
                     <p class="mode-note" data-i18n="places.stopsNote">Going from or to here, Navigate offers a way through one of these, marks it Your stop and puts it near the top in Best. Their next buses show under the place, and on Glance.</p>
                 </div>
+                <p id="placeKept" class="srOnly" role="status"></p>
                 <div class="tripActions">
                     <button id="placeSave" class="btn" type="submit" data-i18n="places.save">Save</button>
                     <button id="placeCancel" class="iconBtn" type="button" data-i18n="places.cancel">Cancel</button>
@@ -811,6 +812,12 @@
                     <button class="mode-btn" type="button" data-snow="off" aria-pressed="false" data-i18n="settings.off">Off</button>
                 </div>
                 <p class="mode-note" data-i18n="settings.snow_note">Snowflakes fall over the app from 1 December to New Year's Day.</p>
+                <p class="modal-section-label" data-short="Christmas" data-i18n-data-short="settings.short.christmas" data-i18n="settings.christmas">Christmas</p>
+                <div class="mode-toggle">
+                    <button class="mode-btn" type="button" data-christmas="on" aria-pressed="false" data-i18n="settings.on">On</button>
+                    <button class="mode-btn" type="button" data-christmas="off" aria-pressed="false" data-i18n="settings.off">Off</button>
+                </div>
+                <p class="mode-note" data-i18n="settings.christmas_note">A Christmas icon and greeting on 24 and 25 December.</p>
                 <p class="modal-section-label" data-short="Fireworks" data-i18n-data-short="settings.short.fireworks" data-i18n="settings.fireworks">New Year fireworks</p>
                 <div class="mode-toggle">
                     <button class="mode-btn" type="button" data-fireworks="on" aria-pressed="false" data-i18n="settings.on">On</button>
@@ -831,6 +838,14 @@
                     <button class="mode-btn" type="button" data-fireworks-ndp="off" aria-pressed="false" data-i18n="settings.off">Off</button>
                 </div>
                 <p class="mode-note" data-i18n="settings.fireworks_ndp_note">Red and white fireworks each time you open the app on National Day, 9 August.</p>
+                <div data-fireworks-diwali-row>
+                <p class="modal-section-label" data-short="Diwali" data-i18n-data-short="settings.short.fireworks_diwali" data-i18n="settings.fireworks_diwali">Diwali fireworks</p>
+                <div class="mode-toggle">
+                    <button class="mode-btn" type="button" data-fireworks-diwali="on" aria-pressed="false" data-i18n="settings.on">On</button>
+                    <button class="mode-btn" type="button" data-fireworks-diwali="off" aria-pressed="false" data-i18n="settings.off">Off</button>
+                </div>
+                <p class="mode-note" data-i18n="settings.fireworks_diwali_note">Gold and saffron fireworks each time you open the app on Deepavali and its eve.</p>
+                </div>
                 <p class="modal-section-label" data-short="App icon" data-i18n-data-short="settings.short.season_icon" data-i18n="settings.season_icon">Seasonal app icon</p>
                 <div class="mode-toggle">
                     <button class="mode-btn" type="button" data-season-icon="on" aria-pressed="false" data-i18n="settings.on">On</button>
@@ -1039,6 +1054,10 @@
                 <p class="modal-section-label" data-find="command line linux" data-i18n="settings.sgbus_terminal">sgbus terminal</p>
                 <button id="settingsTerminal" class="iconBtn settingsWide" type="button"><span data-icon="terminal"></span> <span data-i18n="settings.open_the_sgbus_terminal">Open the sgbus terminal</span></button>
                 <p class="mode-note" data-i18n="settings.the_linux_apps_commands_typed">The Linux app's commands, typed at an sgbus&gt; prompt: 84009, nav home work, favs. On a computer, Ctrl+` opens it too.</p>
+                <!-- Mini games (js/games.js): eight short games that pay uwuCoins, a view of their own -->
+                <p class="modal-section-label" data-find="games mini play fun 2048 snake stack blocks pairs station line order word rain" data-i18n="games.title">Mini games</p>
+                <button id="settingsGames" class="iconBtn settingsWide" type="button"><span data-icon="star"></span> <span data-i18n="games.play">Play mini games</span></button>
+                <p class="mode-note" data-i18n="games.note">Eight short games. Every round pays uwuCoins.</p>
                 <!-- uwuCoins shown or hidden, and its pop-ups (js/coins.js): hidden, they're still counted -->
                 <p class="modal-section-label" data-short="uwuCoins" data-i18n-data-short="coins.title" data-find="coins uwucoins hide show turn off pop-ups popups" data-i18n="coins.showTitle">Show uwuCoins</p>
                 <div class="mode-toggle">
@@ -1075,6 +1094,8 @@
                     <button id="coinPrestigeBtn" class="iconBtn settingsWide" type="button" hidden><span data-icon="star"></span> <span class="lbl" data-i18n="coins.prestige">Prestige</span></button>
                     <p id="coinPrestigeNote" class="mode-note" hidden></p>
                     <button id="coinAchievements" class="iconBtn settingsWide" type="button"><span data-icon="star"></span> <span data-i18n="achievements.see">See your achievements</span></button>
+                    <!-- Mini games (js/games.js), for more coins -->
+                    <button id="coinGames" class="iconBtn settingsWide" type="button"><span data-icon="coin"></span> <span data-i18n="games.play">Play mini games</span></button>
                     <details id="coinHistory" class="coinHistory">
                         <summary data-i18n="coins.history">History</summary>
                         <div class="mode-toggle coinFilter" role="group" data-i18n-aria-label="coins.history" aria-label="History">
@@ -1095,6 +1116,29 @@
                 <p class="modal-section-label" data-find="privacy policy data personal delete" data-i18n="settings.privacy">Privacy policy</p>
                 <a id="settingsPrivacy" class="iconBtn settingsWide" href="https://sgbus.uwuapps.org/privacy" target="_blank" rel="noopener"><span data-icon="lock"></span> <span data-i18n="settings.privacy_open">Read the privacy policy</span></a>
                 <p class="mode-note" data-i18n="settings.privacy_note">What SG Bus Timings keeps about you, where, and how to have it deleted.</p>
+            </section>
+
+            <!-- Mini games (js/games.js; docs/mini-games-spec.md), inside Help and extras: the picker,
+                 and a game in its place (the view games/<id>) -->
+            <section class="settingsView gamesView" data-settings-group="games" data-settings-parent="help" data-i18n-data-title="games.title" data-title="Mini games" hidden>
+                <div id="gamesPicker" class="gamesGrid"></div>
+                <p id="gamesNote" class="mode-note coinsOnly" data-i18n="games.coinsNote">Every round pays uwuCoins: more for more points.</p>
+                <div id="gameView" class="gameView" hidden>
+                    <div class="gameBar">
+                        <span class="gameNum"><span class="lbl" data-i18n="games.score">Score</span> <strong id="gameScore">0</strong></span>
+                        <span class="gameNum"><span class="lbl" data-i18n="games.best">Best</span> <strong id="gameBest">0</strong></span>
+                        <span id="gameStat" class="gameStat" hidden></span>
+                        <span class="gameBarEnd">
+                            <button id="gamePause" class="iconBtn gameBtn" type="button" data-i18n-aria-label="games.pause" aria-label="Pause"></button>
+                            <button id="gameRestart" class="iconBtn gameBtn" type="button" data-i18n-aria-label="games.restart" aria-label="Restart" data-i18n-title="games.restart" title="Restart"></button>
+                        </span>
+                    </div>
+                    <p id="gameName" class="gameSr" aria-live="polite"></p>
+                    <div class="gameStage">
+                        <div id="gameField" class="gameField" tabindex="0"></div>
+                        <div id="gameVeil" class="gameVeil" hidden></div>
+                    </div>
+                </div>
             </section>
 
             <!-- Achievements (js/eggs.js, renderAchievements): each feat's progress and its egg -->
@@ -1413,10 +1457,14 @@
             <p id="routinesNote" class="remindersNote" role="status" hidden></p>
             <div id="routineForm">
             <p class="modal-section-label routineFormHead" data-i18n="routine.add">Add a routine</p>
-            <label data-i18n="settings.stop" class="modal-section-label" for="routineStop">Stop</label>
-            <select id="routineStop" class="input settingsInput"></select>
+            <label data-i18n="settings.stop" class="modal-section-label" for="routineStopSearch">Stop</label>
+            <input id="routineStop" type="hidden" />
+            <p id="routineStopChosen" class="routineStopChosen" role="status"></p>
+            <input id="routineStopSearch" class="input settingsInput" type="search" autocomplete="off" enterkeyhint="search" data-i18n-placeholder="routine.stop.search" placeholder="Search by name or code (e.g. Bedok Interchange or 84009)" aria-controls="routineStopList" />
+            <div id="routineStopList" class="routineStopList"></div>
             <label data-i18n="favs.group.buses" class="modal-section-label" for="routineBuses">Buses</label>
             <input id="routineBuses" class="input settingsInput" autocomplete="off" autocapitalize="characters" data-i18n-placeholder="routine.new.buses" placeholder="All of them, or some: 22, 222, or 22* for every 22" />
+            <div id="routineBusChips" class="routineBusChips" role="group" data-i18n-aria-label="routine.buses.at" aria-label="Buses at this stop" hidden></div>
             <label data-i18n="html.time" class="modal-section-label" for="routineTime">Time</label>
             <input id="routineTime" class="input settingsInput" type="time" value="07:45" />
             <p data-i18n="html.days" class="modal-section-label">Days</p>
@@ -2004,6 +2052,7 @@
     <script src="/js/coins.js"></script>
     <script src="/js/wheel.js"></script>
     <script src="/js/eggs.js"></script>
+    <script src="/js/games.js"></script>
     <script src="/js/colours.js"></script>
     <script src="/js/material.js"></script>
     <script src="/js/celebrate.js"></script>

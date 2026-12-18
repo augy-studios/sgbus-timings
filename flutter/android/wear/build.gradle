@@ -49,7 +49,13 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled = false
+            // R8 shrinks and renames the code, and drops resources nothing uses. Its mapping goes
+            // inside the Play bundle, so Play reads the watch's crashes; build-apk.ps1 also keeps a
+            // copy beside the APK (-watch-mapping.txt). Anything found only by reflection needs a
+            // rule in proguard-rules.pro: try a release build on a watch after changing the code.
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig = keystoreProps.storeFile ? signingConfigs.release : signingConfigs.debug
         }
     }

@@ -344,6 +344,13 @@ class _SettingsGroupState extends State<SettingsGroup> {
         note: tr('settings.snow_note', "Snowflakes fall over the app from 1 December to New Year's Day."),
       ),
       Choice(
+        label: tr('settings.christmas', 'Christmas'),
+        value: _onOff('sgbus_christmas'),
+        options: _onOffOptions,
+        onChanged: (v) => _set('sgbus_christmas', v == 'on' ? null : 'off'),
+        note: tr('settings.christmas_note', 'A Christmas icon and greeting on 24 and 25 December.'),
+      ),
+      Choice(
         label: tr('settings.fireworks', 'New Year fireworks'),
         value: _onOff('sgbus_fireworks'),
         options: _onOffOptions,
@@ -366,6 +373,15 @@ class _SettingsGroupState extends State<SettingsGroup> {
         onChanged: (v) => _set('sgbus_fireworks_ndp', v == 'on' ? null : 'off'),
         note: tr('settings.fireworks_ndp_note', 'Red and white fireworks each time you open the app on National Day, 9 August.'),
       ),
+      // Diwali's own switch, only in English and Tamil, where it plays.
+      if (Fireworks.diwaliLangOk())
+        Choice(
+          label: tr('settings.fireworks_diwali', 'Diwali fireworks'),
+          value: _onOff('sgbus_fireworks_diwali'),
+          options: _onOffOptions,
+          onChanged: (v) => _set('sgbus_fireworks_diwali', v == 'on' ? null : 'off'),
+          note: tr('settings.fireworks_diwali_note', 'Gold and saffron fireworks each time you open the app on Deepavali and its eve.'),
+        ),
       // The app's own icon, kept on this device (never synced).
       Choice(
         label: tr('settings.season_icon', 'Seasonal app icon'),
@@ -687,6 +703,13 @@ class _SettingsGroupState extends State<SettingsGroup> {
           title: Text(tr('settings.coins', 'uwuCoins')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => AppNav.open('coins'),
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr('settings.games', 'Mini games')),
+          subtitle: Text(tr('games.note', 'Eight short games. Every round pays uwuCoins.')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => AppNav.open('games'),
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,

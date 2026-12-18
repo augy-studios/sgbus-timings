@@ -8,7 +8,7 @@
 // the snow and fireworks switches count as off unless 'on', so this follows. The pictures are in
 // images/season/ (drawn by scripts/season-icons.py, never by hand). An installed web app's own
 // icon is the browser's and can't change. Plain script: exports go on window.SeasonIcon:
-// kind(ms) ('snow', 'newyear', 'lunar', 'national' or null), apply(), enabled(), key.
+// kind(ms) ('snow', 'newyear', 'lunar', 'national', 'diwali', 'christmas' or null), apply(), enabled(), key.
 (function () {
   const KEY = "sgbus_season_icon";
   const SNOW_KEY = "sgbus_snow";
@@ -17,7 +17,7 @@
   const USUAL_LOGO = "/sgbusicon1.png";
   const CHECK_MS = 60000;
   // Fireworks' own names for each occasion, and the picture each wears.
-  const FROM_FIREWORKS = { ny: "newyear", lny: "lunar", ndp: "national" };
+  const FROM_FIREWORKS = { ny: "newyear", lny: "lunar", ndp: "national", diwali: "diwali" };
 
   function stored(key) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -41,6 +41,8 @@
     if (!enabled()) return null;
     const fw = window.Fireworks?.kindToday?.(ms);
     if (fw && FROM_FIREWORKS[fw]) return FROM_FIREWORKS[fw];
+    // Then Christmas, 24 and 25 December, with its own switch.
+    if (window.Snow?.christmasToday?.(ms)) return "christmas";
     // On New Year's Day with its fireworks off it's still snowing.
     if (window.Snow?.inSeason?.(ms) && switchOn(SNOW_KEY)) return "snow";
     return null;

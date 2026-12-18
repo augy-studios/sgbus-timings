@@ -6,7 +6,8 @@
 // which stay at the top. Every place is also a button under
 // Navigate's ends, and a chip on Glance, wearing its icon. Its preferred buses and stops are kept by
 // its point (ways.dart); the stops are ticked in its form from those within [stopsNearM], and their
-// next buses show under its row while Places is open.
+// next buses show under its row while Places is open. A saved place keeps its stops and buses as they
+// change ('_keep'); its form ends in Done. A new place has its one Save.
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -234,6 +235,27 @@ class _PlaceFormState extends State<_PlaceForm> {
   // The stops ticked, in the order the list shows them.
   late List<String> _stops = widget.place != null && !widget.place!.unset ? NavWays.placeStops(widget.place!.lat, widget.place!.lng) : [];
   final _stopsReady = Stops.load();
+  // Bumped each time stops or buses are kept, so a screen reader reads "Saved" again.
+  int _kept = 0;
+
+  /// A place already saved keeps its stops and buses as they're changed (Done saves its name, pin
+  /// and icon), at the place's own point: not while its pin has been moved in the form, when they
+  /// go with the pin, and never for a new place, which doesn't exist until its one Save.
+  bool get _savedPlace => widget.place != null && !widget.place!.unset;
+
+  bool get _liveSave {
+    final p = widget.place;
+    final pick = _pick;
+    return p != null && !p.unset && pick != null && pick.lat == p.lat && pick.lng == p.lng;
+  }
+
+  void _keep({List<String>? stops, String? buses}) {
+    if (!_liveSave) return;
+    final p = widget.place!;
+    if (stops != null) NavWays.setPlaceStops(p.lat, p.lng, stops);
+    if (buses != null) NavWays.setPlaceBuses(p.lat, p.lng, NavWays.parseBuses(buses));
+    setState(() => _kept++);
+  }
 
   @override
   void dispose() {
@@ -309,6 +331,7 @@ class _PlaceFormState extends State<_PlaceForm> {
         TextField(
           controller: _buses,
           textCapitalization: TextCapitalization.characters,
+          onChanged: (v) => _keep(buses: v),
           decoration: InputDecoration(labelText: tr('places.buses', 'Buses you like to take here (optional)'), hintText: '228'),
         ),
         Padding(
@@ -318,12 +341,16 @@ class _PlaceFormState extends State<_PlaceForm> {
         // Stops you'd rather use here (ways.dart): ticked from those nearby.
         if (_pick != null) _stopsPick(sg),
         const SizedBox(height: 12),
+        if (_kept > 0) Semantics(key: ValueKey('place.kept.$_kept'), liveRegion: true, label: tr('places.kept', 'Saved'), child: const SizedBox.shrink()),
+        // A saved place keeps its stops and buses as they change: one Done. A new one has its Save.
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('places.cancel', 'Cancel'))),
-          const SizedBox(width: 8),
+          if (!_savedPlace) ...[
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('places.cancel', 'Cancel'))),
+            const SizedBox(width: 8),
+          ],
           FilledButton(
             onPressed: _pick == null ? null : () => Navigator.pop(context, (place: _pick!, name: _name.text, buses: _buses.text, icon: _icon, stops: _stops)),
-            child: Text(tr('places.save', 'Save')),
+            child: Text(_savedPlace ? tr('common.done', 'Done') : tr('places.save', 'Save')),
           ),
         ]),
       ]),
@@ -355,11 +382,14 @@ class _PlaceFormState extends State<_PlaceForm> {
                 value: _stops.contains(s.code),
                 onChanged: !_stops.contains(s.code) && _stops.length >= NavWays.maxStops
                     ? null
-                    : (on) => setState(() {
+                    : (on) {
+                        setState(() {
                           final ticked = {..._stops};
                           on == true ? ticked.add(s.code) : ticked.remove(s.code);
                           _stops = [for (final x in shown) if (ticked.contains(x.code)) x.code];
-                        }),
+                        });
+                        _keep(stops: _stops);
+                      },
                 title: Text(Stops.nameOf(s.code).isNotEmpty ? Stops.nameOf(s.code) : tr('favs.stopNoName', 'Bus stop')),
                 subtitle: Text(s.metres != null ? tr('places.stopAway', '{code} · {m} m away', {'code': s.code, 'm': s.metres!.round()}) : s.code),
               ),

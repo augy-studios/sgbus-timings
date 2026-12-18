@@ -1719,6 +1719,99 @@ async function drawConsole(browser, shots) {
     await el(page, '[data-settings-group="achievements"]', 'settings-achievements.png');
     await ctx.close();
   }
+  // A few moves of each mini game, by keys and taps, on the seeded random (MiniGames.seed).
+  async function playGame(page, id) {
+    const keys = async (list, gap = 160) => { for (const k of list) { await page.keyboard.press(k); await page.waitForTimeout(gap); } };
+    if (id === '2048') {
+      await keys(Array.from({ length: 12 }, () => ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowDown']).flat(), 90);
+    } else if (id === 'snake') {
+      await page.waitForTimeout(500);
+      await keys(['ArrowDown'], 700);
+      await keys(['ArrowLeft'], 500);
+    } else if (id === 'stack') {
+      // Timed by the rules (main-site/js/game-stack.js): a slab starts at the left of its swing
+      // (centre w / 2 - 150) and slides at 380 a second, 6 faster each slab. Most land right on top;
+      // two a little off, so some is cut away.
+      let c = 500, w = 400;
+      await page.click('#gameRestart'); // the swing starts with the round, so start one now
+      for (const [i, off] of [0, 0, 120, 0, -110, 0].entries()) {
+        const speed = 380 + 6 * i;
+        const x = c + off * speed / 1000;
+        await page.waitForTimeout(((x - (w / 2 - 150)) / speed) * 1000);
+        await keys(['Space'], 0);
+        const d = x - c;
+        if (Math.abs(d) > 20) { w -= Math.abs(d); c += d / 2; }
+      }
+      await page.waitForTimeout(700);
+    } else if (id === 'blocks') {
+      const drops = [['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft'], ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight'], [], ['ArrowUp', 'ArrowLeft', 'ArrowLeft'], ['ArrowRight', 'ArrowRight'], ['ArrowUp', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight'], ['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft']];
+      for (const d of drops) { await keys(d, 60); await keys(['Space'], 250); }
+      await page.waitForTimeout(1200);
+    } else if (id === 'pairs') {
+      // Three pairs found (the faces are in the page), then two cards turned up that don't match.
+      const faces = await page.$$eval('#gameField .prCard .prFace', (fs) => fs.map((f) => f.innerHTML));
+      const cards = await page.$$('#gameField .prCard');
+      const done = new Set();
+      for (let i = 0; i < faces.length && done.size < 6; i++) {
+        if (done.has(i)) continue;
+        const j = faces.findIndex((f, k) => k !== i && f === faces[i]);
+        await cards[i].click(); await page.waitForTimeout(300);
+        await cards[j].click(); await page.waitForTimeout(600);
+        done.add(i); done.add(j);
+      }
+      const rest = faces.map((_, i) => i).filter((i) => !done.has(i));
+      const a = rest[0];
+      const b = rest.find((i) => faces[i] !== faces[a]);
+      await cards[a].click(); await page.waitForTimeout(300);
+      await cards[b].click(); await page.waitForTimeout(450);
+    } else if (id === 'station') {
+      await page.waitForTimeout(9000);
+    } else if (id === 'lines') {
+      await page.waitForTimeout(600); // the first question
+    } else if (id === 'wordrain') {
+      await page.waitForTimeout(7000);
+    }
+  }
+  // games: Mini games (main-site/js/games.js; docs/mini-games-spec.md), from Help and extras: the
+  // picker with a few bests (light and dark), each game a few moves into its round on a seeded random,
+  // and a round of 2048 over with its coins. Always still.
+  if (want('games')) {
+    const extra = {
+      sgbus_coins: JSON.stringify({ balance: 230, log: [], spins: 1 }),
+      sgbus_games: JSON.stringify({ best: { 2048: 3120, snake: 42, pairs: 610, lines: 520 }, played: {} }),
+    };
+    for (const dark of [false, true]) {
+      const { ctx, page } = await open(browser, { width: 420, height: 940, extra: dark ? { ...extra, 'sgbus.mode': 'dark' } : extra, still: true });
+      await settingsGroup(page, 'help');
+      if (!dark) await el(page, '#settingsGames', 'settings-games-button.png');
+      await page.click('#settingsGames');
+      await page.waitForTimeout(500);
+      await el(page, '#settingsModal .modal', dark ? 'settings-games-dark.png' : 'settings-games.png');
+      if (!dark) {
+        for (const id of ['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain']) {
+          await page.evaluate(() => MiniGames.seed(7));
+          await page.click(`#gamesPicker [data-game="${id}"]`);
+          await page.waitForFunction(() => document.getElementById('gameVeil').hidden, null, { timeout: 8000 }).catch(() => {});
+          // A little of each game played, so the shot shows a round under way.
+          await page.waitForTimeout(400);
+          await playGame(page, id);
+          await page.evaluate(() => MiniGames.pause());
+          await page.mouse.move(1, 1);
+          await page.evaluate(() => { document.getElementById('gameVeil').hidden = true; document.querySelectorAll('.coinToast').forEach((t) => t.remove()); document.activeElement?.blur?.(); });
+          await el(page, '#settingsModal .modal', `game-${id}.png`);
+          if (id === '2048') {
+            await page.evaluate(() => MiniGames.round()?.finish());
+            await page.waitForTimeout(400);
+            await page.evaluate(() => document.querySelectorAll('.coinToast').forEach((t) => t.remove()));
+            await el(page, '#settingsModal .modal', 'game-over.png');
+          }
+          await page.goBack();
+          await page.waitForTimeout(400);
+        }
+      }
+      await ctx.close();
+    }
+  }
   // coins-no-egg: every Easter egg found (main-site/js/coins.js's #coinEggGone), so the wheel's egg
   // slice gives coins and the note under it says why, with Prestige offered under it; the event
   // colours already theirs. Always still.
@@ -2805,6 +2898,105 @@ async function drawConsole(browser, shots) {
     });
     await page.screenshot({ path: OUT + 'settings-seasons.png', clip: box });
     console.log('wrote settings-seasons.png', Math.round(box.width), Math.round(box.height));
+    await ctx.close();
+  }
+  // 19 December 2026. Christmas (main-site/js/snow.js, season-icon.js): Christmas Day morning, the
+  // greeting with its tree, the logo in its Santa hat and the snow still falling.
+  if (want('christmas')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 900, hash: '#84009', extra: { ...quietDec, sgbus_snow: 'on', sgbus_christmas: 'on' }, still: true });
+    await ctx.clock.setFixedTime(new Date('2026-12-25T08:30:00+08:00'));
+    await page.evaluate(() => { window.updateGreeting?.(); window.Snow?.refresh(); window.SeasonIcon?.apply(); });
+    await page.waitForTimeout(6000);
+    await blur(page);
+    await page.screenshot({ path: OUT + 'christmas.png' });
+    console.log('wrote christmas.png 420 900', await page.evaluate(() => document.querySelector('h1')?.textContent));
+    await ctx.close();
+  }
+  // Diwali's fireworks (js/fireworks.js): Deepavali 2027 (28 October), English, gold and saffron.
+  if (want('diwali')) {
+    const { ctx, page } = await open(browser, { width: 420, height: 900, extra: { ...quietDec, sgbus_fireworks_diwali: 'on', ...(process.env.DARK ? { 'sgbus.mode': 'dark' } : {}) }, still: true });
+    await ctx.clock.setFixedTime(new Date('2027-10-28T09:30:00+08:00'));
+    await page.evaluate(() => { window.updateGreeting?.(); window.SeasonIcon?.apply(); window.Fireworks?.show(); });
+    await page.waitForFunction(() => (window.Fireworks?.sparks() || 0) > 150, null, { timeout: 8000 }).catch(() => console.log('few sparks'));
+    await blur(page);
+    await page.screenshot({ path: OUT + 'diwali.png' });
+    console.log('wrote diwali.png 420 900', await page.evaluate(() => window.Fireworks?.kind()));
+    await ctx.close();
+  }
+  // Achievements' feats opened to each line, bus, station or stop, ticked or not.
+  if (want('feat-parts')) {
+    const now = Date.now();
+    const extra = {
+      sgbus_feat_marks: JSON.stringify({ first: { '01012': now }, ends: { TE1: now, CG2: now } }),
+      sgbus_rides: JSON.stringify({ lines: Object.fromEntries([['NS', 12], ['EW', 9], ['CC', 3]].map(([l, n]) => [l, { n, first: now, last: now }])), buses: Object.fromEntries([['12', 5], ['34', 3], ['56', 7], ['90', 2]].map(([b, n]) => [b, { n, first: now, last: now }])), trips: [] }),
+      sgbus_eggs_told: JSON.stringify([]),
+    };
+    const { ctx, page } = await open(browser, { width: 420, height: 2600, extra, still: true });
+    await settingsGroup(page, 'help');
+    await page.evaluate(() => document.getElementById('coinAchievements').click());
+    await page.waitForSelector('#achievementsList .achievement');
+    for (const id of ['lines', 'up', 'ends']) await page.click(`.achievementToggle[data-feat="${id}"]`);
+    await page.waitForTimeout(600);
+    await blur(page);
+    await el(page, '#achievementsList', 'feat-parts.png');
+    await ctx.close();
+  }
+  // 100 rides, opened: how many of its 100 are done.
+  if (want('feat-rides')) {
+    const now = Date.now();
+    const extra = {
+      sgbus_rides: JSON.stringify({ lines: Object.fromEntries([['NS', 31], ['EW', 24], ['CC', 9]].map(([l, n]) => [l, { n, first: now, last: now }])), buses: Object.fromEntries([['12', 14], ['34', 9], ['56', 7], ['90', 4]].map(([b, n]) => [b, { n, first: now, last: now }])), trips: [] }),
+    };
+    const { ctx, page } = await open(browser, { width: 420, height: 2600, extra, still: true });
+    await settingsGroup(page, 'help');
+    await page.evaluate(() => document.getElementById('coinAchievements').click());
+    await page.waitForSelector('#achievementsList .achievement');
+    await page.click('.achievementToggle[data-feat="hundred"]');
+    await page.waitForTimeout(600);
+    await blur(page);
+    const t = await page.locator('.achievementToggle[data-feat="hundred"]').boundingBox();
+    const d = await page.locator('#achievementDetail-hundred').boundingBox();
+    const c = await page.locator('[data-settings-group="achievements"]').boundingBox();
+    const clip = { x: c.x, y: t.y - 8, width: c.width, height: Math.max(t.height, d.y + d.height - t.y) + 16 };
+    await page.screenshot({ path: OUT + 'feat-rides.png', clip });
+    console.log('wrote feat-rides.png', Math.round(clip.width), Math.round(clip.height));
+    await ctx.close();
+  }
+  // The main search finds a station by its Chinese name or pinyin, and in Chinese shows 勿洛 beside Bedok.
+  for (const [name, lang, q] of [['search-chinese', 'en', '勿洛'], ['search-chinese-page', 'zh-SG', '勿洛']]) {
+    if (!want('search-multilingual') && !want(name)) continue;
+    const { ctx, page } = await open(browser, { width: 620, height: 1000, extra: { ...quietDec, sgbus_lang: lang }, still: true });
+    await page.click('#timingsBtn').catch(() => {});
+    await page.waitForTimeout(600);
+    await page.click('#q');
+    await page.addStyleTag({ content: '#q { caret-color: transparent; }' });
+    await page.fill('#q', q);
+    await page.waitForSelector('#acList:not([hidden]) [data-code]', { timeout: 20000 }).catch(() => console.log('no list'));
+    await page.waitForTimeout(800);
+    const ac = await page.locator('#acList').boundingBox();
+    const b = await page.locator('#q').boundingBox();
+    const clip = { x: b.x - 8, y: b.y - 8, width: b.width + 16, height: Math.min(ac.y + ac.height + 8 - (b.y - 8), 520) };
+    await page.screenshot({ path: OUT + name + '.png', clip });
+    console.log('wrote', name + '.png', Math.round(clip.width), Math.round(clip.height));
+    await ctx.close();
+  }
+  // Navigate from your location: the star saves it as Near <the nearest stop>.
+  if (want('nav-save-here')) {
+    const ways = await ownWays();
+    const here = { latitude: 1.32420, longitude: 103.93010, accuracy: 15 };
+    const options = ways({ label: 'Your location', lat: here.latitude, lng: here.longitude }, P.changi);
+    const { ctx, page } = await open(browser, { width: 420, height: 1400, still: true, geo: here, extra: { ...quietDec, sgbus_fav_navs: JSON.stringify([{ from: P.botanic, to: P.raffles }]) } });
+    await answerNav(ctx, options);
+    await page.evaluate((h) => { location.hash = h; }, navHash('here', P.changi));
+    await idle(page, '#navBody', 40000);
+    await page.click('#navFavBtn');
+    await page.waitForTimeout(500);
+    await blur(page);
+    await cardDown(page, N, '#navSection .navFields', 'nav-save-here.png');
+    await page.evaluate(() => closeNav());
+    await page.click('#favsBtn');
+    await page.waitForTimeout(700);
+    await el(page, '#favsModal .modal', 'favourites-nav-here.png');
     await ctx.close();
   }
   if (want('waze')) {

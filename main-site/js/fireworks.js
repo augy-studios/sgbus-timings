@@ -12,13 +12,25 @@
 // (alive now), bursts() (so far this show), rockets() (launched so far this show), reduced().
 // One engine serves every occasion, each with its own days, palette, switch and languages (the
 // OCCASIONS table): New Year's Day ("ny"), the first two days of Lunar New Year ("lny", English
-// and Chinese only, red and gold) and National Day, 9 August ("ndp", red and white). Also:
-// isLunarDay(ms), isNationalDay(ms), lunarAllowed(), nationalAllowed(), kindToday(ms), kind() (the
-// show playing), colours().
+// and Chinese only, red and gold), National Day, 9 August ("ndp", red and white) and Deepavali and
+// its eve ("diwali", English and Tamil only, saffron and gold). Also:
+// isLunarDay(ms), isNationalDay(ms), isDiwaliDay(ms), lunarAllowed(), nationalAllowed(),
+// diwaliAllowed(), kindToday(ms), kind() (the show playing), colours().
 (function () {
   const KEY = "sgbus_fireworks";
   const KEY_LNY = "sgbus_fireworks_lny";
   const KEY_NDP = "sgbus_fireworks_ndp";
+  const KEY_DIWALI = "sgbus_fireworks_diwali";
+  // Deepavali itself, 2026 to 2040, in step with flutter/lib/widgets/fireworks.dart and
+  // SeasonIcon.java. The show is on that day and the day before (the eve). 2026 and 2027 are MOM's;
+  // later years are calendar-based (Singapore follows the Tamil observance, which is sometimes a day
+  // before North India's Lakshmi Puja): check each against MOM's list when it's published, and add
+  // the years after these before 2040 ends.
+  const DIWALI = [
+    "2026-11-08", "2027-10-28", "2028-10-17", "2029-11-05", "2030-10-26",
+    "2031-11-14", "2032-11-02", "2033-10-22", "2034-11-11", "2035-10-31",
+    "2036-10-19", "2037-11-07", "2038-10-27", "2039-10-17", "2040-11-04",
+  ];
   // The first day of Lunar New Year, 2026 to 2040, in step with flutter/lib/widgets/fireworks.dart.
   // The show is on that day and the next, as Singapore's two public holidays. Add the years
   // after these before 2040 ends.
@@ -45,6 +57,8 @@
   const LNY_COLOURS = ["#e63946", "#ff4d4d", "#ffd166", "#ffb703", "#ff5d8f"];
   // Red and white, the flag's: red and bright red in about half the bursts, white in the rest.
   const NDP_COLOURS = ["#ef3340", "#ff4d4d", "#ffffff"];
+  // Warm lamp colours: saffron, gold and marigold, and magenta in about one burst in eight.
+  const DIWALI_COLOURS = ["#ff9933", "#ffd166", "#ffb703", "#e0218a"];
   const REDUCED_BURSTS = 4;
   const REDUCED_GAP = 1.6;
   const REDUCED_SPARKS = 24;
@@ -81,7 +95,7 @@
   let sprites = null;
   let reduced = false;
   let COLOURS = NY_COLOURS; // the palette of the show playing
-  let showKind = null; // the occasion of the canvas up: "ny", "lny" or "ndp"
+  let showKind = null; // the occasion of the canvas up: "ny", "lny", "ndp" or "diwali"
   let halved = false;
   let alive = 0;
   let burstCount = 0;
@@ -122,6 +136,15 @@
     return LNY_FIRST.includes(dateKey(d)) || LNY_FIRST.includes(dateKey(yesterday));
   }
 
+  const diwaliLang = () => lang() === "en" || lang() === "ta";
+
+  // Deepavali or its eve, by the device's own date.
+  function isDiwaliDay(ms = Date.now()) {
+    const d = new Date(ms);
+    const tomorrow = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 12);
+    return DIWALI.includes(dateKey(d)) || DIWALI.includes(dateKey(tomorrow));
+  }
+
   // National Day, 9 August, by the device's own date.
   function isNationalDay(ms = Date.now()) {
     const d = new Date(ms);
@@ -155,11 +178,17 @@
       pick: () => (Math.random() < 0.5 ? 2 : Math.floor(Math.random() * 2)),
       inner: () => 2,
     },
+    diwali: {
+      day: isDiwaliDay, key: KEY_DIWALI, lang: diwaliLang, colours: DIWALI_COLOURS,
+      pick: () => (Math.random() < 0.125 ? 3 : Math.floor(Math.random() * 3)),
+      inner: () => 1,
+    },
   };
 
   function allowed() { return switchOn(KEY); }
   const lunarAllowed = () => lunarLang() && switchOn(KEY_LNY);
   const nationalAllowed = () => switchOn(KEY_NDP);
+  const diwaliAllowed = () => diwaliLang() && switchOn(KEY_DIWALI);
 
   // The occasion today calls for, if its day, language and switch all say so.
   function kindToday(ms = Date.now()) {
@@ -486,6 +515,8 @@
     isDay,
     isLunarDay,
     isNationalDay,
+    isDiwaliDay,
+    diwaliAllowed,
     lunarAllowed,
     nationalAllowed,
     kindToday,

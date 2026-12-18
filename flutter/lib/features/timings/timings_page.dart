@@ -31,6 +31,7 @@ import '../../widgets/recents_panel.dart';
 import '../../widgets/stop_rows.dart';
 import 'bus_screen.dart';
 import '../../widgets/approximate_note.dart';
+import '../../widgets/station_name.dart';
 import 'greeting.dart';
 import 'stop_screen.dart';
 import '../tour/tour.dart';
@@ -302,13 +303,27 @@ class _TimingsPageState extends State<TimingsPage> {
                   _Suggestion(
                     icon: Icons.train_outlined,
                     code: tr('trains.title', 'Train times'),
-                    name: tr('trains.searchItem', 'Next trains at {station}', {'station': Stations.label(station)}),
+                    name: '',
+                    nameSpans: StationNames.sentence(tr('trains.searchItem', 'Next trains at {station}'), station),
                     onTap: () {
                       _done();
                       TrainsScreen.open(station);
                     },
                   ),
-                if (match!.note.isNotEmpty) Padding(padding: const EdgeInsets.all(6), child: Text(match.note, style: TextStyle(color: sg.muted, fontSize: 13))),
+                // Stations found by their name in another language (Chinese, Tamil, pinyin...), with
+                // their train times too.
+                for (final h in match!.stations.where((h) => !h.via.contains('en') && h.station != station).take(2))
+                  _Suggestion(
+                    icon: Icons.train_outlined,
+                    code: tr('trains.title', 'Train times'),
+                    name: '',
+                    nameSpans: StationNames.sentence(tr('trains.searchItem', 'Next trains at {station}'), h.station),
+                    onTap: () {
+                      _done();
+                      TrainsScreen.open(h.station);
+                    },
+                  ),
+                if (match.note.isNotEmpty) Padding(padding: const EdgeInsets.all(6), child: Text(match.note, style: TextStyle(color: sg.muted, fontSize: 13))),
                 if (postal != null)
                   _Suggestion(icon: Icons.place_outlined, code: postal, name: tr('search.nearPostal', 'Bus stops near this postal code'), onTap: () => _postal(postal)),
                 for (final no in services)
@@ -341,6 +356,8 @@ class _TimingsPageState extends State<TimingsPage> {
                   _Suggestion(
                     code: h.stop.code,
                     name: h.stop.name,
+                    // Found through a station: its name in your language, when that isn't English.
+                    hint: h.via == null ? null : StationNames.local(h.via!),
                     road: [
                       if (h.stop.road.isNotEmpty) h.stop.road,
                       if (h.distance != null) '${h.distance!.round()} m',
@@ -359,7 +376,7 @@ class _TimingsPageState extends State<TimingsPage> {
                       CampusStopScreen.open(c.key);
                     },
                   ),
-                if (match.stops.isEmpty && services.isEmpty && postal == null && station == null && (campus == null || (campus.routes.isEmpty && campus.stops.isEmpty)))
+                if (match.stops.isEmpty && match.stations.every((h) => h.via.contains('en')) && services.isEmpty && postal == null && station == null && (campus == null || (campus.routes.isEmpty && campus.stops.isEmpty)))
                   EmptyNote(tr('search.noMatch', 'No bus stops matched that. Try a bus stop number or part of its name.')),
               ]),
             ))),
@@ -435,7 +452,9 @@ class _TimingsPageState extends State<TimingsPage> {
 /// One of the search's suggestions: a stop, a bus, a postal code or a shuttle, by its code and
 /// name. A stop or a bus has the desktop's right-click menu ([menu]).
 class _Suggestion extends StatelessWidget {
-  const _Suggestion({required this.code, required this.name, this.road = '', this.icon, required this.onTap, this.menu});
+  const _Suggestion({required this.code, required this.name, this.nameSpans, this.hint, this.road = '', this.icon, required this.onTap, this.menu});
+  final List<InlineSpan>? nameSpans;
+  final InlineSpan? hint;
   final String code;
   final String name;
   final String road;
@@ -465,8 +484,9 @@ class _Suggestion extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text.rich(TextSpan(children: [
-              TextSpan(text: name),
+              if (nameSpans != null) ...nameSpans! else TextSpan(text: name),
               if (road.isNotEmpty) TextSpan(text: ' · $road', style: TextStyle(color: sg.muted)),
+              if (hint != null) ...[TextSpan(text: ' · ', style: TextStyle(color: sg.muted)), hint!],
             ])),
           ),
         ]),

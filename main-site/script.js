@@ -26,6 +26,8 @@ const LS = {
     fireworksKey:  'sgbus_fireworks',
     fireworksLnyKey: 'sgbus_fireworks_lny',
     fireworksNdpKey: 'sgbus_fireworks_ndp',
+    fireworksDiwaliKey: 'sgbus_fireworks_diwali',
+    christmasKey:  'sgbus_christmas',
     seasonIconKey: 'sgbus_season_icon',
     restrictedKey: 'sgbus_restricted',
     customsKey:    'sgbus_customs',
@@ -124,6 +126,17 @@ const LS = {
     setFireworksLny(on) {
         if (on) localStorage.removeItem(this.fireworksLnyKey);
         else localStorage.setItem(this.fireworksLnyKey, 'off');
+    },
+    getFireworksDiwali() { return localStorage.getItem(this.fireworksDiwaliKey) !== 'off'; },
+    setFireworksDiwali(on) {
+        if (on) localStorage.removeItem(this.fireworksDiwaliKey);
+        else localStorage.setItem(this.fireworksDiwaliKey, 'off');
+    },
+    // Christmas's icon and greeting, 24 and 25 December (js/snow.js): on unless turned off.
+    getChristmas() { return localStorage.getItem(this.christmasKey) !== 'off'; },
+    setChristmas(on) {
+        if (on) localStorage.removeItem(this.christmasKey);
+        else localStorage.setItem(this.christmasKey, 'off');
     },
     getFireworksNdp() { return localStorage.getItem(this.fireworksNdpKey) !== 'off'; },
     setFireworksNdp(on) {
@@ -270,9 +283,21 @@ function updateGreeting() {
         h1.textContent = name ? `${g}, ${name}!` : `${g}!`;
         return;
     }
+    // Deepavali and its eve (English or Tamil only), whether or not the fireworks are on.
+    if (!birthday && window.Fireworks?.isDiwaliDay() && ['en', 'ta'].includes(I18n.lang())) {
+        const g = tr('greet.diwali', 'Happy Diwali');
+        h1.textContent = name ? `${g}, ${name}! 🪔` : `${g}! 🪔`;
+        return;
+    }
     if (!birthday && isNewYearsDay()) {
         const g = tr('greet.newYear', 'Happy New Year');
         h1.textContent = name ? `${g}, ${name}!` : `${g}!`;
+        return;
+    }
+    // Christmas Eve and Day, with its switch on.
+    if (!birthday && window.Snow?.christmasToday()) {
+        const g = tr('greet.christmas', 'Merry Christmas');
+        h1.textContent = name ? `${g}, ${name}! 🎄` : `${g}! 🎄`;
         return;
     }
     if (!birthday) {
@@ -315,7 +340,7 @@ function syncFireworksButtons() {
         btn.classList.toggle('active', on);
         btn.setAttribute('aria-pressed', String(on));
     });
-    for (const [attr, get] of [['fireworksLny', 'getFireworksLny'], ['fireworksNdp', 'getFireworksNdp']]) {
+    for (const [attr, get] of [['fireworksLny', 'getFireworksLny'], ['fireworksNdp', 'getFireworksNdp'], ['fireworksDiwali', 'getFireworksDiwali']]) {
         $$(`[data-${attr.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}]`).forEach(btn => {
             const on = (btn.dataset[attr] === 'on') === LS[get]();
             btn.classList.toggle('active', on);
@@ -325,11 +350,19 @@ function syncFireworksButtons() {
     // Lunar New Year's switch is only for English and Chinese.
     const lny = ['en', 'zh-SG'].includes(I18n.lang());
     $$('[data-fireworks-lny-row]').forEach(el => { el.hidden = !lny; });
+    // Diwali's is only for English and Tamil.
+    const diwali = ['en', 'ta'].includes(I18n.lang());
+    $$('[data-fireworks-diwali-row]').forEach(el => { el.hidden = !diwali; });
 }
 
 function syncSnowButtons() {
     $$('[data-snow]').forEach(btn => {
         const on = (btn.dataset.snow === 'on') === LS.getSnow();
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', String(on));
+    });
+    $$('[data-christmas]').forEach(btn => {
+        const on = (btn.dataset.christmas === 'on') === LS.getChristmas();
         btn.classList.toggle('active', on);
         btn.setAttribute('aria-pressed', String(on));
     });
@@ -560,6 +593,7 @@ function nameOf(code) {
 
 // ----------- Autocomplete -----------
 let acData = [];
+let acByCode = new Map();
 
 async function buildAc() {
     // The stations, for a search like "Bedok MRT" (js/station-search.js).
@@ -570,6 +604,7 @@ async function buildAc() {
         const name = v.n || '', road = v.road || '';
         return { code, name, road, find: `${name}\n${road}`.toLowerCase() };
     });
+    acByCode = new Map(acData.map(it => [it.code, it]));
 }
 
 // The stops a search matches, as { stops, note }. Stops are checked in order and the search
@@ -579,8 +614,28 @@ async function buildAc() {
 // of several words matches them in any order across name and road, so "blk 109 bedok" finds
 // Blk 109 on Bedok Nth Rd (js/contractions.js); those come after the matches in one piece, so
 // a road typed in full still lists its own stops first. `note` says which forms were
-// searched, when some stops were only found that way.
+// searched, when some stops were only found that way. A station's name in Chinese or Tamil, in
+// pinyin or Tamil in Latin letters, finds the station (`stations`) and the stops named after it
+// ("Bedok Stn Exit B"), with `via` the station on each, the device language's first
+// (StationSearch.match, js/station-search.js).
 function matchStops(q, limit = 20) {
+    const base = matchStopsByName(q, limit);
+    if (base.station || !window.StationSearch?.all() || /^\d+$/.test(q.trim())) return base;
+    const lang = I18n.lang();
+    const hits = StationSearch.named(StationSearch.match(q, lang), lang, base.stops.length).slice(0, 3);
+    if (!hits.length) return base;
+    const through = hits.flatMap(h => StationSearch.stopsNamed(h.station, acData).map(code => (
+        { stop: acByCode.get(code), station: h.station, device: StationSearch.inLang(h.via, lang) })));
+    const stops = StationSearch.combine(base.stops, through, lang, limit);
+    return {
+        ...base,
+        stops,
+        stations: hits,
+        note: base.note || (stops.length && (hits.length === 1 || hits[0].exact) ? tr('search.stopsAt', 'Bus stops at {station}', { station: StationSearch.shownText(hits[0].station, lang) }) : ''),
+    };
+}
+
+function matchStopsByName(q, limit = 20) {
     q = q.trim().toLowerCase();
     if (!q) return { stops: [], note: '' };
 
@@ -589,7 +644,7 @@ function matchStops(q, limit = 20) {
     if (atStation.length) {
         return {
             stops: atStation.map(s => ({ code: s.code, name: nameOf(s.code), road: stopsIndex[s.code]?.road || '', distance: s.distance })),
-            note: tr('search.stopsAt', 'Bus stops at {station}', { station: StationSearch.label(station) }),
+            note: tr('search.stopsAt', 'Bus stops at {station}', { station: StationSearch.shownText(station, I18n.lang()) }),
             station,
         };
     }
@@ -627,17 +682,36 @@ const isPostalCode = v => /^\d{6}$/.test(v.trim());
 // `campus` ({ routes, stops }, Campus.search) adds the campus shuttles' routes and the campus
 // stops LTA hasn't got (js/campus.js), after the buses. `station`, for a station search, puts
 // its train times first (js/trains.js).
-function renderAcList(box, stops, services = [], postal = null, direct = null, note = '', campus = null, station = null) {
+// `stations` ([{ station, via }], from matchStops) are the stations found by a name in another
+// language, given train times too: in Chinese or Tamil as "勿洛 / Bedok MRT station", the name
+// marked with its lang. A stop found through one has its name in your language as a hint.
+function renderAcList(box, stops, services = [], postal = null, direct = null, note = '', campus = null, station = null, stations = []) {
+    const lang = I18n.lang();
+    // A station's name for a sentence: the Chinese or Tamil one marked with its language, with
+    // the English beside it (StationSearch.shown).
+    const stationHtml = st => {
+        const s = StationSearch.shown(st, lang);
+        return s.local ? `<span lang="${s.lang}">${escapeHtml(s.local)}</span> / ${escapeHtml(s.rest)}` : escapeHtml(s.rest);
+    };
+    // tr() with the station's markup in place of {station}.
+    const trainsText = st => tr('trains.searchItem', 'Next trains at {station}', { station: '\u0000' }).split('\u0000').map(escapeHtml).join(stationHtml(st));
+    const named = (stations || []).filter(h => !h.via.includes('en') && h.station !== station).slice(0, 2);
     const campusRoutes = campus?.routes || [];
     const campusStops = campus?.stops || [];
-    if (!stops.length && !services.length && !postal && !campusRoutes.length && !campusStops.length && !station) { box.hidden = true; box.innerHTML = ''; return; }
+    if (!stops.length && !services.length && !postal && !campusRoutes.length && !campusStops.length && !station && !named.length) { box.hidden = true; box.innerHTML = ''; return; }
     box.innerHTML =
         (station
             ? `<div class="acItem acService acTrains" data-trains="${escapeHtml(station.codes.join(','))}">` +
               `<span class="code">${ico('train')} ${escapeHtml(tr('trains.title', 'Train times'))}</span>` +
-              `<span class="name">${escapeHtml(tr('trains.searchItem', 'Next trains at {station}', { station: StationSearch.label(station) }))}</span>` +
+              `<span class="name">${trainsText(station)}</span>` +
               `</div>`
             : '') +
+        named.map(h =>
+            `<div class="acItem acService acTrains" data-trains="${escapeHtml(h.station.codes.join(','))}">` +
+            `<span class="code">${ico('train')} ${escapeHtml(tr('trains.title', 'Train times'))}</span>` +
+            `<span class="name">${trainsText(h.station)}</span>` +
+            `</div>`
+        ).join('') +
         (note ? `<div class="acNote">${escapeHtml(note)}</div>` : '') +
         (postal
             ? `<div class="acItem acService" data-postal="${escapeHtml(postal)}">` +
@@ -671,6 +745,8 @@ function renderAcList(box, stops, services = [], postal = null, direct = null, n
                 `<span class="name">${escapeHtml(it.name)}${it.road ? `<span class="road"> · ${escapeHtml(it.road)}</span>` : ''}` +
                 // How far from the station's nearest exit, for a search like "Bedok MRT".
                 (it.distance != null ? `<span class="road"> · ${formatDistance(it.distance)}</span>` : '') +
+                // Found through a station: its name in your language, when that isn't English.
+                (it.via && StationSearch.display(it.via, lang).lang ? `<span class="road"> · <span lang="${StationSearch.display(it.via, lang).lang}">${escapeHtml(StationSearch.display(it.via, lang).name)}</span></span>` : '') +
                 (BusNet.crossBorder(it.code) ? `<span class="road"> · ${escapeHtml(BusNet.crossBorder(it.code).label)}</span>` : '') + `</span>` +
                 `</div>`;
         }).join('');
@@ -702,14 +778,15 @@ function attachAutocomplete(input, box, { withServices = false, withCampus = fal
     };
     const render = () => {
         const v = input.value;
-        const { stops, direct, note, station } = suggest(v);
+        const { stops, direct, note, station, stations } = suggest(v);
         // The campus shuttles, fetched the first time they're wanted (js/campus.js).
         // Only while something's typed: on an empty box it would wipe the past searches and
         // favourites dropped down there (js/recents.js) the first time the box is tapped.
         if (withCampus && window.Campus && !Campus.isReady()) Campus.load().then(() => { if (document.activeElement === input && input.value.trim()) render(); }).catch(() => {});
         renderAcList(box, stops, withServices && BusNet.isReady() ? BusNet.matchServices(v, 4) : [],
             isPostalCode(v) ? v.trim() : null, direct, note, withCampus && window.Campus?.isReady() ? Campus.search(v) : null,
-            withTrains && window.Trains ? station || StationSearch.find(v) : null);
+            withTrains && window.Trains ? station || StationSearch.find(v) : null,
+            withTrains && window.Trains ? stations : []);
     };
     input.addEventListener('input', render);
     input.addEventListener('focus', render);
@@ -734,7 +811,7 @@ function attachAutocomplete(input, box, { withServices = false, withCampus = fal
         const trains = e.target.closest('[data-trains]');
         if (trains) {
             box.hidden = true;
-            const station = StationSearch.find(input.value) || { name: trains.dataset.trains, codes: trains.dataset.trains.split(',') };
+            const station = StationSearch.find(input.value) || (StationSearch.all() || []).find(st => st.codes.join(',') === trains.dataset.trains) || { name: trains.dataset.trains, codes: trains.dataset.trains.split(',') };
             window.Trains?.open(station);
             return;
         }
@@ -2272,6 +2349,8 @@ const settingsShort = label => ('short' in label.dataset ? label.dataset.short :
 function renderSettingsGroups() {
     for (const group of settingsGroups()) {
         const row = document.querySelector(`[data-settings-open="${group.dataset.settingsGroup}"]`);
+        // A view inside another group (data-settings-parent: Mini games) has no row of its own.
+        if (!row) continue;
         const labels = settingsLabels(group);
         // Only a change: the observer below watches this too.
         if (row.hidden !== !labels.length) row.hidden = !labels.length;
@@ -2279,32 +2358,47 @@ function renderSettingsGroups() {
     }
 }
 
-// The list (`name` null) or a group on show, Back's arrow and the title to match.
+// The list (`name` null) or a group on show, Back's arrow and the title to match. A name can go
+// further into its group after a slash ("games/2048", a game open in Mini games: js/games.js),
+// which hears it from "settings:view" on window, { group, inner }.
+const settingsGroupOf = name => (name ? name.split('/')[0] : null);
 function settingsView(name) {
     const was = settingsAt;
-    settingsAt = settingsGroupEl(name) ? name : null;
-    $('#settingsHome').hidden = !!settingsAt;
-    settingsGroups().forEach(g => { g.hidden = g.dataset.settingsGroup !== settingsAt; });
-    $('#settingsBack').hidden = !settingsAt;
-    $('#settingsTitle').textContent = settingsAt ? settingsGroupEl(settingsAt).dataset.title : tr('settings.settings', 'Settings');
+    settingsAt = settingsGroupEl(settingsGroupOf(name)) ? name : null;
+    const at = settingsGroupOf(settingsAt);
+    $('#settingsHome').hidden = !!at;
+    settingsGroups().forEach(g => { g.hidden = g.dataset.settingsGroup !== at; });
+    $('#settingsBack').hidden = !at;
+    $('#settingsTitle').textContent = at ? settingsGroupEl(at).dataset.title : tr('settings.settings', 'Settings');
     // Back on the list with Find's words still there: the list's height again, as above.
     const finding = !settingsAt && settingsListHeight && $('#settingsFind').value.trim();
     $('#settingsModal .modal').style.minHeight = finding ? `${settingsListHeight}px` : '';
     $('#settingsModal .modal').scrollTop = 0;
     if (settingsAt) $('#settingsBack').focus({ preventScroll: true });
-    else if (was) $(`[data-settings-open="${was}"]`)?.focus({ preventScroll: true });
+    else if (was) $(`[data-settings-open="${settingsGroupOf(was)}"]`)?.focus({ preventScroll: true });
+    window.dispatchEvent(new CustomEvent('settings:view', { detail: { group: at, inner: settingsAt?.split('/').slice(1).join('/') || null } }));
+}
+
+// The view a view's inside: "games" for "games/2048", a group's data-settings-parent ("help" for
+// Mini games), or null for the list.
+function settingsParent(name) {
+    if (!name) return null;
+    if (name.includes('/')) return name.split('/').slice(0, -1).join('/');
+    return settingsGroupEl(name)?.dataset.settingsParent || null;
 }
 
 function openSettingsGroup(name) {
-    if (!settingsGroupEl(name) || $('#settingsModal').classList.contains('hidden')) return;
+    if (!settingsGroupEl(settingsGroupOf(name)) || $('#settingsModal').classList.contains('hidden')) return;
     if (settingsAt === name) return;
-    Steps.sub('settingsModal', name);
+    // Inside the view on show: a step on top of its own, so Back comes back to it.
+    Steps.sub('settingsModal', name, !!settingsAt && settingsParent(name) === settingsAt);
     settingsView(name);
 }
 
+// Back from a view: the one it's inside, if it was opened from there, else the list.
 function closeSettingsGroup() {
     if (!settingsAt) return;
-    settingsView(null);
+    settingsView(Steps.subDepth('settingsModal') > 1 ? settingsParent(settingsAt) : null);
     Steps.subBack('settingsModal');
 }
 
@@ -2459,6 +2553,12 @@ $$('[data-snow]').forEach(btn => btn.addEventListener('click', () => {
     window.Snow?.refresh();
     window.SeasonIcon?.apply();
 }));
+$$('[data-christmas]').forEach(btn => btn.addEventListener('click', () => {
+    LS.setChristmas(btn.dataset.christmas === 'on');
+    syncSnowButtons();
+    updateGreeting();
+    window.SeasonIcon?.apply();
+}));
 $$('[data-fireworks]').forEach(btn => btn.addEventListener('click', () => {
     LS.setFireworks(btn.dataset.fireworks === 'on');
     syncFireworksButtons();
@@ -2473,6 +2573,12 @@ $$('[data-fireworks-lny]').forEach(btn => btn.addEventListener('click', () => {
 }));
 $$('[data-fireworks-ndp]').forEach(btn => btn.addEventListener('click', () => {
     LS.setFireworksNdp(btn.dataset.fireworksNdp === 'on');
+    syncFireworksButtons();
+    window.Fireworks?.settingChanged();
+    window.SeasonIcon?.apply();
+}));
+$$('[data-fireworks-diwali]').forEach(btn => btn.addEventListener('click', () => {
+    LS.setFireworksDiwali(btn.dataset.fireworksDiwali === 'on');
     syncFireworksButtons();
     window.Fireworks?.settingChanged();
     window.SeasonIcon?.apply();

@@ -3,10 +3,14 @@ list the bus stops at the station. LTA names those stops "Bedok Stn", or after a
 a road, never "MRT", so they're found by how close they are to an exit instead.
 
 The stations come from sgraildata, copied from main-site/data/rail.json into
-rail_stations.json by scripts/vendor-rail.mjs."""
+rail_stations.json by scripts/vendor-rail.mjs. Each has its names in other languages
+(scripts/vendor-rail-names.mjs): zh Chinese, ta Tamil, py the Chinese in pinyin, tr the Tamil
+in Latin letters, ms Malay where it isn't the English one. match_stations() finds a station by
+any of them, in step with the site's js/station-search.js."""
 
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 with open(Path(__file__).with_name("rail_stations.json"), encoding="utf-8") as f:
@@ -68,3 +72,163 @@ def station_near(lat: float, lng: float, route: str = "", within_m: float = 250)
         if best is None or key < best[0]:
             best = (key, st)
     return best[1] if best else None
+
+
+# ---- Names in other languages. In step with js/station-search.js ----
+
+_PUNCT_RE = re.compile(r"[\s\-'\u2019\u2018`.,/()\u00b7_]+")
+_CJK_RE = re.compile("[\u3400-\u9fff]")
+_TAMIL_RE = re.compile("[\u0b80-\u0bff]")
+_LATIN_RE = re.compile(r"^[a-z0-9]+$")
+# Latin-letter names (pinyin, Tamil in Latin letters) need a few letters, or "an" finds half the map.
+_MIN_LATIN = 3
+
+
+def norm(s) -> str:
+    """Typed text and names compared alike: lower case, no spaces, hyphens, apostrophes or other
+    punctuation, and no accents on Latin letters (ü is u). Tamil's vowel signs are combining
+    marks too, so only Latin letters lose theirs."""
+    out = (s or "").lower()
+    out = "".join(
+        "".join(ch for ch in unicodedata.normalize("NFD", c) if not unicodedata.combining(ch)) if "\u00c0" <= c <= "\u024f" else c
+        for c in out
+    )
+    return _PUNCT_RE.sub("", out)
+
+
+def fold(n: str) -> str:
+    """The Tamil in Latin letters is written more than one way, so both sides are folded to
+    one: g/k, d/t, b/p, c/s/ch/sh/j, zh as l, th as t, w as v, a doubled letter as one."""
+    n = n.replace("zh", "l")
+    n = re.sub("ch|sh", "c", n)
+    n = re.sub("th|dh", "t", n)
+    n = re.sub("kh|gh", "k", n)
+    n = re.sub("ph|bh", "p", n)
+    n = re.sub("[szj]", "c", n)
+    n = n.replace("g", "k").replace("d", "t").replace("b", "p").replace("w", "v")
+    return re.sub(r"(.)\1+", r"\1", n)
+
+
+_KEYS: dict = {}
+
+
+def _keys(s: dict) -> tuple:
+    k = _KEYS.get(s["codes"][0])
+    if k is None:
+        k = _KEYS[s["codes"][0]] = (
+            norm(s["name"]), norm(s.get("ms")), norm(s.get("zh")), norm(s.get("py")), norm(s.get("ta")),
+            fold(norm(s.get("tr"))), [c.lower() for c in s["codes"]],
+        )
+    return k
+
+
+_DEVICE = {"en": ("en",), "ms": ("en", "ms"), "zh-sg": ("zh",), "zh": ("zh",), "ta": ("ta",)}
+
+
+def in_lang(via, lang: str) -> bool:
+    """Whether a match is through a name in the user's language (Telegram's language code:
+    "en", "ms", "zh-hans", "ta"). Malay has the English names but for two."""
+    l = (lang or "en").lower()
+    device = _DEVICE.get(l) or _DEVICE.get(l.split("-")[0]) or ("en",)
+    return any(v in device for v in via)
+
+
+def match_stations(query: str, lang: "str | None" = None) -> list:
+    """The stations a search names, as [{"station", "via", "latin", "exact"}]: via the languages
+    it matched through ("en" name or code, "ms", "zh" Chinese or pinyin, "ta" Tamil or its
+    Latin letters). The user's language first, and a whole name before part of one."""
+    q = norm(query)
+    if not q:
+        return []
+    latin = bool(_LATIN_RE.match(q))
+    out = []
+    for s in STATIONS:
+        en, ms, zh, py, ta, tr, codes = _keys(s)
+        via = set()
+        if q in en or q in codes:
+            via.add("en")
+        if ms and q in ms:
+            via.add("ms")
+        if (_CJK_RE.search(q) and q in zh) or (latin and len(q) >= _MIN_LATIN and q in py):
+            via.add("zh")
+        if (_TAMIL_RE.search(q) and q in ta) or (latin and len(q) >= _MIN_LATIN and fold(q) in tr):
+            via.add("ta")
+        if via:
+            exact = q in (en, ms, zh, py, ta) or fold(q) == tr or q in codes
+            out.append({"station": s, "via": via, "latin": latin, "exact": exact})
+    def rank(h):
+        return (2 if lang is not None and not in_lang(h["via"], lang) else 0) + (0 if h["exact"] else 1)
+    return sorted(out, key=rank)  # stable
+
+
+def named_stations(hits: list, lang: str, direct_count: int) -> list:
+    """Of match_stations()'s, those found by a name in another language: not by the English
+    name alone. Pinyin and Tamil in Latin letters are short and common, so for any language but
+    their own they only count when the stop search found nothing by itself (`direct_count`)."""
+    return [
+        h for h in hits
+        if any(v != "en" for v in h["via"]) and (not h["latin"] or "ms" in h["via"] or in_lang(h["via"], lang) or direct_count == 0)
+    ]
+
+
+_NAMED: dict = {}
+
+
+def stops_named(station: dict, stops: list) -> list:
+    """The codes of the stops named after the station: its English name at a word boundary, then
+    Stn, Station, Int, Interchange, Ter, Terminal, MRT or LRT ("Bedok Stn Exit B", "Bedok Int")."""
+    key = station["codes"][0]
+    done = _NAMED.get(key)
+    if done and done[0] is stops:
+        return done[1]
+    words = r"\s+".join(re.escape(w) for w in station["name"].split())
+    pattern = re.compile(rf"(?:^|[^a-z0-9])" + words + r"\s+(?:stn|station|int|interchange|ter|terminal|mrt|lrt)(?![a-z0-9])", re.I)
+    codes = [s["code"] for s in stops if pattern.search(s["name"] or "")]
+    _NAMED[key] = (stops, codes)
+    return codes
+
+
+def combine_stops(direct: list, through: list, lang: str, limit: int) -> list:
+    """Stops found by their own name (`direct`) and through a station's name (`through`, as
+    {"stop", "station", "device"}), merged: the user's language first, then the order they
+    came, direct before through. A stop found both ways is listed once, with "via" the station."""
+    direct_rank = 0 if in_lang(("en",), lang) else 1
+    seen: dict = {}
+    items: list = []
+
+    def add(stop, rank, via=None):
+        have = seen.get(stop["code"])
+        if have is None:
+            item = dict(stop)
+            if via is not None:
+                item["via"] = via
+            seen[stop["code"]] = [item, rank]
+            items.append(item)
+            return
+        have[1] = min(have[1], rank)
+        if via is not None and "via" not in have[0]:
+            have[0]["via"] = via
+
+    for d in direct:
+        add(d, direct_rank)
+    for t in through:
+        add(t["stop"], 0 if t["device"] else 1, t["station"])
+    ranked = sorted(range(len(items)), key=lambda i: (seen[items[i]["code"]][1], i))
+    return [items[i] for i in ranked][:limit]
+
+
+def display_name(station: dict, lang: str) -> dict:
+    """A station's name in this language: Chinese or Tamil with the English beside it
+    ({"name": "勿洛", "lang": "zh", "other": "Bedok"}), or the English one."""
+    l = (lang or "en").lower()
+    if l.split("-")[0] == "zh" and station.get("zh"):
+        return {"name": station["zh"], "lang": "zh", "other": station["name"]}
+    if l.split("-")[0] == "ta" and station.get("ta"):
+        return {"name": station["ta"], "lang": "ta", "other": station["name"]}
+    return {"name": station["name"], "lang": "", "other": ""}
+
+
+def station_label_in(station: dict, lang: str) -> str:
+    """ "勿洛 / Bedok MRT station" in Chinese or Tamil, "Bedok MRT station" otherwise."""
+    d = display_name(station, lang)
+    return f"{d['name']} / {station_label(station)}" if d["lang"] else station_label(station)

@@ -104,6 +104,14 @@ Every app shares one version number. Raise it in all three places together, or t
   stations (codes only sent; `api/_push/alerts.js`, `diffLifts`, in step with the bot's
   `service_alerts.py`). Checks: `scripts/lifts-test.mjs`, `lift-alerts-test.mjs`, `crowd-test.cjs`,
   `bot-crowd-test.py`, `bot-lift-alerts-test.py`, `test/lifts_test.dart`.
+- **Station names in other languages:** a station is found by its Chinese or Tamil name, its pinyin or
+  its Tamil in Latin letters, and so are the stops named after it ("Bedok Stn Exit B"); the app's
+  language ranks first and shows first, with the English beside it (`StationSearch.match`, `named`,
+  `stopsNamed`, `combine`, `display` in `js/station-search.js`, which `/api/places`, the command line and
+  the web terminal run too). `flutter/lib/data/stations.dart` and `search.dart`, and the bot's
+  `stations.py` and `bus_stops.py` (the user's Telegram language), in step. Checks:
+  `scripts/search-multilingual-test.cjs` and `.mjs`, `bot-search-multilingual-test.py`, the app's
+  `test/search_multilingual_test.dart`.
 - **Explorer's arrows** round a card, to the stops and stations next door: `js/map-hop.js` and
   `flutter/lib/features/map/map_hop.dart`, in step (stations from `rail.json`'s links, stops from the
   bus routes, shuttles from `Campus.neighbours`). Checks: `scripts/explorer-hop-test.cjs`, the app's
@@ -123,6 +131,13 @@ Every app shares one version number. Raise it in all three places together, or t
   the `nav.buses` setting. Checks: `nav-preferred-stops-test.mjs`,
   `place-stops-test.cjs`, `cli-place-stops-test.mjs`, `bot-place-stops-test.py`, the app's
   `test/place_stops_test.dart` and `nav_core_test.dart`.
+- **Routines' stop picker:** Add a routine's stop (and its pencil) is a search (the main search's own
+  `matchStops`/`StopSearch.match`), stops near you (only if location is already allowed), recent stops
+  (`sgbus_recents`, last eight) and favourites, then the stop's buses to tick, an edit keeping the buses
+  that also call at the new stop: `js/reminders.js`, the app's `features/reminders/stop_picker.dart`, the
+  bot's `handlers/addroutine.py` (📍 Nearby; it keeps no recents) and `routine edit --stop` in both
+  command-line cores, in step. Checks: `scripts/routines-stop-picker-test.cjs`, `bot-routine-stop-test.py`,
+  the app's `test/routines_stop_picker_test.dart`.
 - **Sync's relay:** a guest that can't reach the other device directly tries once more through
   Cloudflare's relay, with keys from `api/turn.js` (`docs/CFTURN-p2p-spec.md`). `js/p2p.js` and
   `js/sync.js`, and the app's `lib/sync/peer.dart` and `features/sync/sync.dart`, in step. The
@@ -138,13 +153,27 @@ Every app shares one version number. Raise it in all three places together, or t
   `docs/fireworks-spec.md`). Under automation (webdriver, `FLUTTER_TEST`) neither runs unless
   `sgbus_snow` or `sgbus_fireworks` is set to `on`. Checks: `scripts/snow-test.cjs`,
   `fireworks-test.cjs`, the app's `test/snow_test.dart` and `fireworks_test.dart`.
+  Fireworks also go off on Lunar New Year (English and Chinese), National Day and Deepavali and its eve
+  (English and Tamil; its date table is in `fireworks.js`, `fireworks.dart` and `SeasonIcon.java`), and
+  Christmas (24 and 25 December, `docs/christmas-spec.md`: `js/snow.js`, `lib/widgets/christmas.dart`) adds a
+  greeting and icon, no fireworks.
   The seasonal app icon follows them in step (`docs/season-icon-spec.md`): `js/season-icon.js`,
   `lib/widgets/season_icon.dart`, Android's `SeasonIcon.java` (launcher aliases); `scripts/season-icons.py`
   makes the PNGs. Checks: `scripts/season-icon-test.cjs`, `test/season_icon_test.dart`.
+- **Mini games:** eight short games that pay uwuCoins (no daily cap), in Settings › Help and extras
+  and on the uwuCoins page (`docs/mini-games-spec.md`): `js/games.js` and a script a game,
+  `js/game-<id>.js`, loaded as it opens; the app's `lib/data/mini_games.dart` and
+  `lib/features/games/`, in step, game for game. Best scores sync as the kind `games`. A Settings
+  view inside another is `data-settings-parent`, and a step further in is `group/inner`
+  (`settingsView`, `Steps.sub`'s `deeper`). Checks: `scripts/games-test.cjs`, the app's
+  `test/games_test.dart` and `test/game_<id>_test.dart`.
 - **Fares:** PTC's distance fare tables are in `js/ways.js`, `flutter/lib/features/nav/ways.dart`
   and `telegram-bot/src/ways.py`. Update all three at each fare review.
 - **Vendored data** is made by scripts, never edited by hand. Run them from the repo root:
   - `data/rail.json`, and `rail-stations.json`, which the bot shares (`scripts/vendor-rail.mjs`);
+  - the stations' Chinese and Tamil names, with pinyin and the Tamil in Latin letters, in `data/rail-names.json`
+    and put onto those three files (`scripts/vendor-rail-names.mjs`, from LTA DataMall and Wikipedia's lists;
+    `vendor-rail.mjs` keeps them when it remakes the files);
   - `data/rail-tracks.json` (`scripts/vendor-rail-tracks.mjs`);
   - `data/campus/roads.json` (`scripts/shuttle-roads.mjs`; run it again when a route's stops
     change);
@@ -182,12 +211,12 @@ Every app shares one version number. Raise it in all three places together, or t
   site's words. A failing `flutter test` stops the release workflow building any desktop installer.
 - **APK:** `powershell -ExecutionPolicy Bypass -File flutter\build-apk.ps1` (the `-Aab` switch makes
   the Play bundles: the phone's, and the watch's `-watch.aab`, both in the same release on the same
-  track, `flutter/PLAY-WEAR.md`). The watch's versionCode is the phone's plus 100000. It needs the signing key, which isn't in git. The `.aab` and the `-mapping.txt`
-  never go on a GitHub release.
+  track, `flutter/PLAY-WEAR.md`). The watch's versionCode is the phone's plus 100000. It needs the signing key, which isn't in git. The `.aab` and the
+  `-mapping.txt` files (the phone's, and the watch's `-watch-mapping.txt`) never go on a GitHub release.
 - **Check anything native on a release build:** R8 only shrinks release builds, so a debug build
   hides what it breaks. Anything found by reflection outside the plugins needs a rule in
-  `android/app/proguard-rules.pro`, and one of the app's resources looked up by name a line in
-  `res/raw/keep.xml`.
+  `android/app/proguard-rules.pro` (the watch's in `android/wear/proguard-rules.pro`), and one of
+  the app's resources looked up by name a line in `res/raw/keep.xml`.
 - **Android's bars:** every screen runs under them. A new native one calls `EdgeToEdge.java`, never
   androidx's, whose calls Google Play warns of, and keeps clear of the bars by the window's insets.
 - **Desktop installers:** never change their names, ids, registry keys, the `.msi` UpgradeCode or

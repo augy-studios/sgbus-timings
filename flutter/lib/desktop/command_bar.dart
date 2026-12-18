@@ -21,6 +21,7 @@ import '../app/nav.dart';
 import '../app/pages.dart';
 import '../data/network.dart';
 import '../data/search.dart';
+import '../data/stations.dart';
 import '../data/stops.dart';
 import '../i18n/i18n.dart';
 import '../theme/theme.dart';
@@ -118,7 +119,8 @@ class CommandSearch {
           section: tr('desktop.bar.stops', 'Bus stops'),
           icon: Icons.signpost_outlined,
           title: hit.stop.name,
-          subtitle: hit.stop.road.isEmpty ? hit.stop.code : '${hit.stop.code} · ${hit.stop.road}',
+          // Found through a station's name in Chinese or Tamil: that name goes with it.
+          subtitle: [hit.stop.code, if (hit.stop.road.isNotEmpty) hit.stop.road, if (hit.via != null && Stations.display(hit.via!, I18n.I.lang).lang.isNotEmpty) Stations.display(hit.via!, I18n.I.lang).name].join(' · '),
           run: () => AppNav.open('stop', {'code': hit.stop.code}),
         ),
     ];

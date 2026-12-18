@@ -21,15 +21,17 @@ Timings near a stop is in the app from GitHub, not the one from Google Play.
 ## Routines
 
 <figure>
-<img src="/screenshots/android/routines.png" alt="Routines: 07:45 on weekdays at Bedok Int for 14 and 60, and 18:30 on Saturday and Sunday at Tampines Int, each with a pencil and a cross, then Add a routine with its stop, buses, time and days, and an Add button." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/routines.png" alt="Routines: 07:45 on weekdays at Bedok Int for 14 and 60, and 18:30 on Saturday and Sunday at Tampines Int, each with a pencil and a cross, then Add a routine: Pick a stop, with a search box, the stops near you, such as Bedok Int 33 m away and Bedok Stn Exit B, and your recent ones." width="412" height="892" loading="lazy">
 <figcaption>A stop's next buses as a notification, at a time you set.</figcaption>
 </figure>
 
 Tap **Routines**, the two arrows in the Edge Tray. It lists your routines, to change with the pencil or remove with the cross. Under **Add a routine**:
 
-1. Pick a **Stop**: the one you have open, or a favourite.
-2. Under **Buses**, type the ones you want, or none for all of them. `22*` means every bus starting with 22.
+1. Pick a **Stop**. Search for any bus stop by its name or its 5-digit code, as in the main search, or pick one from the lists under the search box: **Near you**, the stops around you, nearest first with their distance (only when the app already has your location: it never asks for it here); **Recent**, the last eight stops you searched for, newest first; and **Favourites**. Tap one to pick it; the stop picked is named above the search box.
+2. Under **Buses**, tick the ones you want from the stop's own list, or type them, or leave them all unticked for every bus. `22*` means every bus starting with 22.
 3. Pick a time and the days, such as 7:45 on weekdays, then tap **Add**.
+
+The pencil on a routine fills the same form in with it. Pick another stop there and the buses you had ticked stay ticked where they also call at the new stop; the rest are dropped.
 
 At that time, a notification shows the stop's next buses; tap it for their timings. Like the [Telegram bot's routines](../bot/routines.md), but on your phone.
 

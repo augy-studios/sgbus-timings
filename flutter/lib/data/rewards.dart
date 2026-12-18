@@ -26,7 +26,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../i18n/i18n.dart';
 import 'geo.dart';
+import 'mrt.dart';
+import 'stops.dart';
 import 'gta6.dart';
 import 'network.dart';
 import 'store.dart';
@@ -59,6 +62,13 @@ class RideCheck {
   RideCheck._();
   static const key = 'sgbus_rides';
   static const _startM = 300.0, _endM = 300.0, _alongM = 250.0, _fixM = 150.0;
+  // At the stop you get off at, for a trip's end to fire on its last ride (atEnd), plus the fix's own
+  // wobble (at most _wobbleM). Looser, a bus still coming up to the stop would end the trip, and the
+  // ride, while you're on it.
+  static const _atEndM = 100.0, _wobbleM = 40.0;
+  // A trip that never gets a fix at the end stops waiting after the ride's planned time times this,
+  // plus _holdSlackMs.
+  static const _holdShare = 1.5, _holdSlackMs = 5 * 60 * 1000;
   static const _minShare = 0.5, _alongShare = 0.25;
   static const _maxKmh = {'bus': 70.0, 'train': 100.0};
   static const _maxTrips = 50;
@@ -86,6 +96,8 @@ class RideCheck {
     seen['fixes'] = ((seen['fixes'] as num?) ?? 0) + 1;
     if (seen['endAt'] == null && metresAB(here, pts.first) <= _startM) seen['startAt'] = t;
     if (seen['startAt'] != null && seen['endAt'] == null && metresAB(here, pts[last]) <= _endM && t > (seen['startAt'] as num)) seen['endAt'] = t;
+    // At its stop, not only near it: what the trip waits for before ending on this ride (holdEnd).
+    if (seen['startAt'] != null && metresAB(here, pts[last]) <= _atEndM + math.min(accuracy, _wobbleM)) seen['atEnd'] = true;
     if (seen['startAt'] != null && seen['endAt'] == null) {
       final along = (seen['along'] as List? ?? []).cast<Object>().toList();
       for (var k = 1; k < last; k++) {
@@ -114,6 +126,18 @@ class RideCheck {
     }
     final ms = ((seen!['farAt'] as num?) ?? When.nowMs()) - (seen['startAt'] as num);
     return ms > 0 && m / 1000 / (ms / 3600000) <= _maxKmh[leg['kind']]! ? k : 0;
+  }
+
+  /// Whether the trip should wait before ending on ride `leg`, the last before the trip's end (or
+  /// before a walk to it): the location saw you board, and hasn't yet seen you at its last stop
+  /// (atEnd), nor has it been `since` (ms) so long past the ride's planned time that no fix is
+  /// coming. The clock or a fix a stop short would otherwise end the trip while you're still on the
+  /// bus, and the ride with it. In step with the site's RideCheck.holdEnd (js/rides.js) and the bot's
+  /// hold_end.
+  static bool holdEnd(Map leg, Map? seen, num since) {
+    if (!isRide(leg) || seen?['startAt'] == null || seen?['atEnd'] == true || seen?['judged'] == true) return false;
+    final planned = (((leg['wait'] as num?) ?? 0) + ((leg['minutes'] as num?) ?? 1)) * 60000;
+    return since < planned * _holdShare + _holdSlackMs;
   }
 
   static ({bool ok, String why}) verdict(Map leg, Map? seen) {
@@ -153,9 +177,14 @@ class RideCheck {
   }
 
   /// Ride `i` of the trip is over: judged once, and kept if it was real.
-  static bool? done(Map leg, Map<String, dynamic> seen, String tripId) {
+  ///
+  /// `arrived`: the trip ended on it (the last stop of the last part). The location had you aboard and
+  /// along it, so an end that came a little early is no reason to call the ride false: the time it
+  /// ended is its end, for the checks on how long it took. As the site's done (js/rides.js).
+  static bool? done(Map leg, Map<String, dynamic> seen, String tripId, {bool arrived = false}) {
     if (!isRide(leg)) return null;
     if (seen['judged'] == true) return seen['ok'] == true;
+    if (arrived && seen['startAt'] != null && seen['endAt'] == null && ((seen['along'] as List?) ?? const []).isNotEmpty) seen['endAt'] = When.nowMs();
     final v = verdict(leg, seen);
     seen['judged'] = true;
     seen['ok'] = v.ok;
@@ -465,6 +494,9 @@ class Feats {
 
   static Map<String, dynamic> teamFeats() => Store.I.map(teamFeatsKey);
 
+  /// When a feat was done, in ms, or 0 (the site's Eggs.featAt).
+  static int featAt(String id) => (_read(EggsData.featsKey)[id] as num?)?.toInt() ?? 0;
+
   static List<String>? _gathered;
 
   /// A feat done: its coins, and said once.
@@ -580,8 +612,31 @@ class Feats {
     tripFeats(start, end, ms, rides.length >= 2);
   }
 
+  static const _partLines = {'NS': 'NSL', 'EW': 'EWL', 'NE': 'NEL', 'CC': 'CCL', 'DT': 'DTL', 'TE': 'TEL', 'BP': 'BPL', 'SK': 'STL', 'PG': 'PTL'};
+
+  /// What a feat is made of, each part ticked or not, for Achievements to open (bug report 864K):
+  /// null for a feat that's a single thing (loop, long, ktm), or 100 rides, which has a count
+  /// instead. A feat done has every part done, whichever way it was done (the wheel's Prestige does
+  /// one for you). In step with the site's partsOf (js/eggs.js).
+  static List<({String label, bool done})>? partsOf(String id, bool isDone, Map rec) {
+    ({String label, bool done}) part(String label, bool got) => (label: label, done: isDone || got);
+    bool ridden(String kind, String k) => ((((rec[kind] as Map?)?[k] as Map?)?['n'] as num?) ?? 0) >= 1;
+    if (id == 'lines') return [for (final l in RideCheck.lines) part(Mrt.lineLabel(_partLines[l] ?? '${l}L'), ridden('lines', l))];
+    final buses = EggsData.byId(id)?.buses;
+    if (buses != null) return [for (final b in buses) part(tr('achievements.bus', 'Bus {n}', {'n': b}), ridden('buses', b))];
+    final m = marks();
+    if (id == 'first') {
+      return [
+        for (final c in firstLast)
+          part(Stops.nameOf(c).isEmpty ? tr('achievements.stop', 'Stop {code}', {'code': c}) : tr('achievements.stopNamed', '{name} ({code})', {'name': Stops.nameOf(c), 'code': c}), m.first[c] != null)
+      ];
+    }
+    if (id == 'ends') return [for (final c in ends.keys) part(Mrt.stationName(c) ?? c, m.ends[c] != null)];
+    return null;
+  }
+
   /// How far along each feat is.
-  static List<({String id, String name, String how, bool done, int have, int need, bool egg, String? team})> progress() {
+  static List<({String id, String name, String how, bool done, int have, int need, bool egg, String? team, List<({String label, bool done})>? parts})> progress() {
     final rec = RideCheck.record();
     final doneMap = _read(EggsData.featsKey);
     final everMap = EggsData.everFound();
@@ -617,6 +672,7 @@ class Feats {
             need: need,
             egg: everMap.contains(e.id),
             team: isDone ? ((teamFeats()[e.id] as Map?)?['team'] as String?) : null,
+            parts: partsOf(e.id, isDone, rec),
           );
         }(),
     ];

@@ -10,9 +10,19 @@ from ..list_view import build_stop_list_view
 from ..postal import POSTAL_CODE_RE, lookup_postal_code
 from ..reply import send_rich_message
 from ..routines import bus_filter
-from ..stations import find_station, station_label
+from ..stations import find_station, match_stations, named_stations, station_label, station_label_in
 from ..stop_view import build_stop_view
 from ..trains import trains_button
+
+async def _lang(event) -> str:
+    """The user's Telegram language code (en, ms, zh-hans, ta), for the language a station's
+    name is searched and shown in first (stations.py); English where Telegram doesn't say."""
+    try:
+        sender = await event.get_sender()
+        return getattr(sender, "lang_code", None) or "en"
+    except Exception:
+        return "en"
+
 
 # Bus stop codes are always 5 digits and postal codes 6; bus service numbers are
 # shorter and may carry letters (e.g. 22, 971E, NR7), so none of them collide.
@@ -98,7 +108,8 @@ def register_search(client):
                 await send_rich_message(client, event.chat_id, rich, buttons)
                 return
 
-        matches = search_bus_stops(text, 10)
+        lang = await _lang(event)
+        matches = search_bus_stops(text, 10, lang)
         if not matches:
             await event.respond("No bus stops matched that. Try a bus stop number, part of its name, or a postal code.")
             return
@@ -109,8 +120,13 @@ def register_search(client):
 
         station = find_station(text)
         at_station = station and "distance" in matches[0].keys()
+        # Found through a station's name in another language: "勿洛", "wuluo".
+        named = [] if at_station else named_stations(match_stations(text, lang), lang, sum(1 for m in matches if "via" not in m))[:1]
+        through = named and all("via" in m for m in matches)
         if at_station:
             title = f"Bus stops at {station_label(station)}"
+        elif through:
+            title = f"Bus stops at {station_label_in(named[0]['station'], lang)}"
         else:
             # Saying which shortened forms were searched too, as LTA's names use them.
             note = search_note(text, matches)
@@ -119,4 +135,6 @@ def register_search(client):
         # A station's train times, above its bus stops (trains.py).
         if at_station:
             buttons = [[trains_button(station)], *buttons]
+        elif through:
+            buttons = [[trains_button(named[0]["station"])], *buttons]
         await send_rich_message(client, event.chat_id, rich, buttons)

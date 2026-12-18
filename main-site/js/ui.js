@@ -74,14 +74,23 @@
   }
 
   // A view inside the window `id` that's open, such as one of Settings' groups (script.js): a
-  // step of its own { modal: id, sub }, so Back goes to the window's first view before it
-  // closes the window. One deep: another view in its place replaces the step.
-  function subStep(id, sub) {
+  // step of its own { modal: id, sub, depth }, so Back goes to the window's first view before it
+  // closes the window. Another view in its place replaces the step, unless it's `deeper`, a view
+  // inside the one on show (Mini games in Help and extras, a game in Mini games: js/games.js),
+  // which goes on top of it, so Back goes to that one first.
+  function subStep(id, sub, deeper) {
     var s = history.state;
     if (restoring || backPending || !s || !s.sg || s.modal !== id) return;
-    var state = Object.assign({}, s, { sub: sub });
-    if (s.sub) replace.call(history, state, "", location.href);
+    var depth = s.sub ? (deeper ? (s.depth || 1) + 1 : s.depth || 1) : 1;
+    var state = Object.assign({}, s, { sub: sub, depth: depth });
+    if (s.sub && !deeper) replace.call(history, state, "", location.href);
     else history.pushState(state, "", location.href);
+  }
+
+  // How many views deep the window `id` is on its step: 0 for its first view.
+  function subDepth(id) {
+    var s = history.state;
+    return s && s.sg && s.modal === id && s.sub ? s.depth || 1 : 0;
   }
 
   // Back to the window's first view, taking the view's step off. False when there's no step to
@@ -217,7 +226,7 @@
     if (stepBack) {
       backPending = true;
       backTo = null;
-      backMore = history.state.sub ? 1 : 0;
+      backMore = history.state.sub ? history.state.depth || 1 : 0;
     }
     hideModal(id);
     if (stepBack) history.back();
@@ -580,6 +589,6 @@
   window.closeModal = closeModal;
   window.showPanel = showPanel;
   window.syncModalOpen = syncModalOpen;
-  window.Steps = { step: step, page: pageStep, mark: markStep, sub: subStep, subBack: subBack };
+  window.Steps = { step: step, page: pageStep, mark: markStep, sub: subStep, subBack: subBack, subDepth: subDepth };
   window.wirePanel = wirePanel;
 })();

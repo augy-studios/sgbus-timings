@@ -22,6 +22,12 @@
 //   9. Wei joins after: the team's earlier feats aren't Wei's.
 //  10. Eggs.tripDone sends an arrived trip with a real ride to the team.
 //  11. Pax leaves: Team run as it was, and Augy's list without Pax.
+//  12. A feat done by the wheel (Prestige does one for you) goes to the team as a 'feat' and
+//      counts for it, as a ridden one does: the others get it, said as the team's, once.
+//  13. The one-time catch-up: the updated page, opened in a team, sends the feats done that the
+//      team hasn't got (not those the team gave), once; again, it adds nothing (the server's eid
+//      too). Not in a team, it sends nothing and doesn't wait for one.
+//  14. Team.fold counts a 'feat' event as done, and its progress as full.
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -314,6 +320,83 @@ const CANTONMENT = [1.273115, 103.837028];
   await achievements(augy);
   await augy.waitForFunction(() => !/Pax/.test(document.querySelector('#teamMembers')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
   ok('11. Augy’s list without Pax', !/Pax/.test(await augy.textContent('#teamMembers')) && /Wei/.test(await augy.textContent('#teamMembers')), await augy.textContent('#teamMembers'));
+
+  // ---------- 12. a feat by the wheel ----------
+  // Wei has every feat but 100 rides (written straight in, long ago, so none of it is sent), and
+  // every egg found: Prestige then does the one left.
+  await wei.evaluate(() => {
+    const all = {};
+    for (const id of window.Eggs.all) if (id !== 'hundred') all[id] = 1;
+    localStorage.setItem('sgbus_feats', JSON.stringify(all));
+    window.Eggs.all.forEach((id) => window.Eggs.found(id));
+  });
+  const prestige = await wei.evaluate(() => window.Eggs.prestige());
+  ok('12. Prestige did the feat left for Wei', prestige?.feat === 'hundred', JSON.stringify(prestige));
+  await wei.waitForFunction((n) => (JSON.parse(localStorage.getItem('sgbus_team_outbox') || '[]').length === 0), null, { timeout: 5000 }).catch(() => {});
+  const featEv = teams.get(code).events.filter((e) => e.kind === 'feat');
+  ok('12. it went to the team as a feat, once', featEv.length === 1 && featEv[0].data.feat === 'hundred', JSON.stringify(featEv.map((e) => e.data)));
+  ok('12. the older feats weren’t sent with it', !teams.get(code).events.some((e) => e.kind === 'feat' && e.data.feat !== 'hundred'));
+  ok('12. Augy hadn’t got it', !(await augy.evaluate(() => window.Eggs.feats().includes('hundred'))));
+  const augyCoins = await augy.evaluate(() => window.Coins.balance());
+  await refresh(augy);
+  ok('12. Augy has it now', await augy.evaluate(() => window.Eggs.feats().includes('hundred')));
+  const augySaid = await augy.evaluate(() => (JSON.parse(localStorage.getItem('sgbus_team_feats') || '{}').hundred || {}).team);
+  ok('12. said as the team’s', augySaid === 'Night Owls', String(augySaid));
+  ok('12. with its 100 uwuCoins', (await augy.evaluate(() => window.Coins.balance())) - augyCoins === 100);
+  await refresh(augy);
+  await refresh(wei);
+  ok('12. not sent back or again', teams.get(code).events.filter((e) => e.kind === 'feat').length === 1);
+  const weiList = await wei.evaluate(() => { const t = JSON.parse(localStorage.getItem('sgbus_team_cache')); const f = window.Team.fold(t); return { done: f.done.hundred != null, have: f.have.hundred }; });
+  ok('12. the team’s 100 rides is done, whatever the rides say', weiList.done && weiList.have[0] === weiList.have[1], JSON.stringify(weiList));
+
+  // ---------- 13. the one-time catch-up ----------
+  const flagBefore = await augy.evaluate(() => localStorage.getItem('sgbus_team_feats_catchup'));
+  ok('13. the flag is set once the page has opened', flagBefore === '1');
+  // Augy did a feat the team hasn't, long ago, and was given another by the team.
+  const pick = await augy.evaluate(() => {
+    const have = window.Eggs.feats();
+    const t = JSON.parse(localStorage.getItem('sgbus_team_cache'));
+    const done = window.Team.fold(t).done;
+    return window.Eggs.all.find((id) => !have.includes(id) && done[id] == null) || null;
+  });
+  ok('13. there’s a feat Augy and the team both lack', !!pick, String(pick));
+  await augy.evaluate((id) => {
+    const feats = JSON.parse(localStorage.getItem('sgbus_feats') || '{}');
+    feats[id] = 1; // done long before the team
+    localStorage.setItem('sgbus_feats', JSON.stringify(feats));
+    // As the updated page finds it: nothing sent yet, no flag.
+    localStorage.removeItem('sgbus_team_feats_sent');
+    localStorage.removeItem('sgbus_team_feats_catchup');
+  }, pick);
+  const eventsBefore = teams.get(code).events.length;
+  await ready(augy);
+  await augy.waitForFunction(() => JSON.parse(localStorage.getItem('sgbus_team_outbox') || '[]').length === 0 && localStorage.getItem('sgbus_team_feats_catchup') === '1', null, { timeout: 8000 }).catch(() => {});
+  const mineId = await augy.evaluate(() => window.Team.mine()?.member.id);
+  const sent = teams.get(code).events.filter((e) => e.kind === 'feat' && e.member === mineId);
+  ok('13. the catch-up sent the feat the team lacked', sent.some((e) => e.data.feat === pick), JSON.stringify(sent.map((e) => e.data)));
+  ok('13. not the one the team gave Augy', !sent.some((e) => e.data.feat === 'hundred'), JSON.stringify(sent.map((e) => e.data)));
+  ok('13. each feat once, with its own eid', new Set(sent.map((e) => e.eid)).size === sent.length && sent.every((e) => e.eid === `${mineId}-f-${e.data.feat}`));
+  const afterFirst = teams.get(code).events.length;
+  ok('13. only feats were added', teams.get(code).events.slice(eventsBefore).every((e) => e.kind === 'feat'));
+  // Again: nothing more is queued, and were it sent, the server would take it once.
+  const again = await augy.evaluate(() => { window.Team.catchUp(); return window.Team.syncFeats(window.Team.mine()); });
+  ok('13. again, nothing is queued', again === 0);
+  await augy.evaluate(() => { localStorage.removeItem('sgbus_team_feats_sent'); localStorage.removeItem('sgbus_team_feats_catchup'); window.Team.catchUp(); });
+  await refresh(augy);
+  ok('13. even if forgotten, the server takes each once', teams.get(code).events.length === afterFirst, `${afterFirst} -> ${teams.get(code).events.length}`);
+  // Not in a team: nothing sent, and the flag set.
+  const lee = await phone('Lee');
+  await ready(lee);
+  await lee.evaluate(() => { localStorage.setItem('sgbus_feats', JSON.stringify({ lines: 1 })); localStorage.removeItem('sgbus_team_feats_catchup'); window.Team.catchUp(); });
+  ok('13. not in a team: the flag set, nothing waiting', (await lee.evaluate(() => localStorage.getItem('sgbus_team_feats_catchup'))) === '1' && (await lee.evaluate(() => localStorage.getItem('sgbus_team_outbox'))) == null);
+
+  // ---------- 14. the fold ----------
+  const foldFeat = await augy.evaluate(() => {
+    const f = window.Team.fold({ members: [{ id: 'a', name: 'a', joinedAt: 0 }], events: [{ eid: 'a-f-up', member: 'a', kind: 'feat', data: { feat: 'up' }, at: 5 }, { eid: 'a-f-x', member: 'a', kind: 'feat', data: { feat: 'nope' }, at: 6 }, { eid: 'a-f-long', member: 'a', kind: 'feat', data: { feat: 'long' }, at: 7 }] });
+    return { done: Object.keys(f.done).sort(), up: f.have.up, long: f.have.long };
+  });
+  ok('14. a feat event is done, an unknown one isn’t', foldFeat.done.join() === 'long,up', foldFeat.done.join());
+  ok('14. its progress is full', foldFeat.up[0] === foldFeat.up[1] && foldFeat.long[0] === foldFeat.long[1], JSON.stringify(foldFeat));
 
   ok('no errors on the pages', !errors.length, errors.join(' | '));
   await browser.close();

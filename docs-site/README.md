@@ -105,6 +105,13 @@ stops and routes at `STILL_AT`.
 with Show on the map at its foot; `trip-station-sheet.png`) is always still: its trains, crowd,
 lifts and doors are made up in the page, never live.
 
+18 December 2026's `games` (Settings' Mini games: `settings-games-button`, `settings-games` and
+`-dark`, each game mid-round as `game-<id>`, and `game-over`) is always still: each round is seeded
+(`MiniGames.seed(7)`) and paused before its shot. The app's are `games`, `games-dark` and
+`games-<id>`, in `guide_test.dart`'s `guide: mini games`.
+
+19 December 2026's `christmas` (Christmas Day: the greeting, the Santa hat and the snow), `diwali` (Deepavali's fireworks, in dark mode as the sparks hardly show on a light page; the clock is moved to 28 October 2027), `feat-parts` and `feat-rides` (Achievements' feats opened), `search-multilingual` (`search-chinese` and `search-chinese-page`: 勿洛 in the main search, in English and in Chinese) and `nav-save-here` (the star with From as your location, and Favourites' "Near …", `favourites-nav-here.png`) are always still, and `settings-you` is retaken for its Christmas and Diwali switches. The flakes and bursts are random, so look at each one before keeping it. Routines' stop picker has no web shot: routines are only in the Android app.
+
 15 December 2026's `coins-prestige` (the uwuCoins page after a Prestige) and `sync-eggs` (Sync's
 Import tab with the other device's Easter eggs and feats, a stand-in device as for `sync-relay`)
 are always still. The website asks Prestige's question in the browser's own box, which a
@@ -122,6 +129,8 @@ either way up and a foldable opened out, with the rail and the detail pane) are 
 `adaptive_frame.dart` around the shell, at 3x: from `flutter/`, `flutter test
 test/shots/tablet_shots_test.dart`. The Wear OS app is native, not Flutter, so its screens can't be
 drawn this way.
+
+19 December 2026's `christmas` and `diwali` (Glance on 25 December with the Santa-hat icon and snow, and on Deepavali with gold and saffron fireworks), `achievements-parts` (two feats opened to their lines and buses), `search-multilingual`, `search-pinyin` and `search-chinese` (a station by its Chinese name and pinyin, and with the app in Chinese) and `nav-save-here` (the star with From set to Your location) are always still. `season-icons` is made from `flutter/assets/season/` with Pillow, not by the shots, and `settings-seasons` and the desktop's `setup` are retaken. The Chinese shots need a Chinese font: the harness uses Windows' DengXian.
 
 `STILL=1` takes any group still instead: the page's clock stopped on a Friday morning
 (`STILL_AT`) and every stop's timings made up from its real routes, so a shot comes out the

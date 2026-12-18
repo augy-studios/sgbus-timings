@@ -8,6 +8,7 @@ release/2.5.0/
   sg-bus-timings-2.5.0.apk                 Android     flutter\build-apk.ps1
   sg-bus-timings-2.5.0-watch.apk           Wear OS     the same, built with the phone's (from 2.1.0)
   sg-bus-timings-2.5.0-mapping.txt         Android     the same, for reading the APK's crashes; not uploaded
+  sg-bus-timings-2.5.0-watch-mapping.txt   Wear OS     the same, for the watch's (from 3.4.0)
   sg-bus-timings-2.5.0.aab                 Android     build-apk.ps1 -Aab, for Google Play only
   sg-bus-timings-2.5.0-watch.aab           Wear OS     the same, in the same Play release (flutter/PLAY-WEAR.md)
   sgbus                                    Linux CLI   node cli/build.mjs, from 2.2.2 (cli/README.md)
@@ -47,8 +48,8 @@ Electron app, 2.4.8 and before, which reads the same files). There are no `.bloc
 more (`flutter/installers/README.md`).
 
 The APKs go only on the GitHub release, so they're kept out of git (`.gitignore`); the ones up to
-2.4.0 were committed before that, and stay. The Play bundle (`.aab`) and its R8 `-mapping.txt`
-are committed alongside the code they were built from, though they never go on a GitHub release.
+2.4.0 were committed before that, and stay. The Play bundles (`.aab`) and their R8 mappings (`-mapping.txt`,
+`-watch-mapping.txt`) are committed alongside the code they were built from, though they never go on a GitHub release.
 GitHub refuses a push with any file over 100 MB (100 MiB, 104,857,600 bytes). The desktop
 installers aren't kept here at all.
 

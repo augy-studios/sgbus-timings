@@ -41,7 +41,7 @@ app_dir="/opt/SG Bus Timings"
 package="sgbus-timings-desktop"
 maintainer="UwU Apps <augybiz@gmail.com>"
 summary="Live Singapore bus timings, routes and journeys"
-description="SG Bus Timings for Windows, macOS and Linux: Singapore's live bus timings, routes and journeys, with a tray icon, widgets and Service Alerts as desktop notifications."
+description="SG Bus Timings for Windows, macOS and Linux: Singapore's bus and MRT timings, with a transit navigator, a tray icon, widgets and Service Alerts as desktop notifications."
 # The icon in each size the menus use: the full-square icon (the Mac app has its own rounded one,
 # installers/macos/make-mac-icon.py).
 icon_set="$here/icons"

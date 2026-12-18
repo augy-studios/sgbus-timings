@@ -1058,9 +1058,12 @@ async def _settle(eta_id: str, eta: dict, finished: bool, over: bool, client=Non
     seen = rides.load_seen(row)
     upto = len(legs) if over else min(int(eta.get("legIndex") or 0), len(legs))
     new_feats = []
+    # Ran to its end (not ended by hand): the last ride, seen aboard and along it, ended there.
+    ran_out = over and finished and not trip.get("endedByHand")
+    last_ride = max((k for k, l in enumerate(legs) if rides.is_ride(l)), default=None)
     for j in range(upto):
         was = len(seen) > j and seen[j] and seen[j].get("judged")
-        ok = rides.judge(seen, legs, j)
+        ok = rides.judge(seen, legs, j, arrived=ran_out and j == last_ride)
         if ok and not was:
             got = rides.keep(chat, legs[j], eta_id)
             new_feats += feats.ride_done(chat, legs[j])

@@ -34,6 +34,12 @@ const answers = {
 // The stations, as the site serves them, so a code finds its whole station (CC10 is MacPherson,
 // CC10 and DT26).
 answers["/data/rail-stations.json"] = JSON.parse(readFileSync(new URL("../main-site/data/rail-stations.json", import.meta.url), "utf8"));
+// Bus stops, for the search by a station's name in Chinese, Tamil or pinyin (js/station-search.js).
+answers["/api/bus-stops"] = [
+  { c: "84009", n: "Bedok Int", r: "Bedok Central", la: 1.324, lo: 103.93 },
+  { c: "84031", n: "Bedok Stn Exit A", r: "New Upp Changi Rd", la: 1.32, lo: 103.93 },
+  { c: "84349", n: "Opp Bedok Mall", r: "Bedok North Ave 4", la: 1.325, lo: 103.929 },
+];
 const server = createServer((req, res) => {
   const body = answers[new URL(req.url, "http://x").pathname];
   res.writeHead(body ? 200 : 404, { "content-type": "application/json" });
@@ -43,7 +49,7 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const site = `http://127.0.0.1:${server.address().port}`;
 const home = mkdtempSync(join(tmpdir(), "sgbus-cli-"));
 const sgbus = (...args) => run(process.execPath, [fileURLToPath(new URL("../cli/sgbus.js", import.meta.url)), ...args], {
-  env: { ...process.env, SGBUS_SITE: site, HOME: home, XDG_CONFIG_HOME: join(home, "c"), XDG_CACHE_HOME: join(home, "k"), NO_COLOR: "1" },
+  env: { ...process.env, SGBUS_SITE: site, HOME: home, XDG_CONFIG_HOME: join(home, "c"), XDG_CACHE_HOME: join(home, "k"), USERPROFILE: home, APPDATA: join(home, "a"), LOCALAPPDATA: join(home, "l"), NO_COLOR: "1" },
 }).then((r) => r.stdout);
 
 try {
@@ -59,6 +65,12 @@ try {
   const o = await sgbus("trains", "EW16");
   ok("trains: an interchange whose lines match, one line for them all", /EW16, NE3, TE17\s+Low now · not crowded at any time today/.test(o) && (o.match(/Low now/g) || []).length === 1, o);
   ok("alerts: how many and each", /2 lifts out of service/.test(a) && /Boon Keng NE9\s+Platform – concourse/.test(a), a);
+  // A station by its Chinese name, pinyin or Tamil in Latin letters: its trains, and the stops named after it.
+  ok("trains 勿洛: Bedok, by its Chinese name", /Trains at Bedok/.test(await sgbus("trains", "勿洛")));
+  ok("trains wuluo: by its pinyin", /Trains at Bedok/.test(await sgbus("trains", "wuluo")));
+  const f = await sgbus("find", "勿洛");
+  ok("find 勿洛: the stops named after Bedok station, numbered to pick from", /Bus stops at Bedok MRT station/.test(f) && /84009/.test(f) && /84031/.test(f) && !/84349/.test(f) && /1\./.test(f), f);
+  ok("find pitok: Tamil in Latin letters, the same", /84031/.test(await sgbus("find", "pitok")));
 } finally {
   server.close();
 }

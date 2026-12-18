@@ -1,11 +1,11 @@
 # Seasonal app icon
 
 The app's icon wears the season the app is in: snowflakes while it snows, fireworks on a
-fireworks day. Static, never animated. Done as SG PSI does its live icon (`LiveIcon.java` there).
+fireworks day, a Santa hat at Christmas. Static, never animated. Done as SG PSI does its live icon (`LiveIcon.java` there).
 
 ## The icons
 
-Four, drawn by `scripts/season-icons.py` from the bus face (`main-site/sgbusicon1.png`). Never edit
+Six, drawn by `scripts/season-icons.py` from the bus face (`main-site/sgbusicon1.png`). Never edit
 them by hand: change the script and run it again from the repo root.
 
 | Kind | Look | When |
@@ -14,6 +14,8 @@ them by hand: change the script and run it again from the repo root.
 | `newyear` | Night sky, gold, pink and sky-blue bursts | New Year's Day's fireworks |
 | `lunar` | Red sky, gold bursts | Lunar New Year's fireworks |
 | `national` | Night sky, red and white bursts | National Day's fireworks |
+| `diwali` | Warm night sky, glowing diyas and gold bursts | Deepavali's and its eve's fireworks |
+| `christmas` | Snowy evening sky, the bus in a Santa hat | Christmas Eve and Day (`docs/christmas-spec.md`) |
 
 Files: `flutter/android/app/src/main/res/mipmap-*/ic_launcher_<kind>.png`,
 `flutter/assets/season/<kind>.png` (512 px), `main-site/images/season/<kind>.png` (512 px) and
@@ -25,10 +27,12 @@ The same rules as the snow and the fireworks (`docs/snow-spec.md`, `docs/firewor
 step in `js/season-icon.js`, `flutter/lib/widgets/season_icon.dart` and `SeasonIcon.java`:
 
 1. A fireworks day whose switch is on and whose language gets it (Lunar New Year only in English
-   or Chinese) wears that day's fireworks. Local date. New Year's Day first, as the shows go.
-2. Otherwise, in snow's season (1 December to 1 January, Singapore's date) with Snow on: `snow`.
+   or Chinese, Diwali only in English or Tamil) wears that day's fireworks. Local date. New Year's
+   Day first, as the shows go: New Year's Day, Lunar New Year, National Day, Diwali.
+2. Otherwise, on 24 and 25 December (local date) with Christmas's switch on: `christmas`.
+3. Otherwise, in snow's season (1 December to 1 January, Singapore's date) with Snow on: `snow`.
    On New Year's Day with its fireworks off, it's still `snow`, as the snow still falls.
-3. Otherwise the usual icon.
+4. Otherwise the usual icon.
 
 Reduce motion makes no difference: the icon doesn't move. Under automation (webdriver,
 `FLUTTER_TEST`) the switches count as off unless set to `on`, as they do for the snow and fireworks.
@@ -37,14 +41,14 @@ Reduce motion makes no difference: the icon doesn't move. Under automation (webd
 
 **Seasonal app icon**, On (the default) or Off, in Settings → You, after the fireworks' switches.
 Key `sgbus_season_icon` (missing is on, `off` is off). Kept on the device, not synced: it's about
-this device's icon. Off, every icon is the usual one. Turning off Snow or a day's fireworks also
+this device's icon. Off, every icon is the usual one. Turning off Snow, Christmas or a day's fireworks also
 takes that icon away, as there's nothing to match.
 
 ## Where it shows
 
 - **Android's launcher icon.** One `activity-alias` per icon in the manifest, each the launcher
   entry for `.MainActivity` with the app shortcuts: `.IconDefault` (enabled), `.IconSnow`,
-  `.IconNewYear`, `.IconLunar` and `.IconNational` (disabled). `SeasonIcon.java` enables the one
+  `.IconNewYear`, `.IconLunar`, `.IconNational`, `.IconDiwali` and `.IconChristmas` (disabled). `SeasonIcon.java` enables the one
   wanted first, then disables the others, with `DONT_KILL_APP`.
   - It switches only while the app is off screen (`MainActivity`'s `onStop`), never while it's
     open, because some launchers close an app whose launcher entry changes. Nor while a trip or a

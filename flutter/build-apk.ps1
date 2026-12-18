@@ -141,6 +141,12 @@ if ($Aab) {
         $zip.Dispose()
     }
     if ($watchManifest -notmatch 'android\.hardware\.type\.watch') { throw "The watch's bundle doesn't ask for a watch in its manifest." }
+    # R8 ran on the watch's too, and its mapping is inside for Play (wear/build.gradle).
+    $zip = [IO.Compression.ZipFile]::OpenRead($watchBundle)
+    try { $watchEntries = @($zip.Entries | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
+    if (-not ($watchEntries -contains 'BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map')) {
+        throw "The watch's bundle has no R8 mapping: is minifyEnabled still on in wear/build.gradle?"
+    }
 
     New-Item -ItemType Directory -Force "$root\release\$version" | Out-Null
     $out = "$root\release\$version\sg-bus-timings-$version.aab"
@@ -198,5 +204,6 @@ Copy-Item $signed $dest -Force
 Copy-Item $watch $watchDest -Force
 # What puts the names back in this APK's crashes, as R8 renames them. For here only, never the release.
 Copy-Item "$here\build\app\outputs\mapping\release\mapping.txt" "$root\release\$version\sg-bus-timings-$version-mapping.txt" -Force
+Copy-Item "$here\build\wear\outputs\mapping\release\mapping.txt" "$root\release\$version\sg-bus-timings-$version-watch-mapping.txt" -Force
 Write-Host "Done: $dest"
 Write-Host "      $watchDest (Wear OS: see flutter/android/wear/README.md to install it on a watch)"

@@ -35,6 +35,8 @@ class TeamRun {
   static const key = 'sgbus_team';
   static const outboxKey = 'sgbus_team_outbox';
   static const cacheKey = 'sgbus_team_cache';
+  static const sentKey = 'sgbus_team_feats_sent'; // { team id: [feat ids sent] }
+  static const catchUpKey = 'sgbus_team_feats_catchup'; // set once the catch-up's been done (or needn't be)
   static const handoffM = 400.0;
   static const handoffEarlyMs = 5 * 60 * 1000;
   static const handoffGapMs = 30 * 60 * 1000;
@@ -79,6 +81,49 @@ class TeamRun {
     _queue('ride', {'mode': r['mode'], 'line': r['line'] ?? '', 'bus': r['bus'] ?? '', 'first': r['first'] ?? const [], 'end': r['end'] ?? ''});
   }
 
+  /// Every feat of yours the team hasn't been sent, sent as 'feat' events: the ones done once you
+  /// joined, or with [all] (the catch-up) every one. One you were given by this team isn't sent back.
+  /// Idempotent: what's sent is kept (sentKey), and the server takes an eid once. Returns how many
+  /// were queued. In step with the site's Team.syncFeats (js/team.js).
+  static int syncFeats(Map me, {bool all = false}) {
+    final sentAll = Store.I.map(sentKey);
+    final sent = {...((sentAll[me['id']] as List?) ?? const []).map((x) => '$x')};
+    final given = Feats.teamFeats();
+    final member = me['member'] as Map;
+    final joined = (me['joinedAt'] as num?)?.toInt() ?? 0;
+    var queued = 0;
+    for (final id in Feats.done()) {
+      if (sent.contains(id)) continue;
+      if ((given[id] as Map?)?['team'] == me['name']) {
+        sent.add(id);
+        continue;
+      }
+      if (!all && Feats.featAt(id) < joined) continue;
+      sent.add(id);
+      final eid = '${member['id']}-f-$id';
+      final box = outbox();
+      if (!box.any((x) => x['eid'] == eid)) {
+        final next = [...box, {'eid': eid, 'kind': 'feat', 'data': {'feat': id}}];
+        Store.I.putJson(outboxKey, next.skip(math.max(0, next.length - _outboxMax)).toList());
+      }
+      queued++;
+    }
+    if (queued > 0 || sent.length != ((sentAll[me['id']] as List?) ?? const []).length) {
+      Store.I.putJson(sentKey, {...sentAll, me['id']: sent.toList()});
+    }
+    return queued;
+  }
+
+  /// The first time the updated app opens: every feat you'd done, by wheel or ride, goes to the team
+  /// you're in. Once; a team you're not in has nothing to be sent, and none later (only feats done
+  /// after you join go then).
+  static void catchUp() {
+    if (Store.I.get(catchUpKey) != null) return;
+    final me = mine();
+    if (me != null) syncFeats(me, all: true);
+    Store.I.put(catchUpKey, '1');
+  }
+
   static void tripDone(Map<String, Object?> t) {
     if (t['start'] == null || t['end'] == null) return;
     _queue('trip', {'start': t['start'], 'end': t['end'], 'via': t['via'], 'startedAt': t['startedAt'], 'endedAt': t['endedAt']});
@@ -87,7 +132,9 @@ class TeamRun {
   static Future<bool> _flush(Map me) async {
     final member = me['member'] as Map;
     for (var box = outbox(); box.isNotEmpty; box = outbox()) {
-      final batch = box.take(_sendMax).toList();
+      // Rides and trips first: a feat the server can't take yet waits at the back and doesn't hold
+      // them up.
+      final batch = [...box.where((x) => x['kind'] != 'feat'), ...box.where((x) => x['kind'] == 'feat')].take(_sendMax).toList();
       try {
         await _api({'action': 'add', 'id': me['id'], 'member': member['id'], 'secret': member['secret'], 'events': batch});
       } on ApiError catch (e) {
@@ -136,12 +183,20 @@ class TeamRun {
     final firsts = <String, Map<String, int>>{'lines': {}, 'buses': {}, 'first': {}, 'ends': {}};
     final done = <String, int>{};
     var rides = 0;
+    // A feat sent as itself (the wheel's, or the catch-up), by when.
+    final sentFeats = <String, int>{};
     void keep(Map<String, int> map, Object? k, int at) {
       if (k is String && k.isNotEmpty && !map.containsKey(k)) map[k] = at;
     }
 
     final events = (team['events'] as List? ?? const []).whereType<Map>().toList();
     for (final e in events) {
+      if (e['kind'] == 'feat' && (e['data'] as Map?)?['feat'] is String && Feats.ids.contains((e['data'] as Map)['feat'])) {
+        final id = (e['data'] as Map)['feat'] as String;
+        final at = (e['at'] as num?)?.toInt() ?? 0;
+        if (sentFeats[id] == null || at < sentFeats[id]!) sentFeats[id] = at;
+        continue;
+      }
       if (e['kind'] != 'ride') continue;
       final d = (e['data'] as Map?) ?? const {};
       final at = (e['at'] as num?)?.toInt() ?? 0;
@@ -227,6 +282,12 @@ class TeamRun {
     for (final id in ['loop', 'ktm']) {
       have[id] = (done[id] != null ? 1 : 0, 1);
     }
+    // A feat sent as itself: done for the team, whatever the rides say.
+    sentFeats.forEach((id, at) {
+      soonest(id, at);
+      final need = have[id]?.$2 ?? 1;
+      have[id] = (need, need);
+    });
     Map? last;
     for (final t in trips) {
       if (last == null || (t['endedAt'] as int) > (last['endedAt'] as int)) last = t;
@@ -265,6 +326,7 @@ class TeamRun {
   static Future<void> _run() async {
     final me = mine();
     if (me == null) return;
+    syncFeats(me);
     if (!await _flush(me)) return;
     Map<String, dynamic> team;
     try {
@@ -334,6 +396,12 @@ class TeamRun {
   static void register() {
     Team.ride = ride;
     Team.tripDone = tripDone;
+    catchUp();
+    // A feat done (by a ride, or the wheel's Prestige), or come by Sync: sent to the team now.
+    Rewards.I.addListener(() {
+      final me = mine();
+      if (me != null && syncFeats(me) > 0) refresh();
+    });
     AppNav.register('team', (a) => TeamScreen.open(code: a['code'] as String?));
     if (mine() != null) Timer(const Duration(seconds: 2), refresh);
     _timer ??= Timer.periodic(const Duration(seconds: 90), (_) {

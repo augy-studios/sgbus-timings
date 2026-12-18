@@ -35,7 +35,7 @@ from ..user_settings import (
     set_preferred_buses,
     set_notifications_enabled,
 )
-from .addroutine import build_bus_picker, clear_buses, finalize_stop, save_draft, toggle_bus
+from .addroutine import ask_nearby, build_bus_picker, clear_buses, finalize_stop, save_draft, toggle_bus
 from .favbuses import build_favbuses_view
 from .favouritepref import build_favouritepref_view
 from .favroutes import build_favroutes_view
@@ -493,6 +493,13 @@ def register_callbacks(client):
                 else:
                     await edit_rich_message(client, event, rich, buttons)
                 await event.answer("Routine deleted")
+                return
+
+            if action == "routine_stop_nearby":
+                if not await ask_nearby(client, user_id):
+                    await event.answer("This routine setup has already ended.")
+                    return
+                await event.answer()
                 return
 
             if action == "routine_stop_pick":

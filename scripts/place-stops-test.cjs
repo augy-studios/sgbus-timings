@@ -10,7 +10,9 @@
 //
 // What it checks:
 //   1. The form lists the stops within 400 m of the place, nearest first, and none further.
-//   2. Ticking two and saving keeps them; their next buses show under the place's row, and
+//   2. Ticking two keeps them at once, with no Save (the form ends in Done); an unticked stop
+//      is taken off; a preferred bus is added and removed as it's typed; closing the form
+//      loses none of it; a new place's picks are kept when it's added. Their their next buses show under the place's row, and
 //      tapping one opens its timings.
 //   3. Moving the place to somewhere else unticks them; deleting a place forgets them.
 //   4. Glance's chip for the place shows its preferred stops.
@@ -124,7 +126,9 @@ const WAYS = [
   // ---------- 2. ticked and saved ----------
   await page.check('#placeStops input[value="33333"]');
   await page.check('#placeStops input[value="22222"]');
-  await page.click('#placeSave');
+  ok('2. a saved place\'s form ends in Done, no Cancel', await page.evaluate(() => document.querySelector('#placeSave').textContent.trim() === 'Done' && document.querySelector('#placeCancel').hidden));
+  ok('2. a screen reader is told it was saved', await page.evaluate(() => new Promise((r) => setTimeout(() => r(document.querySelector('#placeKept').textContent === 'Saved'), 200))));
+  // Nothing pressed: already kept.
   ok('2. saved in the order listed', await page.evaluate(() => JSON.stringify(Ways.placeStops(Places.get('home'))) === '["22222","33333"]'), await page.evaluate(() => JSON.stringify(Ways.placeStops(Places.get('home')))));
   await page.waitForFunction(() => /151/.test(document.querySelector('[data-place-live="home"]')?.textContent || ''));
   const liveText = await page.evaluate(() => document.querySelector('[data-place-live="home"]').textContent);
@@ -133,6 +137,34 @@ const WAYS = [
   ok('2. and says when none is coming', /No buses coming/.test(liveText), liveText);
   ok('2. a place without stops has no line', await page.evaluate(() => !document.querySelector('[data-place-live="p:gym00001"]')));
   await shot('stops-row');
+  // An unticked stop is taken off at once; a bus is added and removed live; closing loses none.
+  await page.evaluate(() => { Places.open(); Places.edit('home'); });
+  await page.waitForFunction(() => document.querySelectorAll('#placeStops input:checked').length === 2);
+  await page.uncheck('#placeStops input[value="33333"]');
+  ok('2. an unticked stop is removed at once', await page.evaluate(() => JSON.stringify(Ways.placeStops(Places.get('home'))) === '["22222"]'));
+  ok('2. and goes from the row under the place', await page.evaluate(() => !/Edge Home/.test(document.querySelector('[data-place-live="home"]')?.textContent || '')));
+  await page.check('#placeStops input[value="33333"]');
+  await page.fill('#placeBuses', '228 69');
+  ok('2. a preferred bus is added at once', await page.evaluate(() => JSON.stringify(Ways.placeBuses(Places.get('home'))) === '["228","69"]'));
+  await page.fill('#placeBuses', '228');
+  ok('2. and one removed at once', await page.evaluate(() => JSON.stringify(Ways.placeBuses(Places.get('home'))) === '["228"]'));
+  ok('2. Glance is told', await page.evaluate(() => typeof Glance.favsChanged === 'function'));
+  await page.evaluate(() => closeModal('placeFormModal'));
+  ok('2. closing without Done loses none of it', await page.evaluate(() => JSON.stringify(Ways.placeStops(Places.get('home'))) === '["22222","33333"]' && JSON.stringify(Ways.placeBuses(Places.get('home'))) === '["228"]'));
+  await page.evaluate(() => Ways.setPlaceBuses(Places.get('home'), []));
+  // A new place keeps its picks when it's added (its one Save).
+  await page.evaluate(() => Places.edit(null, { label: 'Blk 9', lat: 1.3, lng: 103.77, name: 'Nine' }));
+  await page.waitForFunction(() => document.querySelectorAll('#placeStops input').length > 0);
+  ok('2. a new place still ends in Save and Cancel', await page.evaluate(() => document.querySelector('#placeSave').textContent.trim() === 'Save' && !document.querySelector('#placeCancel').hidden));
+  await page.fill('#placeBuses', '10');
+  await page.check('#placeStops input[value="11111"]');
+  ok('2. a new place stores nothing before it\'s added', await page.evaluate(() => !Places.all().some((p) => p.name === 'Nine')));
+  await page.click('#placeSave');
+  ok('2. a new place\'s picks are kept when it\'s added', await page.evaluate(() => { const p = Places.all().find((x) => x.name === 'Nine'); return !!p && Ways.placeStops(p).includes('11111') && Ways.placeBuses(p).join() === '10'; }));
+  await page.evaluate(() => { const p = Places.all().find((x) => x.name === 'Nine'); Places.remove(p.key); });
+  await page.evaluate(() => Ways.setPlaceStops(Places.get('home'), ['22222', '33333']));
+  await page.evaluate(() => Places.open());
+  await page.waitForSelector('[data-place-live="home"] [data-place-stop="33333"]');
   await page.click('[data-place-live="home"] [data-place-stop="33333"]');
   await page.waitForFunction(() => document.querySelector('#stopCode')?.textContent === '33333');
   ok('2. tapping a stop opens its timings', true);

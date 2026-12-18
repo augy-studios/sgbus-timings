@@ -24,10 +24,12 @@ import '../../data/stations.dart';
 import '../../data/stops.dart';
 import '../../data/store.dart';
 import '../../data/when.dart';
+import '../../i18n/i18n.dart';
 import '../../native/native_bridge.dart';
 import '../alerts/alerts.dart';
 import '../nav/ways.dart';
 import '../reminders/reminders.dart';
+import '../reminders/stop_picker.dart';
 
 /// One of a list's numbered lines: what it says, and the command picking it runs.
 class Pick {
@@ -703,7 +705,7 @@ class SgbusCore {
       final s = (Stations.all ?? const <Station>[]).where((st) => st.codes.contains(code)).firstOrNull;
       station = s != null ? (name: s.name, codes: s.codes) : (name: Mrt.stationName(code) ?? code, codes: [code]);
     } else {
-      final s = Stations.find(q) ?? Stations.find('$q MRT');
+      final s = Stations.find(q) ?? Stations.find('$q MRT') ?? Stations.match(q, I18n.I.lang).firstOrNull?.station;
       if (s != null) station = (name: s.name, codes: s.codes);
     }
     if (station == null) throw Fail('No MRT or LRT station matched "${clean(q)}". Try its name, such as Tampines, or its code, such as EW2.');
@@ -1333,6 +1335,12 @@ class SgbusCore {
       if (opts['stop'] != null) {
         r['code'] = await resolveStop('${opts['stop']}', 'Stop');
         r['name'] = nameOf(r['code'] as String) ?? r['code'];
+        // Its buses stay where they also call at the new stop: a number it has, or a wildcard (22*)
+        // that covers one (in step with sgbus-core.js; the stop picker and the bot's Edit do the same).
+        if (opts['buses'] == null) {
+          await BusNet.load().catchError((_) {});
+          r['buses'] = RoutineStops.keepBuses([for (final b in (r['buses'] as List? ?? const [])) '$b'], r['code'] as String);
+        }
       }
       if (opts['time'] != null) r['time'] = parseHHMM(opts['time']);
       if (opts['days'] != null) r['days'] = parseDays(opts['days']);

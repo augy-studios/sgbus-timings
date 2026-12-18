@@ -198,12 +198,18 @@ def fold(team: dict, now: "int | None" = None) -> dict:
     now = now or _now()
     firsts = {"lines": {}, "buses": {}, "first": {}, "ends": {}}
     done, rides = {}, 0
+    sent_feats = {}  # a feat sent as itself (the wheel's, or a catch-up), as js/team.js's fold has it
 
     def keep(m, key, at):
         if key and key not in m:
             m[key] = at
 
     for e in team.get("events") or []:
+        if e.get("kind") == "feat":
+            fid = (e.get("data") or {}).get("feat")
+            if fid in feats.IDS and (fid not in sent_feats or e["at"] < sent_feats[fid]):
+                sent_feats[fid] = e["at"]
+            continue
         if e.get("kind") != "ride":
             continue
         d = e.get("data") or {}
@@ -262,6 +268,11 @@ def fold(team: dict, now: "int | None" = None) -> dict:
     have["long"] = [min(longest, feats.LONG_MS), feats.LONG_MS]
     for fid in ("loop", "ktm"):
         have[fid] = [1 if fid in done else 0, 1]
+    for fid, at in sent_feats.items():
+        if fid not in done or at < done[fid]:
+            done[fid] = at
+        need = have.get(fid, [0, 1])[1]
+        have[fid] = [need, need]
     last = max(trips, key=lambda t: t["endedAt"], default=None)
     handoff = last if last and now - last["endedAt"] <= HANDOFF_GAP_MS else None
     return {"done": done, "have": have, "longest": longest, "rides": rides, "handoff": handoff}

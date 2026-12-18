@@ -267,6 +267,18 @@ const keys = (page) => page.evaluate(() => Object.fromEntries(Object.keys(localS
     await page.fill('#setupName', 'Sam');
     await page.fill('#setupBirthday', '2000-02-03');
     ok('7. name and birthday kept as Settings keeps them', await page.evaluate(() => localStorage.getItem('sgbus_name') === 'Sam' && localStorage.getItem('sgbus_birthday') === '2000-02-03'));
+    // The Birthday label sits clearly between the two boxes, at narrow widths and large text too.
+    for (const [w, zoom] of [[320, 1], [360, 1], [412, 1], [412, 1.6], [320, 1.6]]) {
+      await page.setViewportSize({ width: w, height: 820 });
+      await page.evaluate((z) => { document.documentElement.style.fontSize = `${z * 100}%`; }, zoom);
+      const g = await page.evaluate(() => {
+        const r = (s) => document.querySelector(s).getBoundingClientRect();
+        const name = r('#setupName'), bday = r('#setupBirthday'), lab = r('label:has(#setupBirthday) .setupLabel'), lab1 = r('label:has(#setupName) .setupLabel');
+        return { gapNameLabel: lab.top - name.bottom, labelToBox: bday.top - lab.bottom, nameLabelToBox: name.top - lab1.bottom, nameH: name.height, bdayH: bday.height };
+      });
+      ok(`7. Birthday label clear of the name box (${w}px, text ${zoom * 100}%)`, g.gapNameLabel >= 8 && g.labelToBox >= 2 && g.nameLabelToBox >= 2 && g.nameH < 90 && g.bdayH < 90, JSON.stringify(g));
+    }
+    await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
     await next(page);
     ok('8. Get started puts setup away', await gone(page));
     const k = await keys(page);

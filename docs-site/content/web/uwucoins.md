@@ -48,6 +48,9 @@ in the [Edge Tray](main-screen.md#pages-in-the-edge-tray) shows how many you
 have. Tap it for the wheel. **uwuCoins** in Settings' **Edge Tray buttons** takes
 it away.
 
+[Mini games](mini-games.md) earn them too: a round's points turn into 1 to 15 uwuCoins, as many
+rounds as you like.
+
 ## Hide them
 
 <figure>
@@ -197,6 +200,25 @@ someone's already opened says so.
 how far along you are, such as **6 of 9** lines ridden, and **Done** once it's
 done. A feat's Easter egg comes from the wheel, not the feat, and says so once
 you've found it.
+
+Tap a feat to open its list. A feat made of parts shows every part, with a tick
+and **Done** beside those you've done, and **Not yet** beside those left: each
+line under **Every line ridden**, each bus under the two sets of buses, the two
+stops of **First to last**, with their names and codes, and the four stations of
+**Ends of the island**. **100 rides** opens to how many you've taken of 100. A
+feat that is a single thing, such as **There and back again**, says plainly
+whether it's done or not yet, and what it takes. Tap it again to close the list.
+A feat you've done has every part ticked, however it was done.
+
+<figure>
+<img src="/screenshots/web/feat-parts.png" alt="Three feats opened. Every line ridden, 3 of 9: NS, EW and CC Lines ticked, and NE, DT, TE, BP, SK and PG not. 12, 34, 56, 78, 90, 4 of 5: buses 12, 34, 56 and 90 ticked, and 78 not. Ends of the island, 2 of 4: Woodlands North and Changi Airport ticked, Tuas Link and Punggol Coast not. Each has a progress bar under it." width="358" height="1288" loading="lazy">
+<figcaption>Feats opened to their parts, ticked or not.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/web/feat-rides.png" alt="100 rides opened: Take 100 rides on buses and trains, with 98 of 100 rides under it." width="358" height="84" loading="lazy">
+<figcaption>100 rides opened to its count.</figcaption>
+</figure>
 
 <figure>
 <img src="/screenshots/web/achievements-new-feats.png" alt="Achievements: 1 of 9 feats done, the first six feats, then First to last, 1 of 2; 100 rides, 87 of 100; and Ends of the island, 3 of 4, each with a bar." width="358" height="1139" loading="lazy">

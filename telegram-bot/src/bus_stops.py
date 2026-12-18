@@ -7,7 +7,9 @@ from .contractions import matcher
 from .db import db
 from .journeys import invalidate_network
 from .lta import fetch_all_bus_stops
-from .stations import find_station, station_points
+from .stations import (
+    combine_stops, find_station, in_lang, match_stations, named_stations, station_points, stops_named,
+)
 
 
 def _haversine_meters(lat1, lon1, lat2, lon2) -> Optional[float]:
@@ -84,7 +86,29 @@ def _plain_match(q: str, stop) -> bool:
     return q in name or q in road or _STN_WORDS_RE.sub("stn", q) in name
 
 
-def search_bus_stops(query: str, limit: int = 10) -> list:
+def search_bus_stops(query: str, limit: int = 10, lang: str = "en") -> list:
+    """The stops a search matches (_search_by_name), and those named after a station found by
+    its name in another language: Chinese or Tamil, pinyin or Tamil in Latin letters, as
+    "勿洛" or "wuluo" for Bedok ("Bedok Stn Exit B", "Bedok Int"). Each of those has "via", the
+    station. The user's language (`lang`, Telegram's code: en, ms, zh-hans, ta) first. In step
+    with the site's matchStops (script.js) and the app's StopSearch."""
+    base = [dict(r) for r in _search_by_name(query, limit)]
+    q = query.strip()
+    if (base and "distance" in base[0]) or q.isdigit() or not q:
+        return base
+    hits = named_stations(match_stations(q, lang), lang, len(base))[:3]
+    if not hits:
+        return base
+    stops = [dict(r) for r in db.execute("SELECT code, name, road, lat, lng FROM bus_stops").fetchall()]
+    by_code = {s["code"]: s for s in stops}
+    through = [
+        {"stop": by_code[code], "station": h["station"], "device": in_lang(h["via"], lang)}
+        for h in hits for code in stops_named(h["station"], stops)
+    ]
+    return combine_stops(base, through, lang, limit)
+
+
+def _search_by_name(query: str, limit: int = 10) -> list:
     """Search cached bus stops by exact code, code prefix, or a substring of the name/road.
     A station, as "Bedok MRT" or "Senja LRT", lists the stops at it instead, nearest first
     and with their distance from the closest exit. A word LTA shortens matches all its forms,

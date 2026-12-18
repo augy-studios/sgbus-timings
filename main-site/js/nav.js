@@ -127,6 +127,12 @@ function initNav() {
     runNav();
   });
   $('#navRefresh').addEventListener('click', refreshNav);
+  // Back from a way, to All ways (the way's step, above).
+  window.addEventListener('popstate', (e) => {
+    if (!nav.option || e.state?.navWay) return;
+    nav.option = null;
+    if (!$('#navSection').hidden) renderNav();
+  });
   // Back online (js/offline.js): Bus and train on show, with both ends, plans again (or its way
   // open fetches its live timings again), as Refresh would; ways planned offline are planned
   // again by /api/nav. Gone offline with it on show: the phone's planner gets ready.
@@ -180,6 +186,9 @@ function initNav() {
     const option = e.target.closest('[data-nav-option]');
     if (option) {
       nav.option = nav.options[Number(option.dataset.navOption)] || null;
+      // A step of its own, so Back (a browser's, Telegram's) goes back to All ways first, as its
+      // button does, and only then leaves Navigate. In step with the app's AppNav.pageBack.
+      if (nav.option && !history.state?.navWay) window.Steps?.step({ navWay: true });
       renderNav();
       $('#navSection').scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -233,8 +242,9 @@ function initNav() {
     }
     const action = e.target.closest('[data-nav-action]')?.dataset.navAction;
     if (action === 'back') {
-      nav.option = null;
-      renderNav();
+      // Takes the way's step off, which popstate (below) answers by showing All ways.
+      if (history.state?.navWay) history.back();
+      else { nav.option = null; renderNav(); }
     } else if (action === 'refresh') {
       refreshNav();
     } else if (action === 'trip' && nav.option) {
@@ -292,7 +302,7 @@ function attachPlaceSearch(input, box, pick, { recents = false, calendar = false
     box.innerHTML = places.map((p, i) =>
       `<div class="acItem" data-place="${i}">` +
       `<span class="code">${ico(p.kind === 'station' ? 'train' : p.kind === 'stop' ? 'bus' : 'pin')}</span>` +
-      `<span class="name">${escapeHtml(p.label)}${p.sub ? `<span class="road"> · ${escapeHtml(p.sub)}</span>` : ''}</span>` +
+      `<span class="name">${placeNameHtml(p)}${p.sub ? `<span class="road"> · ${escapeHtml(p.sub)}</span>` : ''}${placeHintHtml(p)}</span>` +
       `</div>`
     ).join('');
     box.hidden = false;
@@ -321,7 +331,7 @@ function attachPlaceSearch(input, box, pick, { recents = false, calendar = false
     timer = setTimeout(async () => {
       const mine = ++token;
       try {
-        const r = await fetch(`/api/places?q=${encodeURIComponent(q)}`);
+        const r = await fetch(`/api/places?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(I18n.lang())}`);
         const data = await r.json().catch(() => null);
         if (mine !== token) return;
         if (link && !r.ok) return note(data?.error || I18n.t("nav.gmapsFailed", "Couldn't read that Google Maps link. Please try again."));
@@ -368,21 +378,43 @@ function attachPlaceSearch(input, box, pick, { recents = false, calendar = false
   });
 }
 
+// A place's name in the list. In Chinese or Tamil a station's is its name in that language,
+// marked with it, then the English: "勿洛地铁站 / Bedok" (StationSearch.shown, the MRT as 地铁),
+// "பிடோக் / Bedok station". Others as they are.
+function placeNameHtml(p) {
+  const local = p.kind === 'station' ? StationSearch.display({ name: '', zh: p.zh, ta: p.ta }, I18n.lang()) : null;
+  if (local?.lang === 'zh') {
+    const s = StationSearch.shown({ name: p.label.replace(/ station$/, ''), codes: String(p.code || '').split('/'), zh: p.zh }, 'zh');
+    return `<span lang="zh">${escapeHtml(s.local)}</span> / ${escapeHtml(s.rest)}`;
+  }
+  return local?.lang ? `<span lang="${local.lang}">${escapeHtml(local.name)}</span> / ${escapeHtml(p.label)}` : escapeHtml(p.label);
+}
+
+// A stop found through a station has the station's name in Chinese or Tamil as a hint.
+function placeHintHtml(p) {
+  const local = p.kind === 'stop' ? StationSearch.display({ name: '', zh: p.zh, ta: p.ta }, I18n.lang()) : null;
+  return local?.lang ? `<span class="road"> · <span lang="${local.lang}">${escapeHtml(local.name)}</span></span>` : '';
+}
+
 // Places offline, with no /api/places to ask: MRT and LRT stations (js/station-search.js) and
 // bus stops (matchStops, script.js), as /api/places lists them, an exact stop code first. No
 // addresses or buildings, which are OneMap's.
 const PHONE_STATIONS = 4;
 const PHONE_STOPS = 6;
 function placesOnPhone(q) {
+  const lang = I18n.lang();
   const lower = q.trim().toLowerCase();
-  const stations = (StationSearch.all() || [])
-    .filter((s) => s.name.toLowerCase().includes(lower) || s.codes.some((c) => c.toLowerCase() === lower))
-    .slice(0, PHONE_STATIONS)
-    .map((s) => ({ kind: 'station', label: `${s.name} station`, sub: s.codes.join(' / '), code: s.codes.join('/'), lat: s.lat, lng: s.lng }));
-  const stops = matchStops(q, PHONE_STOPS).stops.flatMap((s) => {
+  const hits = StationSearch.match(q, lang);
+  const stationItem = (s) => ({ kind: 'station', label: `${s.name} station`, sub: s.codes.join(' / '), code: s.codes.join('/'), lat: s.lat, lng: s.lng, zh: s.zh, ta: s.ta });
+  // Stops by name, and through a station's name in another language (matchStops, script.js).
+  const found = matchStops(q, PHONE_STOPS).stops;
+  // A station by its English name or code, or by another language's (StationSearch.named).
+  const stations = hits.filter((h) => h.via.includes('en') || StationSearch.named([h], lang, found.length).length)
+    .slice(0, PHONE_STATIONS).map((h) => stationItem(h.station));
+  const stops = found.flatMap((s) => {
     const at = stopsIndex?.[s.code];
     if (at?.lat == null || at?.lng == null) return [];
-    return [{ kind: 'stop', label: s.name || s.code, sub: `${I18n.t('favs.stop', 'Bus stop {code}', { code: s.code })}${s.road ? ` · ${s.road}` : ''}`, code: s.code, lat: at.lat, lng: at.lng }];
+    return [{ kind: 'stop', label: s.name || s.code, sub: `${I18n.t('favs.stop', 'Bus stop {code}', { code: s.code })}${s.road ? ` · ${s.road}` : ''}`, code: s.code, lat: at.lat, lng: at.lng, zh: s.via?.zh, ta: s.via?.ta }];
   });
   const exact = stops.filter((s) => s.code === lower);
   return [...exact, ...stations, ...stops.filter((s) => s.code !== lower)];
@@ -1481,7 +1513,14 @@ function walkDirections(o, k) {
 // (js/sync.js), and the bot keeps it too.
 const sameVia = (a, b) => (a?.lat != null && a?.lng != null ? b?.lat != null && b?.lng != null && coord(a) === coord(b) : !(b?.lat != null && b?.lng != null));
 const sameNav = (n, from, to, via = null) => from && to && coord(n.from) === coord(from) && coord(n.to) === coord(to) && sameVia(n.via, via);
-const navEnd = (p) => ({ label: p.label, lat: p.lat, lng: p.lng });
+// Where you are is saved as the spot it was, named after the nearest stop ("Near Opp Waterfront
+// Waves"), as a favourite can't follow you. In step with the app's _pinned (nav_page.dart).
+const navEnd = (p) => ({ label: isHereLabel(p.label) ? pinnedLabel(p) : p.label, lat: p.lat, lng: p.lng });
+function pinnedLabel(p) {
+  const near = typeof stopsNear === 'function' ? stopsNear(p.lat, p.lng, 1)[0] : null;
+  const name = near && typeof stopsIndex !== 'undefined' ? stopsIndex?.[near.code]?.n : null;
+  return name ? I18n.t('history.near', 'Near {stop}', { stop: name }) : I18n.t('map.pinned', 'Pinned place');
+}
 
 function isFavNav(from, to, via = null) {
   return LS.getFavNavs().some((n) => sameNav(n, from, to, via));

@@ -1,9 +1,9 @@
 /*
- * The launcher icon follows the season: snowflakes while it snows, fireworks on a fireworks day
- * (docs/season-icon-spec.md). On by default, and switched off in Settings (sgbus_season_icon).
+ * The launcher icon follows the season: snowflakes while it snows, fireworks on a fireworks day,
+ * Christmas on 24 and 25 December (docs/season-icon-spec.md). On by default, and switched off in Settings (sgbus_season_icon).
  * Done as SG PSI does its live icon (LiveIcon.java there).
  *
- * Android can't change an app's icon, so the manifest has five launcher entries, activity
+ * Android can't change an app's icon, so the manifest has seven launcher entries, activity
  * aliases of MainActivity, one per icon, and only one is enabled at a time. Switching them has
  * costs, which is why it only happens while the app is off screen (MainActivity.onStop) and,
  * to keep it right when the app isn't opened, by SeasonIconWorker:
@@ -32,8 +32,16 @@ final class SeasonIcon {
     private static final String PREFS = "FlutterSharedPreferences";
     private static final String KEY = "flutter.ls.";
     // The manifest's activity aliases: the usual icon first, then the kinds.
-    static final String[] ALIASES = {"IconDefault", "IconSnow", "IconNewYear", "IconLunar", "IconNational"};
-    static final int DEFAULT = 0, SNOW = 1, NEW_YEAR = 2, LUNAR = 3, NATIONAL = 4;
+    static final String[] ALIASES = {"IconDefault", "IconSnow", "IconNewYear", "IconLunar", "IconNational", "IconDiwali", "IconChristmas"};
+    static final int DEFAULT = 0, SNOW = 1, NEW_YEAR = 2, LUNAR = 3, NATIONAL = 4, DIWALI = 5, CHRISTMAS = 6;
+
+    // Deepavali itself, 2026 to 2040, in step with FireworksKind's table in lib/widgets/fireworks.dart.
+    // The icon is wanted on that day and the day before. Add the years after 2040 before it ends.
+    private static final int[][] DIWALI_DAYS = {
+        {2026, 11, 8}, {2027, 10, 28}, {2028, 10, 17}, {2029, 11, 5}, {2030, 10, 26},
+        {2031, 11, 14}, {2032, 11, 2}, {2033, 10, 22}, {2034, 11, 11}, {2035, 10, 31},
+        {2036, 10, 19}, {2037, 11, 7}, {2038, 10, 27}, {2039, 10, 17}, {2040, 11, 4},
+    };
 
     // The first day of Lunar New Year, 2026 to 2040 (month, day), in step with
     // FireworksKind's table in lib/widgets/fireworks.dart. Add the years after 2040 before it ends.
@@ -86,6 +94,23 @@ final class SeasonIcon {
         return false;
     }
 
+    // Whether [c] (local) is Deepavali or the day before it.
+    private static boolean diwaliDay(Calendar c) {
+        int y = c.get(Calendar.YEAR);
+        for (int[] d : DIWALI_DAYS) {
+            if (d[0] != y && d[0] != y + 1) continue;
+            Calendar a = Calendar.getInstance();
+            a.clear();
+            a.set(d[0], d[1] - 1, d[2]);
+            for (int i = 0; i < 2; i++) {
+                if (c.get(Calendar.YEAR) == a.get(Calendar.YEAR) && c.get(Calendar.MONTH) == a.get(Calendar.MONTH)
+                        && c.get(Calendar.DAY_OF_MONTH) == a.get(Calendar.DAY_OF_MONTH)) return true;
+                a.add(Calendar.DAY_OF_MONTH, -1);
+            }
+        }
+        return false;
+    }
+
     // The icon wanted now: the index into ALIASES.
     static int wanted(Context context) {
         if (!on(context, "sgbus_season_icon")) return DEFAULT;
@@ -96,6 +121,9 @@ final class SeasonIcon {
         String lang = lang(context);
         if (on(context, "sgbus_fireworks_lny") && (lang.equals("en") || lang.equals("zh-SG")) && lunarDay(local)) return LUNAR;
         if (month == Calendar.AUGUST && day == 9 && on(context, "sgbus_fireworks_ndp")) return NATIONAL;
+        if (on(context, "sgbus_fireworks_diwali") && (lang.equals("en") || lang.equals("ta")) && diwaliDay(local)) return DIWALI;
+        // Christmas Eve and Day, with its switch on, then the snow.
+        if (month == Calendar.DECEMBER && (day == 24 || day == 25) && on(context, "sgbus_christmas")) return CHRISTMAS;
         // Snow's season, 1 December to 1 January, on Singapore's calendar.
         if (on(context, "sgbus_snow")) {
             Calendar sg = Calendar.getInstance(TimeZone.getTimeZone("Asia/Singapore"));

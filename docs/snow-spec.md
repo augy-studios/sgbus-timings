@@ -75,3 +75,7 @@ As in the reference screenshots (a chat app and a language app, December 2026):
   motion gives fewer flakes. It runs without page errors.
 - App: `test/snow_test.dart`. Season edges, the setting, `FLUTTER_TEST` without `on`, taps going
   through, reduce motion's count, and the ticker stopping when off.
+
+## Christmas
+
+On 24 and 25 December the snow keeps falling as usual, and Christmas adds a greeting and an app icon of its own, with its own switch (`docs/christmas-spec.md`).

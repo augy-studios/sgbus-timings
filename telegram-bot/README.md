@@ -140,6 +140,10 @@ You don't need a command to search. Just type into the chat:
   station's next trains, every line each way, from the site's `/api/trains` (LTA's
   timetable, with a disruption's changes when LTA has any), with **🔄 Refresh**
   (`src/trains.py`, `scripts/bot-trains-test.py`).
+- A station's name in Chinese or Tamil (`勿洛`, `பிடோக்`), or in Latin letters (`wuluo`, `wu luo`, `pitok`),
+  finds the station and the stops named after it ("Bedok Stn Exit B", "Bedok Int"), the user's Telegram
+  language first, titled with its name in that language and the English beside it
+  (`src/stations.py`, `src/bus_stops.py`, `scripts/bot-search-multilingual-test.py`).
 
 Bus stop numbers and bus numbers never collide: a bus stop number is always
 exactly 5 digits, while a bus number is shorter and may contain letters, so
@@ -418,8 +422,10 @@ which OneMap still answers.
 or 12-hour, e.g. `9 AM`, `10 PM`, `0830`, `20:00`, always interpreted as
 GMT+8), how often (`daily`, `weekdays`, `weekends`, or a comma-separated list
 of days like `Mon, Wed, Fri`), which bus stop - pick one of your
-favourites from the buttons shown, or type a bus stop code or part of its
-name - and which buses at that stop. The buses come as a grid of buttons that
+favourites from the buttons shown, tap **📍 Nearby** and share a location (or just
+send one: the five nearest stops come back with their distance, as buttons), or
+type any bus stop code or part of its name (`scripts/bot-routine-stop-test.py`;
+the bot keeps no recent stops, so there is no Recent list as in the apps) - and which buses at that stop. The buses come as a grid of buttons that
 tick on and off, favourites starred and pinned as usual; tap **Done** when
 you're happy. Leaving them all unticked sends every bus. You can type the
 numbers instead (`15, 25`), a wildcard (`96*` for every bus there starting 96,
@@ -771,7 +777,7 @@ telegram-bot/
     planning_areas.py      which planning area a stop is in, to tell same-named stops apart
     planning_areas.json    URA planning area outlines, vendored by scripts/vendor-planning-areas.mjs
     stations.py            MRT/LRT station lookup for searches like "Bedok MRT"
-    rail_stations.json     MRT/LRT stations and exits, from sgraildata via scripts/vendor-rail.mjs
+    rail_stations.json     MRT/LRT stations and exits, from sgraildata via scripts/vendor-rail.mjs, with their Chinese and Tamil names (scripts/vendor-rail-names.mjs)
     refresh_stops.py       one-off script: refresh the bus stop cache
     handlers/
       start.py, nearme.py, favstops.py, unfavstop.py, addfavbus.py,

@@ -1,5 +1,5 @@
 // Fireworks that burst over the whole app on New Year's Day (and, in English or Chinese, on the
-// first two days of Lunar New Year, and on National Day, 9 August), by the device's own clock and time zone, each time the app
+// first two days of Lunar New Year, on National Day, 9 August, and, in English or Tamil, on Deepavali and its eve), by the device's own clock and time zone, each time the app
 // opens. On unless turned off in Settings (`sgbus_fireworks`). In step with
 // main-site/js/fireworks.js and docs/fireworks-spec.md: the day, the look, the counts and the
 // motion are the same. Built like the snow (lib/widgets/snow.dart).
@@ -27,7 +27,28 @@ import '../i18n/i18n.dart';
 bool _anyLang() => true;
 bool _enOrZh() => I18n.I.lang == 'en' || I18n.I.lang == 'zh-SG';
 bool _newYearDay(DateTime l) => l.month == 1 && l.day == 1;
+bool _enOrTa() => I18n.I.lang == 'en' || I18n.I.lang == 'ta';
 bool _nationalDay(DateTime l) => l.month == 8 && l.day == 9;
+
+/// Deepavali itself, 2026 to 2040 (local dates), in step with main-site/js/fireworks.js and
+/// SeasonIcon.java. The show is on that day and the day before. 2026 and 2027 are MOM's; the later
+/// years are calendar-based (Singapore follows the Tamil observance, sometimes a day before North
+/// India's Lakshmi Puja): check them against MOM's list as it's published. Add the years after
+/// 2040 before 2040 ends.
+const _diwali = [
+  (2026, 11, 8), (2027, 10, 28), (2028, 10, 17), (2029, 11, 5), (2030, 10, 26),
+  (2031, 11, 14), (2032, 11, 2), (2033, 10, 22), (2034, 11, 11), (2035, 10, 31),
+  (2036, 10, 19), (2037, 11, 7), (2038, 10, 27), (2039, 10, 17), (2040, 11, 4),
+];
+
+/// Deepavali or its eve (a local date).
+bool _diwaliDay(DateTime l) {
+  for (final (y, m, d) in _diwali) {
+    final a = DateTime(y, m, d), eve = DateTime(y, m, d - 1);
+    if ((l.year == a.year && l.month == a.month && l.day == a.day) || (l.year == eve.year && l.month == eve.month && l.day == eve.day)) return true;
+  }
+  return false;
+}
 
 /// The first day of Lunar New Year, as Singapore's holiday, 2026 to 2040 (local dates), in step
 /// with main-site/js/fireworks.js. Add the years after 2040 before 2040 ends.
@@ -54,9 +75,12 @@ enum FireworksKind {
   // Red, bright red, gold, amber, and pink in one burst in eight; the inner ring is gold.
   lunar('sgbus_fireworks_lny', _lunarDay, _enOrZh, [0xE63946, 0xFF4D4D, 0xFFD166, 0xFFB703, 0xFF5D8F], 4, 1 / 8, [2], 'greet.lunarNewYear', 'Happy Lunar New Year'),
   // The flag's red and white: white in half the bursts; the inner ring is white.
-  national('sgbus_fireworks_ndp', _nationalDay, _anyLang, [0xEF3340, 0xFF4D4D, 0xFFFFFF], 2, 0.5, [2], 'greet.nationalDay', 'Happy National Day');
+  national('sgbus_fireworks_ndp', _nationalDay, _anyLang, [0xEF3340, 0xFF4D4D, 0xFFFFFF], 2, 0.5, [2], 'greet.nationalDay', 'Happy National Day'),
+  // Saffron, gold and marigold, and magenta in one burst in eight; the inner ring is gold. English
+  // or Tamil only. The greeting has a diya after it.
+  diwali('sgbus_fireworks_diwali', _diwaliDay, _enOrTa, [0xFF9933, 0xFFD166, 0xFFB703, 0xE0218A], 3, 1 / 8, [1], 'greet.diwali', 'Happy Diwali', '\u{1FA94}');
 
-  const FireworksKind(this.key, this.day, this.lang, this.colours, this.special, this.specialP, this.inner, this.greetKey, this.greetEn);
+  const FireworksKind(this.key, this.day, this.lang, this.colours, this.special, this.specialP, this.inner, this.greetKey, this.greetEn, [this.emoji = '']);
   final String key; // the setting: missing is on, `off` is off
   final bool Function(DateTime local) day;
   final bool Function() lang; // whether the app's language gets it
@@ -65,6 +89,7 @@ enum FireworksKind {
   final double specialP;
   final List<int> inner; // the inner ring's colour, one of these
   final String greetKey, greetEn;
+  final String emoji; // added after the greeting, or ''
 
   /// Whether [now] (on the device's own clock) is the day, and the language gets it.
   bool isToday(DateTime now) => lang() && day(now.toLocal());
@@ -81,6 +106,14 @@ enum FireworksKind {
       if (k.isToday(now)) return tr(k.greetKey, k.greetEn);
     }
     return null;
+  }
+
+  /// What goes after the day's greeting ("\u{1FA94}" for Deepavali), or '' on any other day.
+  static String emojiFor(DateTime now) {
+    for (final k in values) {
+      if (k.isToday(now)) return k.emoji;
+    }
+    return '';
   }
 
   /// Which show is wanted now, if any.
@@ -102,6 +135,9 @@ class Fireworks extends StatefulWidget {
 
   /// Whether the app's language gets the Lunar New Year fireworks and greeting: English or Chinese.
   static bool langOk() => FireworksKind.lunar.lang();
+
+  /// Whether the app's language gets the Diwali fireworks and greeting: English or Tamil.
+  static bool diwaliLangOk() => FireworksKind.diwali.lang();
 
   /// Under automation it only plays when the setting is `on` itself, so a widget test's settle
   /// never waits on a show.

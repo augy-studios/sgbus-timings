@@ -420,8 +420,30 @@
         need = Object.keys(ENDS).length;
         have = done[id] ? need : Object.keys(ENDS).filter((c) => marks().ends[c]).length;
       }
-      return { id, name: e.name(), how: done[id] ? e.how() : e.goal(), done: !!done[id], have, need, egg: !!eggs[id], team: done[id] ? teamFeats()[id]?.team || null : null };
+      return { id, name: e.name(), how: done[id] ? e.how() : e.goal(), done: !!done[id], have, need, egg: !!eggs[id], team: done[id] ? teamFeats()[id]?.team || null : null, parts: partsOf(id, !!done[id], rec) };
     });
+  }
+
+  // What a feat is made of, each part ticked or not, for Achievements to open (bug report 864K):
+  // [{ label, done }], or null for a feat that's a single thing (loop, long, ktm), or 100 rides,
+  // which has a count instead. A feat done has every part done, whichever way it was done (the
+  // wheel's Prestige does one for you). In step with the app's Feats.partsOf
+  // (flutter/lib/data/rewards.dart).
+  const PART_LINES = { NS: 'NSL', EW: 'EWL', NE: 'NEL', CC: 'CCL', DT: 'DTL', TE: 'TEL', BP: 'BPL', SK: 'STL', PG: 'PTL' };
+  function stopLabel(code) {
+    let name = '';
+    try { name = (readJson('sgbus_stops_v3', {})[code] || {}).n || ''; } catch { /* the code alone */ }
+    return name ? tr('achievements.stopNamed', '{name} ({code})', { name, code }) : tr('achievements.stop', 'Stop {code}', { code });
+  }
+  function partsOf(id, isDone, rec) {
+    const part = (label, got) => ({ label, done: isDone || !!got });
+    if (id === 'lines') {
+      return (window.RideCheck?.LINES || []).map((l) => part(window.MRT?.lineLabel(PART_LINES[l] || `${l}L`) || `${l} Line`, rec.lines?.[l]?.n >= 1));
+    }
+    if (EGGS[id].buses) return EGGS[id].buses.map((b) => part(tr('achievements.bus', 'Bus {n}', { n: b }), rec.buses?.[b]?.n >= 1));
+    if (id === 'first') return FIRST_LAST.map((c) => part(stopLabel(c), marks().first[c]));
+    if (id === 'ends') return Object.keys(ENDS).map((c) => part(window.MRT?.stationName(c) || c, marks().ends[c]));
+    return null;
   }
 
   // Settings' Achievements (#achievementsList): each feat, how it's done, how far along it is,
@@ -435,12 +457,25 @@
     document.getElementById('achievementsSummary').textContent = tr('eggs.featCount', '{n} of {all} feats done', { n: done, all: all.length });
     const shareAll = document.getElementById('achievementsShare');
     if (shareAll) shareAll.hidden = !done;
+    // The feats opened, kept through each redraw (an event, a ride counted).
+    const open = new Set([...box.querySelectorAll('.achievementToggle[aria-expanded="true"]')].map((b) => b.dataset.feat));
     box.innerHTML = all.map((a) => {
       const pct = Math.round((a.have / a.need) * 100);
       const state = a.done ? tr('achievements.done', 'Done') : a.need > 1 ? tr('achievements.of', '{have} of {need}', { have: a.have, need: a.need }) : tr('achievements.notYet', 'Not yet');
+      const isOpen = open.has(a.id);
+      // Opened, a feat says what's done and what's left: each part, or for a single thing,
+      // whether it's done and what it takes (bug report 864K).
+      const tick = (p) => `<li class="${p.done ? 'done' : 'left'}"><span class="achievementTick" aria-hidden="true">${p.done ? '✓' : '○'}</span><span>${esc(p.label)}</span><span class="srOnly">, ${esc(p.done ? tr('achievements.done', 'Done') : tr('achievements.notYet', 'Not yet'))}</span></li>`;
+      const detail = a.parts
+        ? `<ul class="achievementParts">${a.parts.map(tick).join('')}</ul>`
+        : `<p class="achievementPart">${esc(a.id === 'hundred' && !a.done
+          ? tr('achievements.ridesCount', '{have} of {need} rides', { have: a.have, need: a.need })
+          : a.done ? tr('achievements.singleDone', 'Done. {how}', { how: a.how }) : tr('achievements.singleLeft', 'Not done yet. {goal}', { goal: a.how }))}</p>`;
       return `<li class="achievement${a.done ? ' done' : ''}">` +
-        `<div class="achievementHead"><strong>${esc(a.name)}</strong><span class="achievementState">${esc(state)}</span></div>` +
-        `<p class="achievementHow">${esc(a.how)}</p>` +
+        `<button type="button" class="achievementToggle" data-feat="${a.id}" aria-expanded="${isOpen}" aria-controls="achievementDetail-${a.id}">` +
+        `<span class="achievementHead"><strong>${esc(a.name)}</strong><span class="achievementState">${esc(state)}</span></span>` +
+        `<span class="achievementHow">${esc(a.how)}</span></button>` +
+        `<div id="achievementDetail-${a.id}" class="achievementDetail"${isOpen ? '' : ' hidden'}>${detail}</div>` +
         (a.team ? `<p class="achievementTeam">${esc(tr('achievements.withTeam', 'Done with your team run, {team}', { team: a.team }))}</p>` : '') +
         `<div class="achievementBar" role="progressbar" aria-valuemin="0" aria-valuemax="${a.need}" aria-valuenow="${a.have}" aria-label="${esc(a.name)}"><span style="width:${pct}%"></span></div>` +
         (a.egg ? `<p class="achievementEgg">${esc(tr('achievements.eggFound', 'Its Easter egg: found'))}</p>` : '') +
@@ -575,6 +610,15 @@
     document.getElementById('coinAchievements')?.addEventListener('click', renderAchievements);
     // Share: a feat's card, or Achievements' as a whole (js/share.js).
     document.getElementById('achievementsList')?.addEventListener('click', (e) => {
+      // A feat opened or shut: its parts, or what it takes.
+      const toggle = e.target.closest('.achievementToggle');
+      if (toggle) {
+        const shown = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', String(shown));
+        const panel = document.getElementById(toggle.getAttribute('aria-controls'));
+        if (panel) panel.hidden = !shown;
+        return;
+      }
       const btn = e.target.closest('[data-feat-share]');
       if (btn) window.Share?.feat(btn.dataset.featShare);
     });
@@ -668,6 +712,7 @@
 
   window.Eggs = { feat, found, progress, renderAchievements, prizeText, rides, rideDone, tripDone, pastTrip, gather, feats, list, ever, level, canPrestige, prestige, syncList, syncKey, syncClean, merge, has, presets, settle, name: (id) => EGGS[id]?.name() || id, doneOn, showShared, all: IDS, KTM, FEAT_COINS, EGG_AGAIN_COINS,
     // For js/team.js, which works out a team run's feats by the same rules.
+    featAt: (id) => Number(read(FEATS_KEY)[id]) || 0,
     rideMarks, metres, goal: (id) => EGGS[id]?.goal() || '', buses: (id) => EGGS[id]?.buses || null, FIRST_LAST, ENDS: Object.keys(ENDS),
     RULES: { LOOP_M, LOOP_AWAY_M, LONG_MS, KTM_M, HUNDRED } };
 })();

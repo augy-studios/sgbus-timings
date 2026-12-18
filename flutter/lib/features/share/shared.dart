@@ -51,7 +51,29 @@ void registerShared() {
 
 NavEnd? _end(Object? j) => j == 'here' ? NavEnd.parse('here') : NavEnd.from(j);
 
+/// Links being read right now, by id. The same link can reach the app twice at once (Android hands
+/// it over as the app starts and again as it comes to the front, or a tap lands twice): the
+/// second is the first's, not another screen over it.
+final Set<String> _opening = {};
+
+/// Opens a short link's screen (the site's js/share.js, Share.open). A link whose screen is
+/// already open (someone's live progress, which has one window per link on the site) goes to
+/// that one rather than opening it again, so one Back closes it.
 Future<void> openShared(String id) async {
+  final open = _EtaViewState._open[id];
+  if (open != null && open.mounted) {
+    _EtaViewState._showAgain(open);
+    return;
+  }
+  if (!_opening.add(id)) return;
+  try {
+    await _openShared(id);
+  } finally {
+    _opening.remove(id);
+  }
+}
+
+Future<void> _openShared(String id) async {
   Map<String, dynamic> got;
   try {
     got = await Api.map('share', query: {'id': id});
@@ -69,6 +91,9 @@ Future<void> openShared(String id) async {
     case 'directions':
       openNav(from: _end(data['from']), to: _end(data['to']), via: NavEnd.from(data['via']), when: WhenPick.fromJson(data['when']), way: data['way'] as String?);
     case 'eta':
+      // Read while another of the same link finished its own read and opened the screen.
+      final again = _EtaViewState._open[id];
+      if (again != null && again.mounted) return _EtaViewState._showAgain(again);
       AppNav.push(EtaView(id: id, first: data, updatedAt: (got['updatedAt'] as num?)?.toInt() ?? When.nowMs()), name: 'eta', address: '/eta/$id');
     case 'feat':
       showSharedFeat(data);
@@ -128,6 +153,16 @@ class EtaView extends StatefulWidget {
 }
 
 class _EtaViewState extends State<EtaView> {
+  /// The screens open, by link: one per link (openShared).
+  static final Map<String, _EtaViewState> _open = {};
+
+  /// Brings an open screen to the front: whatever was opened over it closes.
+  static void _showAgain(_EtaViewState s) {
+    final route = ModalRoute.of(s.context);
+    if (route == null || route.isCurrent) return;
+    Navigator.of(s.context).popUntil((r) => r == route);
+  }
+
   late Map<String, dynamic> _d = widget.first;
   late int _updatedAt = widget.updatedAt;
   bool _gone = false;
@@ -136,12 +171,14 @@ class _EtaViewState extends State<EtaView> {
   @override
   void initState() {
     super.initState();
+    _open[widget.id] = this;
     _refresh = Timer.periodic(const Duration(seconds: 10), (_) => _load());
     _tick = Timer.periodic(const Duration(seconds: 15), (_) => setState(() {}));
   }
 
   @override
   void dispose() {
+    if (_open[widget.id] == this) _open.remove(widget.id);
     _refresh?.cancel();
     _tick?.cancel();
     super.dispose();

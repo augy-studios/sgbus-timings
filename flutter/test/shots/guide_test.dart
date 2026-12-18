@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sgbus_timings/data/lifts.dart';
@@ -20,12 +21,16 @@ import 'package:sgbus_timings/data/doors.dart';
 import 'package:sgbus_timings/data/location.dart';
 import 'package:sgbus_timings/data/network.dart';
 import 'package:sgbus_timings/data/stops.dart';
+import 'package:sgbus_timings/data/favs.dart';
+import 'package:sgbus_timings/i18n/i18n.dart';
 import 'package:sgbus_timings/data/store.dart';
 import 'package:sgbus_timings/data/when.dart';
 import 'package:sgbus_timings/features/alerts/alerts.dart';
 import 'package:sgbus_timings/features/calendar/calendar.dart';
 import 'package:sgbus_timings/features/card/card.dart';
 import 'package:sgbus_timings/features/coins/coins.dart';
+import 'package:sgbus_timings/features/games/games.dart';
+import 'package:sgbus_timings/features/games/game_lines.dart';
 import 'package:sgbus_timings/features/favs/favs_page.dart';
 import 'package:sgbus_timings/features/glance/glance_page.dart';
 import 'package:sgbus_timings/features/map/live_map.dart';
@@ -231,6 +236,23 @@ void main() {
       await t.tap(find.byType(TextField).first);
       await settle(t);
     });
+    // A station by its Chinese name or its pinyin, and with the app in Chinese its name with the English beside it.
+    await shot(t, 'search-multilingual', () => onPage('timings', const TimingsPage()), withNav: true, scripts: true, then: (t) async {
+      await t.enterText(find.byType(TextField).first, '勿洛');
+      await settle(t);
+    });
+    await shot(t, 'search-pinyin', () => onPage('timings', const TimingsPage()), withNav: true, scripts: true, then: (t) async {
+      await t.enterText(find.byType(TextField).first, 'wuluo');
+      await settle(t);
+    });
+    if (want('search-chinese')) {
+      await t.runAsync(() => I18n.I.use('zh-SG', remember: false));
+      await shot(t, 'search-chinese', () => onPage('timings', const TimingsPage()), withNav: true, scripts: true, then: (t) async {
+        await t.enterText(find.byType(TextField).first, '勿洛');
+        await settle(t);
+      });
+      await t.runAsync(() => I18n.I.use('en', remember: false));
+    }
     await shot(t, 'stop-tools', () => const StopScreen(code: '84031'));
     await shot(t, 'stop-narrowed', () => const StopScreen(code: '84009', service: '14'));
     await shot(t, 'stop-pick', () => const StopScreen(code: '84009'), then: (t) async {
@@ -261,6 +283,21 @@ void main() {
       await t.tap(find.byTooltip('Share'));
       await settle(t);
     });
+    // From where you are: the star saves it as "Near <stop>", pinned to the spot the ways were planned from.
+    if (want('nav-save-here')) {
+      n.from = NavEnd.parse('here');
+      n.plannedFrom = const NavEnd('Your location', 1.32475, 103.92930, here: true);
+      n.plannedTo = n.to;
+      Favs.I.setNavs([]);
+      await shot(t, 'nav-save-here', () => onPage('nav', const NavPage()), withNav: true, then: (t) async {
+        await t.tap(find.byTooltip('Save'));
+        await settle(t);
+      });
+      Favs.I.setNavs([]);
+      n.from = const NavEnd('Bedok Mall', 1.324736, 103.929256);
+      n.plannedFrom = null;
+      n.plannedTo = null;
+    }
     // Across the Causeway: Bedok Mall to JB City Square in Johor Bahru, and its quickest way,
     // with the Woodlands crossing as a step of its own.
     if (want('nav-johor') || want('nav-johor-way')) {
@@ -509,6 +546,22 @@ void main() {
     await t.runAsync(() => MagicCup.warm());
     await shot(t, 'magic-cup', () => const Scaffold(body: Center(child: MagicCupView(value: 0.31, name: 'Bahasa Melayu'))), brightness: Brightness.dark);
     await shot(t, 'achievements', () => const AchievementsScreen());
+    // A feat opened: each line, bus, station or stop ticked or left.
+    if (want('achievements-parts')) {
+      Store.I.putJson('sgbus_rides', {
+        'lines': {for (final l in ['NS', 'EW', 'NE', 'CC', 'DT']) l: {'n': 2}},
+        'buses': {for (final b in ['12', '34', '78']) b: {'n': 1}},
+        'trips': const [],
+      });
+      await shot(t, 'achievements-parts', () => const AchievementsScreen(), size: const Size(412, 1150), then: (t) async {
+        for (final name in ['Every line ridden', '12, 34, 56, 78, 90']) {
+          final k = find.text(name, skipOffstage: false);
+          await t.tap(k, warnIfMissed: false);
+          await settle(t);
+        }
+      });
+      Store.I.remove('sgbus_rides');
+    }
     await shot(t, 'team', () => const TeamScreen());
     // The privacy policy, drawn in the app from the site's page (read from the app's assets).
     await shot(t, 'privacy', () => const PrivacyScreen(), then: (t) async {
@@ -529,6 +582,29 @@ void main() {
       await settle(t);
     });
     When.now = () => stillAt;
+  });
+
+  // Mini games (docs/mini-games-spec.md): the picker with a few bests, light and dark, and each game
+  // open, a moment into its round.
+  testWidgets('guide: mini games', timeout: const Timeout(Duration(minutes: 10)), (t) async {
+    await _ready(t);
+    final before = {for (final k in Store.I.keys.toList()) k: Store.I.get(k)};
+    Store.I.putJson('sgbus_games', {
+      'best': {'2048': 3120, 'snake': 42, 'pairs': 610, 'lines': 520},
+      'played': {'2048': 6, 'snake': 9, 'pairs': 3, 'lines': 2},
+    });
+    await shot(t, 'games', () => const MiniGamesScreen(), size: const Size(412, 960));
+    await shot(t, 'games-dark', () => const MiniGamesScreen(), size: const Size(412, 960), brightness: Brightness.dark);
+    // Line order's stations, as the site serves them.
+    LinesRules.rail = jsonDecode(File('../main-site/data/rail.json').readAsStringSync()) as Map;
+    for (final id in ['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain']) {
+      await shot(t, 'games-$id', () => MiniGamesScreen(start: id), size: const Size(412, 860), then: (t) => _playGame(t, id));
+    }
+    LinesRules.rail = null;
+    for (final k in Store.I.keys.toList()) {
+      if (!before.containsKey(k)) Store.I.remove(k);
+    }
+    before.forEach((k, v) => v == null ? Store.I.remove(k) : Store.I.put(k, v));
   });
 
   // Bus timings' search and Navigate's From, each on its Places tab (the places' own icons), and
@@ -698,4 +774,98 @@ void main() {
       });
     }
   });
+}
+
+/// A few moves of a mini game, so its shot shows a round under way (as the site's shots.cjs).
+/// A game's ticker takes at most 50 ms a frame, so time goes by in frames.
+Future<void> _playGame(WidgetTester t, String id) async {
+  Future<void> run(int ms) async {
+    for (var i = 0; i < ms; i += 16) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+  }
+
+  Future<void> keys(List<LogicalKeyboardKey> list, [int gap = 300]) async {
+    for (final k in list) {
+      await t.sendKeyEvent(k);
+      await run(gap);
+    }
+  }
+
+  const left = LogicalKeyboardKey.arrowLeft, right = LogicalKeyboardKey.arrowRight;
+  const up = LogicalKeyboardKey.arrowUp, down = LogicalKeyboardKey.arrowDown;
+  switch (id) {
+    case '2048':
+      await keys([for (var i = 0; i < 12; i++) ...[left, down, right, up]]);
+    case 'snake':
+      await run(500);
+      await keys([down], 700);
+      await keys([left], 500);
+    case 'stack':
+      // Timed by the rules (game_stack.dart): a slab starts at the left of its swing (centre
+      // w / 2 - 150) and slides at 380 a second, 6 faster each slab. Two a little off.
+      await t.tap(find.byTooltip('Restart'));
+      await t.pump();
+      await t.pump();
+      var c = 500.0, w = 400.0;
+      final offs = [0, 0, 120, 0, -110, 0];
+      for (var i = 0; i < offs.length; i++) {
+        final speed = 380 + 6 * i;
+        final x = c + offs[i] * speed / 1000;
+        await run(((x - (w / 2 - 150)) / speed * 1000).round());
+        await t.tapAt(const Offset(206, 480));
+        final d = x - c;
+        if (d.abs() > 20) {
+          w -= d.abs();
+          c += d / 2;
+        }
+      }
+      await run(300);
+    case 'blocks':
+      for (final d in [
+        [left, left, left, left], [right, right, right, right], <LogicalKeyboardKey>[], [up, left, left],
+        [right, right], [up, right, right, right, right], [left, left, left, left, left],
+      ]) {
+        await keys(d, 60);
+        await keys([LogicalKeyboardKey.space], 250);
+      }
+    case 'pairs':
+      // Three pairs found, by their names as a screen reader hears them.
+      final h = t.ensureSemantics();
+      String name(int n) => t.getSemantics(find.bySemanticsLabel(RegExp('^Card $n[:,]')).first).label;
+      Future<String> turn(int n) async {
+        await t.tap(find.bySemanticsLabel(RegExp('^Card $n[:,]')).first);
+        await run(400);
+        return name(n).split(': ').last;
+      }
+      final seen = <int, String>{};
+      final found = <int>{};
+      var next = 1;
+      while (found.length < 6 && next <= 16) {
+        final a = next++;
+        final pa = await turn(a);
+        final b = seen.entries.where((e) => e.value == pa && !found.contains(e.key)).map((e) => e.key).firstOrNull;
+        if (b != null) {
+          await turn(b);
+          found.addAll([a, b]);
+        } else {
+          seen[a] = pa;
+          final c = next++;
+          final pc = await turn(c);
+          if (pc == pa) {
+            found.addAll([a, c]);
+          } else {
+            seen[c] = pc;
+          }
+        }
+        await run(1200);
+      }
+      h.dispose();
+    case 'station':
+      await run(9000);
+    case 'lines':
+      await run(600);
+    case 'wordrain':
+      await run(7000);
+  }
 }

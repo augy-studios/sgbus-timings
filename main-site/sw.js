@@ -1,7 +1,7 @@
 // Bump on every deploy that changes anything this worker serves. The browser
 // compares this file byte for byte, so an unchanged VERSION means nobody is
 // offered the update bar and the old cache keeps answering.
-const VERSION = "v263";
+const VERSION = "v267";
 const CACHE = `sgbus-${VERSION}`;
 
 // The bigger offline map's reader (js/pmtiles-lite.js), for vectorTile below.
@@ -24,6 +24,16 @@ const ASSETS = [
   "/js/rides.js",
   "/js/eggs.js",
   "/js/coins.js",
+  // Mini games (js/games.js) and each game's own script, loaded as it opens.
+  "/js/games.js",
+  "/js/game-2048.js",
+  "/js/game-snake.js",
+  "/js/game-stack.js",
+  "/js/game-blocks.js",
+  "/js/game-pairs.js",
+  "/js/game-station.js",
+  "/js/game-lines.js",
+  "/js/game-wordrain.js",
   // Past trips' coins and feats, once (js/retrofit.js).
   "/js/retrofit.js",
   // Team runs (js/team.js).
@@ -57,6 +67,10 @@ const ASSETS = [
   "/images/season/lunar-64.png",
   "/images/season/national.png",
   "/images/season/national-64.png",
+  "/images/season/diwali.png",
+  "/images/season/diwali-64.png",
+  "/images/season/christmas.png",
+  "/images/season/christmas-64.png",
   "/js/desktop-location.js",
   "/js/geo-retry.js",
   "/js/gta6.js",

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=SG Bus Timings
-Comment=Live Singapore bus timings, routes and journeys
+Comment=Singapore bus and MRT timings, with a transit navigator
 Exec="/opt/SG Bus Timings/sgbus-timings" %U
 Terminal=false
 Type=Application

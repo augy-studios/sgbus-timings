@@ -1,7 +1,7 @@
 # SG Bus Timings for Android: the app's own screens in Flutter, with its native parts (Java)
 # reached over a MethodChannel (README.md).
 name: sgbus_timings
-description: "SG Bus Timings for Android: Singapore's live bus timings, natively in Flutter."
+description: "SG Bus Timings: Singapore's bus and MRT timings, with a transit navigator."
 publish_to: 'none'
 
 # The app's version: versionName+versionCode. Raise both for a new version: a phone only takes
@@ -9,7 +9,7 @@ publish_to: 'none'
 # app, 2.0.0 to 2.3.1 (4 to 26) the Capacitor one, and from 2.4.0 (27) this Flutter one. The
 # watch app (android/wear/) and the desktop installers (installers/) read it here too, and
 # lib/app/version.dart's appVersion and cli/package.json's version are raised to the same.
-version: 3.3.0+75
+version: 3.4.0+76
 
 environment:
   sdk: ^3.13.0

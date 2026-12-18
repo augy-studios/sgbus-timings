@@ -8,6 +8,8 @@
 //   2. join by the code; a ninth member is refused (409); a code that's gone is 404.
 //   3. add: rides and trips checked (a place outside Singapore, a trip's times, a bad line are
 //      refused or cleaned), each added once however often it's sent, and the team's end moved on.
+//   3b. a feat sent as itself (the wheel's, or the catch-up): taken once however often it's sent,
+//      an unknown feat or a missing one refused (migrations/0005_team_feat_events.sql).
 //   4. add with the wrong secret, or after leaving: 404.
 //   5. GET: the team, its members (who's left marked), and every ride and trip in order.
 //   6. an ended team (past expires_at) is gone to GET, and put away when a new one's made.
@@ -136,6 +138,19 @@ ok('3. a ride’s unknown line, bus on a train, and other codes dropped', cleane
 r = await call('POST', { body: { action: 'add', id, member: augy.id, secret: augy.secret, events: Array.from({ length: 51 }, (_, i) => ({ ...ride, eid: `${augy.id}-x${i}` })) } });
 ok('3. more than 50 at once: 400', r.status === 400);
 
+// 3b
+const featEv = { eid: `${augy.id}-f-up`, kind: 'feat', data: { feat: 'up' } };
+const nBefore = tables.team_events.length;
+r = await call('POST', { body: { action: 'add', id, member: augy.id, secret: augy.secret, events: [featEv, { eid: `${augy.id}-f-ends`, kind: 'feat', data: { feat: 'ends', extra: 'dropped' } }] } });
+ok('3b. a feat: 204, two added', r.status === 204 && tables.team_events.length === nBefore + 2, JSON.stringify(r.body));
+r = await call('POST', { body: { action: 'add', id, member: augy.id, secret: augy.secret, events: [featEv] } });
+ok('3b. the same feat again adds nothing', r.status === 204 && tables.team_events.length === nBefore + 2);
+ok('3b. kept as { feat } and nothing else', JSON.stringify(tables.team_events.find((e) => e.eid === `${augy.id}-f-ends`)?.data) === '{"feat":"ends"}');
+r = await call('POST', { body: { action: 'add', id, member: augy.id, secret: augy.secret, events: [{ eid: `${augy.id}-f-zz`, kind: 'feat', data: { feat: 'nope' } }] } });
+ok('3b. a feat that isn’t one: 400', r.status === 400, r.body?.error);
+r = await call('POST', { body: { action: 'add', id, member: augy.id, secret: augy.secret, events: [{ eid: `${augy.id}-f-zy`, kind: 'feat', data: {} }] } });
+ok('3b. no feat: 400', r.status === 400, r.body?.error);
+
 // 4
 r = await call('POST', { body: { action: 'add', id, member: augy.id, secret: 'wrong', events: [{ ...ride, eid: `${augy.id}-r9` }] } });
 ok('4. the wrong secret: 404', r.status === 404);
@@ -149,7 +164,7 @@ r = await call('GET', { query: { id } });
 ok('5. GET: the team', r.status === 200 && r.body.name === 'Night Owls' && r.body.expiresAt > Date.now());
 ok('5. its members, Pax marked as left', r.body.members.length === 8 && r.body.members.find((m) => m.id === pax.id)?.left === true && r.body.members[0].name === 'Augy');
 ok('5. no secrets in it', !JSON.stringify(r.body).includes('secret'));
-ok('5. every ride and trip, in order', r.body.events.map((e) => e.eid).join(',') === [ride.eid, trip.eid, `${pax.id}-r1`].join(',') && r.body.events[1].data.start[0] === 1.3 && r.body.events[0].member === augy.id && Number.isFinite(r.body.events[0].at), JSON.stringify(r.body.events.map((e) => e.eid)));
+ok('5. every ride and trip, in order', r.body.events.map((e) => e.eid).join(',') === [ride.eid, trip.eid, `${pax.id}-r1`, featEv.eid, `${augy.id}-f-ends`].join(',') && r.body.events[1].data.start[0] === 1.3 && r.body.events[0].member === augy.id && Number.isFinite(r.body.events[0].at), JSON.stringify(r.body.events.map((e) => e.eid)));
 r = await call('GET', { query: { id: 'NOT-A-CODE' } });
 ok('5. a bad code: 400', r.status === 400);
 

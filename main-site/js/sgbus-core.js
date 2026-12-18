@@ -313,7 +313,34 @@
     // by name and road with LTA's short forms. [{ code, name, road, distance? }], and a note.
     let findIndex = null;
     let findFor = null;
+    // A station's name in Chinese or Tamil, in pinyin or Tamil in Latin letters, finds it and the
+    // stops named after it too, the app's language first (StationSearch.match, in step with the
+    // site's matchStops). Each stop found that way has `via`, the station.
     async function matchStops(q, limit = 20) {
+      const base = await matchStopsByName(q, limit);
+      const s = host.scripts();
+      const SS = s.StationSearch;
+      if (base.via || !SS.all() || /^\d+$/.test(q.trim())) return base;
+      const lang = s.I18n?.lang?.() || 'en';
+      const hits = SS.named(SS.match(q, lang), lang, base.stops.length).slice(0, 3);
+      if (!hits.length) return base;
+      const list = Object.entries(stopsIndex).map(([code, v]) => ({ code, name: v.n, road: v.road }));
+      const byCode = new Map(list.map((x) => [x.code, x]));
+      const through = hits.flatMap((h) => SS.stopsNamed(h.station, list).map((code) => ({ stop: byCode.get(code), station: h.station, device: SS.inLang(h.via, lang) })));
+      // `via` is the station's English name, and `viaName` its name in your language when that's
+      // Chinese or Tamil.
+      const merged = SS.combine(base.stops, through, lang, limit).map(({ via, ...x }) => (via ? { ...x, via: via.name, ...(SS.display(via, lang).lang && { viaName: SS.display(via, lang).name }) } : x));
+      return { stops: merged, note: base.note || (merged.length && (hits.length === 1 || hits[0].exact) ? `Bus stops at ${stationName(hits[0].station)}` : '') };
+    }
+
+    // "勿洛 / Bedok MRT station" in Chinese or Tamil, "Bedok MRT station" otherwise.
+    function stationName(st) {
+      const SS = host.scripts().StationSearch;
+      const d = SS.display(st, host.scripts().I18n?.lang?.() || 'en');
+      return d.lang ? `${d.name} / ${SS.label(st)}` : SS.label(st);
+    }
+
+    async function matchStopsByName(q, limit = 20) {
       const s = host.scripts();
       await stops();
       await s.StationSearch.load();
@@ -321,7 +348,7 @@
       const station = s.StationSearch.find(q);
       if (station) {
         const at = s.StationSearch.stopsAt(station, stopsIndex, haversine).slice(0, limit);
-        if (at.length) return { stops: at.map((x) => ({ code: x.code, name: nameOf(x.code), road: stopsIndex[x.code].road, distance: x.distance })), note: `Bus stops at ${s.StationSearch.label(station)}` };
+        if (at.length) return { via: station, stops: at.map((x) => ({ code: x.code, name: nameOf(x.code), road: stopsIndex[x.code].road, distance: x.distance })), note: `Bus stops at ${s.StationSearch.label(station)}` };
       }
       if (findFor !== stopsIndex) {
         findIndex = Object.entries(stopsIndex).map(([code, v]) => ({ code, name: v.n, road: v.road, find: `${v.n}\n${v.road}`.toLowerCase() }));
@@ -363,7 +390,7 @@
       return [
         bold(title),
         ...(extra ? [dim(extra)] : []),
-        ...ordered.map((s, i) => `${numbered(i, ordered.length)} ${favs.has(s.code) ? yellow('*') : ' '}${cyan(s.code)}  ${pad(s.name, 28)} ${dim(s.road)}${s.distance != null ? dim(`  ${Math.round(s.distance)} m`) : ''}`),
+        ...ordered.map((s, i) => `${numbered(i, ordered.length)} ${favs.has(s.code) ? yellow('*') : ' '}${cyan(s.code)}  ${pad(s.name, 28)} ${dim(s.road)}${s.viaName ? dim(`  ${s.viaName}`) : ''}${s.distance != null ? dim(`  ${Math.round(s.distance)} m`) : ''}`),
       ];
     }
 
@@ -406,7 +433,7 @@
       const code = /^[a-z]{1,3}\d{1,2}[a-z]?$/i.test(q) ? q.toUpperCase() : null;
       const station = code
         ? (s.StationSearch.all() || []).find((st) => st.codes.includes(code)) || { name: s.MRT?.stationName(code) || code, codes: [code] }
-        : s.StationSearch.find(q) || s.StationSearch.find(`${q} MRT`);
+        : s.StationSearch.find(q) || s.StationSearch.find(`${q} MRT`) || s.StationSearch.match(q, s.I18n?.lang?.() || 'en')[0]?.station;
       if (!station) throw new Fail(`No MRT or LRT station matched "${q}". Try its name, such as Tampines, or its code, such as EW2.`);
       const codes = encodeURIComponent(station.codes.join(','));
       // With how crowded each line is (api/crowd.js, api/crowd-forecast.js) and its lifts out of
@@ -1165,7 +1192,18 @@
       if (op === 'edit') {
         const r = c.routines[Number(rest[0]) - 1];
         if (!r) throw new Fail(`There's no routine ${rest[0] ?? ''}. sgbus routines lists them.`);
-        if (opts.stop) { r.code = await resolveStop(opts.stop, 'Stop'); r.name = nameOf(r.code) || r.code; }
+        if (opts.stop) {
+          r.code = await resolveStop(opts.stop, 'Stop');
+          r.name = nameOf(r.code) || r.code;
+          // Its buses stay where they also call at the new stop: a number it has, or a wildcard
+          // (22*) that covers one (the app's stop picker and the bot's Edit do the same).
+          if (opts.buses == null) {
+            try {
+              const at = (await network()).BusNet.servicesAtStop(r.code).map((x) => x.toUpperCase());
+              if (at.length) r.buses = r.buses.filter((b) => (b.endsWith('*') ? at.some((x) => x.startsWith(b.slice(0, -1))) : at.includes(b)));
+            } catch { /* no bus list: they stay */ }
+          }
+        }
         if (opts.time) r.time = parseHHMM(opts.time);
         if (opts.days) r.days = parseDays(opts.days);
         if (opts.buses != null) r.buses = busesOf(opts.buses === true ? '' : opts.buses);

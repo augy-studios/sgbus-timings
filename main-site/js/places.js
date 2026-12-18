@@ -12,7 +12,8 @@
 // `name` empty for none, `stop` the stop code when the place is a bus stop, `icon` one of
 // js/place-icons.js's names, picked in the form (js/icon-pick.js), none for the pin. Home and
 // Work keep theirs and stay at the top. Each place's preferred buses and stops are kept by its
-// point in js/ways.js; the stops are ticked in the form from those within STOPS_NEAR_M, and
+// point in js/ways.js; the stops are ticked in the form from those within STOPS_NEAR_M (kept as they
+// are ticked, and the buses as typed, for a place already saved: keepLive), and
 // their next buses show under its row while Places is open (LIVE_MS). Kept in this browser; favourites sync (js/sync.js)
 // offers them as the "Places" kind, and never replaces a Home or Work already set on the other
 // device. Their order and icons go as one more item ("arrange", arrangeValue): taking it puts
@@ -418,6 +419,10 @@
     renderStopsPick();
     $('#placeChosen').textContent = editing.place ? I18n.t('places.saving', 'Saving: {place}', { place: editing.place.label }) : I18n.t('places.searchOrHere', 'Search for the place, or use where you are.');
     $('#placeSave').disabled = !editing.place;
+    // A place already saved keeps its stops and buses as they're changed, so its form ends in
+    // Done; a new one doesn't exist until its one Save.
+    $('#placeSave').textContent = editing.saved ? I18n.t('common.done', 'Done') : I18n.t('places.save', 'Save');
+    $('#placeCancel').hidden = !!editing.saved;
     if (modal.classList.contains('hidden')) openModal('placeFormModal');
   }
 
@@ -446,7 +451,7 @@
   // The form, for a new place (`key` null) or one saved, `place` filled in if given.
   function edit(key = null, place = null) {
     const saved = key ? get(key) : null;
-    editing = { key, icon: cleanIcon(place?.icon) || saved?.picked || '', place: place || (saved ? { label: saved.label, lat: saved.lat, lng: saved.lng, ...(saved.stop && { stop: saved.stop }) } : null) };
+    editing = { key, saved: !!saved, icon: cleanIcon(place?.icon) || saved?.picked || '', place: place || (saved ? { label: saved.label, lat: saved.lat, lng: saved.lng, ...(saved.stop && { stop: saved.stop }) } : null) };
     menuFor = null;
     $('#placeSearch').value = editing.place?.label || '';
     $('#placeName').value = place?.name || (saved && !FIXED[key] && saved.name !== saved.label ? saved.name : '');
@@ -460,6 +465,24 @@
     // form.
     const input = !editing.place ? $('#placeSearch') : $('#placeNameRow').hidden ? null : $('#placeName');
     input?.focus();
+  }
+
+  // A saved place's stops or buses ticked or typed: kept at once, at the place's own point, and
+  // shown under its row and on Glance. Not while its pin has been moved in the form (those go
+  // with the pin when Done saves it), nor for a new place (its one Save).
+  function keepLive(kind) {
+    const was = editing?.saved && editing.key ? get(editing.key) : null;
+    if (!was || !editing.place || pointKey(was) !== pointKey(editing.place)) return;
+    if (kind === 'stops') Ways.setPlaceStops(was, [...editing.stops]);
+    else Ways.setPlaceBuses(was, Ways.parseBuses($('#placeBuses').value));
+    if (typeof showSavedPlaces === 'function') showSavedPlaces();
+    window.Glance?.favsChanged?.();
+    $('#placesList').innerHTML = all({ unset: true }).map(rowHtml).join('');
+    fetchLive();
+    // Said to a screen reader; emptied first so the same words are read again.
+    const say = $('#placeKept');
+    say.textContent = '';
+    setTimeout(() => { say.textContent = I18n.t('places.kept', 'Saved'); }, 50);
   }
 
   function choose(place) {
@@ -533,7 +556,8 @@
       editing = null;
       render();
     });
-    // Closed by its X, Esc or Back: nothing saved.
+    // Closed by its X, Esc or Back: its name, pin and icon aren't saved (Done saves them); its
+    // stops and buses already were.
     $('#placeFormModal').addEventListener('modalclose', () => { editing = null; });
     $('#placeForm').addEventListener('submit', save);
     $('#placeHere').addEventListener('click', useHere);
@@ -554,7 +578,10 @@
       if (!editing) return;
       editing.stops = new Set([...$('#placeStops').querySelectorAll('input:checked')].map((i) => i.value).slice(0, Ways.MAX_STOPS));
       for (const i of $('#placeStops').querySelectorAll('input')) i.disabled = !i.checked && editing.stops.size >= Ways.MAX_STOPS;
+      keepLive('stops');
     });
+    // A bus added or taken out of the box, kept as it's typed.
+    $('#placeBuses').addEventListener('input', () => keepLive('buses'));
 
     $('#placesList').addEventListener('click', (e) => {
       const stop = e.target.closest('[data-place-stop]');

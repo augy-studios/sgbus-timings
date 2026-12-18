@@ -137,7 +137,7 @@ void main() {
     expect(NavWays.fareType, 'senior');
   });
 
-  testWidgets('the form: the stops within 400 m to tick, nearest first, saved with the place', (t) async {
+  testWidgets('the form: the stops within 400 m to tick, nearest first, kept as they are ticked', (t) async {
     late BuildContext ctx;
     await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: Builder(builder: (c) {
       ctx = c;
@@ -152,16 +152,71 @@ void main() {
     expect(find.byKey(const ValueKey('place.stop.44444')), findsNothing, reason: '600 m off');
     expect(find.text('11111 · 100 m away'), findsOneWidget);
     expect(t.getTopLeft(find.byKey(const ValueKey('place.stop.11111'))).dy, lessThan(t.getTopLeft(find.byKey(const ValueKey('place.stop.22222'))).dy));
+    expect(find.text('Cancel'), findsNothing, reason: 'a saved place ends in one Done');
+    expect(find.text('Save'), findsNothing);
     await t.ensureVisible(find.byKey(const ValueKey('place.stop.33333')));
     await t.tap(find.byKey(const ValueKey('place.stop.33333')));
     await t.pump();
+    expect(NavWays.placeStops(1.3, 103.77), ['33333'], reason: 'kept at once, nothing pressed');
     await t.tap(find.byKey(const ValueKey('place.stop.22222')));
     await t.pump();
-    await t.ensureVisible(find.text('Save'));
-    await t.tap(find.text('Save'));
+    expect(NavWays.placeStops(1.3, 103.77), ['22222', '33333'], reason: 'in the order the list shows them');
+    await t.tap(find.byKey(const ValueKey('place.stop.33333')));
+    await t.pump();
+    expect(NavWays.placeStops(1.3, 103.77), ['22222'], reason: 'an unticked stop is removed at once');
+    await t.tap(find.byKey(const ValueKey('place.stop.33333')));
+    await t.pump();
+    // A preferred bus added and removed as it's typed.
+    await t.enterText(find.byType(TextField), '228 69');
+    expect(NavWays.placeBuses(1.3, 103.77), ['228', '69']);
+    await t.enterText(find.byType(TextField), '228');
+    expect(NavWays.placeBuses(1.3, 103.77), ['228']);
+    expect(find.bySemanticsLabel('Saved'), findsOneWidget, reason: 'said to a screen reader');
+    await t.ensureVisible(find.text('Done'));
+    await t.tap(find.text('Done'));
     await t.pumpAndSettle();
     await done;
-    expect(NavWays.placeStops(1.3, 103.77), ['22222', '33333'], reason: 'in the order the list shows them');
+    expect(NavWays.placeStops(1.3, 103.77), ['22222', '33333']);
+    expect(NavWays.placeBuses(1.3, 103.77), ['228']);
+  });
+
+  testWidgets('the form: closed without Done (back), nothing kept is lost', (t) async {
+    late BuildContext ctx;
+    await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: Builder(builder: (c) {
+      ctx = c;
+      return const Scaffold();
+    })));
+    final home = Places.all().firstWhere((p) => p.key == 'home');
+    final done = editPlace(ctx, home);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const ValueKey('place.stop.11111')));
+    await t.tap(find.byKey(const ValueKey('place.stop.11111')));
+    await t.enterText(find.byType(TextField), '10');
+    await t.pump();
+    Navigator.of(ctx).pop();
+    await t.pumpAndSettle();
+    await done;
+    expect(NavWays.placeStops(1.3, 103.77), ['11111']);
+    expect(NavWays.placeBuses(1.3, 103.77), ['10']);
+  });
+
+  testWidgets('a new place still has its Save and Cancel, and stores nothing until Save', (t) async {
+    late BuildContext ctx;
+    await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: Builder(builder: (c) {
+      ctx = c;
+      return const Scaffold();
+    })));
+    final done = editPlace(ctx);
+    await t.pumpAndSettle();
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(find.text('Done'), findsNothing);
+    await t.enterText(find.byType(TextField).last, '10');
+    expect(NavWays.placeBuses(1.3, 103.77), isEmpty);
+    expect(Store.I.get(NavWays.placeBusesKey), isNull, reason: 'a new place has no point yet, so nothing is stored');
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    await done;
   });
 
   testWidgets('under a place: each stop\'s next buses, soonest first', (t) async {

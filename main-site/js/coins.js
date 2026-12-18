@@ -36,7 +36,7 @@
 //   past      trips (how many)                         spin      a spin paid for
 //   wheel     coins won on the wheel                   egg, gta6, ikea  a prize won there: n 0, egg
 //   prestige  a prestige with every feat done already  eggAgain  an egg won again (its coins)
-//   simulated from the console
+//   simulated from the console                       game      a mini game's round: game, points (js/games.js)
 //
 // Window.Coins = { balance(), add(n, { why }, { quiet }), tripDone(trip), tripPart(trip),
 // forTrip(trip), forPart(trip), forPast(trip), tripsPaid(), spin(), open(), shown(), pops(), setShown(on), setPops(on), syncId(),
@@ -405,6 +405,11 @@
       case 'prestige': return { what: tr('coins.log.prestige', 'Prestige'), more: '' };
       case 'eggAgain': return { what: tr('coins.log.eggAgain', 'An Easter egg found again'), more: window.Eggs?.name(e.egg) || '' };
       case 'egglink': return { what: tr('coins.log.eggLink', 'From an Easter egg link'), more: '' };
+      // A round of a mini game (js/games.js).
+      case 'game': {
+        const g = window.MiniGames?.list.find((x) => x.id === e.game);
+        return { what: tr('coins.log.game', 'Mini game: {name}, {points} points', { name: g ? g.name() : e.game, points: Number(e.points || 0).toLocaleString() }), more: '' };
+      }
       default: return { what: tr('coins.log.other', 'uwuCoins'), more: '' };
     }
   }

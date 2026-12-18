@@ -168,6 +168,8 @@ class _ShellState extends State<Shell> {
       pane.pop();
       return;
     }
+    // A way open in Navigate goes back to All ways first, as its own button does.
+    if (AppNav.pageBack()) return;
     final home = Pages.home();
     if (AppNav.page.value != home) {
       AppNav.page.value = home;

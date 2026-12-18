@@ -41,16 +41,18 @@ Material You or the UwU Apps theme, light or dark, and high contrast. See
 | **Birthday** | **Choose your birthday** opens a calendar to pick the date from. On the day, the greeting wishes you a happy one, with your age if the year's set. **Clear** removes it. |
 | **Birthday confetti** | Confetti each time you open the app on your birthday. |
 | **Snow** | **On** (the default) or **Off**: snowflakes falling over the app from 1 December to New Year's Day. See [Snow](#snow). |
+| **Christmas** | **On** (the default) or **Off**: a Christmas greeting and icon on 24 and 25 December. See [Christmas](#christmas). |
 | **New Year fireworks** | **On** (the default) or **Off**: fireworks each time you open the app on New Year's Day. See [New Year fireworks](#new-year-fireworks). |
 | **Lunar New Year fireworks** | **On** (the default) or **Off**: red and gold fireworks on the first two days of Lunar New Year. Only in English and Chinese. See [Other fireworks](#other-fireworks). |
 | **National Day fireworks** | **On** (the default) or **Off**: red and white fireworks on National Day, 9 August. See [Other fireworks](#other-fireworks). |
-| **Seasonal app icon** | **On** (the default) or **Off**: the app's icon wears snowflakes while it snows, and fireworks on a fireworks day. See [Seasonal app icon](#seasonal-app-icon). |
+| **Diwali fireworks** | **On** (the default) or **Off**: gold and saffron fireworks on Deepavali and its eve. Only in English and Tamil. See [Other fireworks](#other-fireworks). |
+| **Seasonal app icon** | **On** (the default) or **Off**: the app's icon wears snowflakes while it snows, and fireworks on a fireworks day, and a Santa hat at Christmas. See [Seasonal app icon](#seasonal-app-icon). |
 | **Home, Work and your places** | **Open Places** opens [Places](places.md). |
 | **Calendar** | **Calendar settings** links your calendar: see [Calendar](calendar.md). |
 
 <figure>
-<img src="/screenshots/android/settings-seasons.png" alt="Settings' You, scrolled down: New Year fireworks, Lunar New Year fireworks, National Day fireworks and Seasonal app icon, each with On picked, Off beside it and a line saying what it does; then Open Places and Calendar settings." width="412" height="892" loading="lazy">
-<figcaption>The seasonal switches, further down You.</figcaption>
+<img src="/screenshots/android/settings-seasons.png" alt="Settings' You, scrolled down: Snow, Christmas, New Year fireworks, Lunar New Year fireworks, National Day fireworks, Diwali fireworks and Seasonal app icon, each with On picked, Off beside it and a line saying what it does; then Open Places and Calendar settings." width="412" height="1300" loading="lazy">
+<figcaption>The seasonal switches, further down You: snow, Christmas and each day's fireworks.</figcaption>
 </figure>
 
 ### Snow
@@ -71,6 +73,18 @@ turning. They also stop while the app's in the background, and on a phone that s
 On New Year's Day the fireworks take over, and the snow stops at your midnight. With **New Year fireworks** off, it
 snows through New Year's Day instead.
 
+### Christmas
+
+On 24 and 25 December, by your phone's own date, the greeting says "Merry Christmas" with a tree after it (圣诞快乐,
+Selamat Hari Krismas, இனிய கிறிஸ்துமஸ் வாழ்த்துகள்), in every language, and the icon wears a Santa hat. There are no
+fireworks, and the snow keeps falling as usual. A birthday's greeting still comes first. Turn it off with **Christmas** in
+Settings, under **You**, and the usual greeting and icon come back at once. The icon is the snow's while it snows.
+
+<figure>
+<img src="/screenshots/android/christmas.png" alt="Glance on Christmas Day, the greeting saying Merry Christmas, Sam! with a Christmas tree after it, beside the icon with a Santa hat on the bus on a snowy evening sky, and snowflakes falling over the cards." width="412" height="892" loading="lazy">
+<figcaption>Christmas Day: the greeting with its tree, the Santa-hat icon and the snow.</figcaption>
+</figure>
+
 ### New Year fireworks
 
 <figure>
@@ -90,7 +104,7 @@ With **Remove animations** on, there are just four gentle bursts that spread slo
 
 ### Other fireworks
 
-The same fireworks go off on two more occasions each year, each with its own
+The same fireworks go off on three more occasions each year, each with its own
 switch under **You** in Settings:
 
 - **Lunar New Year**, on its first two days, in red and gold, with the greeting
@@ -98,9 +112,18 @@ switch under **You** in Settings:
   in Malay or Tamil there are none, and the switch isn't shown.
 - **National Day**, 9 August, in the flag's red and white, with the greeting
   "Happy National Day", in every language.
+- **Deepavali** and the evening before it, in saffron and gold, with the greeting
+  "Happy Diwali" (இனிய தீபாவளி நல்வாழ்த்துகள்) and a lamp, 🪔, after it. Only when
+  the app's in English or Tamil: in Chinese or Malay there are none, and the
+  switch isn't shown.
 
 Each goes by your phone's own date, and stops on a tap or scroll, as on New
 Year's Day.
+
+<figure>
+<img src="/screenshots/android/diwali.png" alt="Glance in dark mode on Deepavali, the greeting saying Happy Diwali, Sam! with a lamp after it, beside the icon with glowing lamps under gold and saffron fireworks, and a ring of gold and saffron sparks bursting below the greeting." width="412" height="892" loading="lazy">
+<figcaption>Deepavali: gold and saffron.</figcaption>
+</figure>
 
 <figure>
 <img src="/screenshots/android/fireworks-lny.png" alt="Glance in dark mode on Lunar New Year, the greeting saying Happy Lunar New Year, Sam! beside the icon on red with gold fireworks, with gold fireworks bursting by the greeting." width="412" height="892" loading="lazy">
@@ -115,13 +138,14 @@ Year's Day.
 ### Seasonal app icon
 
 <figure>
-<img src="/screenshots/android/season-icons.png" alt="The app's icon four ways: the bus with snow on its roof among snowflakes; on a night sky with gold, pink and blue fireworks; on red with gold fireworks; and on a night sky with red and white fireworks." width="412" height="112" loading="lazy">
-<figcaption>Snow, New Year, Lunar New Year and National Day.</figcaption>
+<img src="/screenshots/android/season-icons.png" alt="The app's icon six ways: the bus with snow on its roof among snowflakes; with a Santa hat on a snowy evening sky; on a night sky with gold, pink and blue fireworks; among glowing lamps under gold and saffron fireworks; on red with gold fireworks; and on a night sky with red and white fireworks." width="412" height="67" loading="lazy">
+<figcaption>Snow, Christmas, New Year, Deepavali, Lunar New Year and National Day.</figcaption>
 </figure>
 
 The app's icon follows the snow and the fireworks. While it snows, the bus wears
 snow on its roof among falling flakes. On a fireworks day it stands under that
-day's fireworks. That's the icon on your home screen and in the app list, and
+day's fireworks, and on Deepavali among glowing lamps. On 24 and 25 December it
+wears a Santa hat. That's the icon on your home screen and in the app list, and
 the one beside the greeting on Glance and Bus timings.
 
 - **It changes while the app is closed**, never while you're using it, and not
@@ -134,7 +158,8 @@ the one beside the greeting on Glance and Bus timings.
   Store's icon is the same all year.
 
 The icon only wears what the app shows: with **Snow** off there's no snowy icon,
-and with a day's fireworks off, no fireworks icon that day. Turn it off with
+with **Christmas** off no Santa hat, and with a day's fireworks off, no fireworks
+icon that day. Turn it off with
 **Seasonal app icon** in Settings, under **You**, and the usual icon comes back
 the next time the app closes. It's kept on this phone, not synced.
 
@@ -206,6 +231,7 @@ season the same way. Its taskbar, Dock and tray icons stay as they are.
 | **Show me around** | Each page's [tour](main-screen.md#the-tours), to see again. |
 | **sgbus terminal** | **Open the sgbus terminal**: see [The sgbus terminal](terminal.md). |
 | **uwuCoins** | Your coins and the wheel. See [uwuCoins](uwucoins.md). |
+| **Mini games** | Eight short games that earn uwuCoins. See [Mini games](mini-games.md). |
 | **Guide** | Opens this guide. |
 | **Report a bug** | See [Report a bug](#report-a-bug). |
 | **Love SG Bus Timings?** | In the app from Google Play: opens the app's page in the Play Store, to rate it. |

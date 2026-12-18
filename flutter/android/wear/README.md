@@ -31,6 +31,9 @@ and `TripListener.java`, and the capability in `wear.xml`.
   through the phone or its own connection; only the favourites come from the phone, and the
   last ones stay if the phone's away.
 - **minSdk 30**, Wear OS 3, the first to take other apps' tiles.
+- **R8 on release builds** (from 3.4.0): it shrinks the code and its resources, and
+  the mapping goes inside the Play bundle. Its rules are in `proguard-rules.pro`; a debug build
+  hides what R8 breaks, so try a release build on a watch after changing the code.
 - **Google Play:** `build-apk.ps1 -Aab` also builds `sg-bus-timings-<version>-watch.aab`, for
   Google Play, uploaded in the same release as the phone's bundle, on the same track
   (`flutter/PLAY-WEAR.md`). The phone's self-updater (`UpdateActivity`,

@@ -330,7 +330,29 @@ class NavState extends ChangeNotifier {
     if (token == _token && option == o) notifyListeners();
   }
 
-  bool isFav() => Favs.I.navs().any((n) => _same(n['from'], from) && _same(n['to'], to) && (via == null ? n['via'] == null : _same(n['via'], via)));
+  bool isFav() {
+    final f = _pinned(from, plannedFrom), t = _pinned(to, plannedTo);
+    return Favs.I.navs().any((n) => _sameNav(n, f, t));
+  }
+
+  bool _sameNav(Map n, NavEnd? f, NavEnd? t) => _same(n['from'], f) && _same(n['to'], t) && (via == null ? n['via'] == null : _same(n['via'], via));
+
+  /// An end as a saved nav keeps it. Where you are is pinned to the spot the ways were planned
+  /// from, or before they're in, the last place the phone was found, named after the nearest
+  /// stop ("Near Opp Waterfront Waves"), as a favourite can't follow you. Null only if neither is
+  /// known. In step with the site's navEnd (js/nav.js).
+  NavEnd? _pinned(NavEnd? e, NavEnd? planned) {
+    if (e == null || !e.here) return e;
+    final at = planned != null && planned.here && !(planned.lat == 0 && planned.lng == 0)
+        ? (lat: planned.lat, lng: planned.lng)
+        : Locate.last == null
+        ? null
+        : (lat: Locate.last!.lat, lng: Locate.last!.lng);
+    if (at == null) return null;
+    final near = Stops.near(at.lat, at.lng, limit: 1);
+    final label = near.isEmpty ? tr('map.pinned', 'Pinned place') : tr('history.near', 'Near {stop}', {'stop': near.first.stop.name});
+    return NavEnd(label, at.lat, at.lng);
+  }
   bool _same(Object? j, NavEnd? e) =>
       j is Map &&
       e != null &&
@@ -338,18 +360,23 @@ class NavState extends ChangeNotifier {
       (j['lng'] as num?)?.toStringAsFixed(5) == e.lng.toStringAsFixed(5);
 
   void toggleFav() {
-    if (from == null || to == null || from!.here || to!.here) return;
+    final f = _pinned(from, plannedFrom), t = _pinned(to, plannedTo);
+    if (f == null || t == null) {
+      // Where you are, before it's been found: nothing to pin yet.
+      AppNav.say(tr('nav.saveWaitHere', 'Finding where you are first. Try again once the ways are in.'));
+      return;
+    }
     final navs = Favs.I.navs();
-    if (isFav()) {
-      Favs.I.setNavs(navs.where((n) => !(_same(n['from'], from) && _same(n['to'], to))).toList());
+    if (navs.any((n) => _sameNav(n, f, t))) {
+      Favs.I.setNavs(navs.where((n) => !_sameNav(n, f, t)).toList());
     } else {
       Favs.I.setNavs([
         ...navs,
-        {'from': from!.toJson(), 'to': to!.toJson(), if (via != null) 'via': via!.toJson()},
+        {'from': f.toJson(), 'to': t.toJson(), if (via != null) 'via': via!.toJson()},
       ]);
     }
     // Its stations noted (or forgotten) now, from the ways on show, for Station lifts.
-    Alerts.noteNavStations(from!.toJson(), to!.toJson(), via?.toJson(), options);
+    Alerts.noteNavStations(f.toJson(), t.toJson(), via?.toJson(), options);
     notifyListeners();
   }
 }
@@ -461,12 +488,24 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
     nav.addListener(_redraw);
     Favs.I.addListener(_redraw);
     AppNav.page.addListener(_shown);
+    AppNav.pageBacks['nav'] = _backToWays;
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _shown());
   }
 
+  /// Back with a way open: All ways, as its button goes. False when none's open (or Bus only is
+  /// showing), so Back leaves Navigate as before.
+  bool _backToWays() {
+    if (!mounted || nav.option == null || _mode == 'bus') return false;
+    nav.option = null;
+    nav.changed();
+    unawaited(nav.loadListLive());
+    return true;
+  }
+
   @override
   void dispose() {
+    if (AppNav.pageBacks['nav'] == _backToWays) AppNav.pageBacks.remove('nav');
     _liveTimer?.cancel();
     nav.removeListener(_redraw);
     Favs.I.removeListener(_redraw);
@@ -1293,11 +1332,7 @@ class _NavPageState extends State<NavPage> with WidgetsBindingObserver {
     return [
       WayHead(
         back: TextButton.icon(
-          onPressed: () {
-            nav.option = null;
-            nav.changed();
-            unawaited(nav.loadListLive());
-          },
+          onPressed: _backToWays,
           icon: const Icon(Icons.arrow_back),
           label: Text(tr('nav.allWays', 'All ways'), overflow: TextOverflow.ellipsis),
         ),

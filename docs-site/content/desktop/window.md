@@ -49,7 +49,7 @@ link, brings its window to the front.
 command bar. Type to find:
 
 - **Buses**: type a number, such as `174`, and pick it for its route.
-- **Bus stops**: a name, road or 5-digit code, as in [Bus timings](../android/search.md).
+- **Bus stops**: a name, road or 5-digit code, as in [Bus timings](../android/search.md), or a station's name in Chinese or Tamil (or in Latin letters, such as `wuluo`) for the stops named after it.
 - **Commands**: your pages, Settings, Theme, and everything the title bar and the
   tray do, such as **Bus stops near me**, **Copy link**, **Take a long screenshot**,
   **Full screen**, **Make it yours…** and **Check for updates…**. With nothing

@@ -14,8 +14,10 @@ Send `/addroutine` and answer four questions, one at a time:
    `20:00`. Times are always Singapore time (GMT+8).
 2. **How often?** Send `daily`, `weekdays`, `weekends`, or a list of days such as
    `Mon, Wed, Fri`.
-3. **Which bus stop?** Tap one of your favourite stops, or send a stop code or
-   part of its name.
+3. **Which bus stop?** Tap one of your favourite stops, or tap **📍 Nearby** and
+   share your location to get the five stops nearest you, each with its
+   distance, or send any stop's code or part of its name. A location sent at
+   this step works too, without tapping **📍 Nearby**.
 4. **Which buses?** A grid of every bus at that stop appears. Tap buses to tick
    them, then tap **Done**. Leave them all unticked to get every bus. You can
    also type the numbers, `15, 25`, or `all`, or a wildcard, `96*` for 96, 96A
@@ -42,8 +44,9 @@ Send `/routines` for a numbered button per routine. Tap one to see it, with
 
 **Edit** lets you change just one part: the time, the days, the bus stop or the
 buses. Changing the time lets a routine that has already run today run again
-later today. Changing the stop takes you on to the bus grid, with any buses you
-had picked that also call at the new stop still ticked.
+later today. Changing the stop asks for it the same way, favourites, **📍
+Nearby**, a code or a name, then takes you on to the bus grid, with any buses
+you had picked that also call at the new stop still ticked.
 
 ## Pause them all
 

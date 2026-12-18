@@ -49,7 +49,7 @@ menu too.
 ## Buses you like to take there
 
 <figure>
-<img src="/screenshots/web/places-buses.png" alt="Editing Home: Where, then Buses you like to take here (optional) with 228 in it, and a note that going here, Navigate marks a way on one of these as Your bus and puts it first in Best, then Save and Cancel." width="396" height="371" loading="lazy">
+<img src="/screenshots/web/places-buses.png" alt="Editing Home: Where, then Buses you like to take here (optional) with 228 in it, and a note that going here, Navigate marks a way on one of these as Your bus and puts it first in Best." width="396" height="371" loading="lazy">
 <figcaption>Home's bus: 228, from the interchange to the door.</figcaption>
 </figure>
 
@@ -59,6 +59,11 @@ here**, with commas between. Going to within 400 m of the place,
 [Navigate](nav.md#your-buses) tags a way on one of them as **Your bus** and
 puts it first when sorting by **Best**. [Sync](sync.md) copies them between your
 devices and the Telegram bot.
+
+A saved place keeps its buses, and its stops below, as you change them: there's no Save to
+press, and closing the form loses nothing. The form ends in **Done**, which saves the place's name,
+pin and icon if you changed them. A new place is kept, with whatever you picked, when you tap
+**Save**.
 
 ## Stops you like to use there
 

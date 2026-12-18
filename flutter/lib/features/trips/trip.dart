@@ -749,9 +749,9 @@ class Trip extends ChangeNotifier {
     return seen[i] ??= {'fixes': 0, 'startAt': null, 'endAt': null, 'along': <int>[]};
   }
 
-  void _judge(int i) {
+  void _judge(int i, {bool arrived = false}) {
     if (i < 0 || i >= legs.length || !legs[i].ride || id == null) return;
-    RideCheck.done(legs[i].toJson(), _seenOf(i), id!);
+    RideCheck.done(legs[i].toJson(), _seenOf(i), id!, arrived: arrived);
   }
 
   /// Whether you've got off at the last ride's stop: the trip's on that ride or past it, and the
@@ -1576,6 +1576,12 @@ class Trip extends ChangeNotifier {
     if (l == null) return;
     if (stopsLeft() == 0) {
       final after = leg + 1 < legs.length ? legs[leg + 1] : null;
+      // Reads as at the last stop, but the location, which saw you board, hasn't seen you there: not
+      // ended yet, so the ride isn't cut off while you're still on the bus (RideCheck.holdEnd).
+      if (_endHeld(l, after)) {
+        _changed();
+        return;
+      }
       // With no location, or only approximate location, no fix will come to say you've changed.
       if (after == null || !l.ride || !after.ride || (l.kind == 'train' && after.kind == 'train') || clockOnly) return _next();
     }
@@ -1752,8 +1758,15 @@ class Trip extends ChangeNotifier {
     soundAlert(summary.isEmpty ? arrivedAt : '$arrivedAt\n$summary', title: tr('trip.endTitle', 'Trip ended'), kind: 'end');
   }
 
+  /// The ride on now, the last before the trip's end or a walk to it, is held: see RideCheck.holdEnd.
+  /// With no location, the clock's word stands. The site's endHeld (js/trip.js).
+  bool _endHeld(TripLeg l, TripLeg? after) {
+    if (!l.ride || clockOnly || (after != null && after.ride)) return false;
+    return RideCheck.holdEnd(l.toJson(), leg < seen.length ? seen[leg] : null, When.nowMs() - legStartedAt);
+  }
+
   void _next() {
-    _judge(leg);
+    _judge(leg, arrived: leg >= legs.length - 1 && stopsLeft() == 0);
     final t = times[leg];
     if (current?.ride == true) times[leg] = (boardAt: t?.boardAt, offAt: When.nowMs());
     if (leg >= legs.length - 1) {

@@ -517,19 +517,31 @@ class _SetupScreenState extends State<SetupScreen> {
           padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
           child: Text(tr('theme.brand', 'Brand colour'), style: TextStyle(color: sg.brandInk, fontWeight: FontWeight.w800, fontSize: 15)),
         ),
-        SizedBox(
-          height: 150,
-          child: ListView(
+        // On a phone, cards in a row to swipe. On desktop, a list down the page with every colour
+        // in view, as a mouse wheel can't scroll a row sideways.
+        if (Native.has('desktop'))
+          Padding(
             key: const ValueKey('setup.brands'),
-            scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            children: [
+            child: Column(children: [
               for (final s in AppLook.swatches)
                 // An event's only where it can be picked now; a locked one isn't shown.
-                if (EventColours.byTheme(s.id)?.canPick ?? true) _brandCard(s),
-            ],
+                if (EventColours.byTheme(s.id)?.canPick ?? true) _brandRow(s),
+            ]),
+          )
+        else
+          SizedBox(
+            height: 150,
+            child: ListView(
+              key: const ValueKey('setup.brands'),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                for (final s in AppLook.swatches)
+                  if (EventColours.byTheme(s.id)?.canPick ?? true) _brandCard(s),
+              ],
+            ),
           ),
-        ),
       ],
     ]);
   }
@@ -564,6 +576,50 @@ class _SetupScreenState extends State<SetupScreen> {
               if (picked) Icon(Icons.check_circle, color: s.dot == null ? ink : Colors.white, size: 22),
               const Spacer(),
               Text(s.label(), maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: s.dot == null ? ink : Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A brand colour as a row in the desktop list: its dot, its name, and a tick when picked.
+  Widget _brandRow(BrandSwatch s) {
+    final sg = context.sg;
+    final picked = look.swatchId == s.id;
+    final colour = Color(s.hex);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(
+        button: true,
+        selected: picked,
+        label: s.label(),
+        excludeSemantics: true,
+        child: InkWell(
+          key: ValueKey('setup.brand.${s.id}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => look.swatchId = s.id,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: picked ? sg.brandInk : sg.border, width: picked ? 3 : 1),
+            ),
+            child: Row(children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: s.dot == null ? colour : null,
+                  gradient: s.dot == null ? null : LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: s.dot!),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: sg.border),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: Text(s.label(), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+              if (picked) Icon(Icons.check_circle, color: sg.brandInk, size: 22),
             ]),
           ),
         ),

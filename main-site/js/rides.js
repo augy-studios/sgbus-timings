@@ -25,7 +25,7 @@
 // Rides on trips from before these checks (27 October 2026) are kept from Your trips, once
 // (addPast, js/retrofit.js).
 //
-// Window.RideCheck = { see(trip, i, here, accuracy), done(trip, i), verdict(leg, seen), soFar(leg, seen),
+// Window.RideCheck = { see(trip, i, here, accuracy), done(trip, i), holdEnd(leg, seen, since), verdict(leg, seen), soFar(leg, seen),
 // record(), addPast(trips), unlocked(), progress(), LINES }. The console's simulateRide('12')
 // counts a ride for a look (below). Plain script: exports go on window.
 (function () {
@@ -33,6 +33,15 @@
   const UNLOCKED_KEY = 'sgbus_colours_unlocked';
   const START_M = 300;
   const END_M = 300;
+  // At the stop you get off at, for a trip's end to fire on its last ride (atEnd), plus the fix's
+  // own wobble (at most WOBBLE_M). Looser than that, a bus still coming up to the stop would end
+  // the trip, and the ride, while you're on it.
+  const AT_END_M = 100;
+  const WOBBLE_M = 40;
+  // A trip that never gets a fix at the end stops waiting for one after the ride's planned time
+  // times this, plus HOLD_SLACK_MS.
+  const HOLD_SHARE = 1.5;
+  const HOLD_SLACK_MS = 5 * 60 * 1000;
   const ALONG_M = 250;
   const FIX_M = 150;
   const MIN_SHARE = 0.5;
@@ -70,6 +79,8 @@
     // Near the start, before it's been seen at the end: the last of these is when it left.
     if (seen.endAt == null && metres(here, leg.points[0]) <= START_M) seen.startAt = t;
     if (seen.startAt != null && seen.endAt == null && metres(here, leg.points[last]) <= END_M && t > seen.startAt) seen.endAt = t;
+    // At its stop, not only near it: what the trip waits for before ending on this ride (holdEnd).
+    if (seen.startAt != null && metres(here, leg.points[last]) <= AT_END_M + Math.min(accuracy, WOBBLE_M)) seen.atEnd = true;
     if (seen.startAt != null && seen.endAt == null) {
       for (let k = 1; k < last; k++) {
         if (seen.along.includes(k) || metres(here, leg.points[k]) > ALONG_M) continue;
@@ -91,6 +102,16 @@
     for (let i = 1; i <= k; i++) m += metres(leg.points[i - 1], leg.points[i]);
     const ms = (seen.farAt ?? Date.now()) - seen.startAt;
     return ms > 0 && m / 1000 / (ms / 3600000) <= MAX_KMH[leg.kind] ? k : 0;
+  }
+
+  // Whether the trip should wait before ending on ride `leg`, the last before the trip's end (or
+  // before a walk to it): the location saw you board, and hasn't yet seen you at its last stop
+  // (atEnd), nor has it been `since` (ms) so long past the ride's planned time that no fix is
+  // coming. The clock or a fix a stop short would otherwise end the trip while you're still on
+  // the bus, and the ride with it. In step with the app's RideCheck.holdEnd and the bot's hold_end.
+  function holdEnd(leg, seen, since) {
+    if (!isRide(leg) || seen?.startAt == null || seen.atEnd || seen.judged) return false;
+    return since < ((leg.wait || 0) + (leg.minutes || 1)) * 60000 * HOLD_SHARE + HOLD_SLACK_MS;
   }
 
   // Whether ride `leg` was really taken, by what was `seen` of it: { ok, why }.
@@ -144,6 +165,10 @@
     if (!isRide(leg)) return null;
     const seen = ((trip.seen ??= [])[i] ??= { fixes: 0, startAt: null, endAt: null, along: [] });
     if (seen.judged) return seen.ok;
+    // The trip ended on it, there (js/trip.js, check): the location had you aboard and along it, so
+    // the end that came a little early is no reason to call the ride false. The time it ended is
+    // its end, for the checks on how long it took.
+    if (trip.arrived && seen.startAt != null && seen.endAt == null && (seen.along || []).length) seen.endAt = Date.now();
     const v = verdict(leg, seen);
     seen.judged = true;
     seen.ok = v.ok;
@@ -286,5 +311,5 @@
     return `ridden: ${rides.map((r) => (r.kind === 'lines' ? `${r.key} Line` : `bus ${r.key}`)).join(', ')}. ${p.done.length} of ${LINES.length} lines ridden.`;
   };
 
-  window.RideCheck = { see, done, verdict, soFar, record, addPast, unlocked, progress, LINES };
+  window.RideCheck = { see, done, holdEnd, verdict, soFar, record, addPast, unlocked, progress, LINES };
 })();

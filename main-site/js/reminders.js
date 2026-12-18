@@ -8,7 +8,7 @@
 //   "On a bus?"          offers a trip when you seem to be riding (OnABus.java)
 //   Last bus             a bell by a bus's last bus time at a stop (LastBus.java)
 //   Routines             a stop's next buses at a time, on the days picked (Routines.java,
-//                        2.2.0); its own Edge Tray button and modal
+//                        2.2.0); its own Edge Tray button and modal, with a stop picker (below)
 //
 // The two Edge Tray buttons show only where the app has the feature, and either can be
 // turned off in Settings' Edge Tray buttons (script.js, setTrayExtra).
@@ -287,22 +287,159 @@
     refresh();
   }
 
+  // ---------- the stop picker ----------
+  // What Add a routine's Stop offers, in order: a search (the main search's own matchStops, in
+  // script.js, so it finds stops as that does, by name or code, and in every language it learns),
+  // the stop on screen, stops near you (only if location is already allowed: nothing here asks
+  // for it), recent stops, and your favourites. Each is a button. The recents are the main
+  // search's own list (js/recents.js, `sgbus_recents`, last RECENT_STOPS stops, newest first, one
+  // each, and synced with the other devices as that list is). The app's is
+  // flutter/lib/features/reminders/stop_picker.dart, in step with this.
+  const RECENT_STOPS = 8;
+  const NEAR_STOPS = 5;
+  const pickerNear = { at: 0, stops: null };
+
+  const pickedStop = () => $('#routineStop').value;
+  const upper = (list) => list.map((b) => String(b).toUpperCase());
+
+  function recentStops() {
+    const seen = new Set();
+    const out = [];
+    for (const r of window.Recents ? Recents.syncList() : []) {
+      if (r.kind !== 'stop' || !/^\d{5}$/.test(r.code || '') || seen.has(r.code)) continue;
+      seen.add(r.code);
+      out.push({ code: r.code, name: nameOf(r.code) || r.label });
+      if (out.length >= RECENT_STOPS) break;
+    }
+    return out;
+  }
+
+  function stopButton({ code, name, road, distance }) {
+    const sub = [road, code, distance != null ? formatDistance(distance) : ''].filter(Boolean).join(' · ');
+    return `<button type="button" class="routineStopBtn" data-pick-stop="${esc(code)}" aria-pressed="${code === pickedStop()}">` +
+      `<span class="name">${esc(name || nameOf(code) || code)}</span> <span class="sub">${esc(sub)}</span></button>`;
+  }
+
+  function stopSection(id, title, stops, note = '') {
+    return `<p class="routineStopHead" id="routineStopHead-${id}">${esc(title)}</p>` +
+      (note ? `<p class="mode-note">${esc(note)}</p>` : '') +
+      `<div role="group" aria-labelledby="routineStopHead-${id}">${stops.map(stopButton).join('')}</div>`;
+  }
+
+  async function renderStopPicker() {
+    const box = $('#routineStopList');
+    if (!box) return;
+    await ensureStopsIndex().catch(() => null);
+    if (typeof acData !== 'undefined' && !acData.length) await buildAc().catch(() => {});
+    const q = $('#routineStopSearch').value.trim();
+    const withName = (c) => ({ code: c.code, name: c.name || nameOf(c.code) });
+    if (q) {
+      const { stops, note } = matchStops(q);
+      box.innerHTML = stops.length
+        ? stopSection('results', I18n.t('routine.stop.results', 'Results'), stops, note)
+        : `<p class="mode-note">${esc(I18n.t('search.noMatch', 'No bus stops matched that. Try a bus stop number or part of its name.'))}</p>`;
+      return;
+    }
+    const html = [];
+    if (current?.code) html.push(stopSection('open', I18n.t('routine.stop.open', 'Open now'), [withName(current)]));
+    if (pickerNear.stops?.length) {
+      html.push(stopSection('near', I18n.t('routine.stop.near', 'Near you'), pickerNear.stops.map((s) => ({ ...withName(s), distance: s.distance }))));
+    }
+    const recent = recentStops();
+    if (recent.length) html.push(stopSection('recent', I18n.t('routine.stop.recent', 'Recent'), recent));
+    const favs = LS.getFavs().map((f) => ({ code: f.code, name: f.name || nameOf(f.code) || f.code }));
+    if (favs.length) html.push(stopSection('favs', I18n.t('routine.stop.favs', 'Favourites'), favs));
+    box.innerHTML = html.join('');
+  }
+
+  // Stops near you, when location is already allowed: never asks, and says nothing if it can't.
+  async function loadPickerNear() {
+    if (!navigator.geolocation || typeof nearAllowed !== 'function') return;
+    if (pickerNear.stops && Date.now() - pickerNear.at < 60 * 1000) return;
+    try {
+      if (!(await nearAllowed())) return;
+      await ensureStopsIndex();
+      pickerNear.stops = await findNearbyStops(NEAR_STOPS, { noTurnOn: true });
+      pickerNear.at = Date.now();
+    } catch { return; }
+    if (!$('#routineStopSearch').value.trim()) renderStopPicker();
+  }
+
+  function showChosenStop() {
+    const code = pickedStop();
+    $('#routineStopChosen').textContent = code
+      ? I18n.t('routine.stop.chosen', 'Stop: {name} ({code})', { name: nameOf(code) || code, code })
+      : I18n.t('routine.pickStop', 'Pick a stop.');
+  }
+
+  // A stop picked. The buses ticked stay where they also call at the new stop.
+  async function pickStop(code) {
+    $('#routineStop').value = code;
+    showChosenStop();
+    document.querySelectorAll('#routineStopList [data-pick-stop]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pickStop === code)));
+    await window.BusNet?.load(stopsIndex).catch(() => {});
+    if (pickedStop() !== code) return;
+    if (window.BusNet?.isReady()) {
+      const at = upper(BusNet.servicesAtStop(code));
+      const kept = upper($('#routineBuses').value.split(/[\s,]+/).filter(Boolean))
+        .filter((b) => (b.endsWith('*') ? at.some((s) => s.startsWith(b.slice(0, -1))) : at.includes(b)));
+      $('#routineBuses').value = [...new Set(kept)].join(', ');
+    }
+    renderBusChips();
+  }
+
+  // The stop's own buses, to tick, beside the field to type them in.
+  function renderBusChips() {
+    const box = $('#routineBusChips');
+    const code = pickedStop();
+    const at = code && window.BusNet?.isReady() ? BusNet.servicesAtStop(code) : [];
+    box.hidden = !at.length;
+    const picked = new Set(upper($('#routineBuses').value.split(/[\s,]+/).filter(Boolean)));
+    box.innerHTML = at.map((no) => `<button type="button" class="mode-btn" data-bus-chip="${esc(no)}" aria-pressed="${picked.has(String(no).toUpperCase())}">${esc(no)}</button>`).join('');
+    if (code && !at.length && window.BusNet && !BusNet.isReady()) {
+      BusNet.load(stopsIndex).then(() => { if (pickedStop() === code) renderBusChips(); }).catch(() => {});
+    }
+  }
+
+  function toggleBusChip(no) {
+    const list = $('#routineBuses').value.split(/[\s,]+/).filter(Boolean);
+    const at = list.findIndex((b) => b.toUpperCase() === String(no).toUpperCase());
+    if (at === -1) list.push(no); else list.splice(at, 1);
+    $('#routineBuses').value = list.join(', ');
+    renderBusChips();
+  }
+
+  // Keys: Down from the search goes into the list, Up and Down move through it, Up from the
+  // first goes back to the search; Enter in the search picks the first stop; Esc clears it.
+  function stopPickerKeys(e) {
+    const search = $('#routineStopSearch');
+    const buttons = [...document.querySelectorAll('#routineStopList .routineStopBtn')];
+    if (e.target === search) {
+      if (e.key === 'ArrowDown' && buttons.length) { e.preventDefault(); buttons[0].focus(); }
+      else if (e.key === 'Enter' && buttons.length) { e.preventDefault(); pickStop(buttons[0].dataset.pickStop); }
+      else if (e.key === 'Escape' && search.value) { e.preventDefault(); e.stopPropagation(); search.value = ''; renderStopPicker(); }
+      return;
+    }
+    const i = buttons.indexOf(e.target);
+    if (i === -1) return;
+    if (e.key === 'ArrowDown' && buttons[i + 1]) { e.preventDefault(); buttons[i + 1].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); (buttons[i - 1] || search).focus(); }
+  }
+
   // The form, empty for a new routine, or filled in with `r` to change it.
   function resetRoutineForm(r = null) {
     editing = r?.id || null;
-    // The routine's own stop, or the stop on screen, first, then the favourites.
-    const options = [];
-    if (r) options.push({ code: r.code, name: r.name || nameOf(r.code) || r.code });
-    else if (current?.code) options.push({ code: current.code, name: nameOf(current.code) || current.code });
-    for (const f of LS.getFavs()) {
-      if (!options.some((o) => o.code === f.code)) options.push({ code: f.code, name: f.name || nameOf(f.code) || f.code });
-    }
-    $('#routineStop').innerHTML = options.length
-      ? options.map((o) => `<option value="${esc(o.code)}">${esc(o.name)} (${esc(o.code)})</option>`).join('')
-      : `<option value="">${esc(I18n.t('routine.new.stop_required', 'Open a stop or save a favourite first'))}</option>`;
-    $('#routineSave').disabled = !options.length;
+    // The routine's own stop, or the stop on screen: picked at once. Any other is picked from
+    // the stop picker below the heading (search, near you, recent, favourites).
+    $('#routineStop').value = r ? r.code : (current?.code || '');
+    $('#routineStopSearch').value = '';
+    $('#routineSave').disabled = false;
     // A new one: the stop's buses as narrowed (script.js busFilter), wildcards and all.
     $('#routineBuses').value = r ? r.buses.join(', ') : (current?.service || '').split(',').filter(Boolean).join(', ');
+    showChosenStop();
+    renderStopPicker();
+    loadPickerNear();
+    renderBusChips();
     if (r) $('#routineTime').value = clockText(r.time);
     setDays(r ? r.days : [1, 2, 3, 4, 5]);
     $('#routineError').hidden = true;
@@ -400,6 +537,18 @@
       saveRoutines(routines().filter((_, i) => i !== Number(rr.dataset.routineRemove)));
     });
     $('#routineSave').addEventListener('click', addRoutine);
+    $('#routineStopSearch').addEventListener('input', renderStopPicker);
+    $('#routineStopSearch').addEventListener('keydown', stopPickerKeys);
+    $('#routineStopList').addEventListener('keydown', stopPickerKeys);
+    $('#routineStopList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-stop]');
+      if (btn) pickStop(btn.dataset.pickStop);
+    });
+    $('#routineBuses').addEventListener('input', renderBusChips);
+    $('#routineBusChips').addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-bus-chip]');
+      if (chip) toggleBusChip(chip.dataset.busChip);
+    });
     $('#routineCancel').addEventListener('click', () => {
       resetRoutineForm();
       renderRoutines();

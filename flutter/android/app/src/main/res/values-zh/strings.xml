@@ -40,10 +40,10 @@
     <string name="ch_alerts_buses_about">巴士改道和跳站</string>
     <string name="ch_alerts_roads">道路</string>
     <string name="ch_alerts_roads_about">交通事故</string>
-    <string name="ch_alerts_lifts">车站电梯</string>
-    <string name="ch_alerts_lifts_about">车站电梯停用和恢复使用</string>
+    <string name="ch_alerts_lifts">地铁站电梯</string>
+    <string name="ch_alerts_lifts_about">地铁站电梯停用和恢复使用</string>
     <string name="ch_alerts_newsfeed">动态消息</string>
-    <string name="ch_alerts_newsfeed_about">来自陆路交通管理局及巴士和地铁营运商的消息和通知</string>
+    <string name="ch_alerts_newsfeed_about">来自陆交局及巴士和地铁营运商的消息和通知</string>
     <string name="ch_get_off">下车提醒</string>
     <string name="ch_get_off_about">行程中，在您下车前两站提醒</string>
     <string name="ch_board">准备上车</string>
@@ -58,8 +58,8 @@
     <string name="ch_get_off_now_quiet_about">设置为仅在耳机中发声时的最后提醒：在此振动</string>
     <string name="ch_trip_end">行程结束</string>
     <string name="ch_trip_end_about">当您到达行程终点时。以摩斯电码振动 END</string>
-    <string name="ch_near">车站附近</string>
-    <string name="ch_near_about">您走向所选车站时，显示该站接下来的巴士</string>
+    <string name="ch_near">巴士站附近</string>
+    <string name="ch_near_about">您走向所选巴士站时，显示该站接下来的巴士</string>
     <string name="ch_last_bus">末班车</string>
     <string name="ch_last_bus_about">在您要求提醒的末班车之前</string>
     <string name="ch_leave">该出发了</string>

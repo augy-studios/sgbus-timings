@@ -23,6 +23,7 @@ stops near you under it.
 | A bus number | `22`, `NR7`, `971E` | Offers [that bus's route](bus-routes.md) |
 | A 6-digit postal code | `519599` | Offers **Bus stops near this postal code** |
 | An MRT or LRT station | `Bedok MRT`, `Senja LRT` | Lists its [train times](#train-times-at-a-station) and the stops at its exits |
+| A station's name in Chinese or Tamil | `勿洛`, `பிடோக்`, `wuluo`, `pitok` | Lists its train times and the stops named after it, your language first |
 | A shuttle bus route | `A1`, `CL-B`, `M2` | Offers [that shuttle's route](#shuttle-buses) |
 | A shuttle bus stop | `PGP`, `IKEA` | Offers its shuttle times |
 
@@ -39,6 +40,36 @@ Type either the full word or the short one, and the search finds both.
 > [!TIP]
 > The stop code is printed on the pole at every bus stop, and never changes. Better
 > still, [save the stop as a favourite](favourites.md).
+
+### Station names in other languages
+
+A station is found by its name in Chinese or Tamil as well as English, and by
+those names in Latin letters: pinyin, with or without spaces (`wuluo`, `wu luo`),
+and Tamil as it sounds (`pitok`, or `bitok`, `pidok`). Capitals, spaces, hyphens
+and accents don't matter. The list has the station's **Train times** and the
+stops named after it, such as **Bedok Stn Exit B** and **Bedok Int**; the ones
+matched through a name in the app's language come first.
+
+<figure>
+<img src="/screenshots/android/search-multilingual.png" alt="Bus timings with 勿洛 typed into the search box, and under it Train times for Bedok MRT station and Bedok North MRT station, then Bus stops at Bedok MRT station: Bedok Int, Bedok Stn Exit B and Bedok Stn Exit A, each with its code and road." width="412" height="892" loading="lazy">
+<figcaption>A station found by its Chinese name.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/android/search-pinyin.png" alt="Bus timings with wuluo typed into the search box, and the same list: Train times for Bedok MRT station and Bedok North MRT station, then the stops at Bedok MRT station." width="412" height="892" loading="lazy">
+<figcaption>The same station by its pinyin.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/android/search-chinese.png" alt="Bus timings with the app in Chinese and 勿洛 typed into the search box: 地铁时间 rows for 勿洛地铁站 / Bedok and 勿洛北地铁站 / Bedok North, then the stops at 勿洛地铁站 / Bedok, with the station's name in Chinese beside each stop." width="412" height="892" loading="lazy">
+<figcaption>With the app in Chinese, the station's name comes first, with the English beside it.</figcaption>
+</figure>
+
+In Chinese, a station reads **勿洛地铁站 / Bedok**, and in Tamil **பிடோக் / Bedok MRT station**: its name in your
+language first, and a stop found through it has the station's name beside its
+road. In English and Malay, it reads as the English name alone. Navigate's **From** and **To** and
+the [terminal](terminal.md) find them the same way. The [web app](../web/search.md#station-names-in-other-languages)
+has the full rules.
 
 ### Shuttle buses
 

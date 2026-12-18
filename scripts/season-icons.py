@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Draws the seasonal app icons from the bus face (main-site/sgbusicon1.png).
 
-Four kinds, in step with the snow and fireworks (docs/season-icon-spec.md):
+Six kinds, in step with the snow and fireworks (docs/season-icon-spec.md):
   snow      icy blue sky, falling flakes, a snowcap on the bus and a drift at its wheels
   newyear   a night sky with gold, pink and sky-blue bursts
   lunar     a red sky with gold bursts
   national  a night sky with red and white bursts
+  diwali    a warm night sky, glowing diyas (oil lamps) and gold bursts
+  christmas a snowy evening sky, a Santa hat on the bus, flakes and a drift
 
 It writes:
   flutter/android/app/src/main/res/mipmap-*/ic_launcher_<kind>.png   the launcher icons
@@ -177,6 +179,92 @@ def fireworks(bus, w, h, sky, colours, seed, star):
     return img
 
 
+def glow(img, cx, cy, r, colour, strength=1.0):
+    """A soft round glow, added to the picture."""
+    layer = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=colour[:3] + (int(255 * strength),))
+    layer = layer.filter(ImageFilter.GaussianBlur(r * 0.55))
+    img.alpha_composite(layer)
+
+
+def diya(img, cx, cy, s):
+    """A diya, a clay oil lamp, with its flame lit: [cx, cy] is the middle of its rim, [s] its width."""
+    glow(img, cx, cy - s * 0.35, s * 0.9, (255, 170, 40, 255), 0.55)
+    d = ImageDraw.Draw(img)
+    clay, shade = (196, 84, 36, 255), (140, 52, 24, 255)
+    # The bowl: a half-moon with a pointed lip on the left, and a gold band along its rim.
+    d.pieslice([cx - s / 2, cy - s * 0.32, cx + s / 2, cy + s * 0.5], 0, 180, fill=clay)
+    d.pieslice([cx - s / 2, cy - s * 0.04, cx + s / 2, cy + s * 0.5], 0, 180, fill=shade)
+    d.polygon([(cx - s / 2, cy), (cx - s * 0.68, cy - s * 0.12), (cx - s * 0.4, cy + s * 0.12)], fill=clay)
+    d.rectangle([cx - s * 0.48, cy - s * 0.04, cx + s * 0.5, cy + s * 0.04], fill=(255, 211, 102, 255))
+    # The flame: a teardrop, gold outside and pale at the heart.
+    for scale, col in ((1.0, (255, 160, 30, 255)), (0.72, (255, 211, 102, 255)), (0.4, (255, 247, 214, 255))):
+        fw, fh = s * 0.2 * scale, s * 0.5 * scale
+        top = cy - s * 0.05 - fh * 1.25
+        d.ellipse([cx - fw, top + fh * 0.55, cx + fw, top + fh * 1.45], fill=col)
+        d.polygon([(cx - fw * 0.95, top + fh * 0.95), (cx, top), (cx + fw * 0.95, top + fh * 0.95)], fill=col)
+
+
+def diwali(bus, w, h):
+    img = gradient(w, h, (52, 16, 74), (196, 72, 38))
+    d = ImageDraw.Draw(img)
+    clear = lambda x, y: 0.15 * w < x < 0.85 * w and 0.12 * h < y < 0.9 * h
+    stars(d, w, h, 22, (255, 226, 160, 255), 4, clear)
+    gold, amber = (255, 211, 102, 255), (255, 183, 3, 255)
+    saffron, magenta = (255, 153, 51, 255), (224, 33, 138, 255)
+    burst(d, 0.16 * w, 0.15 * h, 0.17 * w, [gold, saffron], rays=12, inner=gold, spin=0.1)
+    burst(d, 0.86 * w, 0.13 * h, 0.14 * w, [amber, magenta], rays=10, inner=gold, spin=0.3)
+    burst(d, 0.92 * w, 0.52 * h, 0.08 * w, [gold, amber], rays=9, inner=gold, spin=0.5)
+    img.alpha_composite(bus)
+    # Lamps in front of the bus's wheels, and one small one between them.
+    diya(img, 0.17 * w, 0.88 * h, 0.2 * w)
+    diya(img, 0.84 * w, 0.88 * h, 0.2 * w)
+    diya(img, 0.5 * w, 0.95 * h, 0.12 * w)
+    return img
+
+
+def santa_hat(img, w, h, x, y, s, tilt=0.0):
+    """A Santa hat sitting on (x, y), the middle of its brim; [s] is its width."""
+    layer = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    red, dark, white = (214, 32, 44, 255), (160, 18, 32, 255), (255, 255, 255, 255)
+    # The cap: from the brim, up and over to a drooping tip, as a curve.
+    pts = []
+    for i in range(0, 21):
+        t = i / 20
+        pts.append((x - s * 0.42 + s * 0.84 * t, y - s * 0.06 - math.sin(t * math.pi) * s * 0.62 * (1 - 0.35 * t)))
+    tip = (x + s * 0.5, y - s * 0.05 - s * 0.1)
+    left = [(x - s * 0.42, y), (x + s * 0.42, y)]
+    cap = pts[:14] + [(x + s * 0.34, y - s * 0.3), (x + s * 0.62, y - s * 0.24), tip, (x + s * 0.45, y - s * 0.02)] + left[::-1][:1] + left[:1]
+    d.polygon(cap, fill=red)
+    d.polygon([(x - s * 0.42, y), (x + s * 0.2, y), (x + s * 0.3, y - s * 0.22), (x - s * 0.2, y - s * 0.45)], fill=dark)
+    # The fur: a band along the brim, and the pompom on the tip.
+    d.rounded_rectangle([x - s * 0.5, y - s * 0.1, x + s * 0.5, y + s * 0.1], radius=s * 0.1, fill=white)
+    d.ellipse([x + s * 0.5 - s * 0.1, y - s * 0.15 - s * 0.1, x + s * 0.5 + s * 0.12, y - s * 0.15 + s * 0.1], fill=white)
+    layer = layer.rotate(math.degrees(tilt), center=(x, y), resample=Image.BICUBIC)
+    img.alpha_composite(layer)
+
+
+def christmas(bus, w, h):
+    img = gradient(w, h, (14, 34, 82), (72, 110, 170))
+    d = ImageDraw.Draw(img)
+    white = (255, 255, 255, 255)
+    for fx, fy, fr in [(0.10, 0.14, 0.07), (0.90, 0.2, 0.055), (0.09, 0.52, 0.045), (0.92, 0.55, 0.065),
+                       (0.32, 0.07, 0.03), (0.7, 0.06, 0.035)]:
+        flake(d, fx * w, fy * h, fr * w, white, max(8, int(w * 0.012)))
+    d.ellipse([-0.2 * w, 0.85 * h, 1.2 * w, 1.35 * h], fill=(240, 247, 255, 255))
+    img.alpha_composite(bus)
+    solid = np.asarray(bus)[:, :, 3] > 128
+    cols = np.where(solid.any(axis=0))[0]
+    top = solid[:, cols].argmax(axis=0)
+    roof = int(top.min())
+    mid = float(cols.min() + cols.max()) / 2
+    # The hat on the roof's left, leaning a little, as if worn.
+    santa_hat(img, w, h, mid - 0.2 * (cols.max() - cols.min()), roof + 0.02 * h, 0.3 * w, 0.12)
+    return img
+
+
 def main():
     bus, w, h = bus_layer()
     gold, amber = (255, 211, 77, 255), (255, 170, 51, 255)
@@ -190,6 +278,8 @@ def main():
                            [[gold, amber], [gold, (255, 236, 160, 255)], [amber, gold]], 2, (255, 214, 120, 255)),
         'national': fireworks(bus, w, h, ((20, 27, 68), (48, 58, 120)),
                               [[red, white], [white, red], [red, (255, 140, 150, 255)]], 3, (255, 255, 255, 255)),
+        'diwali': diwali(bus, w, h),
+        'christmas': christmas(bus, w, h),
     }
     res = os.path.join(ROOT, 'flutter', 'android', 'app', 'src', 'main', 'res')
     for kind, img in kinds.items():

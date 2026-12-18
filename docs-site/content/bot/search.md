@@ -36,6 +36,14 @@ question it has just asked, is treated as a search.
   🟡 Moderate or 🔴 High, from LTA's crowd levels, and when today's forecast has
   it busiest (**CC10 🟢 Low now · busiest today around 08:00 and 18:00**), then
   any lifts out of service there (**🛗 1 lift out of service**).
+- **A station's name in Chinese or Tamil**, such as `勿洛` or `பிடோக்`, or the
+  same in Latin letters, such as `wuluo`, `wu luo` or `pitok`, finds the station
+  and the stops named after it, such as Bedok Stn Exit B and Bedok Int, with
+  **🚆 Train times** above them. Capitals, spaces, hyphens and accents don't
+  matter. The list's title has the name in your Telegram language first, such as
+  **Bus stops at 勿洛 / Bedok MRT station** in Chinese, and the stops matched
+  through a name in that language come first. See the
+  [web app](../web/search.md#station-names-in-other-languages).
 - **A 6-digit postal code**, such as `519599`, lists the stops nearest that
   address. See [Stops near you](nearby.md#stops-near-an-address).
 

@@ -7,8 +7,13 @@
 // are halved. Under automation (navigator.webdriver) it only snows when sgbus_snow is 'on', so the
 // browser tests aren't snowed on in December. Plain script: exports go on window.Snow:
 // start() / refresh() (snow if it should, stop if not), stop(), inSeason(ms), count(), running().
+// Christmas (docs/christmas-spec.md) lives here too, as it falls in the snow's season: 24 and 25
+// December by the device's own date, with its own switch (sgbus_christmas, missing is on, and under
+// automation it needs 'on'): isChristmas(ms), christmasOn(), christmasToday(ms). It adds a greeting
+// and the seasonal icon; the snow carries on as usual.
 (function () {
   const KEY = "sgbus_snow";
+  const CHRISTMAS_KEY = "sgbus_christmas";
   const SG_OFFSET_MS = 8 * 3600 * 1000;
   const AREA_PER_FLAKE = 9000;
   const MIN_FLAKES = 12;
@@ -56,6 +61,23 @@
   function setting() {
     try { return localStorage.getItem(KEY); } catch { return null; }
   }
+
+  // 24 or 25 December, by the device's own date, not Singapore's.
+  function isChristmas(ms = Date.now()) {
+    const d = new Date(ms);
+    return d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25);
+  }
+
+  // Christmas's own switch: missing is on, and under automation it needs 'on' itself.
+  function christmasOn() {
+    let v = null;
+    try { v = localStorage.getItem(CHRISTMAS_KEY); } catch { /* none */ }
+    if (v === "off") return false;
+    if (v === "on") return true;
+    return !navigator.webdriver;
+  }
+
+  const christmasToday = (ms = Date.now()) => isChristmas(ms) && christmasOn();
 
   function wanted() {
     if (!inSeason()) return false;
@@ -278,6 +300,9 @@
     refresh,
     stop,
     inSeason,
+    isChristmas,
+    christmasOn,
+    christmasToday,
     count: () => flakes.length,
     running: () => !!raf,
     reduced: () => reduced,

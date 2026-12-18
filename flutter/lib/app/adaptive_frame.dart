@@ -66,7 +66,7 @@ class _Body extends StatelessWidget {
       root.maybePop();
     } else if (pane != null && pane.canPop()) {
       pane.maybePop();
-    } else {
+    } else if (!AppNav.pageBack()) {
       return KeyEventResult.ignored;
     }
     return KeyEventResult.handled;

@@ -22,6 +22,11 @@
 //                                 way of somewhere LOOP_AWAY_M away (a hand-off, or a stop on
 //                                 the way); from one old railway place to another. A hand-off
 //                                 is always to someone else: your own two trips aren't one.
+// A feat a phone did with no ride or trip behind it (the wheel's Prestige does one for you) is sent
+// as itself, a 'feat' (syncFeats), and counts for the team as if it had been ridden: one feat sent
+// once per member and team, by an id made from both, so the server takes it once. The first time
+// the updated page opens in a team, every feat you've done that the team hasn't been sent is
+// sent (catchUp, CATCHUP_KEY), then only those done once you're in.
 // A feat the team did before you joined isn't yours: only what's done once you're in.
 //
 // The team is fetched as Achievements opens, as the app comes back to the front, and every
@@ -30,12 +35,14 @@
 // there to plan from where it was. Kept under KEY ({ id, name, member: { id, secret, name } })
 // and, for showing it offline, CACHE_KEY. Not synced: each phone joins for itself.
 //
-// Window.Team = { ride(r), tripDone(t), refresh(), fromLink(code), fold(team), mine(), RULES }.
+// Window.Team = { ride(r), tripDone(t), refresh(), fromLink(code), fold(team), mine(), syncFeats(me, all), catchUp(), RULES }.
 // Plain script: exports go on window. Loaded after js/eggs.js.
 (function () {
   const KEY = 'sgbus_team';
   const OUTBOX_KEY = 'sgbus_team_outbox';
   const CACHE_KEY = 'sgbus_team_cache';
+  const SENT_KEY = 'sgbus_team_feats_sent'; // { team id: [feat ids sent] }
+  const CATCHUP_KEY = 'sgbus_team_feats_catchup'; // set once the catch-up's been done (or needn't be)
   const HANDOFF_M = 400;
   const HANDOFF_EARLY_MS = 5 * 60 * 1000;
   const HANDOFF_GAP_MS = 30 * 60 * 1000;
@@ -86,6 +93,41 @@
     queue('ride', { mode: r.mode, line: r.line || '', bus: r.bus || '', first: r.first || [], end: r.end || '' });
   }
 
+  // Every feat of yours the team hasn't been sent, sent as 'feat' events: the ones done once you
+  // joined, or with `all` (the catch-up) every one. One you were given by this team isn't sent
+  // back. Idempotent: what's sent is kept (SENT_KEY), and the server takes an eid once.
+  function syncFeats(me, all = false) {
+    const E = window.Eggs;
+    if (!me || !E) return 0;
+    const sentAll = readJson(SENT_KEY, {});
+    const sent = new Set(sentAll[me.id] || []);
+    const given = readJson('sgbus_team_feats', {});
+    let queued = 0;
+    for (const id of E.feats()) {
+      if (sent.has(id)) continue;
+      if (given[id]?.team === me.name) { sent.add(id); continue; }
+      if (!all && E.featAt(id) < (me.joinedAt || 0)) continue;
+      sent.add(id);
+      const box = outbox();
+      const eidFor = `${me.member.id}-f-${id}`;
+      if (!box.some((x) => x.eid === eidFor)) put(OUTBOX_KEY, JSON.stringify([...box, { eid: eidFor, kind: 'feat', data: { feat: id } }].slice(-OUTBOX_MAX)));
+      queued++;
+    }
+    if (queued || sent.size !== (sentAll[me.id] || []).length) put(SENT_KEY, JSON.stringify({ ...sentAll, [me.id]: [...sent] }));
+    return queued;
+  }
+
+  // The first time the updated page opens: every feat you'd done, wheel or ride, goes to the team
+  // you're in. Once, and a team you're not in has nothing to be sent (and none later: only feats
+  // done after you join go then).
+  function catchUp() {
+    if (get(CATCHUP_KEY)) return;
+    const me = mine();
+    if (me && !window.Eggs) return;
+    if (me) syncFeats(me, true);
+    put(CATCHUP_KEY, '1');
+  }
+
   // A trip arrived at with a real ride on it (js/eggs.js): { start, end, via, startedAt, endedAt }.
   function tripDone(t) {
     if (!t?.start || !t?.end) return;
@@ -96,7 +138,9 @@
   // The outbox sent, SEND_MAX at a time. The team gone (404), it's put away.
   async function flush(me) {
     for (let box = outbox(); box.length; box = outbox()) {
-      const batch = box.slice(0, SEND_MAX);
+      // Rides and trips first: a feat the server can't take yet (before migrations/0005) waits at the
+      // back and doesn't hold them up.
+      const batch = [...box.filter((x) => x.kind !== 'feat'), ...box.filter((x) => x.kind === 'feat')].slice(0, SEND_MAX);
       try {
         await api({ action: 'add', id: me.id, member: me.member.id, secret: me.member.secret, events: batch });
       } catch (e) {
@@ -146,7 +190,12 @@
     const done = {};
     let rides = 0;
     const keep = (map, key, e) => { if (key && !map[key]) map[key] = e.at; };
+    const sentFeats = {};
     for (const e of team.events || []) {
+      if (e.kind === 'feat' && E.all.includes(e.data?.feat)) {
+        if (sentFeats[e.data.feat] == null || e.at < sentFeats[e.data.feat]) sentFeats[e.data.feat] = e.at;
+        continue;
+      }
       if (e.kind !== 'ride') continue;
       const d = e.data || {};
       rides++;
@@ -199,6 +248,13 @@
     have.long = [Math.min(longest, R.LONG_MS), R.LONG_MS];
     for (const id of ['loop', 'ktm']) have[id] = [done[id] != null ? 1 : 0, 1];
 
+    // A feat sent as itself (the wheel's, or the catch-up): done for the team, whatever the rides say.
+    for (const [id, at] of Object.entries(sentFeats)) {
+      if (done[id] == null || at < done[id]) done[id] = at;
+      const need = have[id]?.[1] ?? 1;
+      have[id] = [need, need];
+    }
+
     // The latest trip that can still be handed on.
     const last = trips.reduce((a, t) => (!a || t.endedAt > a.endedAt ? t : a), null);
     const handoff = last && Date.now() - last.endedAt <= HANDOFF_GAP_MS ? last : null;
@@ -231,6 +287,7 @@
   async function run() {
     const me = mine();
     if (!me) return;
+    syncFeats(me);
     if (!(await flush(me))) return;
     let team;
     try {
@@ -418,6 +475,9 @@
     document.getElementById('coinAchievements')?.addEventListener('click', shown);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mine()) refresh(); });
     setInterval(() => { if (document.visibilityState === 'visible' && mine()) refresh(); }, REFRESH_MS);
+    catchUp();
+    // A feat done (by a ride, or the wheel's Prestige), or come by Sync: sent to the team now.
+    for (const ev of ['eggs:feat', 'eggs:synced']) window.addEventListener(ev, () => { const me = mine(); if (me && syncFeats(me) > 0) refresh(); });
     render();
     if (mine()) setTimeout(refresh, 2000);
   }
@@ -425,5 +485,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 
-  window.Team = { ride, tripDone, refresh, fromLink, fold, mine, RULES };
+  window.Team = { ride, tripDone, refresh, fromLink, fold, mine, syncFeats, catchUp, RULES };
 })();

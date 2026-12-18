@@ -21,7 +21,7 @@ import 'common.dart';
 import 'recents_panel.dart';
 
 class PlacePick {
-  const PlacePick({required this.label, required this.lat, required this.lng, this.kind = 'place', this.sub = '', this.code, this.arriveBy});
+  const PlacePick({required this.label, required this.lat, required this.lng, this.kind = 'place', this.sub = '', this.code, this.arriveBy, this.zh, this.ta});
   final String label;
   final double lat;
   final double lng;
@@ -29,6 +29,10 @@ class PlacePick {
   final String sub;
   final String? code;
   final int? arriveBy; // a calendar event's start, for Navigate's To
+  /// A station's name in Chinese and in Tamil (or the station a stop was found through): shown first
+  /// in that language, with the English beside it.
+  final String? zh;
+  final String? ta;
 
   Map<String, Object?> toJson() => {'label': label, 'lat': lat, 'lng': lng, if (kind == 'stop' && code != null) 'stop': code};
 
@@ -39,6 +43,8 @@ class PlacePick {
         kind: '${m['kind'] ?? 'place'}',
         sub: '${m['sub'] ?? ''}',
         code: (m['code'] ?? m['stop']) as String?,
+        zh: m['zh'] as String?,
+        ta: m['ta'] as String?,
       );
 }
 
@@ -104,7 +110,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
     _timer = Timer(link ? Duration.zero : const Duration(milliseconds: 250), () async {
       final mine = ++_token;
       try {
-        final r = await Api.get('places', query: {'q': q});
+        final r = await Api.get('places', query: {'q': q, 'lang': I18n.I.lang});
         if (mine != _token || !mounted) return;
         final found = [for (final p in (r as List? ?? const [])) if (p is Map) PlacePick.from(p)];
         if (link && found.length == 1) {
@@ -144,23 +150,52 @@ class _PlaceSheetState extends State<_PlaceSheet> {
     await Stations.load().catchError((_) {});
     if (!mounted) return;
     final lower = q.toLowerCase();
-    final stations = (Stations.all ?? const <Station>[])
-        .where((s) => s.name.toLowerCase().contains(lower) || s.codes.any((c) => c.toLowerCase() == lower))
+    final lang = I18n.I.lang;
+    final found = StopSearch.match(q, limit: 6);
+    // A station by its English name or code, or by another language's (Stations.named).
+    final stations = Stations.match(q, lang)
+        .where((h) => h.via.contains('en') || Stations.named([h], lang, found.stops.length).isNotEmpty)
         .take(4)
-        .map((s) => PlacePick(label: '${s.name} station', lat: s.lat, lng: s.lng, kind: 'station', sub: s.codes.join(' / '), code: s.codes.join('/')));
-    final stops = StopSearch.match(q, limit: 6).stops.map((h) => h.stop).where((s) => s.lat != null && s.lng != null).map((s) => PlacePick(
-          label: s.name.isEmpty ? s.code : s.name,
-          lat: s.lat!,
-          lng: s.lng!,
-          kind: 'stop',
-          sub: '${tr('favs.stop', 'Bus stop {code}', {'code': s.code})}${s.road.isEmpty ? '' : ' · ${s.road}'}',
-          code: s.code,
-        ));
+        .map((h) => h.station)
+        .map((s) => PlacePick(label: '${s.name} station', lat: s.lat, lng: s.lng, kind: 'station', sub: s.codes.join(' / '), code: s.codes.join('/'), zh: s.zh, ta: s.ta));
+    final stops = found.stops.where((h) => h.stop.lat != null && h.stop.lng != null).map((h) {
+      final s = h.stop;
+      return PlacePick(
+        label: s.name.isEmpty ? s.code : s.name,
+        lat: s.lat!,
+        lng: s.lng!,
+        kind: 'stop',
+        sub: '${tr('favs.stop', 'Bus stop {code}', {'code': s.code})}${s.road.isEmpty ? '' : ' · ${s.road}'}',
+        code: s.code,
+        zh: h.via?.zh,
+        ta: h.via?.ta,
+      );
+    });
     final exact = stops.where((s) => s.code == lower);
     setState(() {
       _found = [...exact, ...stations, ...stops.where((s) => s.code != lower)];
       _note = '';
     });
+  }
+
+  /// A station's name: in Chinese or Tamil, that name first (marked with its language), then the
+  /// English one. A stop found through a station keeps its own name, and has the station's below.
+  Widget _title(PlacePick p) {
+    final d = p.kind == 'station' ? Stations.display(Station(p.label, const [], 0, 0, const [], const [], zh: p.zh ?? '', ta: p.ta ?? ''), I18n.I.lang) : null;
+    if (d == null || d.lang.isEmpty) return Text(p.label);
+    // In Chinese, "勿洛地铁站 / Bedok", the MRT as 地铁 (Stations.shown).
+    if (d.lang == 'zh') {
+      final name = p.label.replaceFirst(RegExp(r' station$'), '');
+      final x = Stations.shown(Station(name, (p.code ?? '').split('/'), 0, 0, const [], const [], zh: p.zh ?? ''), 'zh');
+      return Text.rich(TextSpan(children: [TextSpan(text: x.local, locale: const Locale('zh')), TextSpan(text: ' / ${x.rest}')]));
+    }
+    return Text.rich(TextSpan(children: [TextSpan(text: d.name, locale: Locale(d.lang)), TextSpan(text: ' / ${p.label}')]));
+  }
+
+  Widget? _subtitle(PlacePick p) {
+    final d = p.kind == 'stop' ? Stations.display(Station('', const [], 0, 0, const [], const [], zh: p.zh ?? '', ta: p.ta ?? ''), I18n.I.lang) : null;
+    if (d == null || d.lang.isEmpty) return p.sub.isNotEmpty ? Text(p.sub) : null;
+    return Text.rich(TextSpan(children: [TextSpan(text: '${p.sub} · '), TextSpan(text: d.name, locale: Locale(d.lang))]));
   }
 
   Future<void> _useHere() async {
@@ -236,8 +271,8 @@ class _PlaceSheetState extends State<_PlaceSheet> {
           for (final p in _found)
             ListTile(
               leading: Icon(p.kind == 'station' ? Icons.train_outlined : p.kind == 'stop' ? Icons.directions_bus_outlined : Icons.place_outlined),
-              title: Text(p.label),
-              subtitle: p.sub.isNotEmpty ? Text(p.sub) : null,
+              title: _title(p),
+              subtitle: _subtitle(p),
               onTap: () {
                 Recents.add(Recents.place(kind: p.kind, label: p.label, sub: p.sub, code: p.code, lat: p.lat, lng: p.lng));
                 Navigator.pop(context, p);

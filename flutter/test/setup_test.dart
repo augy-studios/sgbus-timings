@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sgbus_timings/app/edge_tray.dart';
 import 'package:sgbus_timings/data/store.dart';
+import 'package:sgbus_timings/data/when.dart';
 import 'package:sgbus_timings/features/setup/setup.dart';
 import 'package:sgbus_timings/features/tour/tour.dart';
 import 'package:sgbus_timings/i18n/i18n.dart';
@@ -69,6 +70,10 @@ void main() {
 
   testWidgets('theme: the mode takes effect, and Dynamic Colour is only where the phone has it', (t) async {
     await open(t, step: 1);
+    // After GTA VI's window (14 December): its colour is locked, so not in the list.
+    final was = When.now;
+    When.now = () => DateTime.utc(2026, 12, 20);
+    addTearDown(() => When.now = was);
     expect(find.text('Dynamic Colour'), findsNothing);
     await t.tap(find.text('Dark'));
     await settle(t);
@@ -77,10 +82,32 @@ void main() {
     AppLook.I.materialYou = false;
     await settle(t);
     expect(find.text('Brand colour'), findsOneWidget);
+    // On a phone, cards in a row to swipe.
+    expect(find.byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.horizontal), findsOneWidget);
+    await t.ensureVisible(find.byKey(const ValueKey('setup.brand.not-green-2')));
     await t.tap(find.byKey(const ValueKey('setup.brand.not-green-2')));
     await settle(t);
     expect(AppLook.I.swatchId, 'not-green-2');
     // Locked colours aren't shown.
+    expect(find.byKey(const ValueKey('setup.brand.gta-6')), findsNothing);
+  });
+
+  testWidgets('theme: on desktop the brand colours are a list down the page, not a row to scroll sideways', (t) async {
+    await open(t, step: 1, features: ['desktop']);
+    final was = When.now;
+    When.now = () => DateTime.utc(2026, 12, 20);
+    addTearDown(() => When.now = was);
+    AppLook.I.materialYou = false;
+    await settle(t);
+    expect(find.byWidgetPredicate((w) => w is Scrollable && w.axis == Axis.horizontal), findsNothing);
+    final a = t.getTopLeft(find.byKey(const ValueKey('setup.brand.classic')));
+    final b = t.getTopLeft(find.byKey(const ValueKey('setup.brand.not-green-1')));
+    expect(b.dy, greaterThan(a.dy));
+    expect(b.dx, a.dx);
+    await t.ensureVisible(find.byKey(const ValueKey('setup.brand.not-green-2')));
+    await t.tap(find.byKey(const ValueKey('setup.brand.not-green-2')));
+    await settle(t);
+    expect(AppLook.I.swatchId, 'not-green-2');
     expect(find.byKey(const ValueKey('setup.brand.gta-6')), findsNothing);
   });
 

@@ -712,7 +712,7 @@ Size: an app of a few MB is far below Play's limits.
 | Field | Limit | Notes |
 |---|---|---|
 | App name | 30 characters | `SG Bus Timings` |
-| Short description | 80 characters | e.g. "Live bus arrival timings for every bus stop in Singapore" |
+| Short description | 80 characters | e.g. "Singapore bus and MRT timings, with a transit navigator" |
 | Full description | 4,000 characters | Describe the real features from `flutter/README.md`: widget, Get Off Alert, trip following, reminders, NFC card value. Mention the watch app once Play has approved it for Wear OS (`flutter/PLAY-WEAR.md`). Say what it needs. Include the background-location wording only if you keep that feature. Repeated keywords can get the app suspended |
 | App icon | 512 x 512 px, 32-bit PNG with alpha, up to 1024 KB | Make from the launcher icon (`res/mipmap-*`), not scaled up from small PNGs |
 | Feature graphic | 1024 x 500 px, JPEG or 24-bit PNG, **no alpha** | Required |

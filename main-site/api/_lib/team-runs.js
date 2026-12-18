@@ -12,6 +12,10 @@
 // The feats are worked out from these by every member's phone (js/team.js), the same way on
 // each, so there's nothing here to keep in step: rides only add, and trips handed on from one
 // member to another are put together there.
+// A feat a phone did that no ride or trip says (the wheel's Prestige does one, and a catch-up
+// sends the ones done before this was kept) is sent as itself:
+//   { feat: 'up' }                                   (kind 'feat', migrations/0005_team_feat_events.sql)
+// Its eid is made from the member and the feat, so sending it again adds nothing.
 //
 // A team goes TEAM_TTL_MS after its last ride or trip. Used by api/team.js.
 
@@ -29,6 +33,8 @@ const EID_RE = /^[a-z0-9-]{8,40}$/;
 export const LINES = ['NS', 'EW', 'NE', 'CC', 'DT', 'TE', 'BP', 'SK', 'PG'];
 export const FIRST_LAST = ['01012', '99189'];
 export const ENDS = ['EW33', 'TE1', 'NE18', 'CG2'];
+// Every feat's id (js/eggs.js).
+export const FEATS = ['lines', 'up', 'down', 'loop', 'long', 'ktm', 'first', 'hundred', 'ends'];
 const BUS_RE = /^\d{1,3}[A-Z]{0,2}$/;
 // A trip that took longer than this, or one from further back, isn't one.
 const TRIP_MAX_MS = 24 * 3600 * 1000;
@@ -70,6 +76,11 @@ function ride(d) {
   return { mode: d.mode, line, bus, first, end };
 }
 
+function feat(d) {
+  if (!FEATS.includes(d.feat)) throw new ValidationError('bad feat');
+  return { feat: d.feat };
+}
+
 function trip(d, now) {
   const startedAt = Number(d.startedAt);
   const endedAt = Number(d.endedAt);
@@ -85,6 +96,7 @@ export function parseEvent(e, now = Date.now()) {
   if (!d) throw new ValidationError('bad event');
   if (e.kind === 'ride') return { eid: e.eid, kind: 'ride', data: ride(d) };
   if (e.kind === 'trip') return { eid: e.eid, kind: 'trip', data: trip(d, now) };
+  if (e.kind === 'feat') return { eid: e.eid, kind: 'feat', data: feat(d) };
   throw new ValidationError('bad event');
 }
 
@@ -139,7 +151,7 @@ async function isMember(id, memberId, secret) {
   return !!rows?.length;
 }
 
-// A member's rides and trips added, each once however often it's sent. False if they aren't in
+// A member's rides, trips and feats added, each once however often it's sent. False if they aren't in
 // the team, or it's gone.
 export async function addEvents(id, memberId, secret, events, now = Date.now()) {
   if (!(await liveTeam(id, now)) || !(await isMember(id, memberId, secret))) return false;

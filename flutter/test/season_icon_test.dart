@@ -10,7 +10,14 @@ import 'package:sgbus_timings/theme/theme.dart';
 import 'package:sgbus_timings/widgets/season_icon.dart';
 
 // Under automation the snow and the fireworks count as off unless set to `on`.
-const _on = {'sgbus_snow': 'on', 'sgbus_fireworks': 'on', 'sgbus_fireworks_lny': 'on', 'sgbus_fireworks_ndp': 'on'};
+const _on = {
+  'sgbus_snow': 'on',
+  'sgbus_fireworks': 'on',
+  'sgbus_fireworks_lny': 'on',
+  'sgbus_fireworks_ndp': 'on',
+  'sgbus_fireworks_diwali': 'on',
+  'sgbus_christmas': 'on',
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -55,6 +62,38 @@ void main() {
     expect(kind(2027, 5, 20), isNull);
   });
 
+  test('Deepavali and its eve only in English or Tamil', () async {
+    expect(kind(2026, 11, 7), SeasonIconKind.diwali);
+    expect(kind(2026, 11, 8), SeasonIconKind.diwali);
+    expect(kind(2026, 11, 9), isNull);
+    expect(kind(2026, 11, 6), isNull);
+    expect(kind(2026, 11, 8, {..._on, 'sgbus_fireworks_diwali': 'off'}), isNull);
+    await I18n.I.use('ta', remember: false);
+    expect(kind(2026, 11, 8), SeasonIconKind.diwali);
+    await I18n.I.use('zh-SG', remember: false);
+    expect(kind(2026, 11, 8), isNull);
+    await I18n.I.use('ms', remember: false);
+    expect(kind(2026, 11, 8), isNull);
+  });
+
+  test('Christmas Eve and Day, then the snow', () async {
+    expect(kind(2026, 12, 23), SeasonIconKind.snow);
+    expect(kind(2026, 12, 24), SeasonIconKind.christmas);
+    expect(kind(2026, 12, 25), SeasonIconKind.christmas);
+    expect(kind(2026, 12, 26), SeasonIconKind.snow);
+    // The switch off: snow's icon while it snows, else the usual one.
+    expect(kind(2026, 12, 25, {..._on, 'sgbus_christmas': 'off'}), SeasonIconKind.snow);
+    expect(kind(2026, 12, 25, {..._on, 'sgbus_christmas': 'off', 'sgbus_snow': 'off'}), isNull);
+    // Christmas has no language gate.
+    for (final l in ['zh-SG', 'ms', 'ta']) {
+      await I18n.I.use(l, remember: false);
+      expect(kind(2026, 12, 24), SeasonIconKind.christmas, reason: l);
+    }
+    // Under automation without `on` it's off.
+    expect(kind(2026, 12, 25, {'sgbus_snow': 'on'}), SeasonIconKind.snow);
+    expect(kind(2026, 12, 25, {..._on, 'sgbus_season_icon': 'off'}), isNull);
+  });
+
   test('the switch off, snow off, and under automation without `on`', () {
     expect(kind(2026, 12, 15, {..._on, 'sgbus_season_icon': 'off'}), isNull);
     expect(kind(2027, 8, 9, {..._on, 'sgbus_season_icon': 'off'}), isNull);
@@ -66,6 +105,8 @@ void main() {
     Store.memory(_on);
     expect(SeasonIcon.asset(DateTime(2026, 12, 15, 12)), 'assets/season/snow.png');
     expect(SeasonIcon.asset(DateTime(2027, 8, 9, 12)), 'assets/season/national.png');
+    expect(SeasonIcon.asset(DateTime(2026, 11, 8, 12)), 'assets/season/diwali.png');
+    expect(SeasonIcon.asset(DateTime(2026, 12, 25, 12)), 'assets/season/christmas.png');
     expect(SeasonIcon.asset(DateTime(2027, 5, 20, 12)), 'assets/desktop/icon.png');
   });
 

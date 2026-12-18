@@ -119,6 +119,35 @@ void main() {
   });
 
   // National Day's fireworks (red and white) over Glance on 9 August 2027.
+  // Christmas Day (widgets/christmas.dart): the greeting with its tree and the Santa-hat icon, the snow falling.
+  testWidgets('christmas', timeout: _t, (t) async {
+    await t.runAsync(() => stillData(state: {...sam, 'sgbus_christmas': 'on', 'sgbus_snow': 'on'}));
+    When.now = () => DateTime.parse('2026-12-25T09:30:00+08:00');
+    GlancePage.weather = (_) => const WeatherButton();
+    await shot(t, 'christmas', () => Stack(children: [onPage('glance', const GlancePage()), const Positioned.fill(child: Snow())]), then: (t) async {
+      for (var i = 0; i < 40; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    });
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  // Deepavali's fireworks (gold and saffron) over Glance on 8 November 2026, the diya icon by the greeting.
+  testWidgets('diwali', timeout: _t, (t) async {
+    await t.runAsync(() => stillData(state: {...sam, 'sgbus_fireworks_diwali': 'on'}));
+    When.now = () => DateTime.parse('2026-11-08T09:30:00+08:00');
+    GlancePage.weather = (_) => const WeatherButton();
+    await shot(t, 'diwali', () => Stack(children: [onPage('glance', const GlancePage()), const Positioned.fill(child: Fireworks())]), brightness: Brightness.dark, then: (t) async {
+      for (var i = 0; i < 22; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    });
+    await t.pumpWidget(const SizedBox.shrink());
+    for (var i = 0; i < 120; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  });
+
   testWidgets('fireworks ndp', timeout: _t, (t) async {
     await t.runAsync(() => stillData(state: {...sam, 'sgbus_fireworks_ndp': 'on'}));
     When.now = () => DateTime.parse('2027-08-09T09:30:00+08:00');
@@ -184,7 +213,7 @@ void main() {
     await shot(t, 'settings', () => const SettingsScreen());
     await shot(t, 'settings-pages', () => const SettingsGroup(group: 'pages'));
     await shot(t, 'settings-you', () => const SettingsGroup(group: 'you'));
-    await shot(t, 'settings-seasons', () => const SettingsGroup(group: 'you'), then: (t) async {
+    await shot(t, 'settings-seasons', () => const SettingsGroup(group: 'you'), size: const Size(412, 1300), then: (t) async {
       await t.scrollUntilVisible(find.text('Seasonal app icon'), 300, scrollable: find.byType(Scrollable).first);
       await settle(t);
     });

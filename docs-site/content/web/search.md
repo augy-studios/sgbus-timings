@@ -24,6 +24,7 @@ suggestion, and the stop's timings open underneath.
 | A bus number | `22`, `NR7`, `971E` | Opens [that bus's route](bus-routes.md) |
 | A 6-digit postal code | `519599` | Lists the 8 stops nearest that address |
 | An MRT or LRT station | `Bedok MRT`, `Senja LRT` | Lists its [train times](#train-times-at-a-station) and the stops at its exits |
+| A station's name in Chinese or Tamil | `勿洛`, `பிடோக்`, `wuluo`, `pitok` | Lists the station's [train times](#train-times-at-a-station) and the stops named after it, [in your language first](#station-names-in-other-languages) |
 | A shuttle bus route | `A1`, `CL-B`, `M2` | Opens [that shuttle's route](#shuttle-buses) |
 | A shuttle bus stop | `PGP`, `IKEA` | Opens its shuttle times |
 
@@ -56,6 +57,42 @@ LTA names the stops at a station "Bedok Stn", or after a block or a road, never
 `Bedok MRT`, `Senja LRT` or `Botanic Gardens station`, and the list is the stops
 within about 250 m of its exits, nearest first, with how far each one is.
 **Enter** opens them as a list to pick from.
+
+### Station names in other languages
+
+Every MRT and LRT station is found by its name in Chinese or Tamil as well as in
+English, and by those names typed in Latin letters: Chinese in pinyin, with or
+without spaces (`wuluo` or `wu luo` for 勿洛), and Tamil as it sounds
+(`pitok` for பிடோக், and `bitok` or `pidok` find it too, since Tamil letters are
+written either way). Capitals, spaces, hyphens, apostrophes and accents don't
+matter. Botanic Gardens and Gardens by the Bay are also found by their Malay
+names, **Kebun Bunga** and **Taman Di Persisiran**.
+
+A station found that way lists the stops named after it, such as **Bedok Stn
+Exit B** and **Bedok Int** for Bedok: the stop's name starts with the station's,
+then **Stn**, **Station**, **Int**, **Interchange**, **Ter**, **Terminal**, **MRT**
+or **LRT**. Stops matched through a name in your language come first, then the
+rest in their usual order.
+
+In Chinese or Tamil, a station is shown with its name in your language first and
+the English name after it, such as **勿洛地铁站 / Bedok**, and a stop found
+through it has the station's name in your language beside its road. In English
+and Malay, stations are shown as they are above. A few letters of pinyin or of
+Tamil in Latin letters only look for a station when nothing else matched, so
+`ban` still means a stop; type more of it, or switch to that language, to look
+for the station.
+
+<figure>
+<img src="/screenshots/web/search-chinese.png" alt="The main search with 勿洛 typed in. Under it, two Train times rows for Bedok and Bedok North MRT stations, then Bus stops at Bedok MRT station: 84009 Bedok Int, 84031 Bedok Stn Exit B and 84039 Bedok Stn Exit A." width="425" height="340" loading="lazy">
+<figcaption>勿洛 finds Bedok's trains and the stops named after it.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/web/search-chinese-page.png" alt="The main search in Chinese with 勿洛 typed in. Two 地铁时间 rows read 勿洛地铁站 / Bedok and 勿洛北地铁站 / Bedok North, then 勿洛地铁站 / Bedok 的巴士站 and bus stops 84009, 84031 and 84039, each with 勿洛 at the end of its line." width="440" height="345" loading="lazy">
+<figcaption>With the app in Chinese, each station shows its Chinese name, then the English.</figcaption>
+</figure>
+
+Navigate's **From** and **To** boxes find stations and stops the same way.
 
 ### Train times at a station
 

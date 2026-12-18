@@ -101,6 +101,10 @@ const FAV_KINDS = [
   // takes nothing away (Eggs.merge); a feat new here is done without its coins. The bot keeps no
   // eggs, so it never says it keeps this kind. In step with the app's sync (flutter/lib/sync/).
   { kind: 'eggs', list: 'eggs', label: I18n.t('sync.kind.eggs', 'Easter eggs and feats'), key: (e) => Eggs.syncKey(e) },
+  // Mini games' best scores (js/games.js; docs/mini-games-spec.md): one item a device, { best },
+  // keyed by what's in it (MiniGames.syncKey). Taking it keeps the higher best of each game. The
+  // bot keeps no games. In step with the app's sync.
+  { kind: 'games', list: 'games', label: I18n.t('sync.kind.games', 'Mini games’ best scores'), key: (g) => MiniGames.syncKey(g) },
 ];
 
 // What a device from before `kinds` keeps.
@@ -179,6 +183,10 @@ const SYNC_SETTINGS = {
     label: I18n.t('settings.snow', 'Snow'), values: ['on', 'off'], start: 'on', text: onOff,
     get: () => (LS.getSnow() ? 'on' : 'off'), set: (v) => tap(`[data-snow="${v}"]`),
   },
+  christmas: {
+    label: I18n.t('settings.christmas', 'Christmas'), values: ['on', 'off'], start: 'on', text: onOff,
+    get: () => (LS.getChristmas() ? 'on' : 'off'), set: (v) => tap(`[data-christmas="${v}"]`),
+  },
   fireworks: {
     label: I18n.t('settings.fireworks', 'New Year fireworks'), values: ['on', 'off'], start: 'on', text: onOff,
     get: () => (LS.getFireworks() ? 'on' : 'off'), set: (v) => tap(`[data-fireworks="${v}"]`),
@@ -190,6 +198,10 @@ const SYNC_SETTINGS = {
   'fireworks.ndp': {
     label: I18n.t('settings.fireworks_ndp', 'National Day fireworks'), values: ['on', 'off'], start: 'on', text: onOff,
     get: () => (LS.getFireworksNdp() ? 'on' : 'off'), set: (v) => tap(`[data-fireworks-ndp="${v}"]`),
+  },
+  'fireworks.diwali': {
+    label: I18n.t('settings.fireworks_diwali', 'Diwali fireworks'), values: ['on', 'off'], start: 'on', text: onOff,
+    get: () => (LS.getFireworksDiwali() ? 'on' : 'off'), set: (v) => tap(`[data-fireworks-diwali="${v}"]`),
   },
   'tray.side': {
     label: I18n.t('settings.edge_tray_side', 'Edge Tray side'), values: ['left', 'right'], start: 'right',
@@ -294,7 +306,7 @@ function ownSettings() {
 // The kinds this device keeps, for the other side to offer only those.
 function ownKinds() {
   return [
-    ...LEGACY_KINDS, 'calendar', 'stopbus', 'favlist', 'coins', 'eggs', ...ARRANGE_FIELDS.map((f) => `arrange:${f}`),
+    ...LEGACY_KINDS, 'calendar', 'stopbus', 'favlist', 'coins', 'eggs', 'games', ...ARRANGE_FIELDS.map((f) => `arrange:${f}`),
     ...(Reminders.has('routines') ? ['routine'] : []),
     ...(Reminders.has('lastbus') ? ['lastbus'] : []),
     ...Object.keys(SYNC_SETTINGS).filter(settingHere).map((field) => `setting:${field}`),
@@ -479,7 +491,7 @@ function ownFavs() {
     stopBuses: LS.getFavStopBuses(), favLists: LS.getFavLists().map((l) => ({ name: l.name, items: l.items, ...(window.PlaceIcons?.has(l.icon) && { icon: l.icon }) })),
     places: Places.syncList(), trips: TripHistory.list().slice(0, SYNC_MAX_ITEMS), searches: Recents.syncList(),
     routines: Reminders.syncRoutines(), lastbus: Reminders.syncLastBus(), calendar: Calendar.syncList(),
-    settings: ownSettings(), coins: window.Coins?.syncList() || [], eggs: window.Eggs?.syncList() || [], arrange: ownArrange(),
+    settings: ownSettings(), coins: window.Coins?.syncList() || [], eggs: window.Eggs?.syncList() || [], games: window.MiniGames?.syncList() || [], arrange: ownArrange(),
   };
 }
 
@@ -575,6 +587,10 @@ function cleanFavs(raw) {
       .slice(0, 1)
       .map((e) => window.Eggs?.syncClean(e))
       .filter((e) => e && once(Eggs.syncKey(e))),
+    games: list(raw.games)
+      .slice(0, 1)
+      .map((g) => window.MiniGames?.syncClean(g))
+      .filter((g) => g && once(MiniGames.syncKey(g))),
     arrange: list(raw.arrange)
       .filter((a) => arrangeOk(a) && once(`arrange:${a.field}`))
       .map((a) => ({ field: a.field, value: a.value })),
@@ -627,6 +643,10 @@ function mergeFavs(favs) {
     }
     if (kind === 'eggs') {
       if (window.Eggs?.merge(item)) added++;
+      continue;
+    }
+    if (kind === 'games') {
+      if (window.MiniGames?.merge(item)) added++;
       continue;
     }
     if (kind === 'setting') {
@@ -1178,6 +1198,7 @@ function favTitle(kind, item) {
   if (kind === 'calendar') return I18n.t('sync.calendarLink', 'Your calendar’s link');
   if (kind === 'coins') return I18n.t('sync.coinsN', '{n} uwuCoins', { n: item.balance });
   if (kind === 'eggs') return I18n.t('sync.kind.eggs', 'Easter eggs and feats');
+  if (kind === 'games') return I18n.t('sync.kind.games', 'Mini games’ best scores');
   if (kind === 'setting') return SYNC_SETTINGS[item.field].label;
   if (kind === 'arrange') return item.field === 'places' ? I18n.t('sync.arrangePlaces', 'Your places’ order and icons') : item.field === 'stops' ? I18n.t('sync.arrangeStops', 'Your places’ preferred stops') : item.field === 'buses' ? I18n.t('sync.arrangeBuses', 'Your places’ buses') : I18n.t('sync.arrangeLists', 'Your lists’ order and icons');
   return `${nameOf(item.start) || item.startName || item.start} → ${nameOf(item.end) || item.endName || item.end}`;
@@ -1226,6 +1247,7 @@ function favSubtitle(kind, item) {
   // Enough of the link to tell which, not the private part.
   if (kind === 'calendar') return item.url.replace(/^(\w+:\/\/[^/]+).*$/, '$1/…');
   if (kind === 'coins') return I18n.t('sync.coinsSub', 'Taking them adds them to yours');
+  if (kind === 'games') return I18n.t('sync.gamesSub', 'Best scores in {n} games', { n: Object.keys(item.best).length });
   if (kind === 'eggs') return I18n.t('sync.eggsSub', '★ Prestige {level} · {eggs} of 9 Easter eggs · {feats} of 9 feats', { level: item.level, eggs: Object.keys(item.eggs).length, feats: Object.keys(item.feats).length });
   if (kind === 'setting') return SYNC_SETTINGS[item.field].text(item.value);
   if (kind === 'arrange') return arrangeText(item);

@@ -25,6 +25,9 @@ the more it's worth:
 Some trips are feats, worth 100 more, once each. A coin floats up as they come in, and the gold coin in the
 [Edge Tray](main-screen.md#the-edge-tray) shows how many you have.
 
+[Mini games](mini-games.md) earn them too: a round's points turn into 1 to 15 uwuCoins, as many
+rounds as you like.
+
 ## Spin the wheel
 
 Tap the gold coin, or open [Settings](settings.md#help-and-extras), **Help and extras**, **uwuCoins**. **Spin** costs 75 uwuCoins and
@@ -116,9 +119,20 @@ On the same screen:
 <figcaption>The feats, in Settings' Achievements.</figcaption>
 </figure>
 
+<figure>
+<img src="/screenshots/android/achievements-parts.png" alt="Achievements with two feats opened: Every line ridden, 5 of 9, with NS, EW, NE, CC and DT Line ticked and TE Line, BP, SK and PG LRT not; and 12, 34, 56, 78, 90, 3 of 5, with Bus 12, 34 and 78 ticked and Bus 56 and 90 not." width="412" height="1150" loading="lazy">
+<figcaption>A feat opened: each part ticked or not.</figcaption>
+</figure>
+
 **Achievements**, in [Settings](settings.md#achievements), lists the feats: what each asks, how far along you are, and **Done** once it's
 done. Each is worth 100 uwuCoins, once. **Share** sends a feat, and the button at the top all of them. Rides count once your phone's location
 shows you took them, so these can be fewer than the rides in [Your trips](trips.md).
+
+Tap a feat to open its list. A feat made of parts shows every part, ticked if you've done it and not ticked if it's left: each line under
+**Every line ridden**, each bus under the two sets of buses, the two stops of **First to last**, with their names and codes, and the four
+stations of **Ends of the island**. **100 rides** opens to how many you've taken of 100. A feat that is a single thing, such as
+**There and back again**, says plainly whether it's done or not yet, and what it takes. Tap it again to close the list. A feat you've
+done has every part ticked, however it was done.
 
 Ride every MRT and LRT line for the celebration: the whole network in its lines' colours, turning slowly, with a gold trophy and confetti.
 
@@ -135,7 +149,8 @@ everyone, and you get the egg slice's prize, as a spin would give it.
 </figure>
 
 **Team run**, at the foot of Achievements, speedruns the feats with friends. Rides and trips any of you take count for the whole team, and
-everyone gets each feat the team does, with its 100 uwuCoins.
+everyone gets each feat the team does, with its 100 uwuCoins. A feat you do another way counts for the team too, such as the one a Prestige
+does for you.
 
 1. Put in **Your name in the team**.
 2. To start one, give it a name and tap **Start**, then **Invite to the team**. To join one, type its ten-letter code and tap **Join**, or open

@@ -28,6 +28,7 @@ import '../../widgets/common.dart';
 import '../settings/settings_screen.dart';
 import '../timings/stop_screen.dart';
 import 'exact_alarms.dart';
+import 'stop_picker.dart';
 
 class Reminders {
   Reminders._();
@@ -464,6 +465,9 @@ class _RoutinesScreenState extends State<RoutinesScreen> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _reset();
+    // The stops and the buses at each, for the stop picker and its buses to tick.
+    Stops.load().then((_) => mounted ? setState(() {}) : null);
+    BusNet.load().then((_) => mounted ? setState(() {}) : null).catchError((_) => null);
     Reminders.refresh().then((_) {
       final s = Reminders.status;
       if (mounted && s?['notifications'] == false && ((s?['routines'] as num?) ?? 0) > 0) {
@@ -484,19 +488,30 @@ class _RoutinesScreenState extends State<RoutinesScreen> with WidgetsBindingObse
     if (state == AppLifecycleState.resumed) Reminders.refresh();
   }
 
-  List<({String code, String name})> _options(Map? r) {
-    final out = <({String code, String name})>[];
-    if (r != null) out.add((code: '${r['code']}', name: '${r['name'] ?? r['code']}'));
-    for (final f in Favs.I.stops()) {
-      if (!out.any((o) => o.code == f.code)) out.add((code: f.code, name: f.name.isNotEmpty ? f.name : (Stops.nameOf(f.code).isNotEmpty ? Stops.nameOf(f.code) : f.code)));
+  // A stop picked from the stop picker (stop_picker.dart): the buses ticked stay where they also
+  // call at it, and the stop's own buses are there to tick.
+  Future<void> _pick(String code) async {
+    setState(() {
+      _code = code;
+      _buses.text = RoutineStops.keepBuses(_busesTyped(), code).join(', ');
+    });
+    if (!BusNet.ready) {
+      await BusNet.load().catchError((_) {});
+      if (mounted && _code == code) setState(() => _buses.text = RoutineStops.keepBuses(_busesTyped(), code).join(', '));
     }
-    return out;
+  }
+
+  List<String> _busesTyped() => [for (final b in _buses.text.toUpperCase().split(RegExp(r'[\s,]+'))) if (b.isNotEmpty) b];
+
+  void _toggleBus(String no) {
+    final list = _busesTyped();
+    if (!list.remove(no.toUpperCase())) list.add(no.toUpperCase());
+    setState(() => _buses.text = list.join(', '));
   }
 
   void _reset([Map? r]) {
     _editing = r?['id'] as String?;
-    final opts = _options(r);
-    _code = opts.isEmpty ? null : opts.first.code;
+    _code = r == null ? null : '${r['code']}';
     _buses.text = r != null ? (r['buses'] as List).join(', ') : '';
     if (r != null) {
       final t = '${r['time']}';
@@ -538,7 +553,6 @@ class _RoutinesScreenState extends State<RoutinesScreen> with WidgetsBindingObse
         builder: (context, _, _) {
           final sg = context.sg;
           final list = Reminders.routines();
-          final opts = _options(_editing == null ? null : list.where((r) => r['id'] == _editing).firstOrNull);
           return SgScaffold(
             title: tr('settings.routines', 'Routines'),
             body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
@@ -573,18 +587,22 @@ class _RoutinesScreenState extends State<RoutinesScreen> with WidgetsBindingObse
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Text(_editing != null ? tr('routine.edit', 'Edit routine') : tr('routine.add', 'Add a routine'), style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
-                    if (opts.isEmpty)
-                      Text(tr('routine.new.stop_required', 'Open a stop or save a favourite first'), style: TextStyle(color: sg.muted))
-                    else
-                      DropdownButtonFormField<String>(
-                        initialValue: _code,
-                        isExpanded: true,
-                        decoration: InputDecoration(labelText: tr('settings.stop', 'Stop')),
-                        items: [for (final o in opts) DropdownMenuItem(value: o.code, child: Text('${o.name} (${o.code})', overflow: TextOverflow.ellipsis))],
-                        onChanged: (v) => setState(() => _code = v),
-                      ),
+                    RoutineStopPicker(selected: _code, onPick: _pick),
                     const SizedBox(height: 8),
-                    TextField(controller: _buses, decoration: InputDecoration(labelText: tr('favs.group.buses', 'Buses'), hintText: tr('routine.new.buses', 'All of them, or some: 22, 222, or 22* for every 22'))),
+                    TextField(controller: _buses, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('favs.group.buses', 'Buses'), hintText: tr('routine.new.buses', 'All of them, or some: 22, 222, or 22* for every 22'))),
+                    // The stop's own buses, to tick, beside the field to type them in.
+                    if (_code != null && BusNet.ready && BusNet.servicesAtStop(_code!).isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Semantics(
+                          container: true,
+                          label: tr('routine.buses.at', 'Buses at this stop'),
+                          child: Wrap(spacing: 6, runSpacing: 6, children: [
+                            for (final no in BusNet.servicesAtStop(_code!))
+                              FilterChip(label: Text(no), selected: _busesTyped().contains(no.toUpperCase()), onSelected: (_) => _toggleBus(no)),
+                          ]),
+                        ),
+                      ),
                     const SizedBox(height: 8),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -607,7 +625,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> with WidgetsBindingObse
                     const SizedBox(height: 10),
                     Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                       if (_editing != null) TextButton(onPressed: () => setState(_reset), child: Text(tr('places.cancel', 'Cancel'))),
-                      FilledButton(onPressed: opts.isEmpty ? null : _add, child: Text(_editing != null ? tr('common.save', 'Save') : tr('routine.addButton', 'Add'))),
+                      FilledButton(onPressed: _add, child: Text(_editing != null ? tr('common.save', 'Save') : tr('routine.addButton', 'Add'))),
                     ]),
                   ]),
                 ),

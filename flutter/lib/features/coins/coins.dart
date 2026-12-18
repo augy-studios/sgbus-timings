@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/nav.dart';
 import '../../data/eggs_data.dart';
 import '../../data/gta6.dart';
+import '../../data/mini_games.dart';
 import '../../data/rail_tracks.dart';
 import '../../data/rewards.dart';
 import '../../data/store.dart';
@@ -22,6 +23,7 @@ import '../../theme/theme.dart';
 import '../../widgets/coin_icon.dart';
 import '../../widgets/common.dart';
 import '../nav/doors.dart' show lineColour;
+import '../games/games.dart';
 import '../share/share_card.dart';
 
 /// How many of the event colours are yours, beside the Easter eggs found (EventColours).
@@ -73,6 +75,7 @@ String _eggName(String id) => EggsData.byId(id)?.name() ?? id;
 void registerCoins() {
   AppNav.register('coins', (_) => CoinsScreen.open());
   AppNav.register('achievements', (_) => AchievementsScreen.open());
+  AppNav.register('games', (_) => MiniGamesScreen.open());
   Rewards.I.onCoins = (n) => AppNav.say(tr('coins.toast', '+{n} uwuCoins', {'n': n}));
   Rewards.I.onFeat = (id, {team}) => showFeat(id, team: team);
   // Past trips' coins and feats, once, a little after the app opens.
@@ -428,6 +431,7 @@ class _CoinsScreenState extends State<CoinsScreen> with SingleTickerProviderStat
                   alignment: AlignmentDirectional.centerStart,
                   child: Wrap(spacing: 8, runSpacing: 8, children: [
                     OutlinedButton.icon(onPressed: AchievementsScreen.open, icon: const Icon(Icons.emoji_events_outlined), label: Text(tr('achievements.see', 'See your achievements'))),
+                    OutlinedButton.icon(onPressed: MiniGamesScreen.open, icon: const Icon(Icons.sports_esports_outlined), label: Text(tr('coins.playGames', 'Play mini games'))),
                     // Not while a spin's going: it'd give the prize away.
                     OutlinedButton.icon(onPressed: _spinning ? null : CoinsHistory.open, icon: const Icon(Icons.receipt_long_outlined), label: Text(tr('coins.history', 'History'))),
                   ]),
@@ -499,6 +503,11 @@ class _CoinsScreenState extends State<CoinsScreen> with SingleTickerProviderStat
       );
     case 'past':
       return (what: tr('coins.log.past', 'Trips from before uwuCoins'), more: e['trips'] != null ? tr('coins.log.pastN', '{n} trips', {'n': e['trips']}) : '');
+    case 'game':
+      return (
+        what: tr('coins.log.game', 'Mini game: {name}, {points} points', {'name': MiniGames.byId('${e['game']}')?.name() ?? '${e['game']}', 'points': e['points'] ?? 0}),
+        more: '',
+      );
     case 'spin':
       return (what: tr('coins.log.spin', 'A spin of the wheel'), more: '');
     case 'wheel':
@@ -723,36 +732,7 @@ class AchievementsScreen extends StatelessWidget {
               for (final a in all)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: SgCard(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        if (a.done) Padding(padding: const EdgeInsets.only(right: 6), child: Icon(Icons.emoji_events, color: const Color(0xFFE0A100), size: 20)),
-                        Expanded(child: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
-                        Text(
-                          a.done ? tr('achievements.done', 'Done') : a.need > 1 ? tr('achievements.of', '{have} of {need}', {'have': a.have, 'need': a.need}) : tr('achievements.notYet', 'Not yet'),
-                          style: TextStyle(color: a.done ? sg.ok : sg.muted, fontWeight: FontWeight.w600),
-                        ),
-                      ]),
-                      const SizedBox(height: 4),
-                      Text(a.how, style: TextStyle(color: sg.muted)),
-                      if (a.team != null) Text(tr('achievements.withTeam', 'Done with your team run, {team}', {'team': a.team}), style: TextStyle(color: sg.brandInk, fontSize: 13)),
-                      const SizedBox(height: 8),
-                      Semantics(
-                        label: a.name,
-                        value: '${a.have} / ${a.need}',
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(value: a.have / a.need, minHeight: 8, backgroundColor: sg.surfaceStrong, color: a.done ? sg.ok : sg.brandInk),
-                        ),
-                      ),
-                      if (a.egg) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('achievements.eggFound', 'Its Easter egg: found'), style: TextStyle(color: sg.brandInk))),
-                      if (a.done)
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TextButton.icon(onPressed: () => _share(context, a.id), icon: const Icon(Icons.share_outlined, size: 18), label: Text(tr('achievements.share', 'Share'))),
-                        ),
-                    ]),
-                  ),
+                  child: FeatCard(a: a, onShare: () => _share(context, a.id)),
                 ),
               SgCard(
                 padding: EdgeInsets.zero,
@@ -772,6 +752,101 @@ class AchievementsScreen extends StatelessWidget {
           );
         },
       );
+}
+
+/// One feat in Achievements. Tapped, it opens to each of its parts, ticked if done and not if
+/// left, or for a single thing, whether it's done and what it takes (bug report 864K). In step with
+/// the site's achievementToggle (js/eggs.js).
+class FeatCard extends StatefulWidget {
+  const FeatCard({super.key, required this.a, required this.onShare});
+  final ({String id, String name, String how, bool done, int have, int need, bool egg, String? team, List<({String label, bool done})>? parts}) a;
+  final VoidCallback onShare;
+
+  @override
+  State<FeatCard> createState() => _FeatCardState();
+}
+
+class _FeatCardState extends State<FeatCard> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final sg = context.sg;
+    final a = widget.a;
+    final state = a.done ? tr('achievements.done', 'Done') : a.need > 1 ? tr('achievements.of', '{have} of {need}', {'have': a.have, 'need': a.need}) : tr('achievements.notYet', 'Not yet');
+    final parts = a.parts;
+    return SgCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Semantics(
+          container: true,
+          button: true,
+          expanded: _open,
+          label: '${a.name}, $state',
+          excludeSemantics: true,
+          onTap: () => setState(() => _open = !_open),
+          child: InkWell(
+            key: ValueKey('feat-${a.id}'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => setState(() => _open = !_open),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                if (a.done) Padding(padding: const EdgeInsets.only(right: 6), child: Icon(Icons.emoji_events, color: const Color(0xFFE0A100), size: 20)),
+                Expanded(child: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+                Text(state, style: TextStyle(color: a.done ? sg.ok : sg.muted, fontWeight: FontWeight.w600)),
+                Icon(_open ? Icons.expand_less : Icons.expand_more, size: 20, color: sg.muted),
+              ]),
+              const SizedBox(height: 4),
+              Text(a.how, style: TextStyle(color: sg.muted)),
+            ]),
+          ),
+        ),
+        if (_open)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: parts != null
+                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (final p in parts)
+                      Semantics(
+                        container: true,
+                        label: '${p.label}, ${p.done ? tr('achievements.done', 'Done') : tr('achievements.notYet', 'Not yet')}',
+                        excludeSemantics: true,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(children: [
+                            Icon(p.done ? Icons.check_circle : Icons.radio_button_unchecked, size: 20, color: p.done ? sg.ok : sg.muted),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(p.label, style: TextStyle(fontWeight: p.done ? FontWeight.w600 : FontWeight.w400, color: p.done ? null : sg.muted))),
+                          ]),
+                        ),
+                      ),
+                  ])
+                : Text(
+                    a.id == 'hundred' && !a.done
+                        ? tr('achievements.ridesCount', '{have} of {need} rides', {'have': a.have, 'need': a.need})
+                        : a.done
+                            ? tr('achievements.singleDone', 'Done. {how}', {'how': a.how})
+                            : tr('achievements.singleLeft', 'Not done yet. {goal}', {'goal': a.how}),
+                  ),
+          ),
+        if (a.team != null) Text(tr('achievements.withTeam', 'Done with your team run, {team}', {'team': a.team}), style: TextStyle(color: sg.brandInk, fontSize: 13)),
+        const SizedBox(height: 8),
+        Semantics(
+          label: a.name,
+          value: '${a.have} / ${a.need}',
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(value: a.have / a.need, minHeight: 8, backgroundColor: sg.surfaceStrong, color: a.done ? sg.ok : sg.brandInk),
+          ),
+        ),
+        if (a.egg) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('achievements.eggFound', 'Its Easter egg: found'), style: TextStyle(color: sg.brandInk))),
+        if (a.done)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(onPressed: widget.onShare, icon: const Icon(Icons.share_outlined, size: 18), label: Text(tr('achievements.share', 'Share'))),
+          ),
+      ]),
+    );
+  }
 }
 
 // ---------- confetti ----------

@@ -130,12 +130,16 @@ Besides favourite stops, buses, routes and navs, the lists hold:
   level, with that device's eggs for the round, and every egg and feat from
   both. A feat you get this way isn't paid for twice. The bot keeps no eggs, so
   it isn't offered there.
+- **Mini games' best scores**: your best in each of the [mini
+  games](mini-games.md). Taking another device's keeps the higher best of each
+  game, and takes nothing away. Coins won playing stay with the device's own
+  uwuCoins. The bot has no games, so it isn't offered there.
 - **Calendar**: your [calendar](calendar.md)'s link, replacing the calendar on
   the device it's copied to. A calendar imported from a file, or the phone's own
   calendar in the Android app, stays on its device.
 - **Settings**: the ones you've changed from how they start, such as dark mode,
   the colour, where favourites pin, the Edge Tray's side and buttons, the Get Off
-  Alert, Shake to refresh, Shake to report a bug, birthday confetti, snow and the fireworks. Copying one changes that setting
+  Alert, Shake to refresh, Shake to report a bug, birthday confetti, snow, Christmas and the fireworks. Copying one changes that setting
   on the other device.
 
 Only what the other device can keep is listed: a browser without the Android app

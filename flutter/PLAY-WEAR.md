@@ -12,6 +12,15 @@ notes. Play gives each device the bundle made for it: a watch gets the one that 
 Wear OS: if it's turned down, watches don't get it *(check whether the phone's release waits for
 it)*.
 
+**Until Wear OS is approved, production takes the phone's bundle only.** A production release
+with the watch's bundle in it is refused (seen 18 December 2026, for 3.3.0's `100075`): "This APK
+or bundle requires the Wear OS system feature android.hardware.type.watch. To publish this
+release on the current track, remove this artifact." So until then, remove the `-watch.aab` from
+the production release and roll out the phone's alone, and give the watch's bundle to the closed
+test (step 2). 3.3.0's watch bundle also warns that it has no deobfuscation file: R8 was off for
+the watch then. It's on for the versions after (`wear/build.gradle`), and the mapping goes inside
+the bundle, so Play reads it without an upload, as it does the phone's.
+
 ## Before you start
 
 1. **Build both bundles.** In PowerShell, from the project root:
@@ -68,7 +77,8 @@ Google wants a closed test release with the watch's bundle in it before you can 
 1. Open **Test and release** > **Testing** > **Closed testing**, and pick or create a closed
    testing track. There's no track picker to change: it's the phone's track.
 2. **Create new release**. In **App bundles**, upload both bundles from `release\<version>\`,
-   together: `sg-bus-timings-<version>.aab` and `sg-bus-timings-<version>-watch.aab`. Play should
+   together (a bundle production already has, such as the phone's, comes from **Add from
+   library** instead): `sg-bus-timings-<version>.aab` and `sg-bus-timings-<version>-watch.aab`. Play should
    list two, with version codes such as `75` and `100075`. It refuses the second if both have the
    same code, which `build-apk.ps1 -Aab` never makes.
 3. **Release name**: the version, such as `3.3.0`. **Release notes**: one set for both, in all four

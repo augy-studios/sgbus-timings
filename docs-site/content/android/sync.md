@@ -67,6 +67,7 @@ other's replaces this one's. Nothing else is removed.
 | **Calendar** | Your [calendar](calendar.md)'s link. The phone's own calendar stays on its phone |
 | **Settings** | Each setting, such as your Edge Tray buttons and **Bus times** |
 | **Easter eggs and feats** | Your [Easter eggs, feats and Prestige level](uwucoins.md#prestige). Taking them keeps the higher level and every egg and feat from both. A feat isn't paid for twice |
+| **Mini games' best scores** | Your best in each of the [mini games](mini-games.md). Taking them keeps the higher best of each game |
 
 Only what the other device can keep is listed: a browser has no routines, for example.
 
