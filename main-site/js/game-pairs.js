@@ -14,7 +14,7 @@
 // Look: follows memory-game's flat board (js/board.js, css/style.css .mcard): a "?" back in the brand
 // fill, a light face with a brand border, green-edged quiet matches, a 0.22 s flip, a pop on a match,
 // a shake on a miss (shown 0.9 s). The pictures are ours. Keys: arrows move, space or Enter turns the card. Reduced motion: no flip, the card just changes.
-// In step with the app's features/games/game_pairs.dart. perCoin 60 (games.js).
+// In step with the app's features/games/game_pairs.dart. perCoin 29 (games.js): the best round, about 730, pays 25.
 (function () {
   const PAIRS = 8;
   const MATCH_POINTS = 20;

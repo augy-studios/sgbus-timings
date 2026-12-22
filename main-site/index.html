@@ -1054,10 +1054,10 @@
                 <p class="modal-section-label" data-find="command line linux" data-i18n="settings.sgbus_terminal">sgbus terminal</p>
                 <button id="settingsTerminal" class="iconBtn settingsWide" type="button"><span data-icon="terminal"></span> <span data-i18n="settings.open_the_sgbus_terminal">Open the sgbus terminal</span></button>
                 <p class="mode-note" data-i18n="settings.the_linux_apps_commands_typed">The Linux app's commands, typed at an sgbus&gt; prompt: 84009, nav home work, favs. On a computer, Ctrl+` opens it too.</p>
-                <!-- Mini games (js/games.js): eight short games that pay uwuCoins, a view of their own -->
-                <p class="modal-section-label" data-find="games mini play fun 2048 snake stack blocks pairs station line order word rain" data-i18n="games.title">Mini games</p>
+                <!-- Mini games (js/games.js): nine short games that pay uwuCoins, a view of their own -->
+                <p class="modal-section-label" data-find="games mini play fun 2048 snake stack blocks pairs station line order word rain live wire puzzle" data-i18n="games.title">Mini games</p>
                 <button id="settingsGames" class="iconBtn settingsWide" type="button"><span data-icon="star"></span> <span data-i18n="games.play">Play mini games</span></button>
-                <p class="mode-note" data-i18n="games.note">Eight short games. Every round pays uwuCoins.</p>
+                <p class="mode-note" data-i18n="games.note">Nine short games. Every round pays uwuCoins.</p>
                 <!-- uwuCoins shown or hidden, and its pop-ups (js/coins.js): hidden, they're still counted -->
                 <p class="modal-section-label" data-short="uwuCoins" data-i18n-data-short="coins.title" data-find="coins uwucoins hide show turn off pop-ups popups" data-i18n="coins.showTitle">Show uwuCoins</p>
                 <div class="mode-toggle">
@@ -1129,6 +1129,7 @@
                         <span class="gameNum"><span class="lbl" data-i18n="games.best">Best</span> <strong id="gameBest">0</strong></span>
                         <span id="gameStat" class="gameStat" hidden></span>
                         <span class="gameBarEnd">
+                            <button id="gameQuit" class="iconBtn gameQuit" type="button" data-i18n="games.quit" data-i18n-title="games.quitHint" title="End the round here and keep its points" hidden>Quit</button>
                             <button id="gamePause" class="iconBtn gameBtn" type="button" data-i18n-aria-label="games.pause" aria-label="Pause"></button>
                             <button id="gameRestart" class="iconBtn gameBtn" type="button" data-i18n-aria-label="games.restart" aria-label="Restart" data-i18n-title="games.restart" title="Restart"></button>
                         </span>

@@ -13,7 +13,8 @@
 // fill, a light face with a brand border, green-edged quiet matches, a 0.22 s flip, a pop on a match,
 // a shake on a miss (shown 0.9 s). The pictures are ours.
 // Reduced motion: no flip, the card just changes.
-// In step with the site's js/game-pairs.js. perCoin 60 (data/mini_games.dart).
+// In step with the site's js/game-pairs.js. perCoin 29 (data/mini_games.dart): the
+// best round, about 730, pays 25.
 import 'dart:async';
 import 'dart:math' as math;
 

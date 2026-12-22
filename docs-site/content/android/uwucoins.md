@@ -25,7 +25,7 @@ the more it's worth:
 Some trips are feats, worth 100 more, once each. A coin floats up as they come in, and the gold coin in the
 [Edge Tray](main-screen.md#the-edge-tray) shows how many you have.
 
-[Mini games](mini-games.md) earn them too: a round's points turn into 1 to 15 uwuCoins, as many
+[Mini games](mini-games.md) earn them too: a round's points turn into 1 to 25 uwuCoins, as many
 rounds as you like.
 
 ## Spin the wheel

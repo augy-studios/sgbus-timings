@@ -1720,7 +1720,7 @@ async function drawConsole(browser, shots) {
     await ctx.close();
   }
   // A few moves of each mini game, by keys and taps, on the seeded random (MiniGames.seed).
-  async function playGame(page, id) {
+  async function playGame(page, id, want) {
     const keys = async (list, gap = 160) => { for (const k of list) { await page.keyboard.press(k); await page.waitForTimeout(gap); } };
     if (id === '2048') {
       await keys(Array.from({ length: 12 }, () => ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowDown']).flat(), 90);
@@ -1770,6 +1770,37 @@ async function drawConsole(browser, shots) {
       await page.waitForTimeout(600); // the first question
     } else if (id === 'wordrain') {
       await page.waitForTimeout(7000);
+    } else if (id === 'livewire') {
+      // The first two puzzles, joined by their own solutions; then on the third, the wires through its
+      // portals or its mix, and a few more, so some are still to do. want: the kind of puzzle.
+      await page.evaluate((w) => { MiniGames.seed(w.seed || 7); MiniGames.round()._test.want = w; }, want);
+      await page.click('#gameRestart');
+      await page.waitForFunction(() => MiniGames.round()?._test?.level === 0);
+      const wire = async (k) => {
+        const pts = await page.evaluate((k) => {
+          const t = MiniGames.round()._test, q = document.querySelector('.lwBoard canvas').getBoundingClientRect();
+          return t.puzzle.wires[k].map((c) => { const [x, y] = t.spot(c); return [x + q.left, y + q.top, t.puzzle.portals.flat().includes(c)]; });
+        }, k);
+        await page.mouse.move(pts[0][0], pts[0][1]);
+        await page.mouse.down();
+        for (let i = 1; i < pts.length; i++) {
+          if (pts[i][2] && pts[i - 1][2]) { await page.mouse.up(); await page.mouse.move(pts[i][0], pts[i][1]); await page.mouse.down(); } else await page.mouse.move(pts[i][0], pts[i][1]);
+        }
+        await page.mouse.up();
+      };
+      for (const l of [0, 1]) {
+        await page.waitForFunction((l) => MiniGames.round()._test.level === l, l);
+        const n = await page.evaluate(() => MiniGames.round()._test.puzzle.wires.length);
+        for (let k = 0; k < n; k++) await wire(k);
+      }
+      await page.waitForFunction(() => MiniGames.round()._test.level === 2);
+      const order = await page.evaluate(() => {
+        const { wires, portals, mix } = MiniGames.round()._test.puzzle;
+        const first = [...wires.keys()].filter((k) => portals.some((g) => wires[k].includes(g[0])) || (mix && Object.values(mix).includes(k)));
+        return [...first, ...[...wires.keys()].filter((k) => !first.includes(k)).slice(0, 2)];
+      });
+      for (const k of order) await wire(k);
+      await page.waitForTimeout(300);
     }
   }
   // games: Mini games (main-site/js/games.js; docs/mini-games-spec.md), from Help and extras: the
@@ -1786,19 +1817,24 @@ async function drawConsole(browser, shots) {
       if (!dark) await el(page, '#settingsGames', 'settings-games-button.png');
       await page.click('#settingsGames');
       await page.waitForTimeout(500);
+      await page.setViewportSize({ width: 420, height: 1220 }); // tall enough for all nine cards
+      await page.waitForTimeout(300);
       await el(page, '#settingsModal .modal', dark ? 'settings-games-dark.png' : 'settings-games.png');
+      await page.setViewportSize({ width: 420, height: 940 });
       if (!dark) {
-        for (const id of ['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain']) {
+        // Live Wire once for each kind of puzzle: with portals, a mix, a diagonal one, and one in two parts.
+        const wires = [['', { diagonal: false, twist: 'portals' }], ['-mix', { diagonal: false, twist: 'mix' }], ['-diagonal', { diagonal: true, twist: 'portals', seed: 8 }], ['-parts', { diagonal: false, twist: 'parts' }]];
+        for (const [id, more = '', want] of [...['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain'].map((x) => [x]), ...wires.map(([m, w]) => ['livewire', m, w])]) {
           await page.evaluate(() => MiniGames.seed(7));
           await page.click(`#gamesPicker [data-game="${id}"]`);
           await page.waitForFunction(() => document.getElementById('gameVeil').hidden, null, { timeout: 8000 }).catch(() => {});
           // A little of each game played, so the shot shows a round under way.
           await page.waitForTimeout(400);
-          await playGame(page, id);
+          await playGame(page, id, want);
           await page.evaluate(() => MiniGames.pause());
           await page.mouse.move(1, 1);
           await page.evaluate(() => { document.getElementById('gameVeil').hidden = true; document.querySelectorAll('.coinToast').forEach((t) => t.remove()); document.activeElement?.blur?.(); });
-          await el(page, '#settingsModal .modal', `game-${id}.png`);
+          await el(page, '#settingsModal .modal', `game-${id}${more}.png`);
           if (id === '2048') {
             await page.evaluate(() => MiniGames.round()?.finish());
             await page.waitForTimeout(400);

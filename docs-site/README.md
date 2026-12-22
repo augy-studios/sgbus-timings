@@ -107,7 +107,9 @@ lifts and doors are made up in the page, never live.
 
 18 December 2026's `games` (Settings' Mini games: `settings-games-button`, `settings-games` and
 `-dark`, each game mid-round as `game-<id>`, and `game-over`) is always still: each round is seeded
-(`MiniGames.seed(7)`) and paused before its shot. The app's are `games`, `games-dark` and
+(`MiniGames.seed(7)`) and paused before its shot. Live Wire's are its third puzzle, half
+joined, one for each kind (`game-livewire`, `-mix`, `-diagonal` and `-parts`; `_test.want` picks the
+kind). The app's are `games`, `games-dark` and
 `games-<id>`, in `guide_test.dart`'s `guide: mini games`.
 
 19 December 2026's `christmas` (Christmas Day: the greeting, the Santa hat and the snow), `diwali` (Deepavali's fireworks, in dark mode as the sparks hardly show on a light page; the clock is moved to 28 October 2027), `feat-parts` and `feat-rides` (Achievements' feats opened), `search-multilingual` (`search-chinese` and `search-chinese-page`: 勿洛 in the main search, in English and in Chinese) and `nav-save-here` (the star with From as your location, and Favourites' "Near …", `favourites-nav-here.png`) are always still, and `settings-you` is retaken for its Christmas and Diwali switches. The flakes and bursts are random, so look at each one before keeping it. Routines' stop picker has no web shot: routines are only in the Android app.

@@ -1,5 +1,5 @@
 // Mini games (docs/mini-games-spec.md, the site's js/games.js): a plain picker, and the game in its
-// place. Above the field one row (score, best, Pause, Restart); a veil for Paused and for Round over.
+// place. Above the field one row (score, best, Quit, Pause, Restart); a veil for Paused and for Round over.
 // A round over pays uwuCoins (data/mini_games.dart). The games are game_<id>.dart, built by
 // game_builders.dart.
 import 'dart:math' as math;
@@ -43,6 +43,10 @@ class MiniGameHost {
 
   /// The round is over: its points are the last [score].
   void over() => _over();
+
+  /// Set by a game that can be quit ([MiniGameInfo.canQuit]): ends the round where it is, through
+  /// [over], so it's paid as any other.
+  VoidCallback? onQuit;
 
   /// 'tap', 'hit' or 'win': a short buzz where the device has one.
   void haptic(String kind) => buzz(kind);
@@ -153,6 +157,7 @@ class _MiniGamesScreenState extends State<MiniGamesScreen> with WidgetsBindingOb
       onOver: () {
         if (round != _round || _over || !mounted) return;
         _over = true;
+        _paused.value = false; // Quit from a pause: nothing's paused now
         final r = MiniGames.roundOver(g.id, _score);
         _set(() => _result = r);
       },
@@ -209,6 +214,7 @@ class _MiniGamesScreenState extends State<MiniGamesScreen> with WidgetsBindingOb
                     paused: _paused,
                     onPause: () => setState(() => _paused.value = !_paused.value),
                     onRestart: () => setState(_newRound),
+                    onQuit: () => _host?.onQuit?.call(),
                   ),
           ),
         ),
@@ -237,7 +243,7 @@ class _Picker extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
               Text(
-                tr('games.note', 'Eight short games. Every round pays uwuCoins.'),
+                tr('games.note', 'Nine short games. Every round pays uwuCoins.'),
                 style: TextStyle(color: sg.muted),
               ),
               const SizedBox(height: 12),
@@ -338,6 +344,7 @@ class _GameView extends StatelessWidget {
     required this.paused,
     required this.onPause,
     required this.onRestart,
+    required this.onQuit,
   });
   final MiniGameInfo info;
   final int round, score;
@@ -346,7 +353,7 @@ class _GameView extends StatelessWidget {
   final bool over;
   final ({int coins, bool newBest})? result;
   final ValueNotifier<bool> paused;
-  final VoidCallback onPause, onRestart;
+  final VoidCallback onPause, onRestart, onQuit;
 
   @override
   Widget build(BuildContext context) {
@@ -397,6 +404,11 @@ class _GameView extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (info.canQuit)
+                      Tooltip(
+                        message: tr('games.quitHint', 'End the round here and keep its points'),
+                        child: TextButton(onPressed: over ? null : onQuit, child: Text(tr('games.quit', 'Quit'))),
+                      ),
                     if (info.realTime)
                       ValueListenableBuilder<bool>(
                         valueListenable: paused,

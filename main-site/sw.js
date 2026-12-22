@@ -1,7 +1,7 @@
 // Bump on every deploy that changes anything this worker serves. The browser
 // compares this file byte for byte, so an unchanged VERSION means nobody is
 // offered the update bar and the old cache keeps answering.
-const VERSION = "v267";
+const VERSION = "v268";
 const CACHE = `sgbus-${VERSION}`;
 
 // The bigger offline map's reader (js/pmtiles-lite.js), for vectorTile below.
@@ -34,6 +34,7 @@ const ASSETS = [
   "/js/game-station.js",
   "/js/game-lines.js",
   "/js/game-wordrain.js",
+  "/js/game-livewire.js",
   // Past trips' coins and feats, once (js/retrofit.js).
   "/js/retrofit.js",
   // Team runs (js/team.js).

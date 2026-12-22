@@ -12,8 +12,8 @@
 // perCoin 150 (js/games.js): about 800 points, a few clears, pays 5 coins.
 //
 // Keys: left and right move, up turns, down drops softly, space drops hard, C or Shift holds.
-// Touch: tap the well to turn, drag sideways to move, flick down to drop hard, drag slowly down to
-// drop softly, tap the Hold box to hold.
+// Touch, the original's strokes: tap to turn, drag sideways to move, drag down slowly to drop softly,
+// flick down to drop hard, flick up to hold (or tap the Hold box). One direction a stroke.
 // Look and feel follow the original's (tetris-game: script.js's paintCell, paintGhost, drawMini and
 // lock delay, and style.css's board tokens): rounded squares with a pale band across their top
 // third, touching; the ghost a faint fill and a hairline outline; the well a pale (dark: shaded)
@@ -27,6 +27,7 @@
 // In step with the site's js/game-blocks.js.
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,6 +45,14 @@ const int blocksPanel = 4;
 const int blocksNextCount = 5;
 const int blocksLockDelayMs = 500;
 const int blocksMaxLockResets = 15;
+
+/// The strokes, as the original's: the travel before a touch counts as a drag, the longest tap, and
+/// a flick's speed (px per ms) over the stroke's last [blocksFlickWindowMs]; a slow drag is about 0.2.
+const double blocksSlop = 10;
+const int blocksTapMs = 250;
+const double blocksFlickSpeed = 0.6;
+const int blocksFlickWindowMs = 100;
+
 /// MRT line colours, as the site's data/rail.json.
 const Map<String, Color> blocksColours = {
   'I': Color(0xFFFA9E0D),
@@ -244,6 +253,20 @@ class BlocksRules {
   }
 }
 
+/// A finger's stroke on the field, from its touch.
+class _Stroke {
+  _Stroke(this.pointer, this.from, this.at, this.onHold) : samples = [(from.dy, at)];
+  final int pointer;
+  final Offset from;
+  final Duration at;
+
+  /// Whether it began on the Hold box.
+  final bool onHold;
+  final List<(double, Duration)> samples;
+  Axis? axis;
+  int movedX = 0, droppedY = 0;
+}
+
 class _BlocksGame extends StatefulWidget {
   const _BlocksGame(this.host);
   final MiniGameHost host;
@@ -262,13 +285,9 @@ class _BlocksGameState extends State<_BlocksGame> with SingleTickerProviderState
   double _landed = 0;
   int _resets = 0;
   bool _done = false;
-  bool _fromHold = false;
 
-  // Touch.
-  Offset? _start;
-  double _px = 0, _py = 0;
-  int _softs = 0;
-  DateTime _t0 = DateTime.now();
+  // Touch: the stroke under way.
+  _Stroke? _stroke;
 
   @override
   void initState() {
@@ -406,42 +425,65 @@ class _BlocksGameState extends State<_BlocksGame> with SingleTickerProviderState
 
   bool _inHold(Offset p) => _blocksHoldBox(_cell).contains(p);
 
-  void _down(DragStartDetails d) {
-    _fromHold = _inHold(d.localPosition);
-    _start = d.localPosition;
-    _px = d.localPosition.dx;
-    _py = d.localPosition.dy;
-    _softs = 0;
-    _t0 = DateTime.now();
+  // The original's strokes (tetris-game: script.js, "Touch gestures on the board"): tap to turn, drag
+  // sideways to move, one cell per cell of drag, drag down slowly to drop softly, flick down to drop
+  // hard, flick up to hold. A tap on the Hold box holds too. One finger at a time.
+  void _down(PointerDownEvent e) {
+    if (_stroke != null || e.buttons & kPrimaryButton == 0) return;
+    _stroke = _Stroke(e.pointer, e.localPosition, e.timeStamp, _inHold(e.localPosition));
   }
 
-  void _update(DragUpdateDetails d) {
-    final s = _start;
-    if (s == null || _fromHold) return;
-    final p = d.localPosition;
-    while (p.dx - _px >= _cell) {
-      _px += _cell;
-      _act('right');
+  void _drag(PointerMoveEvent e) {
+    final g = _stroke;
+    if (g == null || e.pointer != g.pointer) return;
+    final d = e.localPosition - g.from;
+    g.samples.add((e.localPosition.dy, e.timeStamp));
+    while (g.samples.length > 2 && (e.timeStamp - g.samples[1].$2).inMilliseconds > blocksFlickWindowMs) {
+      g.samples.removeAt(0);
     }
-    while (_px - p.dx >= _cell) {
-      _px -= _cell;
-      _act('left');
+    // One axis a stroke, so a sideways drag never drops by accident.
+    if (g.axis == null && math.max(d.dx.abs(), d.dy.abs()) >= blocksSlop) {
+      g.axis = d.dx.abs() > d.dy.abs() ? Axis.horizontal : Axis.vertical;
     }
-    while (p.dy - _py >= _cell * 1.2 && (p.dy - s.dy).abs() > (p.dx - s.dx).abs()) {
-      final quick = DateTime.now().difference(_t0).inMilliseconds < 250 && p.dy - s.dy > _cell * 2;
-      if (quick) break;
-      _py += _cell * 1.2;
-      _softs++;
-      _act('soft');
+    if (g.axis == Axis.horizontal) {
+      final target = d.dx ~/ _cell;
+      while (g.movedX < target) {
+        _act('right');
+        g.movedX++;
+      }
+      while (g.movedX > target) {
+        _act('left');
+        g.movedX--;
+      }
+    } else if (g.axis == Axis.vertical && d.dy > 0) {
+      final rows = d.dy ~/ _cell;
+      while (g.droppedY < rows) {
+        _act('soft');
+        g.droppedY++;
+      }
     }
   }
 
-  void _end2(DragEndDetails d) {
-    final s = _start;
-    _start = null;
-    if (s == null) return;
-    final v = d.velocity.pixelsPerSecond;
-    if (!_fromHold && _softs == 0 && v.dy > 600 && v.dy > v.dx.abs() * 1.5) _act('hard');
+  void _up(PointerUpEvent e) {
+    final g = _stroke;
+    if (g == null || e.pointer != g.pointer) return;
+    _stroke = null;
+    final dy = e.localPosition.dy - g.from.dy;
+    final (y0, t0) = g.samples.first;
+    final speed = (e.localPosition.dy - y0) / math.max(1, (e.timeStamp - t0).inMicroseconds / 1000);
+    if (g.axis == null) {
+      if (g.onHold) {
+        _act('hold');
+      } else if ((e.timeStamp - g.at).inMilliseconds <= blocksTapMs) {
+        _act('turn');
+      }
+    } else if (g.axis == Axis.vertical) {
+      if (speed >= blocksFlickSpeed && dy >= _cell) {
+        _act('hard');
+      } else if (speed <= -blocksFlickSpeed && dy <= -_cell) {
+        _act('hold');
+      }
+    }
   }
 
   @override
@@ -454,12 +496,16 @@ class _BlocksGameState extends State<_BlocksGame> with SingleTickerProviderState
       onKeyEvent: _key,
       child: LayoutBuilder(builder: (context, c) {
         _cell = math.min(c.maxWidth / (blocksCols + blocksPanel), c.maxHeight / blocksRows);
-        return GestureDetector(
+        // Raw pointers, not a GestureDetector: its longer slop and its own idea of a fling would make
+        // the strokes differ from the original's.
+        return Listener(
           behavior: HitTestBehavior.opaque,
-          onTapUp: (d) => _act(_inHold(d.localPosition) ? 'hold' : 'turn'),
-          onPanStart: _down,
-          onPanUpdate: _update,
-          onPanEnd: _end2,
+          onPointerDown: _down,
+          onPointerMove: _drag,
+          onPointerUp: _up,
+          onPointerCancel: (e) {
+            if (e.pointer == _stroke?.pointer) _stroke = null;
+          },
           child: CustomPaint(
             size: Size.infinite,
             painter: _BlocksPainter(rules, accent, cs.onSurface, cs.onSurfaceVariant, cs.surfaceContainerHighest, _done, tr('games.blocks.hold', 'Hold'), tr('games.blocks.next', 'Next')),

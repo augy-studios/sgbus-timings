@@ -231,7 +231,7 @@ season the same way. Its taskbar, Dock and tray icons stay as they are.
 | **Show me around** | Each page's [tour](main-screen.md#the-tours), to see again. |
 | **sgbus terminal** | **Open the sgbus terminal**: see [The sgbus terminal](terminal.md). |
 | **uwuCoins** | Your coins and the wheel. See [uwuCoins](uwucoins.md). |
-| **Mini games** | Eight short games that earn uwuCoins. See [Mini games](mini-games.md). |
+| **Mini games** | Nine short games that earn uwuCoins. See [Mini games](mini-games.md). |
 | **Guide** | Opens this guide. |
 | **Report a bug** | See [Report a bug](#report-a-bug). |
 | **Love SG Bus Timings?** | In the app from Google Play: opens the app's page in the Play Store, to rate it. |

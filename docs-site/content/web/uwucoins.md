@@ -48,7 +48,7 @@ in the [Edge Tray](main-screen.md#pages-in-the-edge-tray) shows how many you
 have. Tap it for the wheel. **uwuCoins** in Settings' **Edge Tray buttons** takes
 it away.
 
-[Mini games](mini-games.md) earn them too: a round's points turn into 1 to 15 uwuCoins, as many
+[Mini games](mini-games.md) earn them too: a round's points turn into 1 to 25 uwuCoins, as many
 rounds as you like.
 
 ## Hide them

@@ -31,6 +31,7 @@ import 'package:sgbus_timings/features/card/card.dart';
 import 'package:sgbus_timings/features/coins/coins.dart';
 import 'package:sgbus_timings/features/games/games.dart';
 import 'package:sgbus_timings/features/games/game_lines.dart';
+import 'package:sgbus_timings/features/games/game_livewire.dart';
 import 'package:sgbus_timings/features/favs/favs_page.dart';
 import 'package:sgbus_timings/features/glance/glance_page.dart';
 import 'package:sgbus_timings/features/map/live_map.dart';
@@ -593,14 +594,20 @@ void main() {
       'best': {'2048': 3120, 'snake': 42, 'pairs': 610, 'lines': 520},
       'played': {'2048': 6, 'snake': 9, 'pairs': 3, 'lines': 2},
     });
-    await shot(t, 'games', () => const MiniGamesScreen(), size: const Size(412, 960));
-    await shot(t, 'games-dark', () => const MiniGamesScreen(), size: const Size(412, 960), brightness: Brightness.dark);
+    await shot(t, 'games', () => const MiniGamesScreen(), size: const Size(412, 1240));
+    await shot(t, 'games-dark', () => const MiniGamesScreen(), size: const Size(412, 1240), brightness: Brightness.dark);
     // Line order's stations, as the site serves them.
     LinesRules.rail = jsonDecode(File('../main-site/data/rail.json').readAsStringSync()) as Map;
     for (final id in ['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain']) {
       await shot(t, 'games-$id', () => MiniGamesScreen(start: id), size: const Size(412, 860), then: (t) => _playGame(t, id));
     }
     LinesRules.rail = null;
+    // Live Wire's third puzzle, of each kind, half joined.
+    for (final (name, diagonal, twist) in [('livewire', false, 'portals'), ('livewire-mix', false, 'mix'), ('livewire-diagonal', true, 'portals'), ('livewire-parts', false, 'parts')]) {
+      liveWireWant = (diagonal: diagonal, twist: twist);
+      await shot(t, 'games-$name', () => const MiniGamesScreen(start: 'livewire'), size: const Size(412, 860), then: _playLiveWire);
+    }
+    liveWireWant = null;
     for (final k in Store.I.keys.toList()) {
       if (!before.containsKey(k)) Store.I.remove(k);
     }
@@ -774,6 +781,38 @@ void main() {
       });
     }
   });
+}
+
+/// Live Wire: the first two puzzles solved, then half of the third drawn, by its own answer: the wires
+/// through portals, or a mix's three, before the others.
+Future<void> _playLiveWire(WidgetTester t) async {
+  final g = t.state<LiveWireGameState>(find.byType(LiveWireGame));
+  Future<void> draw(List<int> way) async {
+    TestGesture? f;
+    for (final (i, c) in way.indexed) {
+      if (i > 0 && g.board.jump[way[i - 1]] == c) {
+        await f!.up();
+        f = null;
+      }
+      f == null ? f = await t.startGesture(g.spotOf(c)) : await f.moveTo(g.spotOf(c));
+      await t.pump(const Duration(milliseconds: 40));
+    }
+    await f!.up();
+    await t.pump();
+  }
+
+  for (var i = 0; i < 2; i++) {
+    for (final way in [...g.board.p.wires]) {
+      await draw(way);
+    }
+    await t.pump(const Duration(milliseconds: liveWireDoneMs + 50));
+    await t.pump();
+  }
+  // The maker puts those first.
+  final p = g.board.p;
+  for (final way in p.wires.take(p.wires.length ~/ 2)) {
+    await draw(way);
+  }
 }
 
 /// A few moves of a mini game, so its shot shows a round under way (as the site's shots.cjs).

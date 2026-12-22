@@ -61,7 +61,7 @@ class SettingsFind {
     FoundSetting('help', () => tr('setup.again', 'Set up the app again'), 'setup set up first open welcome language theme permissions home work onboarding wizard'),
     FoundSetting('help', () => tr('settings.sgbus_terminal', 'sgbus terminal'), 'command line linux'),
     FoundSetting('help', () => tr('coins.title', 'uwuCoins'), 'coins uwucoins wheel spin easter eggs feats hide show pop-ups popups toast'),
-    FoundSetting('help', () => tr('settings.games', 'Mini games'), 'games mini play 2048 snake stack blocks pairs station line order word rain'),
+    FoundSetting('help', () => tr('settings.games', 'Mini games'), 'games mini play 2048 snake stack blocks pairs station line order word rain live wire puzzle'),
     FoundSetting('help', () => tr('settings.report_a_bug', 'Report a bug'), 'bug problem broken feedback wrong error'),
     FoundSetting('help', () => playBuild ? tr('settings.rate', 'Love SG Bus Timings?') : tr('settings.getPlay', 'Get it on Google Play'),
         'rate rating review stars google play store love', when: () => Native.has('rate')),

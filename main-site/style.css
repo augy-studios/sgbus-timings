@@ -5109,6 +5109,7 @@ body.coins-hidden #coinsBtn { display: none !important; }
 .gameBarEnd { margin-left: auto; display: flex; gap: 6px; }
 .gameBtn { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
 .gameBtn svg { width: 20px; height: 20px; }
+.gameQuit { min-height: 40px; padding: 0 14px; font-weight: 700; }
 .gameStage { position: relative; width: 100%; max-width: 480px; margin: 0 auto; }
 .gameField {
     position: relative; width: 100%; border-radius: 14px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;

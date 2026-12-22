@@ -707,7 +707,7 @@ class _SettingsGroupState extends State<SettingsGroup> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(tr('settings.games', 'Mini games')),
-          subtitle: Text(tr('games.note', 'Eight short games. Every round pays uwuCoins.')),
+          subtitle: Text(tr('games.note', 'Nine short games. Every round pays uwuCoins.')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => AppNav.open('games'),
         ),

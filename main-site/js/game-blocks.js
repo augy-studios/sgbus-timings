@@ -12,8 +12,8 @@
 // perCoin 150 (js/games.js): about 800 points, a few clears, pays 5 coins.
 //
 // Keys: left and right move, up turns, down drops softly, space drops hard, C or Shift holds.
-// Touch: tap the well to turn, drag sideways to move, flick down to drop hard, drag slowly down to
-// drop softly, tap the Hold box to hold.
+// Touch, the original's strokes: tap to turn, drag sideways to move, drag down slowly to drop softly,
+// flick down to drop hard, flick up to hold (or tap the Hold box). One direction a stroke.
 // Look and feel follow the original's (tetris-game: script.js's paintCell, paintGhost, drawMini and
 // lock delay, and style.css's board tokens): rounded squares with a pale band across their top
 // third, touching; the ghost a faint fill and a hairline outline; the well a pale (dark: shaded)
@@ -48,6 +48,11 @@
   const LOCK_DELAY = 500; // ms a landed shape can still slide before it locks
   const MAX_LOCK_RESETS = 15; // moves that can restart that wait
   const PANEL = 4; // side panel width in cells (Hold and Next)
+  // The strokes, as the original's.
+  const SLOP = 10; // px of travel before a touch counts as a drag
+  const TAP_MS = 250; // the longest tap
+  const FLICK_SPEED = 0.6; // px per ms over the stroke's last FLICK_WINDOW_MS; a slow drag is about 0.2
+  const FLICK_WINDOW_MS = 100;
   // MRT line colours, as data/rail.json.
   const COLOURS = { I: '#fa9e0d', O: '#9d5b25', T: '#9900aa', S: '#009645', Z: '#d42e12', J: '#005ec4', L: '#748477' };
 
@@ -376,34 +381,52 @@
     }
     document.addEventListener('keydown', onKey);
 
-    // Touch: a tap turns, a drag sideways moves a cell per cell's width, a flick down drops hard.
-    let pt = null;
+    // Touch, the original's strokes (tetris-game: script.js, "Touch gestures on the board"): tap to
+    // turn, drag sideways to move, one cell per cell of drag, drag down slowly to drop softly, flick
+    // down to drop hard, flick up to hold. A tap on the Hold box holds too. One finger at a time.
+    let gesture = null;
+    const inHold = (e) => {
+      const q = cv.getBoundingClientRect(), b = holdBox();
+      const x = e.clientX - q.left, y = e.clientY - q.top;
+      return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+    };
     cv.addEventListener('pointerdown', (e) => {
-      cv.setPointerCapture?.(e.pointerId);
-      const q = cv.getBoundingClientRect(), hb = holdBox();
-      const inHold = e.clientX - q.left >= hb.x && e.clientX - q.left <= hb.x + hb.w && e.clientY - q.top >= hb.y && e.clientY - q.top <= hb.y + hb.h;
-      pt = { inHold, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false, soft: 0 };
+      if (gesture || e.button > 0) return;
+      try { cv.setPointerCapture(e.pointerId); } catch { /* still followed while it stays on the field */ }
+      gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, onHold: inHold(e), axis: null, movedX: 0, droppedY: 0, samples: [{ y: e.clientY, t: e.timeStamp }] };
     });
     cv.addEventListener('pointermove', (e) => {
-      if (!pt || pt.inHold) return;
-      if (Math.abs(e.clientX - pt.sx) > 8 || Math.abs(e.clientY - pt.sy) > 8) pt.moved = true;
-      while (e.clientX - pt.x >= cell) { pt.x += cell; doAct('right'); }
-      while (pt.x - e.clientX >= cell) { pt.x -= cell; doAct('left'); }
-      while (e.clientY - pt.y >= cell * 1.2 && Math.abs(e.clientY - pt.sy) > Math.abs(e.clientX - pt.sx)) {
-        const quick = performance.now() - pt.t < 250 && e.clientY - pt.sy > cell * 2;
-        if (quick) break;
-        pt.y += cell * 1.2; pt.soft++; doAct('soft');
+      const g = gesture;
+      if (!g || e.pointerId !== g.id) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      g.samples.push({ y: e.clientY, t: e.timeStamp });
+      while (g.samples.length > 2 && e.timeStamp - g.samples[1].t > FLICK_WINDOW_MS) g.samples.shift();
+      // One axis a stroke, so a sideways drag never drops by accident.
+      if (!g.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= SLOP) g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      if (g.axis === 'x') {
+        const target = Math.trunc(dx / cell);
+        while (g.movedX < target) { doAct('right'); g.movedX++; }
+        while (g.movedX > target) { doAct('left'); g.movedX--; }
+      } else if (g.axis === 'y' && dy > 0) {
+        const rows = Math.trunc(dy / cell);
+        while (g.droppedY < rows) { doAct('soft'); g.droppedY++; }
       }
     });
-    function release(e) {
-      if (!pt) return;
-      const dx = e.clientX - pt.sx, dy = e.clientY - pt.sy, dt = performance.now() - pt.t;
-      if (!pt.moved) doAct(pt.inHold ? 'hold' : 'turn');
-      else if (pt.soft === 0 && dy > cell * 2 && dy > Math.abs(dx) * 1.5 && dt < 400) doAct('hard');
-      pt = null;
-    }
-    cv.addEventListener('pointerup', release);
-    cv.addEventListener('pointercancel', () => { pt = null; });
+    cv.addEventListener('pointerup', (e) => {
+      const g = gesture;
+      if (!g || e.pointerId !== g.id) return;
+      gesture = null;
+      const dy = e.clientY - g.y, from = g.samples[0];
+      const speed = (e.clientY - from.y) / Math.max(1, e.timeStamp - from.t);
+      if (!g.axis) {
+        if (g.onHold) doAct('hold');
+        else if (e.timeStamp - g.t <= TAP_MS) doAct('turn');
+      } else if (g.axis === 'y') {
+        if (speed >= FLICK_SPEED && dy >= cell) doAct('hard');
+        else if (speed <= -FLICK_SPEED && dy <= -cell) doAct('hold');
+      }
+    });
+    cv.addEventListener('pointercancel', (e) => { if (gesture?.id === e.pointerId) gesture = null; });
 
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { size(); draw(); }) : null;
     ro?.observe(box);

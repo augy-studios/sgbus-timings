@@ -10,7 +10,7 @@ import 'rewards.dart';
 import 'store.dart';
 
 class MiniGameInfo {
-  const MiniGameInfo(this.id, this._name, this._hint, this.colour, this.icon, this.realTime, this.aspect, this.perCoin);
+  const MiniGameInfo(this.id, this._name, this._hint, this.colour, this.icon, this.realTime, this.aspect, this.perCoin, {this.canQuit = false});
   final String id;
   final String _name, _hint;
   final Color colour;
@@ -25,6 +25,10 @@ class MiniGameInfo {
   /// Points to a coin.
   final int perCoin;
 
+  /// Whether it has Quit, which ends the round where it is and pays for its points (a round can go
+  /// on for long).
+  final bool canQuit;
+
   String name() => tr('games.$id', _name);
   String hint() => tr('games.$id.hint', _hint);
 }
@@ -34,23 +38,25 @@ class MiniGames extends ChangeNotifier {
   static final MiniGames I = MiniGames._();
 
   static const key = 'sgbus_games';
-  static const maxRoundCoins = 15;
+  static const maxRoundCoins = 25;
 
   static const all = <MiniGameInfo>[
-    MiniGameInfo('2048', '2048', 'Slide tiles to merge', Color(0xFFF59563), Icons.grid_4x4, false, 1, 400),
+    MiniGameInfo('2048', '2048', 'Slide tiles to merge', Color(0xFFF59563), Icons.grid_4x4, false, 1, 170, canQuit: true),
     MiniGameInfo('snake', 'Snake', 'Eat, grow, don’t bite yourself', Color(0xFF26A69A), Icons.gesture, true, 1, 25),
     MiniGameInfo('stack', 'Stack', 'Drop each slab right on top', Color(0xFFEC407A), Icons.layers, true, 0.75, 40),
     MiniGameInfo('blocks', 'Blocks', 'Fit the shapes, clear lines', Color(0xFF7E57C2), Icons.dashboard, true, 0.7, 150),
-    MiniGameInfo('pairs', 'Pairs', 'Flip cards, find the match', Color(0xFF42A5F5), Icons.style, false, 1, 60),
-    MiniGameInfo('station', 'Station guess', 'Name the station, letter by letter', Color(0xFFD42E12), Icons.train, true, 1.2, 40),
-    MiniGameInfo('lines', 'Line order', 'Which station comes next?', Color(0xFF009645), Icons.linear_scale, false, 1.2, 100),
+    MiniGameInfo('pairs', 'Pairs', 'Flip cards, find the match', Color(0xFF42A5F5), Icons.style, false, 1, 29),
+    MiniGameInfo('station', 'Station guess', 'Name the station, letter by letter', Color(0xFFD42E12), Icons.train, true, 1.2, 26),
+    MiniGameInfo('lines', 'Line order', 'Which station comes next?', Color(0xFF009645), Icons.linear_scale, false, 1.2, 60),
     MiniGameInfo('wordrain', 'Word Rain', 'Type the words before they land', Color(0xFF29B6F6), Icons.water_drop, true, 0.75, 25),
+    MiniGameInfo('livewire', 'Live Wire', 'Join each pair, never cross', Color(0xFF14A3A8), Icons.polyline, true, 0.68, 36, canQuit: true),
   ];
 
   static MiniGameInfo? byId(String id) => all.where((g) => g.id == id).firstOrNull;
   static List<String> get ids => [for (final g in all) g.id];
 
-  /// What a round of `points` pays: 0 for none, else points / perCoin, at least 1 and at most 15.
+  /// What a round of `points` pays: 0 for none, else points / perCoin, at least 1 and at most
+  /// [maxRoundCoins].
   static int coinsFor(String id, int points) {
     final g = byId(id);
     if (g == null || points <= 0) return 0;

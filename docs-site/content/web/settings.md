@@ -36,7 +36,7 @@ straight to one.
 | **Report a bug** | In **Help and extras**: tell Augy what went wrong, and it reaches him on Telegram. See [Report a bug](#report-a-bug). |
 | **Privacy policy** | In **Help and extras**: opens the [privacy policy](https://sgbus.uwuapps.org/privacy), what SG Bus Timings keeps about you, where, and how to have it deleted. See also [Privacy and your data](../help/privacy.md). |
 | **uwuCoins** | In **Help and extras**: your coins and the wheel to spin them on. See [uwuCoins](uwucoins.md). |
-| **Mini games** | In **Help and extras**: **Play mini games**, eight short games that earn uwuCoins. See [Mini games](mini-games.md). |
+| **Mini games** | In **Help and extras**: **Play mini games**, nine short games that earn uwuCoins. See [Mini games](mini-games.md). |
 | **Achievements** | The feats, each with how far along you are, and the Easter eggs found. See [uwuCoins](uwucoins.md#achievements). |
 | **Show me around** | A button for each page's [tour](main-screen.md#the-tours), to see it again as it shows the first time that page opens. |
 | **Next bus at a glance** | **On** (the default) or **Off**: the Glance page, with the next bus in big letters and your stops' buses. Off takes it out of the Edge Tray, and the app opens on Bus timings. See [Your main screen](main-screen.md#glance). |

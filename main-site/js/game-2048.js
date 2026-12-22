@@ -3,7 +3,8 @@
 // W A S D). Each move that shifts anything adds a new tile, a 2 (nine times in ten) or a 4.
 // Points are the original's: the value of every tile made by a join, added up (joining two 8s
 // is 16 points). Making a 512 ends the round as a win, after a short celebration, so a round is
-// two or three minutes. With no move left (the board full and nothing to join) it ends too.
+// two or three minutes. With no move left (the board full and nothing to join) it ends too,
+// and Quit (games.js) ends it wherever it is, paid for its points.
 // One difficulty. Not real time: no Pause.
 // The look follows the original's (2048-game: js/boardview.js, and style.css's tile tokens): flat
 // rounded tiles, the one fixed palette by value (cream 2 and 4, orange 8 to 64, yellow 128 and up,
@@ -231,6 +232,7 @@
       clearTimeout(timer);
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
+      anim = null; // a move cut short by Quit: the tiles where they land
       draw();
       ctx.over();
     }

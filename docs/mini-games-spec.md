@@ -1,8 +1,9 @@
 # Mini games
 
-Short games that earn uwuCoins (Augy, 18 December 2026). Eight, each a mini version of one of the
-uwuapps games, after Morphe Manager's mini games
-(`MorpheApp/morphe-manager`, `ui/screen/games/`): a plain picker, and the game in its place.
+Short games that earn uwuCoins (Augy, 18 December 2026). Nine: eight are each a mini version of one of
+the uwuapps games, and Live Wire (22 December) is after Netflix Puzzled's Neon. The page is after Morphe
+Manager's mini games (`MorpheApp/morphe-manager`, `ui/screen/games/`): a plain picker, and the game in
+its place.
 
 The website is the spec: `main-site/js/games.js` and a script per game, `main-site/js/game-<id>.js`.
 The app follows it, game for game, in `flutter/lib/data/mini_games.dart` and
@@ -26,8 +27,8 @@ Minimal, as Morphe's:
   tinted with the game's colour, its name, a one-line hint, and a thin border in the game's
   colour. Under the hint, the best score once there is one.
 - **A game:** the picker gives way to the game. Above the field, one row: the score, the best,
-  and Pause (real-time games only) and Restart. The field fills the width, at the game's aspect
-  ratio. Paused, a veil over the field says *Paused* and *Tap to carry on*. A round over, a veil
+  Quit (2048 and Live Wire), Pause (real-time games only) and Restart. The field fills the width, at the
+  game's aspect ratio. Paused, a veil over the field says *Paused* and *Tap to carry on*. A round over, a veil
   says *Round over*, the points, the coins won, *New best!* when it is, and *Play again*.
 - Every tap on a card, a button or the field (where a game's tiles are) gives the tiniest buzz,
   at the touch (Augy): 6 ms on the site (`haptic('tick')`, from a `pointerdown` on the page), a
@@ -36,6 +37,9 @@ Minimal, as Morphe's:
 - A game left (Back, Settings closed, the tab hidden, the app in the background) pauses. A
   real-time game waits behind its Paused veil; leaving the game for the picker ends the round
   with nothing paid for it unless it was over.
+- **Quit** (2048 and Live Wire, whose rounds can go on for long): ends the round where it is, at once, as any other
+  end does: its coins paid, its best kept, *Round over*. A game has it with `quit: true` in
+  `games.js`'s table (`canQuit` in the app's) and a `finish()` (the app's `host.onQuit`).
 
 ## The games
 
@@ -52,16 +56,53 @@ Points are as the full game scores them, scaled to the smaller round.
 | `station` | Station guess | `mrtguess-game` | Name the station, letter by letter | `#D42E12` | yes |
 | `lines` | Line order | `mrtroute-game` | Which station comes next? | `#009645` | no |
 | `wordrain` | Word Rain | `wordrain-game` | Type the words before they land | `#29B6F6` | yes |
+| `livewire` | Live Wire | Neon (Netflix Puzzled) | Join each pair, never cross | `#14A3A8` | yes |
 
 Each game's own rules and points are written at the top of its script, and in step with its Dart port.
+
+### Live Wire's puzzles
+
+The rules are Neon's, from
+[Netflix's own help](https://games-netflix.helpshift.com/hc/en/8-netflix-puzzled/faq/2083-how-to-play-neon/):
+a line between each pair of symbols, no two lines crossing, a tap on a symbol to take its line off, and a
+hint that says when a line is wrong or where to start next. Filling the grid isn't a rule.
+
+The help says nothing of the rest, so the mechanics come from the boards themselves (22 December 2026):
+Augy's six screenshots, and the pictures of 62 solved daily boards, September to December 2026, that
+[TechWiser posts](https://techwiser.com/netflix-puzzled-answers-today/). Of those 62:
+
+| What | Boards | Ours |
+| --- | --- | --- |
+| Every dot has a wire on it, once solved | 62 | always |
+| An uneven edge | 37 | often: up to 7 dots left out, up to 3 together |
+| Holes | 19 | the same |
+| Portals (one board with two sets) | 17 | `portals`, `two` |
+| A grid of triangles, in rows (8) or in columns (5) | 13 | 3 in 10 of the second and third puzzles |
+| Mixing: a lone red circle and a lone blue square both end at a purple triangle, which joins its twin | 8 | `mix` |
+| Two parts, with only portals between | 2 | `parts` |
+
+Nothing else turned up: no other colours mix, and nothing is one-way or crosses.
+
+The missing stretches of grid rule out other answers. Put through a solver, each of
+Augy's six has exactly one solution; put the stretches back into the diagonal one, and it has 273. So
+ours are made the same way: a random path through every dot (a backbite walk), cut into wires, then stretches
+of grid the solution doesn't use taken out until the solver finds no other way. A puzzle that can't be
+made so is thrown away. So every one can be solved, in one way only, without guessing. For a mix, the
+solver lets red and blue end at either triangle, even different ones, so no answer that looks right is
+turned down. They're made on the device, the next one while you play this one, and never stored.
+
+The first puzzle of a round is always a plain 5 by 5. Red and blue into purple, and the two sets of
+portals, are never told by colour alone: the shapes are a circle, a square and a triangle, and the second
+set's rings are three-cornered.
 
 ## Coins
 
 A round over pays `coins(points)`: `0` for no points; otherwise `round(points / perCoin)`, at
-least 1 and at most `MAX_ROUND_COINS` (15). `perCoin` is each game's, in the table in `games.js`
-and `mini_games.dart`, set so that an ordinary round gives about 5 and a very good one 15. There's
-no daily cap (Augy's pick). The coins go in through `Coins.add(n, { why: 'game', game, points })`,
-and History says *Mini game: 2048, 1,234 points*.
+least 1 and at most `MAX_ROUND_COINS` (25). `perCoin` is each game's, in the table in `games.js`
+and `mini_games.dart`, set so that
+an ordinary round gives about 5 to 10 and a perfect one can reach 25 (Augy, 22 December 2026: 25 for
+every game, up from 15). There's no daily cap (Augy's pick). The coins go in through
+`Coins.add(n, { why: 'game', game, points })`, and History says *Mini game: 2048, 1,234 points*.
 
 With uwuCoins hidden (Help and extras' Show uwuCoins off), the games still play and still pay,
 quietly, and nothing about coins shows on the page (`.coinsOnly`).
@@ -89,7 +130,8 @@ MiniGames.define('<id>', (ctx) => {
   // ctx.reduced   prefers-reduced-motion
   // ctx.rail()    a promise of data/rail.json, fetched once
   // ctx.random    Math.random, or a seeded one under a test (MiniGames.seed)
-  return { pause() {}, resume() {}, destroy() {} };
+  // finish() ends the round there: Quit's, and the checks'.
+  return { pause() {}, resume() {}, destroy() {}, finish() {} };
 });
 ```
 
@@ -97,7 +139,10 @@ MiniGames.define('<id>', (ctx) => {
 (Restart and Play again destroy the old one first), and calls `pause` and `resume` itself.
 Keyboard: arrows, space and letters reach the game while it's open (`keydown` on `document`,
 ignored while a text box other than the game's own has focus). Touch: swipes and taps on the field.
-Every colour comes from the theme, so it reads in light, dark and High contrast.
+Blocks takes `tetris-game`'s strokes, to the pixel and the millisecond: tap to turn, drag sideways to
+move, drag down slowly to drop softly, flick down to drop hard, flick up to hold.
+Every colour comes from the theme, so it reads in light, dark and High contrast. Live Wire's field is the
+exception: neon on dark teal in every theme (Augy's pick), and black with no glow in High contrast.
 
 ## A game's widget (the app)
 
@@ -106,6 +151,7 @@ class MiniGameHost {
   void score(int n);                 // as ctx.score
   void stat(String s);               // as ctx.stat
   void over();                       // as ctx.over
+  VoidCallback? onQuit;              // set by a game with Quit: ends the round there
   void haptic(String kind);          // 'tap', 'hit', 'win'
   ValueListenable<bool> get paused;  // pause and carry on
   math.Random get random;

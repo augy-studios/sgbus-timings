@@ -274,7 +274,7 @@
   "games.coinsWon": "+{n} uwuCoins",
   "games.newBest": "New best!",
   "games.again": "Play again",
-  "games.note": "Eight short games. Every round pays uwuCoins.",
+  "games.note": "Nine short games. Every round pays uwuCoins.",
   "settings.games": "Mini games",
   "coins.playGames": "Play mini games",
   "coins.log.game": "Mini game: {name}, {points} points",

@@ -1,11 +1,11 @@
 ---
 title: Mini games
-description: Eight short games in the Android app that earn uwuCoins, from 2048 to Station guess.
+description: Nine short games in the Android app that earn uwuCoins, from 2048 to Station guess.
 ---
 
-Eight short games, each a mini version of one of the uwuapps games. A round takes a minute or
-two, and its points turn into [uwuCoins](uwucoins.md). There's no difficulty to pick: every game
-has one, made to be easy to pick up and fun to play again.
+Nine short games: eight are mini versions of the uwuapps games, and Live Wire is a puzzle made new
+each time. A round takes a minute or two, and its points turn into [uwuCoins](uwucoins.md). There's
+no difficulty to pick: every game has one, made to be easy to pick up and fun to play again.
 
 ## Open them
 
@@ -15,26 +15,27 @@ Two ways in:
 - The [uwuCoins](uwucoins.md#spin-the-wheel) page, **Play mini games**, under the wheel.
 
 <figure>
-<img src="/screenshots/android/games.png" alt="Mini games: eight cards two to a row, each with its game's icon on a tinted tile, its name, a one-line hint and its best score: 2048, Snake, Stack, Blocks, Pairs, Station guess, Line order and Word Rain." width="412" height="960" loading="lazy">
+<img src="/screenshots/android/games.png" alt="Mini games: nine cards two to a row, each with its game's icon on a tinted tile, its name, a one-line hint and its best score: 2048, Snake, Stack, Blocks, Pairs, Station guess, Line order, Word Rain and Live Wire." width="412" height="1240" loading="lazy">
 <figcaption>The games, with your best score in each.</figcaption>
 </figure>
 
 Tap a game to play it. The bar above it shows the round's points, your best, and **Pause**
-(in the games that run against the clock) and **Restart**. Back takes you to the games.
+(in the games that run against the clock) and **Restart**. 2048 and Live Wire have **Quit** too. Back
+takes you to the games.
 
 <figure>
-<img src="/screenshots/android/games-dark.png" alt="The same eight games in the dark theme." width="412" height="960" loading="lazy">
+<img src="/screenshots/android/games-dark.png" alt="The same nine games in the dark theme." width="412" height="1240" loading="lazy">
 <figcaption>In the dark theme.</figcaption>
 </figure>
 
 A game pauses by itself when you leave the app. Leave a round for the list of games before it's
-over, and it pays nothing.
+over, and it pays nothing. In 2048 and Live Wire, tap **Quit** first to keep what you've earned.
 
 ## Coins
 
-When a round is over, its points turn into 1 to 15 uwuCoins: an ordinary round gives about 5, a
-very good one 15. A round with no points gives none. There's no limit a day. Each round shows in
-the wheel's **History** as, for example, **Mini game: 2048, 2,000 points**.
+When a round is over, its points turn into 1 to 25 uwuCoins: an ordinary round gives about 5 to 10,
+and your very best can reach 25. A round with no points gives none. There's no limit a day. Each round
+shows in the wheel's **History** as, for example, **Mini game: 2048, 2,000 points**.
 
 With **Show uwuCoins** off, the games still play and the coins still come in, but nothing about
 coins shows.
@@ -56,7 +57,8 @@ Each game keeps your best score, shown on its card and in the bar while you play
 
 Swipe to slide every tile. Two of the same number that meet join into
 one of twice the number, and the join's new number is its points. Make a 512 to win the round.
-It's also over when the board is full with nothing to join.
+It's also over when the board is full with nothing to join. Had enough before then? Tap **Quit**
+above the board: the round ends there, and you get the coins for its points at once.
 
 ### Snake
 
@@ -89,9 +91,10 @@ tower, and the round is over.
 </figure>
 
 Shapes fall into a well. Fill a row from side to side and it clears: the more rows at once, the
-more points. Tap to turn a shape, drag sideways to move it, and flick down to drop it. The outline
+more points. Tap to turn a shape, drag sideways to move it, drag down slowly to
+lower it, flick down to drop it at once, and flick up to hold it. The outline
 shows where the shape will land. The round is over when there's no room for the next shape.
-**Hold** puts the falling shape aside for later (tap its box), once a drop;
+**Hold** puts the falling shape aside for later (flick up, or tap its box), once a drop;
 **Next** shows the shape to come. Each shape has an MRT line's colour.
 
 ### Pairs
@@ -138,3 +141,46 @@ They get harder as you go, and are worth more: 100, then 200, then 300. There's 
 Short words about buses and trains fall towards the water. Type each one before it lands, on the
 keyboard under the rain. A word that lands raises the water, one you type lowers it,
 and the round is over when the water reaches the top. A double word is worth twice as much.
+
+### Live Wire
+
+<figure>
+<img src="/screenshots/android/games-livewire.png" alt="Live Wire: a dark teal grid of dots with pairs of glowing symbols, some joined by neon wires, one wire going through two ringed portals, and the time and Hint under it." width="412" height="860" loading="lazy">
+<figcaption>Live Wire: join every pair. This one has portals.</figcaption>
+</figure>
+
+Join each pair of matching symbols with a wire, and never let two wires cross. Drag from a symbol,
+dot to dot, to its twin. Drag back to undo, or tap a symbol to take its wire off. A wire drawn over
+another cuts it.
+
+**A round is three puzzles**, each bigger than the last. Each is made at random on the spot, can always
+be solved, and has only one answer. That answer goes through every dot, so an empty corner means a
+wire has gone wrong. The first puzzle is a plain one. The others can have:
+
+- **Portals:** a wire that goes into one comes out of the other. Lift your finger, and carry on from
+  there. With two sets, the rings' shapes show which go together.
+- **Mixing:** when there's only one red circle and one blue square, they don't join each other. Both
+  go to the same purple triangle, as red and blue make purple, and that triangle joins its twin. Draw
+  them from the circle and the square: a wire from a triangle is the purple one.
+- **Diagonal boards:** now and then the grid is made of triangles, so a wire can go six ways.
+- **Two parts:** the board is in two pieces, with only the portals between them.
+- **Holes and uneven edges:** a wire has to go round.
+
+<figure>
+<img src="/screenshots/android/games-livewire-mix.png" alt="Live Wire with a mix: a red wire from the only red circle and a blue wire from the only blue square end at one purple triangle, which a purple wire joins to the other triangle." width="412" height="860" loading="lazy">
+<figcaption>Mixing: red and blue meet at a triangle, to make purple.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/android/games-livewire-diagonal.png" alt="Live Wire on a diagonal board: a grid of triangles with an uneven edge, and wires going along its slanted lines and through two portals." width="412" height="860" loading="lazy">
+<figcaption>A diagonal board.</figcaption>
+</figure>
+
+<figure>
+<img src="/screenshots/android/games-livewire-parts.png" alt="Live Wire in two parts: two separate grids, one above the other, with two wires going from one to the other through two sets of portals." width="412" height="860" loading="lazy">
+<figcaption>A board in two parts. Only the portals join them.</figcaption>
+</figure>
+
+**Hint** cuts a wrong wire back to where it was right, or shows the next one to draw. Each hint takes a
+quarter off that puzzle's points. The sooner you join them all, the more the puzzle is worth. Stuck?
+**Quit** ends the round and gives you the coins for the puzzles you've done.

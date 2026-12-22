@@ -1,5 +1,5 @@
-// Mini games (Augy, 18 December 2026; docs/mini-games-spec.md): eight short games that pay
-// uwuCoins, each a mini version of one of the uwuapps games, on a page after Morphe Manager's: a
+// Mini games (Augy, 18 December 2026; docs/mini-games-spec.md): nine short games that pay
+// uwuCoins, most of them a mini version of one of the uwuapps games, on a page after Morphe Manager's: a
 // plain picker of cards, and the game in its place.
 //
 // The page is Settings' view `games`, under Help and extras (data-settings-parent="help"), opened
@@ -8,7 +8,8 @@
 //
 // Each game is a script of its own, js/game-<id>.js, loaded the first time it opens, that calls
 // MiniGames.define(id, factory). The factory makes one round (ctx below) and gives back
-// { pause, resume, destroy }. Restart and Play again destroy the round and make a new one.
+// { pause, resume, destroy, finish }. Restart and Play again destroy the round and make a new one;
+// Quit (2048, Live Wire) calls finish, which ends the round as any other end does, coins and all.
 //
 // A round over pays coins(points) (Coins.add, why 'game'), and keeps the best. The bests are kept
 // under KEY as { best: { id: points }, played: { id: rounds } }, and synced (js/sync.js, kind
@@ -20,7 +21,7 @@
 //   syncList(), syncKey(item), syncClean(raw), merge(raw), seed(n) }.
 (function () {
   const KEY = 'sgbus_games';
-  const MAX_ROUND_COINS = 15;
+  const MAX_ROUND_COINS = 25;
   const $ = (id) => document.getElementById(id);
   const tr = (k, en, v) => (window.I18n ? I18n.t(k, en, v) : en);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -36,20 +37,23 @@
     station: svg('<rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 10h12M9 19l-2 2M15 19l2 2M9.5 13.2h.01M14.5 13.2h.01"/><path d="M9 6h6"/>'),
     lines: svg('<path d="M3 12h18"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2" fill="currentColor"/>'),
     wordrain: svg('<path d="M7 3v4M12 6v4M17 3v4"/><path d="M3 17c2 0 2-1.5 4.5-1.5S10 17 12 17s2.5-1.5 4.5-1.5S19 17 21 17"/><path d="M3 21c2 0 2-1.5 4.5-1.5S10 21 12 21s2.5-1.5 4.5-1.5S19 21 21 21"/>'),
+    livewire: svg('<circle cx="5.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M8 5.5h6v7h4.5V16"/><path d="M5.5 12v6.5H12"/>'),
   };
 
   // The games, in the picker's order (docs/mini-games-spec.md's table). perCoin: points for a
-  // coin, so an ordinary round pays about 5 and a very good one 15. aspect: the field's width to
-  // its height. realTime: runs on its own between moves, so it has Pause.
+  // coin, so an ordinary round pays about 5 to 10 and the best one MAX_ROUND_COINS. aspect: the
+  // field's width to its height. realTime: runs on its own between moves, so it has Pause. quit: a
+  // round can go on for long, so it has Quit, which ends it there and pays for its points.
   const LIST = [
-    { id: '2048', name: () => '2048', hint: () => tr('games.2048.hint', 'Slide tiles to merge'), colour: '#F59563', realTime: false, aspect: 1, perCoin: 400 },
+    { id: '2048', name: () => '2048', hint: () => tr('games.2048.hint', 'Slide tiles to merge'), colour: '#F59563', realTime: false, quit: true, aspect: 1, perCoin: 170 },
     { id: 'snake', name: () => tr('games.snake', 'Snake'), hint: () => tr('games.snake.hint', 'Eat, grow, don’t bite yourself'), colour: '#26A69A', realTime: true, aspect: 1, perCoin: 25 },
     { id: 'stack', name: () => tr('games.stack', 'Stack'), hint: () => tr('games.stack.hint', 'Drop each slab right on top'), colour: '#EC407A', realTime: true, aspect: 0.75, perCoin: 40 },
     { id: 'blocks', name: () => tr('games.blocks', 'Blocks'), hint: () => tr('games.blocks.hint', 'Fit the shapes, clear lines'), colour: '#7E57C2', realTime: true, aspect: 0.7, perCoin: 150 },
-    { id: 'pairs', name: () => tr('games.pairs', 'Pairs'), hint: () => tr('games.pairs.hint', 'Flip cards, find the match'), colour: '#42A5F5', realTime: false, aspect: 1, perCoin: 60 },
-    { id: 'station', name: () => tr('games.station', 'Station guess'), hint: () => tr('games.station.hint', 'Name the station, letter by letter'), colour: '#D42E12', realTime: true, aspect: 1.2, perCoin: 40 },
-    { id: 'lines', name: () => tr('games.lines', 'Line order'), hint: () => tr('games.lines.hint', 'Which station comes next?'), colour: '#009645', realTime: false, aspect: 1.2, perCoin: 100 },
+    { id: 'pairs', name: () => tr('games.pairs', 'Pairs'), hint: () => tr('games.pairs.hint', 'Flip cards, find the match'), colour: '#42A5F5', realTime: false, aspect: 1, perCoin: 29 },
+    { id: 'station', name: () => tr('games.station', 'Station guess'), hint: () => tr('games.station.hint', 'Name the station, letter by letter'), colour: '#D42E12', realTime: true, aspect: 1.2, perCoin: 26 },
+    { id: 'lines', name: () => tr('games.lines', 'Line order'), hint: () => tr('games.lines.hint', 'Which station comes next?'), colour: '#009645', realTime: false, aspect: 1.2, perCoin: 60 },
     { id: 'wordrain', name: () => tr('games.wordrain', 'Word Rain'), hint: () => tr('games.wordrain.hint', 'Type the words before they land'), colour: '#29B6F6', realTime: true, aspect: 0.75, perCoin: 25 },
+    { id: 'livewire', name: () => tr('games.livewire', 'Live Wire'), hint: () => tr('games.livewire.hint', 'Join each pair, never cross'), colour: '#14A3A8', realTime: true, quit: true, aspect: 0.68, perCoin: 36 },
   ];
   const byId = (id) => LIST.find((g) => g.id === id);
   const PLAY = svg('<path d="M7 4.5v15l12-7.5z"/>');
@@ -171,6 +175,7 @@
     $('gameBest').textContent = best(current.g.id).toLocaleString();
     $('gameStat').textContent = current.stat || '';
     $('gameStat').hidden = !current.stat;
+    $('gameQuit').hidden = !current.g.quit || !current.round || current.over;
     $('gamePause').hidden = !current.g.realTime || current.over;
     $('gamePause').innerHTML = current.paused ? PLAY : PAUSE;
     const label = current.paused ? tr('games.resume', 'Carry on') : tr('games.pause', 'Pause');
@@ -209,6 +214,7 @@
       over() {
         if (!live() || current.over) return;
         current.over = true;
+        current.paused = false; // Quit from a pause: Enter is Play again's now
         try { current.round?.pause?.(); } catch { /* already stopped */ }
         const got = roundOver(g.id, current.score);
         showBar();
@@ -273,6 +279,7 @@
     veil(null);
     try {
       current.round = factories[g.id](ctxFor(token, g, field)) || {};
+      showBar(); // Quit, now there's a round to end
     } catch (e) {
       console.warn('mini game', e);
       veil('failed');
@@ -342,7 +349,13 @@
       e.preventDefault();
       return current.paused ? resume() : pause();
     }
-    if (current.paused && (k === ' ' || k === 'Enter')) { e.preventDefault(); resume(); }
+    // On another button (Quit, Restart, Back), the key is that button's.
+    const own = e.target.closest?.('button');
+    if (current.paused && (k === ' ' || k === 'Enter') && (!own || own.closest('#gameVeil') || own.id === 'gamePause')) {
+      // Only the pause's: the game listens for keys too, and would take it as a move.
+      e.preventDefault(); e.stopImmediatePropagation();
+      resume();
+    }
   }
 
   function init() {
@@ -357,6 +370,7 @@
     });
     $('gamePause').addEventListener('click', () => (current?.paused ? resume() : pause()));
     $('gameRestart').addEventListener('click', () => startRound());
+    $('gameQuit').addEventListener('click', () => { if (current && !current.over) current.round?.finish?.(); });
     $('gameVeil').addEventListener('click', (e) => {
       if (e.target.closest('[data-game-again]')) return startRound();
       if (current?.paused) resume();
