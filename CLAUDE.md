@@ -69,7 +69,7 @@ Every app shares one version number. Raise it in all three places together, or t
   and add new files to its `ASSETS` list. Without the raise, nobody gets the update bar and the old
   cache keeps answering.
 - **Liquid glass:** bars, trays, map controls, dropdowns and windows only; cards stay plain.
-  `js/glass.js` lists what is glass; `liquid-glass.css` and `js/glass-page.js` are copies of
+  `js/glass.js` lists what is glass; `liquid-glass.css`, `js/glass-page.js` and `js/glass-blobs.js` are copies of
   `docs/liquid-glass-spec.md`'s code, so don't edit them. The apps don't have it yet.
 - **Words:** mark text in `index.html` with `data-i18n="key"` (or `data-i18n-title`,
   `-aria-label`, `-placeholder`, `-alt`), and in scripts with `tr('key', 'English')` or

@@ -5255,5 +5255,3 @@ body.coins-hidden #coinsBtn { display: none !important; }
 
 /* GTA VI and IKEA have a background of their own, so no shapes over it. */
 :root:is([data-color-theme="gta-6"], [data-color-theme="ikea"]):not([data-contrast="more"]):not([data-custom-colours]) .glass-backdrop { display: none; }
-/* The shapes' canvas comes first in the body; the disruption bar still clears the notch. */
-.glass-backdrop + .disruption-bar .disruption-inner { padding-top: max(0.5rem, env(safe-area-inset-top)); }

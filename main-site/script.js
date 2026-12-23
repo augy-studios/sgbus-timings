@@ -2214,6 +2214,7 @@ function storeTray(key, value) {
 
 function setTrayOpen(open, save = true) {
     page.toggleAttribute('data-tray-closed', !open);
+    $('#tray').classList.toggle('collapsed', !open); // glass-blobs.js watches for this
     const label = open ? tr('tray.hideTray', 'Hide the Edge Tray') : tr('tray.showTray', 'Show the Edge Tray');
     $('#trayTab').setAttribute('aria-expanded', String(open));
     $('#trayTab').setAttribute('aria-label', label);

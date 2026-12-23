@@ -214,7 +214,7 @@ A Progressive Web App (PWA) for real-time Singapore bus arrival timings.
 The Edge Tray, Explorer's bars and buttons, the trip and offline bars, the dropdowns and the windows
 are liquid glass, to [liquid-glass-spec.md](../docs/liquid-glass-spec.md): they bend what is behind
 them in Chromium, and are frosted with lit edges elsewhere. Cards and pages are content, so they
-stay plain. `liquid-glass.css` and `js/glass-page.js` are copied from the spec unchanged, and
+stay plain. `liquid-glass.css`, `js/glass-page.js` and `js/glass-blobs.js` are copied from the spec unchanged, and
 `js/glass.js` says what is glass here. Settings › You › Graphics set to Low brings back the plain
 frosted glass, as do High contrast, reduced transparency and forced colours. The Flutter apps don't
 have it ([why and how](../docs/liquid-glass-flutter.md)).
