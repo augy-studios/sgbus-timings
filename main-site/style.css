@@ -2843,6 +2843,27 @@ p.shuttleEnds { margin: 2px 0 8px; font-weight: 600; }
     background: var(--mark); color: var(--mark-ink, #fff); border: 3px solid #fff; box-shadow: 0 1.5px 4px rgb(0 0 0 / 0.35);
 }
 .markRide svg { width: 18px; height: 18px; }
+/* A bus on its route (js/map-route.js), edged by how full it is (.load-ok and so on), its words
+   over it once tapped. */
+.markBus {
+    position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%;
+    pointer-events: auto; cursor: pointer; background: var(--bg); border: 4px solid currentColor;
+    box-shadow: 0 0 0 1.5px var(--bg), 0 1.5px 5px 1px rgb(0 0 0 / 0.45);
+}
+.markBus:not(.load-ok, .load-warn, .load-busy) { color: var(--muted); }
+.markBus::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
+.markBus svg { width: 17px; height: 17px; color: var(--ink); }
+/* Zoomed out (js/map.js, markZoom). */
+.mapFar .markBus { width: 22px; height: 22px; border-width: 3px; }
+.mapFar .markBus svg { width: 12px; height: 12px; }
+.mapFar .markBus::before { inset: -10px; }
+.markBus:focus-visible { outline: 3px solid var(--brand-ink); outline-offset: 3px; }
+.markBusTip {
+    display: none; position: absolute; left: 50%; bottom: calc(100% + 9px); transform: translateX(calc(-50% + var(--tip-x, 0px)));
+    width: max-content; max-width: 230px; padding: 7px 11px; border-radius: 10px; text-align: left;
+    background: var(--ink); color: var(--bg); font: 600 13px/1.35 system-ui, sans-serif; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.markBus[aria-expanded="true"] .markBusTip { display: block; }
 /* The trip bar's strip (js/trip.js, tripStrip): the part you're on, stop by stop. */
 .tripStrip { padding: 0 14px 10px; font-size: 0.75rem; }
 .tripStrip:empty { display: none; }
@@ -3434,8 +3455,12 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
 .mapTitle span { font-size: 0.8125rem; color: var(--muted); }
 /* Overview, and Recentre under it once the map's stopped following. */
 .mapFabs {
-    position: absolute; z-index: 1000; right: 12px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 120px);
+    --fabs-foot: calc(max(12px, env(safe-area-inset-bottom)) + 120px);
+    position: absolute; z-index: 1000; right: 12px; bottom: var(--fabs-foot);
     display: flex; flex-direction: column; gap: 10px;
+    /* A second column, to the left, rather than up over the top bar. */
+    flex-wrap: wrap-reverse; justify-content: flex-end;
+    max-height: calc(100dvh - var(--fabs-foot) - max(10px, env(safe-area-inset-top)) - 58px);
 }
 .mapFab {
     width: 46px; height: 46px; display: grid; place-items: center; background: var(--surface-strong);
@@ -3524,7 +3549,7 @@ body.on-trip .container { padding-bottom: calc(var(--trip-h, 96px) + 16px); }
 :root[data-pip], :root[data-pip] body { overflow: hidden; }
 :root[data-pip] #disruptionBar, :root[data-pip] .hud, :root[data-pip] .container,
 :root[data-pip] .modal-backdrop, :root[data-pip] .panelModal { display: none !important; }
-:root[data-pip] .mapTop, :root[data-pip] .mapFabs, :root[data-pip] .mapNote, :root[data-pip] .mapActions,
+:root[data-pip] .mapTop, :root[data-pip] .mapRouteBar, :root[data-pip] .mapFabs, :root[data-pip] .mapNote, :root[data-pip] .mapActions,
 :root[data-pip] .mapPanel .leaflet-control-container { display: none !important; }
 :root[data-pip] .mapSheet { left: 4px; right: 4px; bottom: 4px; padding: 4px 8px; border-radius: 10px; }
 :root[data-pip] .mapStep { font-size: 0.8125rem; min-height: 0; }
@@ -4229,10 +4254,37 @@ body.setup-open { overflow: hidden; }
 /* Explorer's Save the map (js/map-save.js): its button with the others there only, and its sheet
    where the live map's own is elsewhere. */
 .mapPanel:not(.exploring) #mapSave,
+.mapPanel:not(.exploring) #mapBusRoute,
 .mapPanel:not(.exploring) #mapLayers { display: none; }
 /* Explorer's Layers (js/map.js), opened from its own button too: over the map, as the other
    windows aren't. */
-#layersModal { z-index: 70; }
+#layersModal, #busRouteModal { z-index: 70; }
+/* A bus's route on Explorer (js/map-route.js): its bar along the bottom, the buttons, the map's
+   credit and a stop's card clear of it (--route-bar, its height). */
+.mapRouteBar {
+    position: absolute; z-index: 1000; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom));
+    max-width: 520px; margin: 0 auto; padding: 10px 12px; border-radius: 18px;
+    /* Never up over the top bar (2.75rem high): big text on a phone on its side scrolls, and shorter
+       while a stop's card needs room too. */
+    max-height: calc(100dvh - max(10px, env(safe-area-inset-bottom)) - 2.75rem - 26px); overflow-y: auto;
+}
+.mapPanel:has(.mapCard) .mapRouteBar { max-height: max(88px, calc(100dvh - max(10px, env(safe-area-inset-bottom)) - 2.75rem - 140px)); }
+.mapRouteBar[hidden] { display: none; }
+.mapRouteHead { display: flex; align-items: center; gap: 10px; }
+.mapRouteNo { flex: none; padding: 4px 10px; border-radius: 10px; background: #14213d; color: #fff; border: 1.5px solid #fff; font-size: 0.9375rem; }
+.mapRouteEnds { flex: 1; min-width: 0; font-size: 0.8125rem; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.mapRouteWays { display: flex; gap: 8px; margin-top: 8px; }
+.mapRouteWays[hidden] { display: none; }
+.mapRouteWays .tab { flex: 1; min-width: 0; padding: 7px 10px; line-height: 1.25; overflow-wrap: anywhere; }
+.mapRouteLive { margin-top: 8px; font-size: 0.8125rem; color: var(--muted-strong); }
+.mapPanel.routeUp:not(.mapSaveOpen) .mapFabs { --fabs-foot: calc(max(10px, env(safe-area-inset-bottom)) + var(--route-bar, 120px) + 12px); }
+.mapPanel.routeUp .maplibregl-ctrl-bottom-right,
+.mapPanel.routeUp .leaflet-bottom { right: 62px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--route-bar, 120px)); }
+.mapPanel.routeUp .mcBody { max-height: min(68vh, 560px, calc(100dvh - var(--route-bar, 120px) - 64px - 2.75rem)); }
+/* Never squeezed away: with no room for it (big text, a phone on its side) the window scrolls. */
+#busRouteModal .acList { position: static; flex: none; margin-top: 8px; max-height: min(46vh, 360px); }
+.svcMapBtn { margin: 10px 0 0; }
+:root[data-net-off]:not([data-map-saved]) #svcMapBtn { display: none !important; }
 .mapSaveSheet {
     position: absolute; z-index: 1001; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom));
     max-width: 520px; margin: 0 auto; padding: 12px 14px; border-radius: 18px; font-size: 0.875rem;
@@ -4240,7 +4292,17 @@ body.setup-open { overflow: hidden; }
 .mapSaveSheet[hidden] { display: none; }
 /* Two parts now (Just Singapore, and Malaysia, Singapore and Brunei): scrolled on a short screen. */
 .mapSaveSheet { max-height: min(70vh, 460px); overflow-y: auto; }
-.mapPanel.mapSaveOpen .mapFabs { bottom: calc(max(12px, env(safe-area-inset-bottom)) + min(70vh, 460px) + 12px); }
+.mapPanel.mapSaveOpen .mapFabs { --fabs-foot: calc(max(12px, env(safe-area-inset-bottom)) + min(70vh, 460px) + 12px); }
+/* A phone on its side: Explorer's buttons go down to the foot, beside the route's bar and the save
+   sheet rather than over them; on the shortest, in two columns. */
+@media (max-height: 480px) {
+    .mapPanel.exploring { --fabs-room: 70px; }
+    .mapPanel.exploring .mapFabs, .mapPanel.exploring.routeUp:not(.mapSaveOpen) .mapFabs { --fabs-foot: max(12px, env(safe-area-inset-bottom)); }
+    .mapPanel.exploring :is(.mapRouteBar, .mapSaveSheet) { right: var(--fabs-room); }
+    .mapPanel.exploring :is(.maplibregl-ctrl-bottom-right, .leaflet-bottom.leaflet-right) { right: calc(var(--fabs-room) - 8px); }
+    .mapPanel.exploring:not(.routeUp) :is(.maplibregl-ctrl-bottom-right, .leaflet-bottom.leaflet-right) { bottom: max(10px, env(safe-area-inset-bottom)); }
+}
+@media (max-height: 349px) { .mapPanel.exploring { --fabs-room: 126px; } }
 .mapSaveHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .mapSaveBody p { margin: 4px 0; }
 .mapSaveBody .ico { vertical-align: -3px; }
@@ -4348,6 +4410,9 @@ body.setup-open { overflow: hidden; }
 }
 .svcPill.last { background: #d1242f; }
 .svcPill.off { background: color-mix(in srgb, var(--ink) 18%, var(--surface-strong)); color: var(--ink); } /* --muted-strong was 4:1 in dark mode */
+.svcPill.picked { outline: 3px solid var(--ink); outline-offset: 2px; }
+/* The bus picked: where it's going, and its timings here. */
+.mcPicked { display: flex; flex-direction: column; gap: 6px; font-size: 0.8125rem; color: var(--ink); }
 .svcPill:hover { filter: brightness(1.1); }
 .svcPill:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .mcKey { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; font-size: 0.75rem; color: var(--muted); }

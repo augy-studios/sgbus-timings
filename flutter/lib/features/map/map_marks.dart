@@ -14,10 +14,19 @@ import '../../theme/theme.dart';
 
 /// An icon at a point on the map, `at` [lat, lng], over the lines and dots, higher [z] on top.
 class MapMark {
-  MapMark(this.at, this.art, {this.z = 0});
+  MapMark(this.at, this.art, {this.z = 0, this.bus});
   List<double> at;
   MarkArt art;
   final int z;
+
+  /// A bus on its route (map_route.dart), by its id there: the one mark that takes a tap.
+  final int? bus;
+
+  /// A bus is smaller zoomed out, so a route's road shows between them: in step with the site's
+  /// FAR_ZOOM (js/map.js), whose zooms are one more, and its .mapFar .markBus.
+  static const busFarZoom = 12.5;
+  static const busFar = 0.69;
+  double sizeAt(double zoom) => bus != null && zoom < busFarZoom ? busFar : 1;
 }
 
 /// How a mark looks: its size in logical pixels, the point of it that sits on the map's point,
@@ -175,6 +184,38 @@ class RideArt extends MarkArt {
     c.drawCircle(centre, 14, Paint()..color = fill);
     final glyph = TextPainter(
       text: TextSpan(text: String.fromCharCode(icon.codePoint), style: TextStyle(fontFamily: icon.fontFamily, package: icon.fontPackage, fontSize: 18, color: inkOn(fill), height: 1)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    glyph.paint(c, centre - Offset(glyph.width / 2, glyph.height / 2));
+  }
+}
+
+/// A bus on its route (map_route.dart): a round marker with a bus in it, edged by how full it is.
+class BusArt extends MarkArt {
+  const BusArt({required this.edge, required this.fill, required this.ink});
+  final Color edge;
+  final Color fill;
+  final Color ink;
+
+  @override
+  String get key => 'bus-${_hex(edge)}-${_hex(fill)}-${_hex(ink)}';
+  @override
+  Size get size => const Size(42, 42);
+  @override
+  String get anchor => 'center';
+
+  @override
+  void paint(Canvas c) {
+    const centre = Offset(21, 21);
+    c.drawCircle(centre.translate(0, 1.5), 17.5, Paint()
+      ..color = _shadow
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
+    c.drawCircle(centre, 17.5, Paint()..color = fill);
+    c.drawCircle(centre, 16, Paint()..color = edge);
+    c.drawCircle(centre, 12, Paint()..color = fill);
+    const icon = Icons.directions_bus_filled;
+    final glyph = TextPainter(
+      text: TextSpan(text: String.fromCharCode(icon.codePoint), style: TextStyle(fontFamily: icon.fontFamily, package: icon.fontPackage, fontSize: 17, color: ink, height: 1)),
       textDirection: TextDirection.ltr,
     )..layout();
     glyph.paint(c, centre - Offset(glyph.width / 2, glyph.height / 2));

@@ -46,6 +46,13 @@ turns the route around: the stops list the other direction, and the lines at
 the top describe it instead. It starts again from the first page. Loop services
 only run one way, so they do not have the button.
 
+## See it on the map
+
+Under the stops, **22's route on the map** (with your bus) opens the web app's
+[Explorer](../web/explorer.md#a-buss-route) with the bus's route drawn on it,
+and its buses where they are now. It shows the direction you're looking at, so
+swap directions first for the other one.
+
 ## Open a stop
 
 Tap a stop to see its timings for this bus only. From there:

@@ -3,7 +3,9 @@
 // tail on the dot, and stays there as the map moves (js/map-engine.js, hooks.onMove).
 //
 //   A bus stop   its number and name, and every bus that calls there as a pill to tap, for that
-//                bus's timings at the stop (host.onTimings with the bus): green while
+//                bus's route on Explorer (host.onBus, js/map-route.js) with a row under the pills
+//                for where it's going and its timings at the stop, or on a trip or a walk straight
+//                to those timings (host.onTimings with the bus): green while
 //                it's running, grey while it isn't (outside today's first and last bus, from
 //                the route list, js/network.js), red once its last three buses of the day are
 //                all that's left: its last bus is no later than the third coming (live
@@ -49,7 +51,7 @@
   const lineOf = (code) => String(code).toUpperCase().match(/^[A-Z]+/)?.[0] || '';
   const colourOf = (code) => LINE_COLOURS[lineOf(code).slice(0, 2)] || LRT;
 
-  let host = null; // { panel, ink, onDirections, onTimings, onHop }
+  let host = null; // { panel, ink, onDirections, onTimings, onHop, onBus }
   let card = null;
   let at = null; // [lat, lng] of the dot
   let token = 0;
@@ -59,8 +61,15 @@
 
   // ---------- where it sits ----------
 
+  // How far down there's room: to a bus route's bar (js/map-route.js), if there's one up.
+  const footOf = (panel) => {
+    const bar = host.panel.querySelector('.mapRouteBar:not([hidden])')?.getBoundingClientRect();
+    return bar ? bar.top - panel.top : panel.height;
+  };
+
   // Above the dot, its tail on it, unless there's no room under the map's top bar: then below.
-  // Kept inside the screen's sides, the tail moved along to stay on the dot.
+  // Kept inside the screen's sides, the tail moved along to stay on the dot. With a bus route's bar
+  // up it's kept between the bars; otherwise it goes off the top or bottom with its dot.
   function place() {
     if (!card || !at || !host) return;
     // The arrows follow the card, once it's where it goes.
@@ -74,9 +83,14 @@
     const w = card.offsetWidth;
     const h = card.offsetHeight;
     const gap = 16;
+    // Off a bus route's bar by enough for an arrow at the card's foot.
+    const room = footOf(panel);
+    const barred = room < panel.height;
+    const foot = room - (barred ? 26 : 8);
     const below = p.y - gap - h < top;
     const x = Math.max(8, Math.min(panel.width - w - 8, p.x - w / 2));
-    const y = below ? Math.min(panel.height - h - 8, p.y + gap) : p.y - gap - h;
+    const free = below ? Math.min(foot - h, p.y + gap) : p.y - gap - h;
+    const y = barred ? Math.max(top, Math.min(foot - h, free)) : free;
     card.classList.toggle('below', below);
     card.style.left = `${x}px`;
     card.style.top = `${y}px`;
@@ -87,6 +101,7 @@
     token++;
     card?.remove();
     card = null;
+    redrawStop = null;
     at = null;
     hops?.remove();
     hops = null;
@@ -173,7 +188,7 @@
       const sin = Math.sin(r);
       const t = Math.min(Math.abs(cos) > 1e-6 ? (box.width / 2 + HOP_OUT) / Math.abs(cos) : Infinity, Math.abs(sin) > 1e-6 ? (box.height / 2 + HOP_OUT) / Math.abs(sin) : Infinity);
       const x = Math.max(22, Math.min(panel.width - 22, cx + t * cos));
-      const y = Math.max(22, Math.min(panel.height - 22, cy + t * sin));
+      const y = Math.max(22, Math.min(footOf(panel) - 22, cy + t * sin));
       b.style.left = `${x}px`;
       b.style.top = `${y}px`;
       b.querySelector('.mcHopIco').style.transform = `rotate(${deg}deg)`;
@@ -223,7 +238,9 @@
     card.innerHTML = '<div class="mcBubble"><div class="mcBody"></div></div>';
     card.addEventListener('click', (e) => {
       const timings = e.target.closest('[data-mc-timings]');
+      const route = e.target.closest('[data-mc-route]');
       if (e.target.closest('[data-mc-close]')) close();
+      else if (route) host.onBus?.(route.dataset.mcRoute, current.code);
       // Offline, Bus timings is away (js/offline.js), so a tap stays on the map: Explorer opens
       // offline once the map's saved (js/map-save.js), and its Show bus timings is hidden then.
       else if (timings) { if (!window.Offline?.on()) host.onTimings?.(timings.dataset.mcTimings, timings.dataset.mcBus || null); }
@@ -241,6 +258,9 @@
   const head = (inner) => `<div class="mcHead">${inner}<button class="icon-btn small mcClose" type="button" data-mc-close aria-label="${esc(I18n.t('common.close', 'Close'))}">${ico('close')}</button></div>`;
   const foot = () => `<button class="btn mcGo" type="button" data-mc-go>${ico('navigate')} ${esc(I18n.t('stop.tool.directions', 'Directions'))}</button>`;
   const timingsBtn = (code) => `<button class="btn mcGo" type="button" data-mc-timings="${esc(code)}">${ico('clock')} ${esc(I18n.t('mapCard.showTimings', 'Show bus timings'))}</button>`;
+  // Under a stop's pills, for the bus whose route is up: where it's going, and its timings here.
+  const pickedHtml = (code, up) => `<div class="mcPicked"><span>${esc(window.MapRoute.headingText(up.service, up.dir))}</span>` +
+    `<button class="iconBtn mcGo" type="button" data-mc-timings="${esc(code)}" data-mc-bus="${esc(up.service)}">${ico('clock')} ${esc(I18n.t('mapCard.busTimings', 'Bus {no} timings here', { no: up.service }))}</button></div>`;
 
   // Yours, under a card's name: the place you saved here (js/places.js), with its icon, or else
   // a list in Favourites this stop is in that wears an icon (script.js). '' for neither.
@@ -285,6 +305,10 @@
     return 'on';
   }
 
+  // Drawn again as a bus's route goes up or away (js/map-route.js), for the pill picked.
+  let redrawStop = null;
+  window.addEventListener('busroutechange', () => redrawStop?.());
+
   async function stopCard(code) {
     const s = stopsIndex?.[code];
     if (!s) return;
@@ -292,27 +316,39 @@
     at = [s.lat, s.lng];
     dest = { label: s.n || code, lat: s.lat, lng: s.lng };
     const mine = token;
+    let live = null; // the minutes to each bus's next here, once they're in
     const draw = (etas) => {
       if (mine !== token) return;
+      live = etas;
+      // The route up, if that way of it calls here.
+      const up = host.onBus && window.MapRoute?.callsAt(code) ? window.MapRoute.now() : null;
+      const held = body.contains(document.activeElement) ? document.activeElement.dataset.mcRoute : null;
       const buses = BusNet.isReady() ? BusNet.servicesAtStop(code) : [];
       const pills = buses.length
         ? buses.map((no) => {
           const st = state(no, code, etas ? etas.get(no) || [] : null);
           const what = { on: I18n.t('mapCard.running', 'running'), last: I18n.t('mapCard.lastThree', 'last 3 buses of the day'), off: I18n.t('mapCard.notRunning', 'not running now') }[st];
+          if (host.onBus) {
+            const picked = up?.service === no;
+            return `<button class="svcPill ${st}${picked ? ' picked' : ''}" type="button" data-mc-route="${esc(no)}" aria-pressed="${picked}" title="${esc(I18n.t('mapCard.pillRoute', 'Bus {no}: {what}. Its route on the map', { no, what }))}">${esc(no)}</button>`;
+          }
           return `<button class="svcPill ${st}" type="button" data-mc-timings="${esc(code)}" data-mc-bus="${esc(no)}" title="${esc(I18n.t('mapCard.pillTitle', 'Bus {no}: {what}. Its timings here', { no, what }))}">${esc(no)}</button>`;
         }).join('')
         : `<p class="mcNote">${esc(I18n.t('mapCard.noBuses', 'No buses call here.'))}</p>`;
       body.innerHTML =
         head(`<span class="mcCode">${esc(code)}</span><div class="mcTitle"><strong>${esc(s.n || I18n.t('favs.stopNoName', 'Bus stop'))}</strong><span>${esc(s.road || '')}</span>${mineHtml({ code, lat: s.lat, lng: s.lng })}</div>`) +
         `<div class="mcPills">${pills}</div>` +
+        (up && buses.includes(up.service) ? pickedHtml(code, up) : '') +
         followHtml(code, buses) +
         (buses.length ? `<p class="mcKey"><span class="mcKeyDot on"></span>${esc(I18n.t('mapCard.keyRunning', 'Running'))}<span class="mcKeyDot last"></span>${esc(I18n.t('mapCard.keyLast', 'Last 3 buses'))}<span class="mcKeyDot off"></span>${esc(I18n.t('mapCard.keyOff', 'Not running now'))}</p>` : '') +
         // Shuttle buses here too (js/campus.js), live where they're seen.
         (window.Campus?.listHtml(code) || '') +
         timingsBtn(code) + foot();
       window.Campus?.live(body);
+      if (held) body.querySelector(`[data-mc-route="${CSS.escape(held)}"]`)?.focus({ preventScroll: true });
       place();
     };
+    redrawStop = () => draw(live);
     draw(null);
     if (window.Campus && !Campus.isReady()) Campus.load().then(() => { if (Campus.at(code)) draw(null); }).catch(() => {});
     if (!BusNet.isReady()) {

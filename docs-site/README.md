@@ -76,6 +76,9 @@ lifts and its choice) is always still: the crowds, forecast and lifts are made u
 are the live site's usual weekday (`/api/trains-all`). The app's `explorer-outram` is the same, from
 `flutter/test/fixtures/` (`crowd`, `crowd-forecast`, `lifts`, `trains-outram`).
 
+23 December 2026's `bus-route` (bus 14's whole route on Explorer, and a stop's card with a pill picked) and
+`search-typos` are always still.
+
 3 December 2026's groups (`places-icons`, with its Pets and farm, Pixel animals and Pixel plants tabs and a search, `alerts-tabs`, `stop-directions`, `waze`, `spoken`,
 `shake`, `share-tip`) are always still. `recap` (Your trips' stats, the year's story on
 its last page, tapped on to it, and that page as shared) runs on the page's own clock, as the story

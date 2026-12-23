@@ -121,6 +121,8 @@ const ASSETS = [
   "/js/telegram.js",
   "/js/map.js",
   "/js/map-card.js",
+  // A bus's whole route on Explorer, and its buses now (js/map-route.js).
+  "/js/map-route.js",
   // Explorer's arrows round a card (js/map-hop.js).
   "/js/map-hop.js",
   // The MRT and LRT tracks a train ride's drawn along on the live map (js/rail-tracks.js).

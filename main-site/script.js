@@ -2835,6 +2835,17 @@ $('#svcDirTabs').addEventListener('click', e => {
     scrollRouteTo(null);
 });
 
+// Show on map: Explorer with this bus's route on it, the way on show (js/map-route.js). The
+// window's step in the page's history goes back first, or it would take the map's with it.
+$('#svcMapBtn').addEventListener('click', () => {
+    const { service, dir } = svcState;
+    const go = () => LiveMap.bus(service, dir);
+    const stepsBack = history.state?.modal === 'svcModal';
+    if (stepsBack) window.addEventListener('popstate', () => setTimeout(go, 0), { once: true });
+    closeModal('svcModal');
+    if (!stepsBack) go();
+});
+
 // ----------- Get Off Alert on a bus's route -----------
 // Tap Get Off Alert, then the stop you're getting off at: a trip starts on this bus and this
 // direction, and js/trip.js alerts you two stops before it.
@@ -3065,6 +3076,7 @@ $('#favsModal').addEventListener('click', e => {
 // "#84009" for a stop, "#84009,174" narrowed to a bus, or to several or a wildcard
 // ("#84009,174,175", "#84009,22*": busFilter), "#bus/22" for a bus's route, "#route/84009/75009"
 // for the route planner, "#sync/BCDFGH" for another device's code to sync with,
+// "#busmap/14" or "#busmap/14/2" for a bus's route on Explorer, one way of it (js/map-route.js),
 // "#share/<id>" for a short share link (js/share.js), "#board/84009" for a stop's departures
 // board (js/board.js),
 // "#alerts" for the service alerts card, "#nav/lat,lng~Name/here" for Navigate (navHash in
@@ -3105,6 +3117,13 @@ function routeFromHash() {
     if ((m = hash.match(/^map\/(-?[\d.]+,-?[\d.]+(?:~.*)?)$/))) { LiveMap.openFromHash(m[1]); return false; }
     // The traffic on a bus's way, from the Telegram bot's traffic button (js/map.js).
     if ((m = hash.match(/^traffic\/(.+)$/))) { LiveMap.trafficFromHash(m[1]); return false; }
+    // A bus's route on Explorer, over the page (js/map-route.js): the Telegram bot's route view.
+    // Its address goes first, so closing the map doesn't come back to it and open it again.
+    if ((m = hash.match(/^busmap\/([0-9A-Za-z]{1,4})(?:\/([12]))?$/))) {
+        history.replaceState(null, '', location.pathname);
+        LiveMap.bus(m[1], m[2] ? Number(m[2]) : null);
+        return false;
+    }
     // The Android app's Card value shortcut (js/card.js).
     if (hash === 'card') { window.Card?.open(); return false; }
     // A stop's departures board (js/board.js), over its timings.

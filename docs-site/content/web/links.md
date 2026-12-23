@@ -12,6 +12,8 @@ screen can be bookmarked, added to your home screen, or sent to a friend.
 | `sgbus.uwuapps.org/#84009,174` | Bus stop 84009, narrowed to bus 174 |
 | `sgbus.uwuapps.org/#84009,174,175` or `#84009,22*` | Bus stop 84009, narrowed to buses 174 and 175, or every bus starting 22 |
 | `sgbus.uwuapps.org/#bus/22` | Bus 22's route |
+| `sgbus.uwuapps.org/#busmap/22` | Bus 22's route on [Explorer](explorer.md#a-buss-route), with its buses where they are now |
+| `sgbus.uwuapps.org/#busmap/22/2` | The same, the other way: `1` or `2` for the direction |
 | `sgbus.uwuapps.org/#find/Bedok%20Int` | Searches for a stop's name, code or a bus, as if typed, and opens the first match. What Google Assistant and Gemini open in the [Android app](../android/widgets-and-shortcuts.md#ask-by-voice) |
 | `sgbus.uwuapps.org/#route/84009/75009` | The route planner, from stop 84009 to stop 75009 |
 | `sgbus.uwuapps.org/#nav/here/1.31533,103.81554~Botanic%20Gardens` | [Navigate](nav.md), from where you are to the Botanic Gardens |
@@ -57,6 +59,7 @@ the app. The Android app and the [Windows, Mac and Linux app](../desktop/overvie
 | `uwu://sgbus/` | The app |
 | `uwu://sgbus/84009` | That stop's timings |
 | `uwu://sgbus/bus/22` | A bus's route |
+| `uwu://sgbus/busmap/22` | A bus's route on Explorer |
 | `uwu://sgbus/nav` | Navigate |
 | `uwu://sgbus/near` | Stops near you |
 | `uwu://sgbus/map/84009` | The live map, walking to that stop |

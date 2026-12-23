@@ -21,7 +21,8 @@
 //                           (js/map-card.js): a stop's buses, a station's doors. Its Save the
 //                           map button keeps Singapore's map for offline (js/map-save.js).
 //                           Its Layers button turns each of those off or on (#layersModal,
-//                           LAYERS_KEY).
+//                           LAYERS_KEY). Its Bus route button draws a bus's whole route and
+//                           its buses now (js/map-route.js), as a bus's pill on a stop's card does.
 //                           NUS's and NTU's campus shuttles too (js/campus.js): each route a
 //                           thin line in its colour, and the campus stops LTA hasn't got as
 //                           dots of their own, whose card has the routes' timetables. A route
@@ -29,6 +30,8 @@
 //                           own stops, are in a layer of their own, Discontinued shuttles: off
 //                           until turned on, its line dashed, and in Layers only once one has
 //                           ended.
+//   LiveMap.bus(no, dir)    Explorer on a bus's route, one way of it: Show on map in the bus's
+//                           Route window and #busmap/ links (script.js), and the button's sheet.
 //   LiveMap.traffic(way)    the traffic on a bus's way, from wherever the site says there's
 //                           traffic (Navigate, a trip, #traffic/ links from the Telegram bot):
 //                           its road, orange where it's slow and red where it's jammed, by LTA's
@@ -193,7 +196,7 @@
       onTurn: needle,
       onPick: openCard,
       onBlank: () => MapCard.close(),
-      onMove: () => MapCard.place(),
+      onMove: () => { MapCard.place(); markZoom(); },
       onMoveEnd: () => creditShuttles(),
     }).catch((err) => {
       opening = null;
@@ -365,6 +368,7 @@
     ink.clear('bubbles');
     bubblesFor = null;
     if (mode !== 'explore') {
+      window.MapRoute?.clear();
       ink.pois([]);
       ink.rails([]);
       clearShuttles();
@@ -383,6 +387,9 @@
     setTurning(false);
     MapCard.close();
     window.MapSave?.close();
+    window.MapRoute?.clear();
+    exploreReady = false;
+    routeDue = null;
     panel.hidden = true;
     panel.classList.remove('exploring');
     document.body.classList.remove('map-open');
@@ -1011,7 +1018,7 @@
   function openCard(pick) {
     if (!pick) return;
     cardPick = pick;
-    MapCard.open(pick, { panel: $('#mapPanel'), ink, onDirections: directionsTo, onTimings: timingsAt, onHop: hopTo });
+    MapCard.open(pick, { panel: $('#mapPanel'), ink, onDirections: directionsTo, onTimings: timingsAt, onHop: hopTo, onBus: mode === 'explore' ? routeAt : null });
   }
 
   // A card's arrow (js/map-hop.js): the map glides to the stop or station next door, not
@@ -1061,10 +1068,42 @@
     return mode != null ? new Promise((done) => afterClose(() => done(open()))) : open();
   }
 
+  // A bus's route on Explorer (js/map-route.js), one way of it, or its first without `dir`:
+  // opening Explorer on it, or on the Explorer that's open. A bus there's none of opens the sheet
+  // to pick one by, saying so.
+  let exploreReady = false; // its dots in, so a route can go up
+  let routeDue = null; // { service, dir } to go up once they are
+  function bus(service, dir = null) {
+    if (mode === 'explore') {
+      if (exploreReady) return routeUp(service, dir);
+      routeDue = { service, dir };
+      return null;
+    }
+    const open = () => { routeDue = { service, dir }; return explore(); };
+    return mode != null ? new Promise((done) => afterClose(() => done(open()))) : open();
+  }
+
+  async function routeUp(service, dir) {
+    const shown = await MapRoute.show(service, dir, {
+      ink, redraw: drawDots,
+      follow: (on) => { if (!on) setTurning(false); setFollowing(on); },
+    });
+    if (!shown && mode === 'explore') MapRoute.openPicker(String(service));
+  }
+
+  // A stop card's bus: its route, the way that calls there, or put away if that's the one up.
+  function routeAt(service, code) {
+    const up = MapRoute.now();
+    if (up?.service === service && MapRoute.callsAt(code)) return MapRoute.clear();
+    return routeUp(service, BusNet.directionAt(service, code));
+  }
+
   // Explorer: no way to follow, just you, every stop and every station.
   async function explore() {
     $('#mapHeading').hidden = false;
     mode = 'explore';
+    exploreReady = false;
+    window.MapRoute?.clear();
     await show(I18n.t('tour.explorer', 'Explorer'), I18n.t('map.tapStop', 'Tap a bus stop or a station'));
     mode = 'explore';
     $('#mapOverview').hidden = true;
@@ -1098,6 +1137,13 @@
     clearInterval(crowdTimer);
     crowdTimer = setInterval(() => { if (mode === 'explore') fetchLive(); else clearInterval(crowdTimer); }, CROWD_EVERY_MS);
     drawShuttles();
+    exploreReady = true;
+    if (routeDue) {
+      const { service, dir } = routeDue;
+      routeDue = null;
+      leftFrom = null;
+      return routeUp(service, dir);
+    }
     // Back from Bus timings or Navigate: on the stop or station it was left from, card open.
     const back = leftFrom;
     const campusBack = back?.kind === 'campus' ? window.Campus?.at(back.key) : null;
@@ -1217,10 +1263,18 @@
       drawDots();
     });
   }
+  // Zoomed out, a route's buses are smaller, so they don't hide its road (.mapFar .markBus).
+  const FAR_ZOOM = 13.5;
+  function markZoom() {
+    $('#mapPanel').classList.toggle('mapFar', !!ink && ink.zoom() < FAR_ZOOM);
+  }
   function drawDots() {
     if (mode !== 'explore') return;
     const off = layersOff();
-    ink.pois(exploreDots.filter((d) => !off.has(d.layer || DOT_LAYERS[d.kind])));
+    const dots = exploreDots.filter((d) => !off.has(d.layer || DOT_LAYERS[d.kind]));
+    // A bus's route up: its own stops only (js/map-route.js), and the stations without their crowd
+    // rings, which look like its buses and hide its road zoomed out.
+    ink.pois(window.MapRoute?.now() ? dots.filter((d) => d.kind === 'station').map((d) => ({ ...d, crowd: null })) : dots);
   }
   function setLayer(name, on) {
     // Off first: kept when it's on. Otherwise: kept when it's off.
@@ -1383,8 +1437,10 @@
     $('#mapOverview').addEventListener('click', showOverview);
     $('#mapHeading').addEventListener('click', () => setTurning(!turning));
     // Not a step back to the map's own, from a window opened over it (Explorer's Layers).
-    window.addEventListener('popstate', () => {
-      if (!$('#mapPanel').hidden && !history.state?.liveMap) close({ fromHistory: true });
+    // By the step gone back to, not history.state: a window opened as another closes has put its
+    // own step on top by now (js/ui.js, deferred).
+    window.addEventListener('popstate', (e) => {
+      if (!$('#mapPanel').hidden && !e.state?.liveMap) close({ fromHistory: true });
     });
     window.addEventListener('trip:end', () => {
       if (mode === 'trip') drawTrip(false);
@@ -1395,6 +1451,6 @@
     });
   }
 
-  window.LiveMap = { walkTo, trip, follow, explore, exploreAt, traffic, updateFollow, close, openFromHash, trafficFromHash, isOpen: () => mode != null, mode: () => mode };
+  window.LiveMap = { walkTo, trip, follow, explore, exploreAt, bus, traffic, updateFollow, close, openFromHash, trafficFromHash, isOpen: () => mode != null, mode: () => mode };
   init();
 })();

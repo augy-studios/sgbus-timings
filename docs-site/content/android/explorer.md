@@ -1,6 +1,6 @@
 ---
 title: Explorer
-description: Every bus stop and MRT and LRT station on the Android app's map, with a stop's buses or a station's doors a tap away.
+description: Every bus stop and MRT and LRT station on the Android app's map, with a stop's buses or a station's doors a tap away, and any bus's whole route.
 ---
 
 **Explorer** is the [live map](live-map.md) with nothing to follow: every bus stop and every MRT and LRT
@@ -38,10 +38,54 @@ and a pill for every bus that stops there:
 | Red | Running, but down to its last three buses of the day here. |
 | Grey | Not running now: before its first bus or after its last today, or not on today at all. |
 
-Tap a bus's pill for its [timings](timings.md) at the stop. **Show bus timings** closes the map and opens the
+Tap a bus's pill to draw [its route](#a-buss-route) on the map, the way it goes from this stop. The card stays
+open with the pill picked, and a row under the pills says where the bus is going. **Bus 14 timings here** (with
+your bus), in that row, opens the bus's [timings](timings.md) at the stop. Tap the pill again to put the route away.
+
+<figure>
+<img src="/screenshots/android/explorer-route-card.png" alt="The card of the stop at Blk 254, Simei: bus 38's pill picked, with To Bedok Int and Bus 38 timings here under it, and the bus's route and a bus on it above the card." width="412" height="892" loading="lazy">
+<figcaption>Bus 38 picked on a stop's card.</figcaption>
+</figure>
+
+**Show bus timings** closes the map and opens the
 stop's timings; offline it isn't there, as timings need a connection.
 
 The cross closes the card, and so does tapping the map elsewhere.
+
+## A bus's route
+
+<figure>
+<img src="/screenshots/android/explorer-route.png" alt="Explorer with bus 14's whole route drawn from Bedok to Clementi, its buses along it as round markers edged in green, amber or grey, and a bar at the bottom with a button for each way and 14 buses on the way, as of 08:30." width="412" height="892" loading="lazy">
+<figcaption>Bus 14 from end to end, with its buses where they are now.</figcaption>
+</figure>
+
+Pick a bus and Explorer draws its whole route: the road it takes, its stops, and its buses where they are now.
+There are four ways to pick one:
+
+- **Bus route**, the bus button beside **Layers**. Type a bus number and tap the bus in the list.
+- A bus's pill on [a stop's card](#a-bus-stop).
+- **Show on map**, on the bus's [route](bus-routes.md#show-it-on-the-map).
+- A [link](../web/links.md), such as `sgbus.uwuapps.org/#busmap/14`.
+
+The map moves to fit the whole route and stops following you. The route's stops are larger dots on its line, and a
+tap opens a stop's card as usual. The other bus stops are put away meanwhile; the stations stay. With no connection,
+or where no road is found, the line runs straight from stop to stop.
+
+A bar at the bottom has the bus's number and where it runs. A bus that runs both ways has a button for each way,
+and a loop that runs both ways round, such as 358, names each by its first stop. The cross puts the route away, and
+Explorer is as it was. The back button or gesture closes Explorer, as before.
+
+### Its buses now
+
+Each bus on the way is a round marker, edged by how full it is, in the same colours as the
+[timings](timings.md). Tap one for its next stop, about how many minutes to it, and how full it is.
+
+The bar says how many there are and when that was, such as "8 buses on the way, as of 08:26". It's looked up again
+every 30 seconds while the map is on your screen. On a long, busy route, or when LTA doesn't answer, it may not get
+all the way back to the start: then it says "At least" that many.
+
+Only buses LTA is tracking are drawn, so one that hasn't left yet, or isn't sending its position, isn't there. Live
+buses need a connection.
 
 ## A station
 
@@ -103,7 +147,8 @@ back arrow, and it forgets: next time it opens on you.
 ## On a trip or a walk
 
 The stops and stations drawn on [your trip](live-map.md#your-trip-on-a-map), and the stop a walk goes to, open the
-same cards when you tap them.
+same cards when you tap them. There, a bus's pill opens its [timings](timings.md) at the stop, as only Explorer
+draws a bus's route.
 
 ## Layers
 

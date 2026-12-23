@@ -18,7 +18,9 @@
 //
 // mark(group, at, { html, anchor, z }) puts HTML over the map at a point (js/map-marks.js: a
 // trip's pins, a stop's speech bubble, you on what you're riding), `anchor` 'bottom' or 'center'
-// on the point; it never takes a tap, which goes to the map under it.
+// on the point; it never takes a tap, which goes to the map under it (but for a bus on its route,
+// js/map-route.js, a button). A dot's `far` is its radius zoomed out, for a route's many stops,
+// growing to `radius` closer in; Leaflet keeps to `radius`.
 //
 // Explorer's stops and stations (js/map.js) are dots of their own, pois(list): every station
 // from zoom 11, every stop from zoom 15. An interchange is a pill instead, its lines' colours
@@ -395,8 +397,10 @@
         id: 'sg-dot', type: 'circle', source: 'sg-dot',
         layout: { 'circle-sort-key': ['get', 'z'] },
         paint: {
-          'circle-radius': ['get', 'radius'], 'circle-color': ['get', 'fill'], 'circle-opacity': ['get', 'fillOpacity'],
-          'circle-stroke-color': ['get', 'stroke'], 'circle-stroke-width': ['get', 'weight'],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], toGl(12), ['get', 'far'], toGl(15), ['get', 'radius']],
+          'circle-color': ['get', 'fill'], 'circle-opacity': ['get', 'fillOpacity'],
+          'circle-stroke-color': ['get', 'stroke'],
+          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], toGl(12), ['get', 'farWeight'], toGl(15), ['get', 'weight']],
         },
       });
       addCredit();
@@ -523,7 +527,7 @@
       },
       dot(group, at, s) {
         const h = item(group, 'dot', { type: 'Point', coordinates: ll(at) }, {
-          radius: s.radius, fill: s.fill, fillOpacity: s.fillOpacity ?? 1, stroke: s.stroke || '#fff', weight: s.weight ?? 0, label: s.label || '',
+          radius: s.radius, far: s.far ?? s.radius, farWeight: s.far ? s.weight / 2 : s.weight ?? 0, fill: s.fill, fillOpacity: s.fillOpacity ?? 1, stroke: s.stroke || '#fff', weight: s.weight ?? 0, label: s.label || '',
           ...(s.pick && { pick: JSON.stringify(s.pick) }),
         });
         return { ...h, set: (p) => h.set({ type: 'Point', coordinates: ll(p) }), get alive() { return h.alive; } };

@@ -1448,6 +1448,40 @@ async function drawConsole(browser, shots) {
     console.log('wrote explorer-back.png 390 844');
     await ctx.close();
   }
+  // A bus's route on Explorer (main-site/js/map-route.js): bus 14 whole with its buses now, and
+  // a stop in Simei's card with a pill picked; and a search with typos (js/spelling.js). Always still.
+  if (want('bus-route')) {
+    const stops = await stopsList();
+    let { ctx, page } = await open(browser, { width: 390, height: 844, touch: true, hash: '#busmap/14/1', still: true });
+    await page.waitForFunction(() => document.querySelectorAll('#liveMap [data-mr-bus]').length > 3, null, { timeout: 40000 });
+    await page.waitForTimeout(6000);
+    await page.screenshot({ path: OUT + 'explorer-route.png' });
+    console.log('wrote explorer-route.png 390 844');
+    await ctx.close();
+    ({ ctx, page } = await open(browser, { width: 390, height: 844, touch: true, geo: geoOf(stops, '96159'), still: true }));
+    await exploreOpen(page);
+    await tapMiddle(page);
+    await page.locator('.mapCard .svcPill', { hasText: /^38$/ }).click();
+    await page.waitForSelector('.mapCard .mcPicked');
+    await page.waitForTimeout(9000);
+    await page.screenshot({ path: OUT + 'explorer-route-card.png' });
+    console.log('wrote explorer-route-card.png 390 844');
+    await ctx.close();
+  }
+  if (want('search-typos')) {
+    const { ctx, page } = await open(browser, { width: 520, height: 900, extra: { sgbus_start: 'timings' }, still: true });
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => document.querySelectorAll('.modal-backdrop:not(.hidden):not(.docked)').forEach((m) => window.closeModal?.(m.id)));
+    await page.waitForTimeout(600);
+    await page.fill('#q', 'jurnog east');
+    await page.waitForSelector('#acList .acFixed', { timeout: 20000 });
+    await page.waitForTimeout(500);
+    const q = await page.locator('.searchWrap').boundingBox();
+    const list = await page.locator('#acList').boundingBox();
+    await page.screenshot({ path: OUT + 'search-typos.png', clip: { x: q.x - 8, y: q.y - 8, width: q.width + 16, height: Math.min(list.y + list.height, q.y + 420) + 8 - (q.y - 8) } });
+    console.log('wrote search-typos.png');
+    await ctx.close();
+  }
   // Campus shuttles (main-site/js/campus.js): NUS's routes along their roads (/api/road, from the
   // live site through serve.cjs), an LTA stop the shuttles share on Explorer and on Bus timings,
   // a campus-only stop, and NTU's routes. A Friday morning in term (STILL_AT).

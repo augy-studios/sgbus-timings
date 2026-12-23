@@ -85,6 +85,16 @@ def route_terminals(service_no: str) -> dict:
     }
 
 
+def direction_number(service_no: str, reverse: bool = False) -> "int | None":
+    """LTA's number, 1 or 2, for the direction `stops_for_service` starts with: the return one
+    if `reverse` is set. None for a service with no cached route."""
+    row = db.execute(
+        f"SELECT {'MAX' if reverse else 'MIN'}(direction) AS direction FROM bus_routes WHERE service_no = ?",
+        (service_no,),
+    ).fetchone()
+    return row["direction"]
+
+
 def stops_for_service(service_no: str, single_direction: bool = False, reverse: bool = False) -> list:
     """Bus stops served by a given service, joined with stop details, ordered the way the
     bus travels (direction 1 first, then any stops only served in direction 2).

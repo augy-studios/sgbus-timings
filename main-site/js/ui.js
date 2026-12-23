@@ -358,12 +358,16 @@
   // departures board have theirs, and run first (they're on document; this is on window). In a
   // text field, Esc is the field's (clearing it, closing its suggestions).
   var OWN_ESC = { settingsModal: 1 };
+  var OVER_MAP = ["busRouteModal", "layersModal"];
   window.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || e.defaultPrevented || document.body.classList.contains("touring")) return;
     var t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
     var shown = function (sel) { var el = document.querySelector(sel); return el && !el.hidden; };
     if (shown("#flagScreen") || shown("#boardScreen")) return;
+    // Explorer's own windows are over the map, so they go first.
+    var over = OVER_MAP.filter(function (id) { return !document.getElementById(id).classList.contains("hidden"); });
+    if (over.length) { e.preventDefault(); return closeModal(over[0]); }
     if (shown("#mapPanel") && window.LiveMap) { e.preventDefault(); return window.LiveMap.close(); }
     var open = document.querySelectorAll(".modal-backdrop:not(.hidden):not(.docked)");
     var top = null;

@@ -565,6 +565,7 @@
             </div>
             <div class="modalBody">
                 <div id="svcMeta" class="svcMeta"></div>
+                <button id="svcMapBtn" class="iconBtn svcMapBtn" type="button" data-i18n-title="mapRoute.onMapTitle" title="This bus’s route on Explorer’s map, and its buses now"><span data-icon="map"></span><span class="lbl" data-i18n="mapRoute.onMap">Show on map</span></button>
                 <div id="svcModeTabs" class="dirTabs" role="group" data-i18n-aria-label="route.show" aria-label="Show" hidden>
                     <button class="tab" type="button" data-svc-mode="whole" data-i18n="route.whole_route">Whole route</button>
                     <button class="tab" type="button" data-svc-mode="onward" data-i18n="route.from_this_stop">From this stop</button>
@@ -1391,12 +1392,26 @@
             <!-- Explorer only (style.css): Singapore's map saved for offline, js/map-save.js -->
             <!-- Explorer only (style.css): its Layers, what its map shows (js/map.js, #layersModal) -->
             <button id="mapLayers" class="glass-btn mapFab" type="button" aria-haspopup="dialog" data-i18n-aria-label="tray.layers" aria-label="Layers" data-i18n-title="tray.layers.title" title="Layers: what Explorer shows on its map"><span data-icon="layers"></span></button>
+            <!-- Explorer only too: a bus's whole route on the map, and its buses now (js/map-route.js, #busRouteModal) -->
+            <button id="mapBusRoute" class="glass-btn mapFab" type="button" aria-haspopup="dialog" data-i18n-aria-label="mapRoute.button" aria-label="Bus route" data-i18n-title="mapRoute.buttonTitle" title="Bus route: a bus’s road, its stops and where its buses are now"><span data-icon="bus"></span></button>
             <button id="mapSave" class="glass-btn mapFab" type="button" aria-expanded="false" aria-controls="mapSaveSheet" data-i18n-aria-label="html.save_the_map_for_offline" aria-label="Save the map for offline" data-i18n-title="html.save_the_map_for_offline" title="Save the map for offline"><span data-icon="download"></span></button>
         </div>
         <div class="mapSheet glass">
             <p id="mapStep" class="mapStep" role="status" aria-live="polite"></p>
             <p id="mapNote" class="mapNote" hidden></p>
             <div id="mapActions" class="mapActions"></div>
+        </div>
+        <!-- The bus's route on Explorer: js/map-route.js. The live line is said to a screen reader
+             by #mapRouteSay, only when the count changes -->
+        <div id="mapRouteBar" class="mapRouteBar glass" role="region" aria-label="Bus route" hidden>
+            <div class="mapRouteHead">
+                <strong id="mapRouteNo" class="mapRouteNo"></strong>
+                <span id="mapRouteEnds" class="mapRouteEnds"></span>
+                <button id="mapRouteClose" class="icon-btn small" type="button" data-i18n-aria-label="mapRoute.close" aria-label="Put the route away" data-i18n-title="mapRoute.close" title="Put the route away"><span data-icon="close"></span></button>
+            </div>
+            <div id="mapRouteWays" class="mapRouteWays" role="group" data-i18n-aria-label="route.direction" aria-label="Direction" hidden></div>
+            <p id="mapRouteLive" class="mapRouteLive"></p>
+            <p id="mapRouteSay" class="sr" role="status" aria-live="polite"></p>
         </div>
         <div id="mapSaveSheet" class="mapSaveSheet glass" role="dialog" data-i18n-aria-label="html.the_map_for_offline" aria-label="The map for offline" hidden>
             <div class="mapSaveHead">
@@ -1931,6 +1946,23 @@
         </div>
     </div>
 
+    <!-- Explorer's Bus route, from its own button (js/map-route.js): a bus by its number, for its
+         route on the map. Over the map (style.css) -->
+    <div id="busRouteModal" class="modal-backdrop hidden">
+        <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="busRouteTitle">
+            <div class="modal-head">
+                <h2 id="busRouteTitle" data-i18n="mapRoute.button">Bus route</h2>
+                <button class="icon-btn small" type="button" data-close-modal="busRouteModal" data-i18n-aria-label="common.close" aria-label="Close">
+                    <span data-icon="close"></span>
+                </button>
+            </div>
+            <p class="mode-note" data-i18n="mapRoute.text">Type a bus number for its route on the map, and where its buses are now.</p>
+            <input id="busRouteInput" class="input" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" data-i18n-placeholder="mapRoute.placeholder" placeholder="Bus number" data-i18n-aria-label="mapRoute.placeholder" aria-label="Bus number" />
+            <p id="busRouteNote" class="mode-note" role="status" aria-live="polite"></p>
+            <div id="busRouteList" class="acList" hidden></div>
+        </div>
+    </div>
+
     <!-- Are you walking?, on a trip's walk at a pace no walk keeps up (js/trip.js, watchPace):
          by bike or by car (the likelier button is the .btn); then, to ride safely, and whether
          to go on to a bus or train still ahead on the trip (#paceRides) or all the way there.
@@ -1993,6 +2025,7 @@
     <script src="/js/when.js"></script>
     <script src="/js/network.js"></script>
     <script src="/js/contractions.js"></script>
+    <script src="/js/spelling.js"></script>
     <script src="/js/station-search.js"></script>
     <script src="/js/trains.js"></script>
     <!-- How crowded stations are, for Explorer and Navigate: js/crowd.js -->
@@ -2016,6 +2049,8 @@
     <script src="/js/map-engine.js"></script>
     <script src="/js/map-marks.js"></script>
     <script src="/js/map-save.js"></script>
+    <!-- A bus's whole route on Explorer, and its buses now: js/map-route.js -->
+    <script src="/js/map-route.js"></script>
     <script src="/js/map.js"></script>
     <!-- Explorer's arrows to the stops and stations next door: js/map-hop.js -->
     <script src="/js/map-hop.js"></script>
@@ -2025,7 +2060,6 @@
     <script src="/js/reminders.js"></script>
     <script src="/js/speak.js"></script>
     <script src="/js/shake.js"></script>
-    <script src="/js/spelling.js"></script>
     <script src="/js/voice.js"></script>
     <script src="/js/scan.js"></script>
     <script src="/js/flag.js"></script>

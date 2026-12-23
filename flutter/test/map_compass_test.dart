@@ -42,7 +42,7 @@ void main() {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await t.pump(const Duration(milliseconds: 100));
     }
-    final labels = ['Show the whole route', 'Back to street level, following', 'Turn the map with the way you face', 'Layers', 'Save the map for offline'];
+    final labels = ['Show the whole route', 'Back to street level, following', 'Turn the map with the way you face', 'Layers', 'Bus route: a bus’s road, its stops and where its buses are now', 'Save the map for offline'];
     final shown = [for (final l in labels) if (find.byTooltip(l).evaluate().isNotEmpty) l];
     expect(shown, contains('Save the map for offline'));
     final last = t.getRect(find.byTooltip(shown.last));

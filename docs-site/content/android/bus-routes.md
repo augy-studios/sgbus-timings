@@ -55,6 +55,16 @@ On the bus? Tap **Get Off Alert**, then the stop you're getting off at. The app 
 you two stops before it, even with the screen off. See
 [Get Off Alert](get-off-alert.md).
 
+## Show it on the map
+
+<figure>
+<img src="/screenshots/android/explorer-route.png" alt="Explorer with bus 14's whole route drawn from Bedok to Clementi, its buses along it as round markers edged in green, amber or grey, and a bar at the bottom with a button for each way and 14 buses on the way, as of 08:30." width="412" height="892" loading="lazy">
+<figcaption>Bus 14 from end to end, with its buses where they are now.</figcaption>
+</figure>
+
+Tap **Show on map** to see the route on [Explorer](explorer.md#a-buss-route): its road,
+its stops and its buses where they are now, in the direction you were looking at.
+
 ## Save the bus
 
 Tap **Save bus** to add it to your favourite buses. It's then starred and pinned in

@@ -42,5 +42,14 @@
     };
   }
 
-  window.MapMarks = { pin, bubble, ride };
+  // A bus on its route (js/map-route.js): a round button edged by how full it is, its words over it
+  // once it's tapped. The one mark that takes a tap.
+  function bus(id) {
+    return {
+      anchor: 'center',
+      html: `<button type="button" class="markBus" data-mr-bus="${Number(id)}" aria-expanded="false">${window.icon('bus')}<span class="markBusTip" aria-hidden="true"></span></button>`,
+    };
+  }
+
+  window.MapMarks = { pin, bubble, ride, bus };
 })();

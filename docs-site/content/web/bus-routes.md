@@ -85,6 +85,18 @@ On the bus? Tap **Get Off Alert** at the top of the route, then tap the stop
 you're getting off at. The site follows you along the route and buzzes two stops
 before it. See [Get Off Alert](get-off-alert.md).
 
+## Show it on the map
+
+<figure>
+<img src="/screenshots/web/explorer-route.png" alt="Explorer with bus 14's whole route drawn across the island from Bedok to Clementi, a small round bus wherever one is on it, and a bar at the bottom with a button for each way and 18 buses on the way." width="390" height="844" loading="lazy">
+<figcaption>Bus 14 from end to end, with its buses where they are now.</figcaption>
+</figure>
+
+Tap **Show on map** to see the route on [Explorer](explorer.md#a-buss-route):
+its road, its stops and its buses where they are now, in the direction you were
+looking at. Offline, the button is there only once you've
+[saved the map](explorer.md#save-the-map-for-offline).
+
 ## Save the bus
 
 <figure>

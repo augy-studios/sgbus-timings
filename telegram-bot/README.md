@@ -232,6 +232,11 @@ first, and the `🚏` and `🗺` lines above them describe that direction instea
 Swapping starts again at page 1, since the two directions don't line up page for
 page. Loop services don't get the button - they only ever run one way.
 
+Last, **🗺 14's route on the map** (with the bus's own number) opens the web
+app's Explorer with the bus's route drawn on it, in the direction showing, and
+its buses where they are now: a link to `/#busmap/<bus>/<direction>`
+(`docs/explorer-bus-route-spec.md`, `scripts/bot-route-map-test.py`).
+
 ### Viewing timings
 
 Every timings message has these buttons:

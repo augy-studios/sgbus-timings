@@ -111,6 +111,10 @@ class Links {
     if ((m = _navRe.firstMatch(raw) ?? _navRe.firstMatch(hash)) != null) {
       return AppNav.open('navHash', {'from': m![1], 'to': m[2], 'via': m[3], 'when': When.fromHash(m[4], m[5])});
     }
+    // A bus's route on Explorer, one way of it (features/map/map_route.dart).
+    if ((m = RegExp(r'^busmap\/([0-9A-Za-z]{1,4})(?:\/([12]))?$').firstMatch(hash)) != null) {
+      return AppNav.open('busMap', {'no': m![1], 'dir': m[2] == null ? null : int.parse(m[2]!)});
+    }
     if ((m = RegExp(r'^bus\/([0-9A-Za-z]{1,4})$').firstMatch(hash)) != null) return AppNav.open('bus', {'no': m![1]!.toUpperCase()});
     final parts = hash.split(',');
     if (RegExp(r'^\d{5}$').hasMatch(parts.first)) {

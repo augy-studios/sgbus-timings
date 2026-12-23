@@ -1,11 +1,13 @@
 import re
+from urllib.parse import quote
 
 from telethon import Button
 
-from .bus_routes import route_terminals, stops_for_service, stops_onward_from
+from .bus_routes import direction_number, route_terminals, stops_for_service, stops_onward_from
 from .bus_services import service_terminals
 from .bus_stops import get_bus_stop_by_code
 from .buttons import make_button
+from .config import config
 from .favourite_prefs import get_pref
 from .favourites import list_favourites
 from .format import escape_md, stop_button_label
@@ -70,6 +72,13 @@ def route_summary_line(service_no: str, reverse: bool = False) -> "str | None":
 
     line = f"🚏 {_terminal_label(origin_code)} → {_terminal_label(destination_code)}"
     return f"{line} (and back)" if derived.get("directions", 1) > 1 else line
+
+
+def route_map_url(service_no: str, reverse: bool = False) -> str:
+    """The web app's Explorer with a service's route on it, this direction of it, and its buses
+    where they are now (#busmap/, docs/explorer-bus-route-spec.md)."""
+    direction = direction_number(service_no, reverse)
+    return config.webapp_url.rstrip("/") + f"/#busmap/{quote(service_no)}" + (f"/{direction}" if direction else "")
 
 
 def _landmark_name(name: str) -> str:
@@ -189,6 +198,8 @@ def build_bus_stops_view(chat_id: int, service_no: str, page: int, reverse: bool
                 )
             ]
         )
+    if stops:
+        buttons.append([Button.url(f"🗺 {service_no}'s route on the map", route_map_url(service_no, reverse))])
     return rich, buttons, stops
 
 

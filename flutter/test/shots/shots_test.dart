@@ -16,6 +16,8 @@ import 'package:sgbus_timings/features/trips/trip.dart';
 import 'package:sgbus_timings/features/trips/trips_page.dart';
 import 'package:sgbus_timings/app/nav.dart';
 import 'package:sgbus_timings/app/shell.dart';
+import 'package:sgbus_timings/data/network.dart';
+import 'package:sgbus_timings/data/stops.dart';
 import 'package:sgbus_timings/data/location.dart';
 import 'package:sgbus_timings/data/store.dart';
 import 'package:sgbus_timings/data/when.dart';
@@ -319,6 +321,52 @@ void main() {
       }
       openMapCard(const MapPick.stop('84031'));
     });
+    // A bus's whole route, its buses on it, then a stop's card with that bus picked.
+    Future<void> onItsWay(WidgetTester t) async {
+      for (var i = 0; i < 20; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+        await t.pump(const Duration(milliseconds: 120));
+      }
+    }
+
+    // A bus every six stops or so, as they'd be spaced out, each coming to the stops ahead of it.
+    final made = Api.fake!;
+    Api.fake = (path) async {
+      final u = Uri.parse('/$path');
+      final all = await made(path);
+      final no = u.queryParameters['service'];
+      if (u.path != '/bus-arrivals' || no == null) return all;
+      final code = u.queryParameters['stop']!;
+      final run = BusNet.runStops(no, BusNet.directionAt(no, code) ?? 1);
+      final at = run.indexOf(code);
+      const loads = ['SEA', 'SDA', 'SEA', 'SEA', 'LSD', 'SEA', 'SDA'];
+      final buses = [
+        for (var i = 2, n = 0; i <= at; i += 5 + n % 3, n++) (i: i, load: loads[n % loads.length]),
+      ].reversed.take(3).toList();
+      Map<String, dynamic>? bus(int n) => n >= buses.length
+          ? null
+          : {
+              'eta_ms': 30000 + (at - buses[n].i) * 110000, 'load': buses[n].load, 'wheelchair': true, 'deck': 'Double', 'rough': false,
+              'lat': Stops.of(run[buses[n].i])!.lat, 'lng': Stops.of(run[buses[n].i])!.lng, 'origin': run.first, 'dest': run.last, 'visit': 1,
+            };
+      return {
+        'busStopCode': code,
+        'services': [
+          {'serviceNo': no, 'operator': 'SBST', 'next': bus(0), 'next2': bus(1), 'next3': bus(2)},
+        ],
+      };
+    };
+    await shot(t, 'explorer-route', () => const LiveMap(MapMode.explore, route: (no: '14', dir: 1)), then: onItsWay);
+    Locate.fake = Fix(Stops.of('96159')!.lat!, Stops.of('96159')!.lng!, accuracy: 8);
+    await shot(t, 'explorer-route-card', () => const LiveMap(MapMode.explore), then: (t) async {
+      await onItsWay(t);
+      openMapCard(const MapPick.stop('96159'));
+      await onItsWay(t);
+      await t.tap(find.byKey(const ValueKey('mapCard.pill:38')));
+      await onItsWay(t);
+    });
+    Api.fake = made;
+    Locate.fake = const Fix(1.324736, 103.929256, accuracy: 8);
     // Walking to a stop, turn by turn.
     await shot(t, 'map-walk', () => const LiveMap(MapMode.walk, place: (lat: 1.32432719820227, lng: 103.93471220144858, label: 'Blk 27', code: '84049')),
         then: (t) async {

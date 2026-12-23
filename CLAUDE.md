@@ -122,6 +122,12 @@ Every app shares one version number. Raise it in all three places together, or t
   `flutter/lib/features/map/map_hop.dart`, in step (stations from `rail.json`'s links, stops from the
   bus routes, shuttles from `Campus.neighbours`). Checks: `scripts/explorer-hop-test.cjs`, the app's
   `test/map_hop_test.dart`.
+- **A bus's route on Explorer** (`docs/explorer-bus-route-spec.md`): its road, stops and live buses, from
+  Explorer's Bus route button, a pill on a stop's card, Show on map and `#busmap/<bus>[/<dir>]` links (the
+  bot's button): `js/map-route.js` and `flutter/lib/features/map/map_route.dart`, in step. LTA gives a bus's
+  place only in the arrivals at a stop ahead, so it asks back along the route, at most 10 requests a round.
+  LTA writes express buses with a small e (10e): look a typed one up with `BusNet.spelled`. Checks:
+  `scripts/map-route-test.cjs`, `bot-route-map-test.py`, the app's `test/map_route_test.dart`.
 - **Offline map:** Explorer's sheet saves Singapore's map from OpenFreeMap, or uwuMaps' Malaysia,
   Singapore and Brunei pack, the whole of it, about 540 MB, from its `offline-packs` release: the
   PMTiles basemap the map draws, then Overture's buildings and uwuMaps' routing and search data
@@ -274,7 +280,7 @@ Every app shares one version number. Raise it in all three places together, or t
     `node scripts/<name>`. The `.cjs` ones need Playwright with Chrome, installed outside the repo.
   - Apps: as above.
   - Bot: `python3 scripts/bot-<name>-test.py` from the repo root. They fake Telegram and the site,
-    and some need Node. Nine make their own throwaway database. `bot-saved-navs-test.py` doesn't:
+    and some need Node. Each makes its own throwaway database but `bot-saved-navs-test.py`:
     set `DB_PATH` (and the dummy values in its header) yourself, or it writes into the real
     `data/bot.db`.
 - **CI doesn't check `main` or pull requests.** `build-desktop.yml` runs `flutter test`, then builds

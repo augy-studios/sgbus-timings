@@ -4,9 +4,11 @@
 // From <stop> shows the stops still ahead, "Here", "+1", "+2"..., and the stop it came from is
 // picked out in the full list. On a trip, the stop it gets off a bus at is picked out with "Get
 // off here", on both tabs, and scrolled to. Get Off Alert, then a stop tapped, starts a trip on
-// this bus to it, which alerts you two stops before you get off.
+// this bus to it, which alerts you two stops before you get off. Show on map opens Explorer with
+// the way that's showing on it (features/map/map_route.dart).
 import 'package:material_ui/material_ui.dart';
 
+import '../../api/net.dart';
 import '../../app/links.dart';
 import '../../app/nav.dart';
 import '../../data/favs.dart';
@@ -18,6 +20,8 @@ import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/share.dart';
+import '../map/live_map.dart';
+import '../map/map_save.dart';
 import '../trips/trip.dart';
 import 'stop_screen.dart';
 
@@ -29,7 +33,6 @@ class BusScreen extends StatefulWidget {
   final int? dir;
 
   static Future<void> open(String no, {String? fromStop, bool onward = false, int? dir}) async {
-    no = no.toUpperCase();
     try {
       await Stops.load();
       await BusNet.load();
@@ -37,10 +40,12 @@ class BusScreen extends StatefulWidget {
       AppNav.say(tr('route.loadFailed', 'Could not load route information.'));
       return;
     }
-    if (!BusNet.hasService(no)) {
+    final spelled = BusNet.spelled(no);
+    if (spelled == null) {
       AppNav.say('No route found for bus $no.');
       return;
     }
+    no = spelled;
     AppNav.push(BusScreen(no: no, fromStop: fromStop, onward: onward, dir: dir), name: 'bus', address: '#bus/$no');
   }
 
@@ -269,6 +274,24 @@ class _BusScreenState extends State<BusScreen> {
               if (via.isNotEmpty) _Meta(tr('route.meta.via', 'Via:'), via.join(' → ')),
               _Meta(tr('route.meta.operator', 'Operator:'), (info?.op ?? '').isEmpty ? '-' : info!.op),
               if ((info?.cat ?? '').isNotEmpty) _Meta(tr('route.meta.category', 'Category:'), info!.cat),
+              // Offline only with a map saved, as Explorer itself.
+              ListenableBuilder(
+                listenable: Net.off,
+                builder: (context, _) => Net.off.value && !MapSave.anySaved
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Tooltip(
+                          message: tr('mapRoute.onMapTitle', 'This bus’s route on Explorer’s map, and its buses now'),
+                          excludeFromSemantics: true,
+                          child: OutlinedButton.icon(
+                            onPressed: () => LiveMap.bus(no, _dir),
+                            icon: const Icon(Icons.map_outlined),
+                            label: Text(tr('mapRoute.onMap', 'Show on map')),
+                          ),
+                        ),
+                      ),
+              ),
             ]),
           ),
           const SizedBox(height: 12),

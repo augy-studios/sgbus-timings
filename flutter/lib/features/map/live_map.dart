@@ -21,7 +21,10 @@
 //                          (data/campus.dart), and its own stops, leave Shuttle bus routes and
 //                          Shuttle bus stops for Discontinued shuttles, drawn faint and dashed,
 //                          off until it's turned on (sgbus_explorer_layers_on) and in Layers only
-//                          once a route has ended.
+//                          once a route has ended. Bus route draws a bus's whole route and its
+//                          buses now (map_route.dart), as a bus's pill on a stop's card does.
+//   LiveMap.bus(no, dir)   Explorer on a bus's route, one way of it: Show on map in the bus's
+//                          route and #busmap/ links.
 //   LiveMap.traffic(...)   the traffic on a bus's way: its road, orange where it's slow and red
 //                          where it's jammed, by LTA's live speeds (/api/traffic), its incidents.
 //
@@ -81,6 +84,7 @@ import 'map_card.dart';
 import 'map_marks.dart';
 import '../tour/tour.dart';
 import 'map_pack.dart';
+import 'map_route.dart';
 import 'map_save.dart';
 import 'orbit_handle.dart';
 import 'sg_map.dart';
@@ -99,16 +103,30 @@ class MapLine {
 }
 
 class MapDot {
-  MapDot(this.at, {required this.fill, this.stroke = Colors.white, this.radius = 7, this.weight = 3, this.fillOpacity = 1, this.label, this.pick, this.z = 0});
+  MapDot(this.at, {required this.fill, this.stroke = Colors.white, this.radius = 7, this.weight = 3, this.fillOpacity = 1, this.label, this.pick, this.z = 0, this.far});
   List<double> at;
   final Color fill;
   final Color stroke;
   final double radius;
+
+  /// Its radius zoomed out, for a route's many stops, growing to [radius] closer in.
+  final double? far;
   final double weight;
   final double fillOpacity;
   final String? label;
   final MapPick? pick;
   final int z;
+
+  /// Its radius and its edge at [zoom].
+  (double, double) sizeAt(double zoom) {
+    final f = far;
+    if (f == null) return (radius, weight);
+    final t = ((zoom - farZoom) / (nearZoom - farZoom)).clamp(0.0, 1.0);
+    return (f + (radius - f) * t, weight * (1 + t) / 2);
+  }
+
+  static const farZoom = 11.0;
+  static const nearZoom = 14.0;
 }
 
 /// A disc of so many metres round a point, as a fill: an accuracy ring.
@@ -194,6 +212,17 @@ class MapInk extends ChangeNotifier {
   List<MapPoi> pois = [];
   Set<String> off = {}; // layers turned off: stops, stations, rails, shuttles, campus, discontinued
 
+  /// A bus's route is up (map_route.dart): its own stops only, and the stations.
+  bool routeUp = false;
+
+  /// Whether Explorer's dots of this kind are on the map.
+  bool shows(String kind) =>
+      !off.contains(switch (kind) { 'stop' => 'stops', 'campus' => 'campus', 'discontinued' => 'discontinued', _ => 'stations' }) && !(routeUp && kind != 'station');
+
+  /// How crowded a station's busiest line is now, for the ring round its dot; none while a route's
+  /// up, as the rings look like its buses and hide its road zoomed out.
+  String? crowdOf(MapPoi p) => p.kind == 'station' && !routeUp ? Crowd.busiest(p.pick.codes.join('/')) : null;
+
   MapLine line(String group, List<List<double>> pts, {required Color color, double width = 5, double opacity = 1, bool dash = false, int z = 0}) {
     final l = MapLine(pts, color: color, width: width, opacity: opacity, dash: dash, z: z);
     (lines[group] ??= []).add(l);
@@ -201,8 +230,8 @@ class MapInk extends ChangeNotifier {
     return l;
   }
 
-  MapDot dot(String group, List<double> at, {required Color fill, Color stroke = Colors.white, double radius = 7, double weight = 3, double fillOpacity = 1, String? label, MapPick? pick, int z = 0}) {
-    final d = MapDot(at, fill: fill, stroke: stroke, radius: radius, weight: weight, fillOpacity: fillOpacity, label: label, pick: pick, z: z);
+  MapDot dot(String group, List<double> at, {required Color fill, Color stroke = Colors.white, double radius = 7, double weight = 3, double fillOpacity = 1, String? label, MapPick? pick, int z = 0, double? far}) {
+    final d = MapDot(at, fill: fill, stroke: stroke, radius: radius, weight: weight, fillOpacity: fillOpacity, label: label, pick: pick, z: z, far: far);
     (dots[group] ??= []).add(d);
     notifyListeners();
     return d;
@@ -216,10 +245,11 @@ class MapInk extends ChangeNotifier {
   }
 
   /// An icon at a point (map_marks.dart): a pin, a speech bubble, you on what you're riding.
-  MapMark mark(String group, List<double> at, MarkArt art, {int z = 0}) {
-    final m = MapMark(at, art, z: z);
+  /// A route's [bus] doesn't notify: MapRoute.moved sends the buses by themselves, not everything.
+  MapMark mark(String group, List<double> at, MarkArt art, {int z = 0, int? bus}) {
+    final m = MapMark(at, art, z: z, bus: bus);
     (marks[group] ??= []).add(m);
-    notifyListeners();
+    if (bus == null) notifyListeners();
     return m;
   }
 
@@ -273,7 +303,7 @@ List<List<double>> discRing(List<double> at, double metres) {
 enum MapMode { walk, trip, follow, explore, traffic }
 
 class LiveMap extends StatefulWidget {
-  const LiveMap(this.mode, {super.key, this.place, this.from, this.cycle = false, this.drive = false, this.followData, this.trafficPts, this.trafficTitle, this.trafficNames, this.title, this.startAt});
+  const LiveMap(this.mode, {super.key, this.place, this.from, this.cycle = false, this.drive = false, this.followData, this.trafficPts, this.trafficTitle, this.trafficNames, this.title, this.startAt, this.route});
   final MapMode mode;
   final ({double lat, double lng, String label, String? code})? place;
   final ({double lat, double lng})? from;
@@ -288,6 +318,9 @@ class LiveMap extends StatefulWidget {
   /// Explorer's first card, and where it opens (exploreAt).
   final MapPick? startAt;
 
+  /// The bus's route Explorer opens on, one way of it (bus).
+  final ({String no, int? dir})? route;
+
   static const layersKey = 'sgbus_explorer_layers';
 
   // The buttons down the map's side: from this far under the screen's top inset, each
@@ -299,6 +332,10 @@ class LiveMap extends StatefulWidget {
   /// buttons, lined up with them, rather than behind one of them (bug report 20261203-6BMN),
   /// whichever are showing and whatever the status bar's height.
   static math.Point<double> compassUnder(int buttons, double topInset) => math.Point(12, topInset + sideTop + buttons * roundPitch + 4);
+
+  /// How many of the side buttons fit in a column with this much room, the rest going in another
+  /// to its left: never fewer than one.
+  static int perColumn(double room) => math.max(1, ((room + roundPitch - 48) / roundPitch).floor());
 
   /// The layers that are off until they're turned on, and those turned on, kept apart from
   /// [layersKey], which lists the ones turned off.
@@ -340,12 +377,19 @@ class LiveMap extends StatefulWidget {
   static _LiveMapState? _open;
   static bool get isOpen => _open != null;
 
+  /// [_open], unless it's on its way out: still there while the closing animation runs, when a pop
+  /// would take the screen under it.
+  static _LiveMapState? get _here {
+    final open = _open;
+    return open == null || ModalRoute.of(open.context)?.isActive == false ? null : open;
+  }
+
   /// The stop or station Explorer was left from by its card's Show bus timings or Directions: it
   /// opens on that one again, card and all. Closing the map any other way forgets it.
   static MapPick? _leftFrom;
 
   static Future<void> _push(LiveMap m) async {
-    if (_open != null) Navigator.of(_open!.context).pop();
+    if (_here case final open?) Navigator.of(open.context).pop();
     await AppNav.push(m, name: 'map');
   }
 
@@ -361,6 +405,17 @@ class LiveMap extends StatefulWidget {
   /// Explorer on [pick], its card open and the map centred there (a trip's station sheet's Show on
   /// the map; the site's openExplorerAt, js/map.js).
   static Future<void> exploreAt(MapPick pick) => _push(LiveMap(MapMode.explore, startAt: pick));
+
+  /// A bus's route on Explorer (map_route.dart), one way of it, or its first without [dir]: on the
+  /// Explorer that's open, any window over it closed, or opening it. A bus there's none of opens the
+  /// sheet to pick one by, saying so.
+  static Future<void> bus(String no, [int? dir]) async {
+    final open = _here;
+    if (open == null || open.mode != MapMode.explore) return _push(LiveMap(MapMode.explore, route: (no: no, dir: dir)));
+    final route = ModalRoute.of(open.context);
+    if (route != null) Navigator.of(open.context).popUntil((r) => r == route);
+    await open._routeUp(no, dir);
+  }
 
   /// The station nearest [pt] ([lat, lng]) within 300 m, as a pick for its card, or null.
   static MapPick? stationNear(List<double> pt) {
@@ -383,6 +438,7 @@ class LiveMap extends StatefulWidget {
   /// The app's links and buttons that open it (features/registry.dart).
   static void register() {
     AppNav.register('explorer', (_) => explore());
+    AppNav.register('busMap', (a) => bus('${a['no']}', a['dir'] as int?));
     AppNav.register('walkTo', (a) {
       final s = Stops.of('${a['code']}');
       if (s?.lat != null) walkTo(lat: s!.lat!, lng: s.lng!, label: s.name, code: s.code);
@@ -506,6 +562,22 @@ class _LiveMapState extends State<LiveMap> {
   MapDisc? _themRing;
   MapDot? _destMark;
 
+  // A bus's route on Explorer.
+  late final _busRoute = MapRoute(
+    ink: ink,
+    fit: _fitRoute,
+    unfollow: () => _setFollowing(false),
+    artOf: (load) => BusArt(edge: context.sg.load(load), fill: context.sg.bg, ink: context.sg.ink),
+    still: () => MediaQuery.disableAnimationsOf(context),
+    moved: _busesMoved,
+  );
+  bool _dotsIn = false; // Explorer's dots in, so a route can go up
+  ({String no, int? dir})? _routeDue; // to go up once they are
+  final _barKey = GlobalKey();
+  double _barH = 120;
+  // Where each bus is on the screen: apart from the rest, which isn't built again as they move.
+  final _busAt = ValueNotifier<Map<int, Offset>>(const {});
+
   static const _drawMs = 1000;
   static const _offRouteM = 35.0;
   static const _offRouteFixes = 3;
@@ -529,11 +601,26 @@ class _LiveMapState extends State<LiveMap> {
     ink.off = _layersOff();
     ink.addListener(_inkChanged);
     AppNav.pip.addListener(_redrawPip);
+    if (mode == MapMode.explore) {
+      _routeDue = widget.route;
+      _busRoute.addListener(_routeChanged);
+    }
     Net.off.addListener(_netChanged);
     MapPack.changed.addListener(_netChanged);
     // The bigger offline map, if it's saved: drawn from with no connection (map_pack.dart).
     MapPack.load().then((_) => _netChanged());
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (mode != MapMode.explore) return;
+    // Under another screen, Explorer's buses aren't asked for.
+    _busRoute.inFront = TickerMode.valuesOf(context).enabled;
+    // The buses' markers in the look on show.
+    _busRoute.restyle();
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _busesMoved() : null);
   }
 
   // Online or off: on Android, the style swaps to the bigger offline map's and back. The pack saved
@@ -545,6 +632,8 @@ class _LiveMapState extends State<LiveMap> {
   @override
   void dispose() {
     if (LiveMap._open == this) LiveMap._open = null;
+    _busRoute.dispose();
+    _busAt.dispose();
     Net.off.removeListener(_netChanged);
     MapPack.changed.removeListener(_netChanged);
     _motion?.cancel();
@@ -625,18 +714,20 @@ class _LiveMapState extends State<LiveMap> {
 
   // A fit asked for before the map was made (the traffic map's, a frame after it opens, often
   // is): kept, and done once it's made, or the map stays on all of Singapore.
-  (List<List<double>>, double)? _pendingFit;
+  (List<List<double>>, double, EdgeInsets?)? _pendingFit;
 
   void _mapMade(SgMapController c) {
     _map = c;
     final p = _pendingFit;
     _pendingFit = null;
-    if (p != null) _fit(p.$1, pad: p.$2);
+    if (p != null) _fit(p.$1, pad: p.$2, room: p.$3);
   }
 
-  void _fit(List<List<double>> pts, {double pad = 60}) {
+  /// The map on all of [pts], [pad] in from the bars above and below, or [room] in from each side.
+  void _fit(List<List<double>> pts, {double pad = 60, EdgeInsets? room}) {
     if (pts.isEmpty) return;
-    if (_map == null && !LiveMap.preview) _pendingFit = (pts, pad);
+    if (_map == null && !LiveMap.preview) _pendingFit = (pts, pad, room);
+    final inset = room ?? EdgeInsets.fromLTRB(pad, pad + 60, pad + 20, pad + 140);
     var s = pts.first[0], n = s, w = pts.first[1], e = w;
     for (final p in pts) {
       s = math.min(s, p[0]);
@@ -657,10 +748,15 @@ class _LiveMapState extends State<LiveMap> {
     final nsM = math.max(metresBetween(s, w, n, w), 30.0);
     final world = 40075016 * math.cos(_centre.latitude * math.pi / 180) / 512;
     double zoomFor(double metres, double points) => math.log(world * points / metres) / math.ln2;
-    _zoom = math.min(zoomFor(ewM, size.width - 2 * pad - 20), zoomFor(nsM, size.height - 2 * pad - 200)).clamp(10.0, LiveMap.streetZoom);
-    _map?.animateCamera(
-      CameraUpdate.newLatLngBounds(LatLngBounds(southwest: LatLng(s, w), northeast: LatLng(n, e)), left: pad, right: pad + 20, top: pad + 60, bottom: pad + 140),
-    );
+    _zoom = math.min(zoomFor(ewM, math.max(40, size.width - inset.horizontal)), zoomFor(nsM, math.max(40, size.height - inset.vertical))).clamp(room == null ? 10.0 : LiveMap.edges.minZoom, LiveMap.streetZoom);
+    if (LiveMap.preview && room != null) {
+      // In the middle of its room, as the map itself puts it.
+      final deg = 360 / (512 * math.pow(2, _zoom));
+      _centre = LatLng(_centre.latitude + (inset.top - inset.bottom) / 2 * deg * math.cos(_centre.latitude * math.pi / 180), _centre.longitude - (inset.left - inset.right) / 2 * deg);
+    }
+    final to = CameraUpdate.newLatLngBounds(LatLngBounds(southwest: LatLng(s, w), northeast: LatLng(n, e)), left: inset.left, right: inset.right, top: inset.top, bottom: inset.bottom);
+    // Less motion asked for: straight there.
+    MediaQuery.disableAnimationsOf(context) ? _map?.moveCamera(to) : _map?.animateCamera(to);
     if (mounted) setState(() {});
   }
 
@@ -738,7 +834,10 @@ class _LiveMapState extends State<LiveMap> {
     _styled = true;
     const empty = {'type': 'FeatureCollection', 'features': <Object>[]};
     _images.clear();
-    for (final s in ['sg-rail', 'sg-gone', 'sg-shuttle', 'sg-poi', 'sg-fill', 'sg-line', 'sg-dot', 'sg-mark']) {
+    // The desktop's page loaded again answers none of the calls it was sent before.
+    _busesRun++;
+    _busesGoing = _busesAgain = _placing = _placeAgain = _placeAll = false;
+    for (final s in ['sg-rail', 'sg-gone', 'sg-shuttle', 'sg-poi', 'sg-fill', 'sg-line', 'sg-dot', 'sg-mark', 'sg-bus']) {
       await m.addGeoJsonSource(s, empty);
     }
     final edgeOpacity = _dark ? 0.35 : 0.9;
@@ -858,34 +957,38 @@ class _LiveMapState extends State<LiveMap> {
       'sg-dot',
       'sg-dot',
       const CircleLayerProperties(
-        circleRadius: ['get', 'radius'],
+        circleRadius: ['interpolate', ['linear'], ['zoom'], MapDot.farZoom, ['get', 'far'], MapDot.nearZoom, ['get', 'radius']],
         circleColor: ['get', 'fill'],
         circleOpacity: ['get', 'fillOpacity'],
         circleStrokeColor: ['get', 'stroke'],
-        circleStrokeWidth: ['get', 'weight'],
+        circleStrokeWidth: ['interpolate', ['linear'], ['zoom'], MapDot.farZoom, ['get', 'farWeight'], MapDot.nearZoom, ['get', 'weight']],
         circleSortKey: ['get', 'z'],
       ),
       enableInteraction: false,
     );
     // Pins, speech bubbles and you on what you're riding (map_marks.dart), over everything else,
-    // each image drawn at the screen's density.
-    await m.addSymbolLayer(
-      'sg-mark',
-      'sg-mark',
-      const SymbolLayerProperties(
-        iconImage: ['get', 'icon'],
-        iconAnchor: ['get', 'anchor'],
-        iconAllowOverlap: true,
-        iconIgnorePlacement: true,
-        symbolSortKey: ['get', 'z'],
-        symbolZOrder: 'source',
-        iconPitchAlignment: 'viewport',
-        iconRotationAlignment: 'viewport',
-      ),
-      enableInteraction: false,
-    );
+    // each image drawn at the screen's density; and a route's buses, a layer of their own as they
+    // take a tap and move by themselves.
+    for (final marks in ['sg-mark', 'sg-bus']) {
+      await m.addSymbolLayer(
+        marks,
+        marks,
+        SymbolLayerProperties(
+          iconImage: const ['get', 'icon'],
+          iconSize: marks == 'sg-bus' ? const ['step', ['zoom'], MapMark.busFar, MapMark.busFarZoom, 1.0] : null,
+          iconAnchor: const ['get', 'anchor'],
+          iconAllowOverlap: true,
+          iconIgnorePlacement: true,
+          symbolSortKey: const ['get', 'z'],
+          symbolZOrder: 'source',
+          iconPitchAlignment: 'viewport',
+          iconRotationAlignment: 'viewport',
+        ),
+        enableInteraction: false,
+      );
+    }
     // On the desktop, a hand over what a click opens, as on the website.
-    await m.setPointerLayers(_tappable);
+    await m.setPointerLayers(const ['sg-bus', ..._tappable]);
     await _push();
     _track();
     // Explorer back on its card before the map was ready to go there.
@@ -895,11 +998,12 @@ class _LiveMapState extends State<LiveMap> {
     }
   }
 
+  static Map<String, Object?> feature(Map<String, Object?> geometry, Map<String, Object?> props) => {'type': 'Feature', 'geometry': geometry, 'properties': props};
+  static Map<String, Object?> collection(Iterable<Object> fs) => {'type': 'FeatureCollection', 'features': fs.toList()};
+
   Future<void> _push() async {
     final m = _map;
     if (m == null || !_styled) return;
-    Map<String, Object?> feature(Map<String, Object?> geometry, Map<String, Object?> props) => {'type': 'Feature', 'geometry': geometry, 'properties': props};
-    Map<String, Object?> collection(Iterable<Object> fs) => {'type': 'FeatureCollection', 'features': fs.toList()};
     final rails = ink.off.contains('rails') ? const <({Color color, List<List<double>> points})>[] : ink.rails;
     await m.setGeoJsonSource('sg-rail', collection([
       for (final r in rails) feature({'type': 'LineString', 'coordinates': r.points.map(_lngLat).toList()}, {'color': _hex(r.color)}),
@@ -914,7 +1018,7 @@ class _LiveMapState extends State<LiveMap> {
     ]));
     await m.setGeoJsonSource('sg-poi', collection([
       for (final (i, p) in ink.pois.indexed)
-        if (!ink.off.contains(_poiLayer(p.kind)))
+        if (ink.shows(p.kind))
           feature({'type': 'Point', 'coordinates': [p.lng, p.lat]}, {
             'kind': p.kind,
             'i': i,
@@ -922,7 +1026,7 @@ class _LiveMapState extends State<LiveMap> {
             // An interchange: its first line's colour, edged in its second's.
             'edge': _hex(p.colors.length > 1 ? p.colors[1] : Colors.white),
             // How crowded its busiest line is now: a ring round it (data/crowd.dart).
-            'crowd': ?(p.kind == 'station' ? Crowd.busiest(p.pick.codes.join('/')) : null),
+            'crowd': ?ink.crowdOf(p),
             // A lift out of service there: a badge at its top right.
             'liftOff': ?(p.kind == 'station' && Lifts.at(p.pick.codes.join('/')).isNotEmpty ? true : null),
           }),
@@ -946,12 +1050,19 @@ class _LiveMapState extends State<LiveMap> {
           'stroke': _hex(d.stroke),
           'radius': d.radius,
           'weight': d.weight,
+          'far': d.far ?? d.radius,
+          'farWeight': d.far == null ? d.weight : d.weight / 2,
           'fillOpacity': d.fillOpacity,
           'z': d.z,
         }),
     ]));
     _dotsPushed = dots;
-    final marks = ink.allMarks.toList()..sort((a, b) => a.z - b.z);
+    await _pushMarks(m, 'sg-mark', [for (final k in ink.allMarks) if (k.bus == null) k]);
+    await _pushMarks(m, 'sg-bus', [for (final k in ink.allMarks) if (k.bus != null) k]);
+  }
+
+  Future<void> _pushMarks(SgMapController m, String source, List<MapMark> marks) async {
+    marks.sort((a, b) => a.z - b.z);
     for (final k in marks) {
       if (_images.add(k.art.key)) {
         try {
@@ -961,8 +1072,8 @@ class _LiveMapState extends State<LiveMap> {
         }
       }
     }
-    await m.setGeoJsonSource('sg-mark', collection([
-      for (final k in marks) feature({'type': 'Point', 'coordinates': _lngLat(k.at)}, {'icon': k.art.key, 'anchor': k.art.anchor, 'z': k.z}),
+    await m.setGeoJsonSource(source, collection([
+      for (final k in marks) feature({'type': 'Point', 'coordinates': _lngLat(k.at)}, {'icon': k.art.key, 'anchor': k.art.anchor, 'z': k.z, 'bus': ?k.bus}),
     ]));
   }
 
@@ -982,11 +1093,16 @@ class _LiveMapState extends State<LiveMap> {
     if (m == null) return;
     // A finger's width round the tap, as the dots are small.
     const pad = 10.0;
-    final hits = await m.queryRenderedFeaturesInRect(
-      Rect.fromLTRB(point.x - pad, point.y - pad, point.x + pad, point.y + pad),
-      _tappable,
-      null,
-    );
+    final finger = Rect.fromLTRB(point.x - pad, point.y - pad, point.x + pad, point.y + pad);
+    // A bus on its route first, over everything: its words, not the stop under it.
+    if (_busRoute.isUp) {
+      final on = await m.queryRenderedFeaturesInRect(finger, const ['sg-bus'], null);
+      if (!mounted) return;
+      final id = [for (final h in on) (((h as Map)['properties'] as Map?)?['bus'] as num?)?.toInt()].nonNulls.firstOrNull;
+      _busRoute.openBus(id);
+      if (id != null) return;
+    }
+    final hits = await m.queryRenderedFeaturesInRect(finger, _tappable, null);
     if (!mounted) return;
     final dots = <MapDot>[];
     final pois = <MapPoi>[];
@@ -1889,6 +2005,14 @@ class _LiveMapState extends State<LiveMap> {
     }
     ink.pois = pois;
     ink.changed();
+    _shuttles();
+    _dotsIn = true;
+    final due = _routeDue;
+    if (due != null) {
+      _routeDue = null;
+      LiveMap._leftFrom = null;
+      return _routeUp(due.no, due.dir);
+    }
     // Back from Bus timings or Navigate: on the stop or station it was left from, card open.
     final back = widget.startAt ?? LiveMap._leftFrom;
     final at = back == null ? null : _cardLatLng(back);
@@ -1897,10 +2021,163 @@ class _LiveMapState extends State<LiveMap> {
       _jump(LatLng(at[0], at[1]), LiveMap.exploreZoom + 1);
       _openCard(back);
     }
-    _shuttles();
   }
 
-  static String _poiLayer(String kind) => switch (kind) { 'stop' => 'stops', 'campus' => 'campus', 'discontinued' => 'discontinued', _ => 'stations' };
+  // ---------- a bus's route on Explorer (map_route.dart) ----------
+
+  Future<void> _routeUp(String no, int? dir) async {
+    if (!_dotsIn) {
+      _routeDue = (no: no, dir: dir);
+      return;
+    }
+    final shown = await _busRoute.show(no, dir);
+    if (!shown && mounted) await _pickRoute(no);
+  }
+
+  /// The sheet to type a bus number in, its bus's route then up.
+  Future<void> _pickRoute([String typed = '']) async {
+    final no = await BusRoutePicker.open(context, typed);
+    if (no != null && mounted) await _routeUp(no, null);
+  }
+
+  /// A stop card's bus: its route, the way that calls there, or put away if that's the one up.
+  void _routeAt(String no, String code) {
+    if (_busRoute.service == no && _busRoute.callsAt(code)) return _busRoute.clear();
+    _routeUp(no, BusNet.directionAt(no, code));
+  }
+
+  void _routeChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _placeBuses();
+  }
+
+  /// The bar as tall as its words make it: after every build, as a turned phone or bigger text wraps
+  /// them otherwise.
+  void _measureBar() {
+    final h = _barKey.currentContext?.size?.height;
+    if (mounted && h != null && h != _barH) setState(() => _barH = h);
+  }
+
+  /// All of the route on the map, once its bar's there to keep clear of. The map's put straight at
+  /// once first, as the site's is: MapLibre fits it at the angle it's at, and the fit cuts short the
+  /// turn back to north that not following starts.
+  void _fitRoute(List<List<double>> path) => WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted || !_busRoute.isUp) return;
+        final way = _busRoute.way;
+        final c = _map?.cameraPosition;
+        if (c != null && (c.bearing != 0 || c.tilt != 0)) {
+          await _steer(CameraUpdate.newCameraPosition(CameraPosition(target: c.target, zoom: c.zoom)), animate: false);
+          if (!mounted || _busRoute.way != way) return;
+        }
+        _measureBar();
+        final room = _routeRoom(MediaQuery.sizeOf(context));
+        final size = MediaQuery.sizeOf(context);
+        _fit(path, room: EdgeInsets.fromLTRB(room.left + 30, room.top + 20, size.width - room.right + 70, size.height - room.bottom + 30));
+        // MapPreview has no camera to say it's still.
+        if (LiveMap.preview) _placeBuses();
+      });
+
+  /// A phone on its side: the bar goes beside the buttons, not under them.
+  static bool _onItsSide(Size size) => size.height <= 480;
+
+  double _barFoot(BuildContext context) => MediaQuery.paddingOf(context).bottom + 10;
+
+  /// The map clear of the bar at the top and the route's at the foot.
+  Rect _routeRoom(Size size) => Rect.fromLTRB(0, MediaQuery.paddingOf(context).top + 76, size.width, size.height - _barFoot(context) - _barH);
+
+  /// The most the bar may take: under the tilt handle, or with a stop's card open, that less the
+  /// least a card needs. Longer words scroll.
+  double _barMost(BuildContext context) =>
+      math.max(110, MediaQuery.sizeOf(context).height - _barFoot(context) - MediaQuery.paddingOf(context).top - (card == null ? LiveMap.sideTop + 54 : 90 + 126));
+
+  bool _busesGoing = false;
+  bool _busesAgain = false;
+  int _busesRun = 0; // the style they're sent to
+
+  /// The buses have moved: only they're sent to the map, which has thousands of other things. They
+  /// glide faster than it may answer, so only the latest places are sent.
+  Future<void> _busesMoved() async {
+    if (!mounted) return;
+    // The spots over them once they've stopped; until then only the open one's words go along.
+    _placeBuses(only: _busRoute.gliding);
+    final m = _map;
+    if (LiveMap.preview || m == null) return ink.changed();
+    if (!_styled) return;
+    if (_busesGoing) {
+      _busesAgain = true;
+      return;
+    }
+    _busesGoing = true;
+    final run = _busesRun;
+    try {
+      do {
+        _busesAgain = false;
+        await _pushMarks(m, 'sg-bus', [for (final k in ink.allMarks) if (k.bus != null) k]);
+      } while (_busesAgain && mounted && run == _busesRun);
+    } catch (_) {
+      // The map's gone, or between styles, which draws them again.
+    }
+    if (run == _busesRun) _busesGoing = false;
+  }
+
+  bool _placing = false;
+  bool _placeAgain = false;
+  bool _placeAll = false; // and every one, not only the open one
+
+  /// Where the buses are on the screen, for their words: every one, or [only] the one whose words
+  /// are showing, as the map or they move. Each is a question to the map, so one lot at a time.
+  Future<void> _placeBuses({bool only = false}) async {
+    if (_placing) {
+      _placeAgain = true;
+      _placeAll |= !only;
+      return;
+    }
+    _placing = true;
+    final run = _busesRun;
+    var open = only;
+    do {
+      _placeAgain = _placeAll = false;
+      await _placeOnce(only: open);
+      open = !_placeAll;
+    } while (_placeAgain && mounted && run == _busesRun);
+    if (run == _busesRun) _placing = false;
+  }
+
+  Future<void> _placeOnce({required bool only}) async {
+    final ids = only ? [?_busRoute.openId] : _busRoute.buses.keys.toList();
+    if (ids.isEmpty) {
+      if (!only) _busAt.value = const {};
+      return;
+    }
+    final m = _map;
+    final size = MediaQuery.sizeOf(context);
+    final got = <int, Offset>{};
+    for (final id in ids) {
+      final at = _busRoute.markAt(id);
+      if (at == null) continue;
+      if (LiveMap.preview || m == null) {
+        got[id] = MapPreview.toScreen(at, _centre, _zoom, size);
+        continue;
+      }
+      try {
+        final s = await m.toScreenLocation(LatLng(at[0], at[1]));
+        got[id] = Offset(s.x.toDouble(), s.y.toDouble());
+      } catch (_) {
+        return;
+      }
+      if (!mounted) return;
+    }
+    _busAt.value = only ? {..._busAt.value, ...got} : got;
+  }
+
+  /// The focus is on a bus off the screen: the map goes to it.
+  void _reachBus(int id) {
+    final at = _busRoute.markAt(id);
+    if (at == null) return;
+    setState(() => _centre = LatLng(at[0], at[1]));
+    _steer(CameraUpdate.newLatLng(_centre)).then((_) => mounted ? _placeBuses() : null);
+  }
 
   // The shuttle buses' routes, each along its road from roads.json, else straight from stop to
   // stop and then along its road once /api/road has it; and the campus stops LTA hasn't got. A
@@ -2122,6 +2399,16 @@ class _LiveMapState extends State<LiveMap> {
     final sg = context.sg;
     final size = MediaQuery.sizeOf(context);
     final side = _sideButtons();
+    final top = MediaQuery.paddingOf(context).top;
+    final routeUp = _busRoute.isUp;
+    final onItsSide = _onItsSide(size);
+    final barFoot = _barFoot(context);
+    if (routeUp) WidgetsBinding.instance.addPostFrameCallback((_) => _measureBar());
+    // The buttons go down to the route's bar, or on a phone on its side to the foot, beside it; those
+    // there's no room for, in another column.
+    final perColumn = LiveMap.perColumn((routeUp && !onItsSide ? size.height - barFoot - _barH : size.height - MediaQuery.paddingOf(context).bottom) - 12 - top - LiveMap.sideTop);
+    final columns = (side.length / perColumn).ceil().clamp(1, 9);
+    final lastColumn = side.length - (columns - 1) * perColumn;
     final map = LiveMap.preview
         ? MapPreview(ink: ink, centre: _centre, zoom: _zoom, here: here)
         : SgMap(
@@ -2135,14 +2422,15 @@ class _LiveMapState extends State<LiveMap> {
             tiltGesturesEnabled: false,
             compassEnabled: true,
             compassViewPosition: CompassViewPosition.topRight,
-            compassViewMargins: LiveMap.compassUnder(side.length, MediaQuery.paddingOf(context).top),
+            // Under the last column, the one with room.
+            compassViewMargins: LiveMap.compassUnder(lastColumn, top) + math.Point(LiveMap.roundPitch * (columns - 1), 0),
             myLocationEnabled: _located && _estAt == null && _rideKind == null,
             myLocationRenderMode: _located ? MyLocationRenderMode.compass : MyLocationRenderMode.normal,
             onCameraTrackingDismissed: _trackingDismissed,
             // In the corner, clear of the navigation bar: with no margins, MapLibre leaves room for
             // a logo the map doesn't show, a third of the way across (bug report 20261203-2UCT).
             attributionButtonPosition: AttributionButtonPosition.bottomLeft,
-            attributionButtonMargins: math.Point(12, MediaQuery.paddingOf(context).bottom + 8),
+            attributionButtonMargins: math.Point(12, routeUp && !onItsSide ? barFoot + _barH + 6 : MediaQuery.paddingOf(context).bottom + 8),
             onMapCreated: _mapMade,
             onStyleLoadedCallback: _onStyle,
             onMapClick: _onTap,
@@ -2150,18 +2438,21 @@ class _LiveMapState extends State<LiveMap> {
               _centre = p.target;
               _zoom = p.zoom;
               if (card != null) _placeCard();
+              if (_busRoute.openId != null) _placeBuses(only: true);
             },
             onCameraIdle: () {
               if (card != null) _placeCard();
+              if (routeUp) _placeBuses();
             },
           );
-    final top = MediaQuery.paddingOf(context).top;
     // The shuttle operators' credit in view, shown for a while when it's new (_creditNow).
     final credit = mode == MapMode.explore ? _shuttleCredits(size).map((c) => c.text).join(' · ') : '';
     _creditNow(credit);
     // Shrunk into picture-in-picture: the map alone.
     if (AppNav.pip.value) return Scaffold(body: map);
     return Scaffold(
+      // Nothing's typed on the map itself, so the keyboard for a sheet over it doesn't squeeze it.
+      resizeToAvoidBottomInset: false,
       body: Stack(children: [
         // A drag stops following you. Two fingers count only when they go the same way, so that a
         // pinch or a twist keeps it.
@@ -2217,7 +2508,7 @@ class _LiveMapState extends State<LiveMap> {
           Positioned(
             left: 48,
             right: 72,
-            bottom: MediaQuery.paddingOf(context).bottom + 10,
+            bottom: routeUp && !onItsSide ? barFoot + _barH + 8 : MediaQuery.paddingOf(context).bottom + 10,
             child: IgnorePointer(
               ignoring: !_creditOn,
               child: AnimatedOpacity(
@@ -2254,12 +2545,18 @@ class _LiveMapState extends State<LiveMap> {
         Positioned(
           right: 12,
           top: top + LiveMap.sideTop,
-          child: Column(children: side),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var c = columns - 1; c >= 0; c--)
+              Padding(
+                padding: EdgeInsets.only(left: c == columns - 1 ? 0 : 10),
+                child: Column(children: side.sublist(c * perColumn, math.min(side.length, (c + 1) * perColumn))),
+              ),
+          ]),
         ),
         // The handle, beside the buttons rather than among them: a drag starting within about 30 points
         // of the screen's edge is Android's back gesture, and dragging left from there leaves the app.
         Positioned(
-            right: 68,
+            right: 68 + LiveMap.roundPitch * (columns - 1),
             top: top + 96,
             child: OrbitHandle(
               label: tr('map.orbit', 'Drag to tilt and turn the map'),
@@ -2269,6 +2566,10 @@ class _LiveMapState extends State<LiveMap> {
               onEnd: _orbitEnd,
               onTap: () => AppNav.say(tr('map.orbit', 'Drag to tilt and turn the map')),
             ),
+          ),
+        // A route's buses, for a tap, the keyboard and a screen reader, over the map's own markers.
+        if (routeUp) Positioned.fill(
+            child: ValueListenableBuilder(valueListenable: _busAt, builder: (_, at, _) => MapRouteBuses(route: _busRoute, at: at, room: _routeRoom(size), onReach: _reachBus)),
           ),
         // A stop's or station's card, on its dot.
         if (card != null && _cardAt != null)
@@ -2290,9 +2591,29 @@ class _LiveMapState extends State<LiveMap> {
             follow: _follow,
             onFollow: (v) => setState(() => _follow = v),
             onHop: _hopTo,
+            // A stop's buses: their routes, and the one that's up, if that way of it calls here.
+            onBus: mode == MapMode.explore ? (no) => _routeAt(no, card!.code!) : null,
+            picked: card!.kind == 'stop' && _busRoute.callsAt(card!.code!) ? _busRoute.service : null,
+            pickedTo: routeUp ? MapRoute.headingText(_busRoute.service!, _busRoute.dir) : '',
+            footLimit: routeUp ? size.height - barFoot - _barH : null,
+          ),
+        // A bus's route: its bar, along the foot.
+        if (routeUp)
+          Positioned(
+            // The desktop's map keeps its credit in the corner, where Android's goes up over the bar.
+            left: SgMap.inWebView ? 48 : 10,
+            right: onItsSide ? 14 + LiveMap.roundPitch * columns : 10,
+            bottom: barFoot,
+            child: Center(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 520, maxHeight: _barMost(context)),
+                child: MapRouteBar(key: _barKey, route: _busRoute, shape: _panel(18), elevation: _lift),
+              ),
+            ),
           ),
         // How it's going, at the foot: the next turn, the trip's status, the traffic.
-        if (step.isNotEmpty || note.isNotEmpty || _estAt != null || (_approximate && mode == MapMode.explore))
+        if (step.isNotEmpty || note.isNotEmpty || _estAt != null || (_approximate && mode == MapMode.explore && !routeUp))
           Positioned(
             left: 12,
             right: 12,
@@ -2319,10 +2640,20 @@ class _LiveMapState extends State<LiveMap> {
   void _previewTap(Offset at, Size size) {
     double best = 24;
     MapPick? hit;
+    if (_busRoute.isUp) {
+      final on = [for (final k in ink.allMarks) if (k.bus != null && (MapPreview.toScreen(k.at, _centre, _zoom, size) - at).distance < best) k.bus].firstOrNull;
+      _busRoute.openBus(on);
+      if (on != null) return;
+      for (final d in ink.allDots) {
+        final m = (MapPreview.toScreen(d.at, _centre, _zoom, size) - at).distance;
+        if (d.pick != null && m < best) (best, hit) = (m, d.pick);
+      }
+      if (hit != null) return _openCard(hit);
+    }
     for (final p in ink.pois) {
       if (p.kind == 'stop' && _zoom < LiveMap.stopZoom) continue;
       // Not one in a layer that's off, as Discontinued shuttles is until it's turned on.
-      if (ink.off.contains(_poiLayer(p.kind))) continue;
+      if (!ink.shows(p.kind)) continue;
       final s = MapPreview.toScreen([p.lat, p.lng], _centre, _zoom, size);
       final d = (s - at).distance;
       if (d < best) {
@@ -2338,7 +2669,14 @@ class _LiveMapState extends State<LiveMap> {
 
   /// For tests: the map moved to [lat], [lng] at [zoom], as a drag there would.
   @visibleForTesting
-  void jumpForTest(double lat, double lng, double zoom) => _jump(LatLng(lat, lng), zoom);
+  void jumpForTest(double lat, double lng, double zoom) {
+    _jump(LatLng(lat, lng), zoom);
+    _placeBuses();
+  }
+
+  /// For tests: the bus's route on Explorer.
+  @visibleForTesting
+  MapRoute get routeForTest => _busRoute;
 
   // Lifted off the map by a shadow; in MapPreview, which can't draw one, edged instead.
   double get _lift => LiveMap.preview ? 0 : 3;
@@ -2355,14 +2693,15 @@ class _LiveMapState extends State<LiveMap> {
           TourTarget(id: 'map.compass', child: _round(turning ? Icons.explore : Icons.explore_outlined, tr('html.turn_the_map_with_the', 'Turn the map with the way you face'), () => _setTurning(!turning), on: turning)),
         if (mode == MapMode.explore) ...[
           TourTarget(id: 'map.layers', child: _round(Icons.layers_outlined, tr('tray.layers', 'Layers'), _openLayers)),
+          _round(Icons.directions_bus_filled_outlined, tr('mapRoute.button', 'Bus route'), _pickRoute, tip: tr('mapRoute.buttonTitle', 'Bus route: a bus’s road, its stops and where its buses are now')),
           _round(Icons.download_for_offline_outlined, tr('html.save_the_map_for_offline', 'Save the map for offline'), () => MapSave.open(context)),
         ],
       ];
 
-  Widget _round(IconData icon, String label, VoidCallback onTap, {bool on = false}) {
+  Widget _round(IconData icon, String label, VoidCallback onTap, {bool on = false, String? tip}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Tooltip(message: label, child: _face(icon, label, on: on, onTap: onTap)),
+      child: Tooltip(message: tip ?? label, child: _face(icon, label, on: on, onTap: onTap)),
     );
   }
 
@@ -2485,7 +2824,7 @@ class _PreviewPainter extends CustomPainter {
     }
     for (final p in ink.pois) {
       if (p.kind == 'campus' || p.kind == 'discontinued') {
-        if (zoom < LiveMap.campusZoom || ink.off.contains(p.kind)) continue;
+        if (zoom < LiveMap.campusZoom || !ink.shows(p.kind)) continue;
         final faint = p.kind == 'discontinued';
         final s = at([p.lat, p.lng]);
         final r = 3 + (zoom - LiveMap.campusZoom) / 5 * 4;
@@ -2493,7 +2832,7 @@ class _PreviewPainter extends CustomPainter {
         canvas.drawCircle(s, r, stroke(p.color ?? Colors.purple, 2 + (zoom - LiveMap.campusZoom) / 5 * 1.5, faint ? 0.45 : 1));
         continue;
       }
-      if (p.kind == 'stop' && (zoom < LiveMap.stopZoom || ink.off.contains('stops'))) continue;
+      if (p.kind == 'stop' && (zoom < LiveMap.stopZoom || !ink.shows('stop'))) continue;
       if (p.kind == 'station' && (zoom < LiveMap.stationZoom || ink.off.contains('stations'))) continue;
       final s = at([p.lat, p.lng]);
       if (s.dx < -20 || s.dy < -20 || s.dx > size.width + 20 || s.dy > size.height + 20) continue;
@@ -2503,7 +2842,7 @@ class _PreviewPainter extends CustomPainter {
         canvas.drawCircle(s, r, stroke(LiveMap.busColour, 2 + (zoom - LiveMap.stopZoom) / 4));
       } else {
         final r = zoom < 14 ? 3.5 + (zoom - 10) / 4 * 3 : 6.5 + (zoom - 14) / 4 * 3.5;
-        if (Crowd.ring[Crowd.busiest(p.pick.codes.join('/'))] case final c?) canvas.drawCircle(s, r + 3.5, stroke(Color(c), 2.5));
+        if (Crowd.ring[ink.crowdOf(p)] case final c?) canvas.drawCircle(s, r + 3.5, stroke(Color(c), 2.5));
         canvas.drawCircle(s, r, Paint()..color = p.color ?? Colors.white);
         canvas.drawCircle(s, r, stroke(p.colors.length > 1 ? p.colors[1] : Colors.white, 2.5));
         if (zoom >= LiveMap.stationZoom + 1 && Lifts.at(p.pick.codes.join('/')).isNotEmpty) {
@@ -2525,13 +2864,16 @@ class _PreviewPainter extends CustomPainter {
     final dots = ink.allDots.toList()..sort((a, b) => a.z - b.z);
     for (final d in dots) {
       final c = at(d.at);
-      canvas.drawCircle(c, d.radius, Paint()..color = d.fill.withValues(alpha: d.fillOpacity));
-      canvas.drawCircle(c, d.radius, stroke(d.stroke, d.weight));
+      final (radius, weight) = d.sizeAt(zoom);
+      canvas.drawCircle(c, radius, Paint()..color = d.fill.withValues(alpha: d.fillOpacity));
+      canvas.drawCircle(c, radius, stroke(d.stroke, weight));
     }
     final marks = ink.allMarks.toList()..sort((a, b) => a.z - b.z);
     for (final k in marks) {
       canvas.save();
-      canvas.translate(at(k.at).dx - k.art.anchorOffset.dx, at(k.at).dy - k.art.anchorOffset.dy);
+      canvas.translate(at(k.at).dx, at(k.at).dy);
+      canvas.scale(k.sizeAt(zoom));
+      canvas.translate(-k.art.anchorOffset.dx, -k.art.anchorOffset.dy);
       k.art.paint(canvas);
       canvas.restore();
     }

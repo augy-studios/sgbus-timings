@@ -3,7 +3,9 @@
 // bubble, its tail on the dot, and stays there as the map moves.
 //
 //   A bus stop   its number and name, and every bus that calls there as a pill to tap, for that
-//                bus's timings at the stop: green while it's running, grey while it isn't
+//                bus's route on Explorer (onBus, map_route.dart) with a row under the pills for
+//                where it's going and its timings at the stop, or on a trip or a walk straight to
+//                those timings: green while it's running, grey while it isn't
 //                (outside today's first and last bus), red once its last three buses of the day
 //                are all that's left.
 //   A station    its name, its codes in their lines' colours, and a page for each platform, a
@@ -60,6 +62,10 @@ class MapCardBubble extends StatefulWidget {
     this.follow,
     this.onFollow,
     this.onHop,
+    this.onBus,
+    this.picked,
+    this.pickedTo = '',
+    this.footLimit,
   });
   final MapPick pick;
   /// The map's turn, degrees: the arrows point the way each neighbour lies on the screen.
@@ -68,6 +74,17 @@ class MapCardBubble extends StatefulWidget {
   final String? follow;
   final ValueChanged<String?>? onFollow;
   final ValueChanged<MapPick>? onHop;
+
+  /// A stop's bus tapped, for its route on the map; null where there's none to draw, on a trip or a
+  /// walk.
+  final ValueChanged<String>? onBus;
+
+  /// The bus whose route is up, that way of it calling here, and where it's going.
+  final String? picked;
+  final String pickedTo;
+
+  /// How far down there's room: to a bus route's bar, if there's one up.
+  final double? footLimit;
   final Offset at; // the dot, on the screen
   final Size area;
   final double topLimit;
@@ -142,7 +159,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
       final c = math.cos(r), s = math.sin(r);
       final t = math.min(c.abs() > 1e-6 ? (w / 2 + out) / c.abs() : double.infinity, s.abs() > 1e-6 ? (h / 2 + out) / s.abs() : double.infinity);
       final ax = (cx + t * c).clamp(half + 4, widget.area.width - half - 4);
-      final ay = (cy + t * s).clamp(half + 4, widget.area.height - half - 4);
+      final ay = (cy + t * s).clamp(half + 4, math.max(half + 4, (widget.footLimit ?? widget.area.height) - half - 4));
       final name = switch (n.way) {
         'next' => tr('mapCard.hopNext', 'Next: {stop}', {'stop': n.name}),
         'prev' => tr('mapCard.hopPrev', 'Before: {stop}', {'stop': n.name}),
@@ -202,7 +219,11 @@ class _MapCardBubbleState extends State<MapCardBubble> {
       child: Row(children: [
         Icon(Icons.route_outlined, size: 18, color: sg.muted),
         const SizedBox(width: 6),
-        Text(tr('mapCard.followLabel', 'Arrows follow'), style: TextStyle(color: sg.muted, fontSize: 13)),
+        // Big text wraps, and leaves the box some room.
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 140),
+          child: Text(tr('mapCard.followLabel', 'Arrows follow'), style: TextStyle(color: sg.muted, fontSize: 13)),
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: DropdownButton<String>(
@@ -292,7 +313,11 @@ class _MapCardBubbleState extends State<MapCardBubble> {
     const gap = 16.0;
     final below = widget.at.dy - gap - _size.height < widget.topLimit;
     final x = (widget.at.dx - w / 2).clamp(8.0, widget.area.width - w - 8);
-    final y = below ? (widget.at.dy + gap).clamp(0.0, widget.area.height - _size.height - 8) : widget.at.dy - gap - _size.height;
+    // With a bus route's bar up it's kept between the bars, off the lower by enough for an arrow at
+    // the card's foot; otherwise it goes off the top or bottom with its dot.
+    final foot = widget.footLimit == null ? widget.area.height - 8 : widget.footLimit! - 26;
+    final free = below ? math.min(foot - _size.height, widget.at.dy + gap) : widget.at.dy - gap - _size.height;
+    final y = widget.footLimit == null ? (below ? math.max(0.0, free) : free) : math.max(widget.topLimit, math.min(foot - _size.height, free));
     final tail = (widget.at.dx - x).clamp(20.0, w - 20);
     final off = widget.at.dx < -20 || widget.at.dy < -20 || widget.at.dx > widget.area.width + 20 || widget.at.dy > widget.area.height + 20;
     // The card, and round it its arrows (none while it's off the screen). Empty space lets taps
@@ -324,7 +349,8 @@ class _MapCardBubbleState extends State<MapCardBubble> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 8, 12),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: widget.area.height * 0.55),
+                  // The padding round it is 20.
+                  constraints: BoxConstraints(maxHeight: math.min(widget.area.height * 0.55, math.max(80, (widget.footLimit ?? double.infinity) - 26 - widget.topLimit - 20))),
                   child: SingleChildScrollView(child: switch (widget.pick.kind) { 'stop' => _stop(), 'campus' => _campus(), _ => _station() }),
                 ),
               ),
@@ -364,7 +390,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
     Widget key(String st, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 10, height: 10, decoration: BoxDecoration(color: colours[st], shape: BoxShape.circle)),
           const SizedBox(width: 4),
-          Text(label, style: TextStyle(fontSize: 12, color: sg.muted)),
+          Flexible(child: Text(label, style: TextStyle(fontSize: 12, color: sg.muted))),
           const SizedBox(width: 10),
         ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -390,7 +416,10 @@ class _MapCardBubbleState extends State<MapCardBubble> {
       if (buses.isEmpty)
         Text(tr('mapCard.noBuses', 'No buses call here.'), style: TextStyle(color: sg.muted))
       else
-        Wrap(spacing: 6, runSpacing: 6, children: [
+        // Room for the picked one's ring, at the card's edge.
+        Padding(
+          padding: EdgeInsets.only(left: widget.onBus == null ? 0 : 5, bottom: widget.onBus == null ? 0 : 5),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
           for (final no in buses)
             () {
               final st = _state(no, code, _etas == null ? null : (_etas![no] ?? const []));
@@ -399,23 +428,55 @@ class _MapCardBubbleState extends State<MapCardBubble> {
                 'last' => tr('mapCard.lastThree', 'last 3 buses of the day'),
                 _ => tr('mapCard.notRunning', 'not running now'),
               };
+              final route = widget.onBus;
+              final picked = route != null && widget.picked == no;
               return Tooltip(
-                message: tr('mapCard.pillTitle', 'Bus {no}: {what}. Its timings here', {'no': no, 'what': what}),
-                child: Material(
-                  color: colours[st],
-                  shape: const StadiumBorder(),
-                  child: InkWell(
-                    customBorder: const StadiumBorder(),
-                    onTap: () => widget.onTimings(code, no),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      child: Text(no, style: TextStyle(color: inkOn(colours[st]!), fontWeight: FontWeight.w700)),
+                message: route != null
+                    ? tr('mapCard.pillRoute', 'Bus {no}: {what}. Its route on the map', {'no': no, 'what': what})
+                    : tr('mapCard.pillTitle', 'Bus {no}: {what}. Its timings here', {'no': no, 'what': what}),
+                child: Semantics(
+                  button: true,
+                  toggled: route != null ? picked : null,
+                  child: Container(
+                    // Picked: ringed, clear of the pill.
+                    foregroundDecoration: picked ? ShapeDecoration(shape: _Ring(BorderSide(color: sg.ink, width: 3))) : null,
+                    child: Material(
+                      color: colours[st],
+                      shape: const StadiumBorder(),
+                      child: InkWell(
+                        key: ValueKey('mapCard.pill:$no'),
+                        customBorder: const StadiumBorder(),
+                        onTap: () => route != null ? route(no) : widget.onTimings(code, no),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          child: Text(no, style: TextStyle(color: inkOn(colours[st]!), fontWeight: FontWeight.w700)),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               );
             }(),
         ]),
+        ),
+      // The bus picked: where it's going, and its timings here.
+      if (widget.onBus != null && widget.picked != null && buses.contains(widget.picked))
+        Padding(
+          padding: const EdgeInsets.only(top: 10, right: 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.pickedTo, style: const TextStyle(fontSize: 13)),
+            // Offline, Bus timings is away.
+            if (!Net.off.value)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => widget.onTimings(code, widget.picked),
+                  icon: const Icon(Icons.schedule, size: 18),
+                  label: Text(tr('mapCard.busTimings', 'Bus {no} timings here', {'no': widget.picked})),
+                ),
+              ),
+          ]),
+        ),
       // Arrows follow: every bus, or one (map_hop.dart).
       _followRow(code, buses),
       if (buses.isNotEmpty)
@@ -478,6 +539,14 @@ class _MapCardBubbleState extends State<MapCardBubble> {
     );
   }
 
+}
+
+/// A ring round a pill, a little off it.
+class _Ring extends StadiumBorder {
+  const _Ring(BorderSide side) : super(side: side);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) => super.paint(canvas, rect.inflate(4), textDirection: textDirection);
 }
 
 /// The bubble's tail, on the dot: under the card, or over it when the card's below the dot.
