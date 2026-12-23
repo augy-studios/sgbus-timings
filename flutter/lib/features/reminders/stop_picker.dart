@@ -123,14 +123,14 @@ class _RoutineStopPickerState extends State<RoutineStopPicker> {
     super.dispose();
   }
 
-  Widget _section(BuildContext context, String title, List<StopChoice> stops, {String note = ''}) {
+  Widget _section(BuildContext context, String title, List<StopChoice> stops, {String note = '', bool say = false}) {
     final sg = context.sg;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.only(top: 10, bottom: 2),
         child: Semantics(header: true, child: Text(title, style: TextStyle(color: sg.muted, fontWeight: FontWeight.w700, fontSize: 12))),
       ),
-      if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(note, style: TextStyle(color: sg.muted, fontSize: 13))),
+      if (note.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 4), child: Semantics(container: true, liveRegion: say, child: Text(note, style: TextStyle(color: sg.muted, fontSize: 13)))),
       for (final s in stops) _row(context, s),
     ]);
   }
@@ -171,7 +171,7 @@ class _RoutineStopPickerState extends State<RoutineStopPicker> {
       final found = RoutineStops.search(q);
       children.add(found.isEmpty
           ? Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('search.noMatch', 'No bus stops matched that. Try a bus stop number or part of its name.'), style: TextStyle(color: sg.muted)))
-          : _section(context, tr('routine.stop.results', 'Results'), found, note: match.note));
+          : _section(context, tr('routine.stop.results', 'Results'), found, note: match.note, say: match.fixed.isNotEmpty));
     } else {
       if (_near.isNotEmpty) children.add(_section(context, tr('routine.stop.near', 'Near you'), _near));
       final recent = RoutineStops.recent();

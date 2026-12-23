@@ -41,7 +41,9 @@ Before you type, the sheet also has your [past searches](past-searches.md), your
 places, and your [calendar](calendar.md)'s events, each on its own tab.
 
 A bus stop is found however you'd [search](search.md) for it, the words in any order, so
-`block 29 bahagia` finds Blk 29 on Jln Bahagia.
+`block 29 bahagia` finds Blk 29 on Jln Bahagia. When nothing matches, Navigate looks for what
+you [probably meant](search.md#typos) and says so above the matches, a typo such as `bedko` or
+Chinese typed by its sound such as `欲狼`.
 
 ### Google Maps links, coordinates and plus codes
 

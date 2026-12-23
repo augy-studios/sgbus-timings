@@ -44,6 +44,17 @@ def service_category(service_no: str) -> "str | None":
     return row["category"] if row else None
 
 
+def spelled_service(typed: str) -> "str | None":
+    """A bus's number as LTA spells it, however it was typed: "10e" for "10E", as its express
+    buses have a small e. None when there's no such bus. In step with BusNet.spelled
+    (main-site/js/network.js)."""
+    row = db.execute(
+        "SELECT service_no FROM bus_services WHERE UPPER(service_no) = UPPER(?) ORDER BY service_no = ? DESC",
+        (typed.strip(), typed.strip()),
+    ).fetchone()
+    return row["service_no"] if row else None
+
+
 def is_valid_service(service_no: str) -> bool:
     return db.execute(
         "SELECT 1 FROM bus_services WHERE service_no = ?", (service_no,)

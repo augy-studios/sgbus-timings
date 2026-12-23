@@ -145,6 +145,15 @@ You don't need a command to search. Just type into the chat:
   language first, titled with its name in that language and the English beside it
   (`src/stations.py`, `src/bus_stops.py`, `scripts/bot-search-multilingual-test.py`).
 
+When nothing matches, the bot tries what was probably meant and says so above the list, `Nothing for
+"bedko". Showing "Bedok".`: English and Malay by their spelling (`src/spelling.py`), Chinese by its sound
+(`欲狼` for 裕廊, `by_sound` in `src/stations.py`), as the web app does (`docs/search-typos-spec.md`). A guess
+is always listed to pick from, even one stop, and is never set for you in `/route`, `/addroutine`, `/nav`,
+`/sethome`, `/setwork` or `/addplace` (where it's the site's `/api/places` that guesses, with `fixed`).
+Inline mode says it on the button above the results. A message that's only small talk or a command's name
+("good morning", "stop") is searched as typed and never guessed at (`is_chat` in `src/handlers/search.py`).
+`scripts/bot-search-typos-test.py` checks it all.
+
 Bus stop numbers and bus numbers never collide: a bus stop number is always
 exactly 5 digits, while a bus number is shorter and may contain letters, so
 the bot can tell which one you meant without asking. Bus numbers are matched
@@ -776,8 +785,9 @@ telegram-bot/
     mrt_stations.py        MRT/LRT station names and line labels, copied from sgmrt-alerts
     planning_areas.py      which planning area a stop is in, to tell same-named stops apart
     planning_areas.json    URA planning area outlines, vendored by scripts/vendor-planning-areas.mjs
-    stations.py            MRT/LRT station lookup for searches like "Bedok MRT"
-    rail_stations.json     MRT/LRT stations and exits, from sgraildata via scripts/vendor-rail.mjs, with their Chinese and Tamil names (scripts/vendor-rail-names.mjs)
+    stations.py            MRT/LRT station lookup for searches like "Bedok MRT", by name in four languages, and Chinese by its sound
+    spelling.py            what a search with a typo probably meant, as js/spelling.js
+    rail_stations.json     MRT/LRT stations and exits, from sgraildata via scripts/vendor-rail.mjs, with their Chinese and Tamil names and the characters each syllable can be (scripts/vendor-rail-names.mjs)
     refresh_stops.py       one-off script: refresh the bus stop cache
     handlers/
       start.py, nearme.py, favstops.py, unfavstop.py, addfavbus.py,

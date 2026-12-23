@@ -1,7 +1,7 @@
 // Bump on every deploy that changes anything this worker serves. The browser
 // compares this file byte for byte, so an unchanged VERSION means nobody is
 // offered the update bar and the old cache keeps answering.
-const VERSION = "v268";
+const VERSION = "v269";
 const CACHE = `sgbus-${VERSION}`;
 
 // The bigger offline map's reader (js/pmtiles-lite.js), for vectorTile below.
@@ -86,6 +86,7 @@ const ASSETS = [
   "/js/when.js",
   "/js/network.js",
   "/js/contractions.js",
+  "/js/spelling.js",
   // A search for "Bedok MRT" lists the stops at the station's exits (js/station-search.js).
   "/js/station-search.js",
   // A station's train times (js/trains.js), from a station search and on Navigate's train rides.

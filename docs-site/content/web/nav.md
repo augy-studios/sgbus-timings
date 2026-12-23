@@ -53,6 +53,10 @@ order, across the stop's name and its road, and the long forms of LTA's short
 ones, **Block** for Blk, **Jalan** for Jln, **Opposite** for Opp. So
 `block 29 bahagia` finds Blk 29 on Jln Bahagia.
 
+When nothing matches, Navigate looks for what you [probably meant](search.md#typos)
+and says so above the suggestions, a typo such as `bedko` or Chinese typed by its
+sound such as `欲狼`.
+
 ### Coordinates and plus codes
 
 <figure>

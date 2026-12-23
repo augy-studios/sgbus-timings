@@ -80,7 +80,12 @@ class CommandSearch {
     final input = Links.read(typed);
     if (input.kind == InputKind.inApp || input.kind == InputKind.browser || input.kind == InputKind.otherApp) return [_addressHit(input)];
     final q = input.text;
-    return [..._busHits(q), ..._stopHits(q), ..._commandHits(q)];
+    final found = StopSearch.match(q, limit: 6);
+    final buses = _busHits(q);
+    final commands = _commandHits(q);
+    // A guess at what was meant (data/spelling.dart) only when nothing else matches, under a line saying so.
+    if (found.fixed.isNotEmpty && (buses.isNotEmpty || commands.isNotEmpty)) return [...buses, ...commands];
+    return [...buses, ..._stopHits(q, found), ...commands];
   }
 
   /// The one row for a pasted address.
@@ -111,12 +116,12 @@ class CommandSearch {
   }
 
   /// Stops the words match, as Bus timings' search finds them, once the stops are in.
-  static List<CommandHit> _stopHits(String q) {
+  static List<CommandHit> _stopHits(String q, StopMatch found) {
     if (q.length < 2 || !Stops.ready) return const [];
     return [
-      for (final hit in StopSearch.match(q, limit: 6).stops)
+      for (final hit in found.stops)
         CommandHit(
-          section: tr('desktop.bar.stops', 'Bus stops'),
+          section: found.fixed.isNotEmpty ? found.note : tr('desktop.bar.stops', 'Bus stops'),
           icon: Icons.signpost_outlined,
           title: hit.stop.name,
           // Found through a station's name in Chinese or Tamil: that name goes with it.

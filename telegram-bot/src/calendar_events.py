@@ -364,7 +364,7 @@ async def place_for(location: str) -> "dict | None":
     found = None
     for q in tries:
         try:
-            hits = await places(q)
+            hits = await places(q)  # no guesses: nobody's there to see that it's one
         except NavError:
             return None  # not remembered: worth trying again later
         if hits:

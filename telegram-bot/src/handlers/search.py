@@ -4,12 +4,13 @@ import httpx
 from telethon import events
 
 from ..bus_route_view import build_bus_stops_view
-from ..bus_services import is_valid_service
-from ..bus_stops import get_bus_stop_by_code, nearest_bus_stops, search_bus_stops, search_note
+from ..bus_services import spelled_service
+from ..bus_stops import find_bus_stops, get_bus_stop_by_code, nearest_bus_stops, search_note
 from ..list_view import build_stop_list_view
 from ..postal import POSTAL_CODE_RE, lookup_postal_code
 from ..reply import send_rich_message
 from ..routines import bus_filter
+from ..spelling import fixed_note
 from ..stations import find_station, match_stations, named_stations, station_label, station_label_in
 from ..stop_view import build_stop_view
 from ..trains import trains_button
@@ -48,6 +49,33 @@ def stop_and_buses(text: str):
     if not buses:
         return None, None, f'"{m[2]}" isn\'t a list of buses: {BUSES_HINT}.'
     return stop, buses, None
+
+# Said to a bot as chat or in place of a command, not as a stop's name. Many are a letter or two
+# from a word in one ("night" from Light, "late" from Lane), so a message of nothing else is only
+# ever searched as typed, never as what was probably meant.
+_CHAT = set("""
+a afternoon alright am and angry anyone are ass awesome back bad bah birthday bot boss bro broken bug bus buses but bye
+can cancel cannot chat coffee congrats continue cool correct could cute damn day dear delete did dinner do does done dont
+down dude early end error evening everyone excuse exit fare feedback find fine fix food fool for friend friends from fun
+funny go good goodbye got great guys had haha hahaha happy hate have hello help helo here hey hi hiya home hope how hows
+hungry i idiot idk if im in info is isnt it its just know kthx language late later leave lets like live lol long lost lot
+love lunch man many map maybe me mean menu merry mind mine money more morning move much my name nandri near nearby need
+never new next nice night no nope not nothing noted now of off ok okay on oops open options or our out people perfect
+please pls plz previous problem quit rain really refresh remove report resend right route routes sad same save says search
+see send settings share should show sleep smart so some something soon sorry start still stop stops stupid subscribe sup
+sure taxi test testing thank thankyou thanks that thats then there these they thing think this those thx time tired to
+today tolong tomorrow tonight tq traffic train trains try tks ty u undo update very wait waiting walao want was we weather
+welcome well were what whats when where which who why will with work working world wow wrong ya yay yeah year yep yes
+yesterday yo you your youre yup
+apa boleh kabar kasih khabar malam pagi petang selamat terima tidak vanakkam
+早安 午安 晚安 你好 您好 谢谢 謝謝 多谢 多謝 再见 再見 早上好 晚上好
+""".split())
+
+
+def is_chat(text: str) -> bool:
+    """Whether a message is only greetings, thanks and other small talk: "good morning"."""
+    return all(w in _CHAT for w in re.findall(r"\w+", re.sub(r"['\u2019]", "", text.lower())))
+
 
 # As many stops as /nearme lists, so an address means the same thing as a location.
 NEARBY_LIMIT = 8
@@ -101,29 +129,32 @@ def register_search(client):
             await send_rich_message(client, event.chat_id, view["rich"], view["buttons"])
             return
 
-        service_no = text.upper()
-        if _SERVICE_RE.match(service_no) and is_valid_service(service_no):
+        service_no = spelled_service(text) if _SERVICE_RE.match(text.upper()) else None
+        if service_no:
             rich, buttons, stops = build_bus_stops_view(event.chat_id, service_no, 0)
             if stops:
                 await send_rich_message(client, event.chat_id, rich, buttons)
                 return
 
         lang = await _lang(event)
-        matches = search_bus_stops(text, 10, lang)
+        matches, fixed = find_bus_stops(text, 10, lang, guess=not is_chat(text))
         if not matches:
             await event.respond("No bus stops matched that. Try a bus stop number, part of its name, or a postal code.")
             return
-        if len(matches) == 1:
+        # A guess at what was meant is listed even when it finds one stop, with the note above it.
+        if len(matches) == 1 and not fixed:
             view = await build_stop_view(matches[0]["code"], event.chat_id)
             await send_rich_message(client, event.chat_id, view["rich"], view["buttons"])
             return
 
-        station = find_station(text)
+        station = find_station(fixed or text)
         at_station = station and "distance" in matches[0].keys()
         # Found through a station's name in another language: "勿洛", "wuluo".
         named = [] if at_station else named_stations(match_stations(text, lang), lang, sum(1 for m in matches if "via" not in m))[:1]
         through = named and all("via" in m for m in matches)
-        if at_station:
+        if fixed:
+            title = fixed_note(text, fixed)
+        elif at_station:
             title = f"Bus stops at {station_label(station)}"
         elif through:
             title = f"Bus stops at {station_label_in(named[0]['station'], lang)}"

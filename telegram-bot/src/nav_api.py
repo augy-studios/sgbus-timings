@@ -22,12 +22,14 @@ def _headers() -> dict:
     return {"Authorization": f"Bearer {config.bot_api_token}"} if config.bot_api_token else {}
 
 
-async def places(query: str) -> list[dict]:
+async def places(query: str, guess: bool = False) -> list[dict]:
     """Up to 10 of {kind: station | stop | place, label, sub, lat, lng} for typed text, or the
     one place a Google Maps link, GPS coordinates or a plus code in it points at. One that
-    can't be placed, or is outside Singapore, raises NavError with the site's reason (422)."""
+    can't be placed, or is outside Singapore, raises NavError with the site's reason (422).
+    With `guess`, when nothing matches as typed, what was probably meant is searched for, and each
+    has `fixed`, what that was ("Bedok"): only for a list that says so."""
     try:
-        res = await shared_client().get(_url("/api/places"), params={"q": query}, headers=_headers(), timeout=20)
+        res = await shared_client().get(_url("/api/places"), params={"q": query, **({"fix": "1"} if guess else {})}, headers=_headers(), timeout=20)
     except httpx.HTTPError as err:
         raise NavError("Couldn't search for that place right now. Please try again shortly.") from err
     if res.status_code == 422:

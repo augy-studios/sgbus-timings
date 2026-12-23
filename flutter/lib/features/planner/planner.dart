@@ -167,7 +167,8 @@ class _PlannerTabState extends State<PlannerTab> {
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final v = q.text.trim();
-        final hits = v.isEmpty ? <StopHit>[] : StopSearch.match(v, limit: 30).stops;
+        final match = v.isEmpty ? const StopMatch() : StopSearch.match(v, limit: 30);
+        final hits = match.stops;
         final hitCodes = [for (final h in hits) h.stop.code];
         final direct = _directFor(field, hitCodes);
         final sorted = _directFirst(hitCodes, direct);
@@ -255,6 +256,12 @@ class _PlannerTabState extends State<PlannerTab> {
                         : tr('planner.directMany', '{n} have a bus {way}, listed first.', {'n': direct.length, 'way': _directWay(field)}),
                     style: TextStyle(color: context.sg.muted, fontSize: 13),
                   ),
+                ),
+              // What was searched for instead, when nothing matched as typed.
+              if (match.fixed.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Semantics(container: true, liveRegion: true, child: Text(match.note, style: TextStyle(color: context.sg.muted, fontSize: 13))),
                 ),
               if (v.isNotEmpty) StopRows(stops: [for (final c in sorted) StopRowItem(c)], pin: false, direct: direct, onPick: (c) => Navigator.pop(ctx, c)),
             ]),

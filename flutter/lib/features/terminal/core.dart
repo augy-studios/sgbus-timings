@@ -20,6 +20,7 @@ import '../../data/mrt.dart';
 import '../../data/network.dart';
 import '../../data/places.dart';
 import '../../data/search.dart';
+import '../../data/spelling.dart';
 import '../../data/stations.dart';
 import '../../data/stops.dart';
 import '../../data/store.dart';
@@ -272,7 +273,10 @@ class SgbusCore {
 
   // ---------- finding stops ----------
 
-  static Future<({List<({String code, String name, String road, double? distance})> stops, String note})> matchStops(String q,
+  /// The stops a search finds. When nothing matches, what was probably meant is searched for instead,
+  /// and the note says so (data/spelling.dart; Chinese by its sound, Stations.match), with `fixed` what
+  /// that was.
+  static Future<({List<({String code, String name, String road, double? distance})> stops, String note, String fixed})> matchStops(String q,
       [int limit = 20]) async {
     await _stops();
     try {
@@ -280,10 +284,16 @@ class SgbusCore {
     } catch (_) {
       // Stations' stops are left out.
     }
-    final found = StopSearch.match(q, limit: limit);
+    var found = StopSearch.search(q, limit: limit);
+    var fixed = Stations.fixedName(found.stations);
+    if (fixed.isEmpty && found.stops.isEmpty) {
+      fixed = Spelling.fix(q, Spelling.vocab(Stops.all, Stations.all), (text) => StopSearch.search(text, limit: 1).stops.isNotEmpty);
+      if (fixed.isNotEmpty) found = StopSearch.search(fixed, limit: limit);
+    }
     return (
       stops: [for (final h in found.stops) (code: h.stop.code, name: clean(h.stop.name), road: clean(h.stop.road), distance: h.distance)],
-      note: found.note,
+      note: fixed.isEmpty ? found.note : 'Nothing for "${clean(q.trim())}". Showing "${clean(fixed)}".',
+      fixed: fixed,
     );
   }
 
@@ -379,8 +389,9 @@ class SgbusCore {
       note(dim('$field: ${stopText(near.first.code)}, the nearest stop to ${p.address}'));
       return near.first.code;
     }
-    final found = (await matchStops(t, 5)).stops;
+    final (stops: found, note: extra, :fixed) = await matchStops(t, 5);
     if (found.isEmpty) throw Fail('No stop matched "${clean(t)}" for the ${field.toLowerCase()}.');
+    if (fixed.isNotEmpty) note(dim(extra));
     if (found.length > 1) note(dim('$field: ${stopText(found.first.code)}. Others: ${found.skip(1).map((s) => stopText(s.code)).join(', ')}'));
     return found.first.code;
   }
@@ -389,7 +400,7 @@ class SgbusCore {
 
   Future<void> showBus(String raw, Opts opts) async {
     await network();
-    final no = raw.toUpperCase();
+    final no = BusNet.spelled(raw) ?? raw.toUpperCase();
     if (!BusNet.hasService(no)) throw Fail('No route found for bus ${clean(no)}.');
     final dirs = BusNet.directions(no);
     final from = opts['from'] != null ? await resolveStop('${opts['from']}', 'From') : null;
@@ -1729,6 +1740,7 @@ class SgbusCore {
       case 'search':
       case 'find':
         final found = await matchStops(rest.join(' '));
+        if (found.fixed.isNotEmpty && opts['json'] != null) note(dim(found.note));
         if (opts['json'] != null) return out(_stopsJson(found.stops));
         if (found.stops.isEmpty) throw Fail('No bus stops matched that. Try a stop code, part of its name or road, a station, or a postal code.');
         return _out(stopListLines(found.note.isNotEmpty ? found.note : 'Bus stops', found.stops));
@@ -1810,7 +1822,7 @@ class SgbusCore {
     if (RegExp(r'^[0-9A-Za-z]{1,4}$').hasMatch(text)) {
       try {
         await network();
-        if (BusNet.hasService(text.toUpperCase())) return await showBus(text, opts);
+        if (BusNet.spelled(text) != null) return await showBus(text, opts);
       } on Fail {
         // Searched for as a stop instead.
       }
@@ -1819,6 +1831,8 @@ class SgbusCore {
     if (found.stops.isEmpty) {
       throw Fail('No bus stops matched that. Try a stop code, part of its name or road, a station, a postal code or a bus. sgbus help lists the rest.');
     }
+    // A guess says so, where no list will.
+    if (found.fixed.isNotEmpty && (found.stops.length == 1 || opts['json'] != null)) note(dim(found.note));
     if (found.stops.length == 1) return showStop(found.stops.first.code, null, opts);
     if (opts['json'] != null) return out(_stopsJson(found.stops));
     _out(stopListLines(found.note.isNotEmpty ? found.note : 'Did you mean', found.stops));

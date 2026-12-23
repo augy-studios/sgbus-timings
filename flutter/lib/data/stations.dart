@@ -1,7 +1,8 @@
 // MRT and LRT stations and their exits, so a search for "Bedok MRT" lists the bus stops at the
 // station, and the rail lines for the map and Navigate. From the site's /data/rail.json and
 // /data/rail-stations.json (sgraildata), kept once fetched. Ported from js/station-search.js,
-// names in other languages (Chinese, Tamil, pinyin, Tamil in Latin letters) and all.
+// names in other languages (Chinese, Tamil, pinyin, Tamil in Latin letters) and all, and Chinese typed
+// with the wrong characters of the right sound (欲狼 for 裕廊: _bySound).
 import '../api/api.dart';
 import 'geo.dart';
 import 'stops.dart';
@@ -44,11 +45,13 @@ class Station {
 /// A station a search found, and through which languages' names: 'en' (name or code), 'ms',
 /// 'zh' (Chinese or pinyin), 'ta' (Tamil or its Latin letters).
 class StationHit {
-  StationHit(this.station, this.via, {this.latin = false, this.exact = false});
+  StationHit(this.station, this.via, {this.latin = false, this.exact = false, this.fixed = ''});
   final Station station;
   final Set<String> via;
   final bool latin;
   final bool exact;
+  /// Found by its sound (Stations._bySound): what its name really has there, or ''.
+  final String fixed;
 }
 
 /// A station's name in the app's language: Chinese or Tamil with the English beside it.
@@ -69,6 +72,7 @@ class Stations {
   static const _cacheKey = 'app.rail_stations';
 
   static List<Station>? _stations;
+  static Map<String, String> _say = const {}; // each syllable in a station's name, with the characters said that way
   static Future<void>? _loading;
   static final Map<Station, List<({String code, double distance})>> _made = {};
 
@@ -93,13 +97,18 @@ class Stations {
   static Future<void> load() => _loading ??= () async {
         final data = await siteData('rail-stations.json', _cacheKey);
         if (data is Map && data['stations'] is List) {
-          _stations = [for (final s in data['stations'] as List) Station.from(s as Map)];
+          use([for (final s in data['stations'] as List) Station.from(s as Map)], data['say']);
         } else {
           _loading = null;
         }
       }();
 
-  static void use(List<Station> stations) => _stations = stations;
+  /// [say] is the file's own, a map. A copy kept from before it had one has none.
+  static void use(List<Station> stations, [Object? say]) {
+    _stations = stations;
+    _say = say is Map ? {for (final e in say.entries) '${e.key}': '${e.value}'} : const {};
+    _said = null;
+  }
 
   static String _nameKey(String s) => s.toLowerCase().replaceAll("'", '').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).join(' ');
 
@@ -158,6 +167,58 @@ class Stations {
   // en, ms, zh, py, ta, tr (folded)
   static List<String> _k(Station s) => _keys[s] ??= [norm(s.name), norm(s.ms), norm(s.zh), norm(s.py), norm(s.ta), fold(norm(s.tr))];
 
+  // ---- Chinese by its sound (docs/search-typos-spec.md) ----
+
+  // The word for a station after its name, left off: 裕廊地铁站, 裕廊站.
+  static final _stationWord = RegExp(r'(?:地铁|地鐵|轻轨|輕軌)?(?:站|车站|車站)$|(?:地铁|地鐵|轻轨|輕軌)$');
+  static final _hAfter = RegExp('^([zcs])h');
+  // Sounds many people don't tell apart, as one: zh, ch and sh with z, c and s, n with l at the
+  // start, ng with n at the end.
+  static String _alike(String s) =>
+      s.replaceFirstMapped(_hAfter, (m) => m[1]!).replaceFirst(RegExp('^n'), 'l').replaceFirst(RegExp(r'ng$'), 'n');
+
+  static List<String> _chars(String s) => [for (final r in s.runes) String.fromCharCode(r)];
+
+  static Map<String, List<String>>? _said; // character -> its syllables, from _say
+  static Map<String, List<String>> _sounds() => _said ??= () {
+        final out = <String, List<String>>{};
+        _say.forEach((s, chars) {
+          for (final c in _chars(chars)) {
+            (out[c] ??= []).add(s);
+          }
+        });
+        return out;
+      }();
+
+  /// The stations whose names have a run said as the characters typed, each with `fixed`, its own
+  /// characters there ("裕廊"), or '' if they're the ones typed (裕廊站). None for one character,
+  /// which too many names have. By exact syllables, or if none, with the sounds alike.
+  static List<StationHit> _bySound(String q) {
+    final typed = _chars(q.replaceFirst(_stationWord, ''));
+    if (typed.length < 2 || !typed.every(_cjk.hasMatch)) return const [];
+    final said = _sounds();
+    for (final same in <String Function(String)>[(s) => s, _alike]) {
+      final ways = [for (final c in typed) {...(said[c] ?? const <String>[]).map(same)}];
+      final out = <StationHit>[];
+      for (final station in _stations!) {
+        final zh = _chars(station.zh);
+        final py = station.py.split(' ');
+        if (zh.length != py.length) continue;
+        for (var at = 0; at + typed.length <= zh.length; at++) {
+          if (!typed.indexed.every((x) => x.$2 == zh[at + x.$1] || ways[x.$1].contains(same(py[at + x.$1])))) continue;
+          final own = zh.sublist(at, at + typed.length).join();
+          out.add(StationHit(station, {'zh'}, exact: typed.length == zh.length, fixed: own == typed.join() ? '' : own));
+          break;
+        }
+      }
+      if (out.isNotEmpty) return out;
+    }
+    return const [];
+  }
+
+  /// What the stations found by sound are really called, for "Showing 裕廊": '' if none were.
+  static String fixedName(Iterable<StationHit> hits) => {for (final h in hits) if (h.fixed.isNotEmpty) h.fixed}.join(' / ');
+
   /// Which languages' names a search is in: those of the app's language. A match through one of
   /// these ranks above a match through another language's.
   static bool inLang(Iterable<String> via, String lang) {
@@ -167,7 +228,8 @@ class Stations {
   }
 
   /// The stations a search names, and through which languages' names: the app's language first,
-  /// and a whole name before part of one.
+  /// and a whole name before part of one. Chinese that's in no station's name is matched by its sound,
+  /// with `fixed` on each.
   static List<StationHit> match(String query, [String? lang]) {
     if (_stations == null) return const [];
     final q = norm(query);
@@ -186,6 +248,7 @@ class Stations {
       final exact = q == k[0] || q == k[1] || q == k[2] || q == k[3] || q == k[4] || fold(q) == k[5] || codes.contains(q);
       out.add(StationHit(s, via, latin: latin, exact: exact));
     }
+    if (_cjk.hasMatch(q) && out.isEmpty) out.addAll(_bySound(q));
     int rank(StationHit h) => (lang != null && !inLang(h.via, lang) ? 2 : 0) + (h.exact ? 0 : 1);
     final order = [for (var i = 0; i < out.length; i++) (rank(out[i]), i)]..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
     return [for (final o in order) out[o.$2]];

@@ -20,6 +20,7 @@ from .format import _format_eta, escape_md
 from .navs import is_favourite_nav, list_favourite_navs, row_via
 from .pagination import nav_row, paginate
 from .saved_places import KINDS, list_places
+from .spelling import fixed_note
 from .user_settings import get_fare_type, get_nav_sort, get_preferred_buses
 from .when import SG, at_to_dt, clock, clock_day, describe, live_lead, now, span
 
@@ -33,6 +34,14 @@ PROMPTS = {
 # What to say when /api/places finds nothing, for /nav, /places and Home and Work alike.
 NO_MATCH = ("Nothing matched that. Try an address, a building, a postal code, a station, a bus stop, "
             "GPS coordinates or a plus code.")
+
+
+def places_title(typed: str, found: list) -> str:
+    """The line above the places a search found, saying so when they're for what was probably
+    meant rather than what was typed (`fixed`, from the site's /api/places)."""
+    fixed = found[0].get("fixed")
+    return fixed_note(typed, fixed) if fixed else "Did you mean:"
+
 
 PLACE_ICONS = {"station": "🚆", "stop": "🚌", "place": "📍"}
 

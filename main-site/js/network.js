@@ -65,12 +65,20 @@
     return !!runs[serviceNo];
   }
 
+  // A bus's number as the route list spells it, however it was typed: "10e" for "10E", as LTA
+  // writes its express buses with a small e. Null when there's no such bus.
+  function spelled(serviceNo) {
+    const no = String(serviceNo).trim();
+    if (runs[no]) return no;
+    return Object.keys(runs).find((k) => k.toUpperCase() === no.toUpperCase()) || null;
+  }
+
   // Services whose number starts with what's been typed, in bus-number order.
   function matchServices(query, limit = 6) {
     const q = query.trim().toUpperCase();
     if (!q || !/^[0-9A-Z]{1,4}$/.test(q)) return [];
     return Object.keys(runs)
-      .filter((no) => no.startsWith(q))
+      .filter((no) => no.toUpperCase().startsWith(q))
       .sort(byNumber)
       .slice(0, limit);
   }
@@ -496,6 +504,17 @@
     return ride;
   }
 
+  // The stops a bus rides one way, in order, one it passes twice in it twice, for its route on the
+  // map (js/map-route.js). A copy of the routes without the distances has a loop end at its start.
+  function rideStops(serviceNo, dir) {
+    const ride = rideOf(runs[serviceNo]?.[dir]);
+    if (ride) return ride.map(([code]) => code);
+    const seq = [...runStops(serviceNo, dir)];
+    const [from, to] = services[serviceNo]?.dirs?.[dir] || [];
+    if (from && from === to && seq[0] === from && seq[seq.length - 1] !== from) seq.push(from);
+    return seq;
+  }
+
   // How far a bus at `here` ([lat, lng]) has still to ride to the `target`-th stop of `ride`
   // ([code, km] per stop, in order), in metres: the stretch between two stops it's on, how far
   // along that it's got, then LTA's distances on to the stop, and never less than the straight
@@ -574,6 +593,7 @@
     stopName,
     stopLabel,
     hasService,
+    spelled,
     matchServices,
     serviceInfo,
     directions,
@@ -590,6 +610,7 @@
     busDistance,
     metresAlong,
     rideOf,
+    rideStops,
     restricted,
     setOpenAccess,
     openAccess: () => openAccess,

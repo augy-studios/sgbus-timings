@@ -291,7 +291,8 @@ function attachPlaceSearch(input, box, pick, { recents = false, calendar = false
   let token = 0;
   let found = [];
 
-  const render = (places) => {
+  // `q` is what they were found for, which may no longer be what's in the box.
+  const render = (places, q = '') => {
     found = places;
     // Not reopened by an answer that comes in after the field has been left.
     if (!places.length || document.activeElement !== input) {
@@ -299,7 +300,9 @@ function attachPlaceSearch(input, box, pick, { recents = false, calendar = false
       box.innerHTML = '';
       return;
     }
-    box.innerHTML = places.map((p, i) =>
+    // What was searched for instead, when nothing matched as typed (js/spelling.js).
+    const fixed = places[0].fixed;
+    box.innerHTML = (fixed ? `<div class="acNote acFixed">${escapeHtml(fixedNote(q, fixed))}</div>` : '') + places.map((p, i) =>
       `<div class="acItem" data-place="${i}">` +
       `<span class="code">${ico(p.kind === 'station' ? 'train' : p.kind === 'stop' ? 'bus' : 'pin')}</span>` +
       `<span class="name">${placeNameHtml(p)}${p.sub ? `<span class="road"> · ${escapeHtml(p.sub)}</span>` : ''}${placeHintHtml(p)}</span>` +
@@ -325,13 +328,13 @@ function attachPlaceSearch(input, box, pick, { recents = false, calendar = false
     if (window.Offline?.on()) {
       ++token;
       if (link) return note(I18n.t('nav.gmapsOffline', 'Reading a Google Maps link needs a connection. Pick a stop, a station or one of your places.'));
-      return render(placesOnPhone(q));
+      return render(placesOnPhone(q), q);
     }
     if (link) note(I18n.t('nav.gmapsReading', 'Reading the Google Maps link…'));
     timer = setTimeout(async () => {
       const mine = ++token;
       try {
-        const r = await fetch(`/api/places?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(I18n.lang())}`);
+        const r = await fetch(`/api/places?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(I18n.lang())}&fix=1`);
         const data = await r.json().catch(() => null);
         if (mine !== token) return;
         if (link && !r.ok) return note(data?.error || I18n.t("nav.gmapsFailed", "Couldn't read that Google Maps link. Please try again."));
@@ -343,12 +346,12 @@ function attachPlaceSearch(input, box, pick, { recents = false, calendar = false
           onPick(places[0]);
           return;
         }
-        render(places);
+        render(places, q);
       } catch {
         if (mine !== token) return;
         if (link) note(I18n.t("nav.gmapsOfflineTry", "Couldn't read that Google Maps link. Check your connection and try again."));
         // Not reached: what the phone has, as offline.
-        else render(placesOnPhone(q));
+        else render(placesOnPhone(q), q);
       }
     }, link ? 0 : NAV_PLACES_DELAY_MS);
   });
@@ -402,12 +405,20 @@ function placeHintHtml(p) {
 const PHONE_STATIONS = 4;
 const PHONE_STOPS = 6;
 function placesOnPhone(q) {
+  const found = searchOnPhone(q);
+  if (found.length || !window.Spelling) return found;
+  // Nothing: what was probably meant (js/spelling.js).
+  const fixed = Spelling.fix(q, Spelling.vocab(acData, StationSearch.all()), (text) => searchOnPhone(text).length > 0);
+  return fixed ? searchOnPhone(fixed).map((p) => ({ ...p, fixed })) : found;
+}
+
+function searchOnPhone(q) {
   const lang = I18n.lang();
   const lower = q.trim().toLowerCase();
   const hits = StationSearch.match(q, lang);
   const stationItem = (s) => ({ kind: 'station', label: `${s.name} station`, sub: s.codes.join(' / '), code: s.codes.join('/'), lat: s.lat, lng: s.lng, zh: s.zh, ta: s.ta });
-  // Stops by name, and through a station's name in another language (matchStops, script.js).
-  const found = matchStops(q, PHONE_STOPS).stops;
+  // Stops by name, and through a station's name in another language (searchStops, script.js).
+  const found = searchStops(q, PHONE_STOPS).stops;
   // A station by its English name or code, or by another language's (StationSearch.named).
   const stations = hits.filter((h) => h.via.includes('en') || StationSearch.named([h], lang, found.length).length)
     .slice(0, PHONE_STATIONS).map((h) => stationItem(h.station));
@@ -417,7 +428,8 @@ function placesOnPhone(q) {
     return [{ kind: 'stop', label: s.name || s.code, sub: `${I18n.t('favs.stop', 'Bus stop {code}', { code: s.code })}${s.road ? ` · ${s.road}` : ''}`, code: s.code, lat: at.lat, lng: at.lng, zh: s.via?.zh, ta: s.via?.ta }];
   });
   const exact = stops.filter((s) => s.code === lower);
-  return [...exact, ...stations, ...stops.filter((s) => s.code !== lower)];
+  const heard = StationSearch.fixedName(hits);
+  return [...exact, ...stations, ...stops.filter((s) => s.code !== lower)].map((p) => (heard ? { ...p, fixed: heard } : p));
 }
 
 // ---- Home, Work and your places ----

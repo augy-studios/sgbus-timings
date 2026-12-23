@@ -15,7 +15,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readNames, withNames } from "./_rail-names.mjs";
+import { readNames, readSay, withNames } from "./_rail-names.mjs";
 
 const [mrtroute, sgRailPath] = process.argv.slice(2);
 if (!mrtroute || !sgRailPath) {
@@ -73,7 +73,7 @@ writeFileSync("main-site/data/rail.json", JSON.stringify(out));
 // for "Bedok MRT" can list the bus stops at the station (telegram-bot/src/stations.py,
 // main-site/js/station-search.js).
 const botStations = stations.map((s) => withNames({ name: s.name.trim(), codes: s.codes, lat: s.lat, lng: s.lng, exits: s.exits }, names));
-const stationsJson = JSON.stringify({ source: out.source, stations: botStations });
+const stationsJson = JSON.stringify({ source: out.source, say: readSay(), stations: botStations });
 writeFileSync("telegram-bot/src/rail_stations.json", stationsJson);
 writeFileSync("main-site/data/rail-stations.json", stationsJson);
 console.log(`${stations.length} stations, ${exits} exits, ${lines.length} lines, from ${network.source}`);

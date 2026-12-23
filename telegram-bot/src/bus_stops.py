@@ -3,12 +3,14 @@ import re
 import sqlite3
 from typing import Optional
 
+from . import spelling
 from .contractions import matcher
 from .db import db
 from .journeys import invalidate_network
 from .lta import fetch_all_bus_stops
 from .stations import (
-    combine_stops, find_station, in_lang, match_stations, named_stations, station_points, stops_named,
+    STATIONS, combine_stops, find_station, fixed_name, in_lang, match_stations, named_stations, station_points,
+    stops_named,
 )
 
 
@@ -41,6 +43,7 @@ async def refresh_bus_stops() -> int:
             """,
             stops,
         )
+    _words.clear()
     invalidate_network()
     return len(stops)
 
@@ -86,12 +89,43 @@ def _plain_match(q: str, stop) -> bool:
     return q in name or q in road or _STN_WORDS_RE.sub("stn", q) in name
 
 
+# The words a search is spelled with (spelling.py), kept with how many stops they were made from:
+# made again after a refresh, here or by refresh_stops.py.
+_words: dict = {}
+
+
+def _vocab() -> dict:
+    n = bus_stops_count()
+    if _words.get("n") != n:
+        stops = db.execute("SELECT name, road FROM bus_stops ORDER BY code").fetchall()
+        _words.update(n=n, vocab=spelling.make_vocab(stops, STATIONS))
+    return _words["vocab"]
+
+
+def find_bus_stops(query: str, limit: int = 10, lang: str = "en", guess: bool = True) -> tuple:
+    """The stops a search matches (search_bus_stops), as (stops, fixed). When nothing matches,
+    what was probably meant is searched for instead, "bedko" as "Bedok" (spelling.py) and Chinese
+    by its sound (stations.by_sound), and `fixed` is what that was, for spelling.fixed_note to
+    say; otherwise "". `guess` False finds only what matches as typed. In step with the site's
+    matchStops (script.js) and the app's StopSearch."""
+    stops = search_bus_stops(query, limit, lang)
+    if stops:
+        # Only a stop found through a station's name can have been found by its sound.
+        heard = fixed_name(match_stations(query, lang)[:3]) if "via" in stops[0] else ""
+        return ([], "") if heard and not guess else (stops, heard)
+    if not guess or not query.strip() or query.strip().isdigit():
+        return [], ""
+    fixed = spelling.fix(query, _vocab(), lambda text: bool(search_bus_stops(text, 1, lang)))
+    return (search_bus_stops(fixed, limit, lang), fixed) if fixed else ([], "")
+
+
 def search_bus_stops(query: str, limit: int = 10, lang: str = "en") -> list:
     """The stops a search matches (_search_by_name), and those named after a station found by
     its name in another language: Chinese or Tamil, pinyin or Tamil in Latin letters, as
     "勿洛" or "wuluo" for Bedok ("Bedok Stn Exit B", "Bedok Int"). Each of those has "via", the
     station. The user's language (`lang`, Telegram's code: en, ms, zh-hans, ta) first. In step
-    with the site's matchStops (script.js) and the app's StopSearch."""
+    with the site's searchStops (script.js). What someone typed goes to find_bus_stops, which
+    tries again as what was probably meant."""
     base = [dict(r) for r in _search_by_name(query, limit)]
     q = query.strip()
     if (base and "distance" in base[0]) or q.isdigit() or not q:

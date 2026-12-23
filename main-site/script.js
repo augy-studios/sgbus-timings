@@ -618,7 +618,21 @@ async function buildAc() {
 // pinyin or Tamil in Latin letters, finds the station (`stations`) and the stops named after it
 // ("Bedok Stn Exit B"), with `via` the station on each, the device language's first
 // (StationSearch.match, js/station-search.js).
+//
+// When nothing matches, what was probably meant is searched for instead (js/spelling.js; Chinese by
+// its sound, StationSearch.bySound), with `fixed` what that was and `note` saying so.
 function matchStops(q, limit = 20) {
+    const as = searchStops(q, limit);
+    const heard = StationSearch.fixedName(as.stations || []);
+    if (heard) return { ...as, fixed: heard, note: fixedNote(q, heard) };
+    if (as.stops.length || as.stations?.length || !acData.length || !window.Spelling) return as;
+    const fixed = Spelling.fix(q, Spelling.vocab(acData, StationSearch.all()), text => searchStops(text, 1).stops.length > 0);
+    return fixed ? { ...searchStops(fixed, limit), fixed, note: fixedNote(q, fixed) } : as;
+}
+
+const fixedNote = (typed, fixed) => tr('search.fixed', 'Nothing for “{typed}”. Showing “{fixed}”.', { typed: typed.trim(), fixed });
+
+function searchStops(q, limit = 20) {
     const base = matchStopsByName(q, limit);
     if (base.station || !window.StationSearch?.all() || /^\d+$/.test(q.trim())) return base;
     const lang = I18n.lang();
@@ -683,9 +697,10 @@ const isPostalCode = v => /^\d{6}$/.test(v.trim());
 // stops LTA hasn't got (js/campus.js), after the buses. `station`, for a station search, puts
 // its train times first (js/trains.js).
 // `stations` ([{ station, via }], from matchStops) are the stations found by a name in another
-// language, given train times too: in Chinese or Tamil as "勿洛 / Bedok MRT station", the name
+// language, given train times too (`noteFirst` puts the note above them: what was searched for
+// instead): in Chinese or Tamil as "勿洛 / Bedok MRT station", the name
 // marked with its lang. A stop found through one has its name in your language as a hint.
-function renderAcList(box, stops, services = [], postal = null, direct = null, note = '', campus = null, station = null, stations = []) {
+function renderAcList(box, stops, services = [], postal = null, direct = null, note = '', campus = null, station = null, stations = [], noteFirst = false) {
     const lang = I18n.lang();
     // A station's name for a sentence: the Chinese or Tamil one marked with its language, with
     // the English beside it (StationSearch.shown).
@@ -699,7 +714,9 @@ function renderAcList(box, stops, services = [], postal = null, direct = null, n
     const campusRoutes = campus?.routes || [];
     const campusStops = campus?.stops || [];
     if (!stops.length && !services.length && !postal && !campusRoutes.length && !campusStops.length && !station && !named.length) { box.hidden = true; box.innerHTML = ''; return; }
+    const noteHtml = note ? `<div class="acNote${noteFirst ? ' acFixed' : ''}">${escapeHtml(note)}</div>` : '';
     box.innerHTML =
+        (noteFirst ? noteHtml : '') +
         (station
             ? `<div class="acItem acService acTrains" data-trains="${escapeHtml(station.codes.join(','))}">` +
               `<span class="code">${ico('train')} ${escapeHtml(tr('trains.title', 'Train times'))}</span>` +
@@ -712,7 +729,7 @@ function renderAcList(box, stops, services = [], postal = null, direct = null, n
             `<span class="name">${trainsText(h.station)}</span>` +
             `</div>`
         ).join('') +
-        (note ? `<div class="acNote">${escapeHtml(note)}</div>` : '') +
+        (noteFirst ? '' : noteHtml) +
         (postal
             ? `<div class="acItem acService" data-postal="${escapeHtml(postal)}">` +
               `<span class="code">${ico('pin')} ${escapeHtml(postal)}</span>` +
@@ -767,26 +784,30 @@ function attachAutocomplete(input, box, { withServices = false, withCampus = fal
     // The stops to suggest, in the order shown, so Enter picks the one at the top.
     const suggest = (v) => {
         if (!directFor) return { ...matchStops(v), direct: null };
-        const { stops: all, note } = matchStops(v, DIRECT_CHECK_LIMIT);
+        const { stops: all, note, fixed } = matchStops(v, DIRECT_CHECK_LIMIT);
         const direct = new Map();
         for (const s of all) {
             const buses = directFor(s.code);
             if (buses) direct.set(s.code, buses);
         }
         const stops = [...all.filter(s => direct.has(s.code)), ...all.filter(s => !direct.has(s.code))].slice(0, 20);
-        return { stops, direct, note: [direct.size ? directNote?.(direct.size) : '', note].filter(Boolean).join(' · ') };
+        return { stops, direct, fixed, note: [direct.size ? directNote?.(direct.size) : '', note].filter(Boolean).join(' · ') };
     };
     const render = () => {
         const v = input.value;
-        const { stops, direct, note, station, stations } = suggest(v);
+        const { stops: suggested, direct, note: said, station, stations: named, fixed } = suggest(v);
         // The campus shuttles, fetched the first time they're wanted (js/campus.js).
         // Only while something's typed: on an empty box it would wipe the past searches and
         // favourites dropped down there (js/recents.js) the first time the box is tapped.
         if (withCampus && window.Campus && !Campus.isReady()) Campus.load().then(() => { if (document.activeElement === input && input.value.trim()) render(); }).catch(() => {});
+        const campus = withCampus && window.Campus?.isReady() ? Campus.search(v) : null;
+        // A shuttle's route or stop is what was typed after all, so nothing else is guessed at.
+        const guessed = fixed && (campus?.routes.length || campus?.stops.length);
+        const [stops, stations, note] = guessed ? [[], [], ''] : [suggested, named, said];
         renderAcList(box, stops, withServices && BusNet.isReady() ? BusNet.matchServices(v, 4) : [],
-            isPostalCode(v) ? v.trim() : null, direct, note, withCampus && window.Campus?.isReady() ? Campus.search(v) : null,
+            isPostalCode(v) ? v.trim() : null, direct, note, campus,
             withTrains && window.Trains ? station || StationSearch.find(v) : null,
-            withTrains && window.Trains ? stations : []);
+            withTrains && window.Trains ? stations : [], !!fixed);
     };
     input.addEventListener('input', render);
     input.addEventListener('focus', render);
@@ -1851,7 +1872,6 @@ async function openBusPicker() {
 let svcState = null;
 
 async function openService(service, { fromStop = null, onward = false, dir = null } = {}) {
-    service = String(service).toUpperCase();
     try {
         await BusNet.load(stopsIndex);
     } catch (e) {
@@ -1859,7 +1879,8 @@ async function openService(service, { fromStop = null, onward = false, dir = nul
         alert(tr('route.loadFailed', 'Could not load route information.'));
         return;
     }
-    if (!BusNet.hasService(service)) { alert(`No route found for bus ${service}.`); return; }
+    if (!BusNet.spelled(service)) { alert(`No route found for bus ${service}.`); return; }
+    service = BusNet.spelled(service);
 
     const dirs = BusNet.directions(service);
     const onRoute = !!fromStop && dirs.some(d => BusNet.runStops(service, d).includes(fromStop));
@@ -2504,7 +2525,7 @@ async function runSearch() {
     const svc = v.toUpperCase();
     if (/^[0-9A-Z]{1,4}$/.test(svc)) {
         try { await BusNet.load(stopsIndex); } catch { /* fall through to the stop search */ }
-        if (BusNet.hasService(svc)) { searchBus(svc); return; }
+        if (BusNet.spelled(svc)) { searchBus(BusNet.spelled(svc)); return; }
     }
 
     // A campus shuttle's route ("A1", "CL-B"), or a campus stop LTA hasn't got ("PGP") by its
@@ -2517,9 +2538,12 @@ async function runSearch() {
         if (campus.stops[0] && fold(campus.stops[0].name) === fold(v)) { loadStop(campus.stops[0].key); return; }
     }
 
-    const { stops, note } = matchStops(v);
-    // A station ("Bedok MRT") lists its stops to pick from, as a postal code does.
-    if (stops[0]?.distance != null) { openNearbyList(stops, note); return; }
+    const { stops, note, fixed } = matchStops(v);
+    const shuttle = fixed && window.Campus?.search(v, 1).stops[0];
+    if (shuttle) { loadStop(shuttle.key); return; }
+    // A station ("Bedok MRT") lists its stops to pick from, as a postal code does. So does a guess at
+    // what was meant, even at one stop, rather than opening a stop nobody asked for.
+    if (stops[0]?.distance != null || (fixed && stops.length)) { openNearbyList(stops, note); return; }
     const first = stops[0];
     if (first) {
         Recents.add(Recents.stopItem(first.code));

@@ -168,7 +168,7 @@ The commands themselves are `main-site/js/sgbus-core.js`, the same file the web 
 colours, the `sgbus>` prompt and its history, `update`, and routines as notifications. It
 runs the site's own code for the route planner, stop search with LTA's short forms,
 stations, train line names and reading iCal (`main-site/js/when.js`, `network.js`,
-`journeys.js`, `contractions.js`, `station-search.js`, `mrt-stations.js`, `calendar.js`) in
+`journeys.js`, `contractions.js`, `spelling.js`, `station-search.js`, `mrt-stations.js`, `calendar.js`) in
 a sandbox standing in for a browser, so it finds what the web app finds. In this repository
 it reads them from `main-site/js`, so `node cli/sgbus.js 84009` works as it is.
 

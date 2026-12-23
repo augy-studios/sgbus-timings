@@ -112,6 +112,12 @@ Every app shares one version number. Raise it in all three places together, or t
   `stations.py` and `bus_stops.py` (the user's Telegram language), in step. Checks:
   `scripts/search-multilingual-test.cjs` and `.mjs`, `bot-search-multilingual-test.py`, the app's
   `test/search_multilingual_test.dart`.
+- **Typos in a search:** when nothing matches, what was probably meant is searched for and a line says so
+  (`docs/search-typos-spec.md`): English and Malay by spelling (`js/spelling.js`), Chinese by sound (欲狼 for
+  裕廊: `bySound` in `js/station-search.js`, from `say` in `rail-stations.json`, made by
+  `vendor-rail-names.mjs --say`). The app's `lib/data/spelling.dart` and `stations.dart`, and the bot's
+  `spelling.py` and `stations.py`, in step. Checks: `scripts/search-typos-test.mjs` and `.cjs`,
+  `bot-search-typos-test.py`, the app's `test/search_typos_test.dart`.
 - **Explorer's arrows** round a card, to the stops and stations next door: `js/map-hop.js` and
   `flutter/lib/features/map/map_hop.dart`, in step (stations from `rail.json`'s links, stops from the
   bus routes, shuttles from `Campus.neighbours`). Checks: `scripts/explorer-hop-test.cjs`, the app's

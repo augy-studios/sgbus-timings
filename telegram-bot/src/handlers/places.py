@@ -18,7 +18,7 @@ from ..flows import Flow, clear_flow, get_flow, register_flow, set_flow
 from ..format import escape_md
 from ..nav_api import NavError, places, share_place
 from ..lta import fetch_arrivals
-from ..nav_view import NO_MATCH, _eta_text, place_button_text
+from ..nav_view import NO_MATCH, _eta_text, place_button_text, places_title
 from ..reply import edit_rich_message, send_rich_message
 from ..saved_places import (
     KINDS,
@@ -422,15 +422,16 @@ def register_places(client):
             await event.respond("Send at least two letters of a place, or your location.")
             raise events.StopPropagation
         try:
-            found = await places(text)
+            found = await places(text, guess=True)
         except NavError as err:
             await event.respond(str(err))
             raise events.StopPropagation
         if not found:
             await event.respond(NO_MATCH)
             raise events.StopPropagation
-        if len(found) == 1:
+        # A guess at what was meant is offered, never picked for you.
+        if len(found) == 1 and not found[0].get("fixed"):
             await save_where(client, chat_id, kind, found[0])
             raise events.StopPropagation
-        await event.respond("Did you mean:", buttons=pick_buttons(found, kind))
+        await event.respond(places_title(text, found), buttons=pick_buttons(found, kind), parse_mode=None)
         raise events.StopPropagation

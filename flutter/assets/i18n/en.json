@@ -1437,6 +1437,7 @@
   "scan.noCamera": "The camera isn’t allowed. Allow Camera for SG Bus Timings in Android’s settings, then try again.",
   "scan.point": "Point the camera at the 5-digit code on the bus stop’s pole",
   "search.badCode": "Please enter a valid 5-digit bus stop code.",
+  "search.fixed": "Nothing for “{typed}”. Showing “{fixed}”.",
   "search.nearPostal": "Bus stops near this postal code",
   "search.noMatch": "No bus stops matched that. Try a bus stop number or part of its name.",
   "search.noPostal": "No address has the postal code {code}.",

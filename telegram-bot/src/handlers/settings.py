@@ -10,7 +10,7 @@ from ..favourites import list_favourites
 from ..flows import Flow, clear_flow, get_flow, register_flow, set_flow
 from ..format import escape_md
 from ..nav_api import NavError, places
-from ..nav_view import NO_MATCH, place_button_text
+from ..nav_view import NO_MATCH, place_button_text, places_title
 from ..reply import send_rich_message
 from ..saved_places import KINDS as PLACE_KINDS
 from ..saved_places import get_place, set_place
@@ -309,17 +309,18 @@ def register_settings(client):
                 await event.respond("Send at least two letters of a place, or your location.")
                 raise events.StopPropagation
             try:
-                found = await places(text)
+                found = await places(text, guess=True)
             except NavError as err:
                 await event.respond(str(err))
                 raise events.StopPropagation
             if not found:
                 await event.respond(NO_MATCH)
                 raise events.StopPropagation
-            if len(found) == 1:
+            # A guess at what was meant is offered, never picked for you.
+            if len(found) == 1 and not found[0].get("fixed"):
                 await save_place(client, chat_id, field, found[0])
                 raise events.StopPropagation
-            await event.respond("Did you mean:", buttons=place_pick_buttons(found, field))
+            await event.respond(places_title(text, found), buttons=place_pick_buttons(found, field), parse_mode=None)
             raise events.StopPropagation
 
 

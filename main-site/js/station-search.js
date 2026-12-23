@@ -9,7 +9,8 @@
 //
 // Stations are found by their names in other languages too (each station has `zh` Chinese, `ta`
 // Tamil, `py` the Chinese in pinyin, `tr` the Tamil in Latin letters, and `ms` where Malay has
-// its own: scripts/vendor-rail-names.mjs): match(), stopsNamed(), display(). In step with the
+// its own: scripts/vendor-rail-names.mjs): match(), stopsNamed(), display(). Chinese typed with the
+// wrong characters of the right sound finds them too (欲狼 for 裕廊: bySound). In step with the
 // app's lib/data/stations.dart and the bot's stations.py.
 // Plain script: this project does not use ES modules, so it goes on the global object, which is
 // window in the browser and in the CLI's sandbox. /api/places imports it as it is
@@ -25,12 +26,13 @@
   const LRT_PREFIXES = ['BP', 'SW', 'SE', 'STC', 'PW', 'PE', 'PTC'];
 
   let stations = null;
+  let say = {}; // each syllable in a station's name, with the characters said that way
   let loading = null;
 
   function load() {
     loading ??= fetch('/data/rail-stations.json')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((data) => { stations = data.stations; })
+      .then((data) => use(data.stations, data.say))
       .catch(() => { loading = null; });
     return loading;
   }
@@ -144,6 +146,52 @@
     return k;
   }
 
+  // ---- Chinese by its sound (docs/search-typos-spec.md) ----
+
+  // The word for a station after its name, left off: 裕廊地铁站, 裕廊站.
+  const STATION_WORD = /(?:地铁|地鐵|轻轨|輕軌)?(?:站|车站|車站)$|(?:地铁|地鐵|轻轨|輕軌)$/;
+  // Sounds many people don't tell apart, as one: zh, ch and sh with z, c and s, n with l at the
+  // start, ng with n at the end.
+  const alike = (s) => s.replace(/^([zcs])h/, '$1').replace(/^n/, 'l').replace(/ng$/, 'n');
+
+  let said = null; // character -> its syllables, from `say`
+  function sounds() {
+    if (!said) {
+      said = new Map();
+      for (const [s, chars] of Object.entries(say)) for (const c of chars) said.set(c, [...(said.get(c) || []), s]);
+    }
+    return said;
+  }
+
+  // The stations whose names have a run said as the characters typed, as match()'s hits, each with
+  // `fixed`, its own characters there ("裕廊"), or '' if they're the ones typed (裕廊站). None for one character, which too many names have.
+  // By exact syllables, or if none, with the sounds alike.
+  function bySound(q) {
+    const typed = [...q.replace(STATION_WORD, '')];
+    if (typed.length < 2 || !typed.every((c) => CJK.test(c))) return [];
+    const said = sounds();
+    for (const same of [(s) => s, alike]) {
+      const ways = typed.map((c) => new Set((said.get(c) || []).map(same)));
+      const out = [];
+      for (const station of stations) {
+        const zh = [...(station.zh || '')];
+        const py = (station.py || '').split(' ');
+        if (zh.length !== py.length) continue;
+        for (let at = 0; at + typed.length <= zh.length; at++) {
+          if (!typed.every((c, i) => c === zh[at + i] || ways[i].has(same(py[at + i])))) continue;
+          const own = zh.slice(at, at + typed.length).join('');
+          out.push({ station, via: ['zh'], latin: false, exact: typed.length === zh.length, fixed: own === typed.join('') ? '' : own });
+          break;
+        }
+      }
+      if (out.length) return out;
+    }
+    return [];
+  }
+
+  // What the stations found by sound are really called, for "Showing 裕廊": '' if none were.
+  const fixedName = (hits) => [...new Set(hits.map((h) => h.fixed).filter(Boolean))].join(' / ');
+
   // Which languages' names a search is in, from the app's language. A name in one of these
   // ranks above a match through another language's. Malay has the English names but for two.
   const DEVICE = { en: ['en'], ms: ['en', 'ms'], 'zh-sg': ['zh'], zh: ['zh'], ta: ['ta'] };
@@ -151,7 +199,8 @@
 
   // The stations a search names, as [{ station, via }], via being the languages it matched
   // through ('en': name or code, 'ms', 'zh': Chinese or pinyin, 'ta': Tamil or its Latin
-  // letters). The device language's first, then the order of the stations.
+  // letters). The device language's first, then the order of the stations. Chinese that's in no
+  // station's name is matched by its sound, with `fixed` on each.
   function match(query, lang) {
     if (!stations) return [];
     const q = norm(query);
@@ -167,6 +216,7 @@
       if ((TAMIL.test(q) && k.ta.includes(q)) || (latin && q.length >= MIN_LATIN && k.tr.includes(fold(q)))) via.push('ta');
       if (via.length) out.push({ station, via, latin, exact: q === k.en || q === k.ms || q === k.zh || q === k.py || q === k.ta || fold(q) === k.tr || k.codes.includes(q) });
     }
+    if (CJK.test(q) && !out.length) out.push(...bySound(q));
     // The device language's first, and a whole name before part of one ("勿洛" before "勿洛北").
     const rank = (h) => (lang !== undefined && !inLang(h.via, lang) ? 2 : 0) + (h.exact ? 0 : 1);
     return out.map((h, i) => [rank(h), i, h]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
@@ -232,7 +282,7 @@
   }
 
   // For where there's no page to fetch from: the API and the checks give the stations they have.
-  const use = (list) => { stations = list; };
+  function use(list, syllables = {}) { stations = list; say = syllables; said = null; }
 
-  globalThis.StationSearch = { load, use, find, label, shown, shownText, stopsAt, all, match, inLang, stopsNamed, named, combine, display, norm, fold };
+  globalThis.StationSearch = { load, use, find, label, shown, shownText, stopsAt, all, match, inLang, stopsNamed, named, combine, display, fixedName, norm, fold };
 })();

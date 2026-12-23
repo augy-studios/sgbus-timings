@@ -1437,6 +1437,7 @@
   "search.noMatch": "没有符合的巴士站。试试巴士站编号或部分站名。",
   "search.noPostal": "没有地址的邮区编号是 {code}。",
   "search.postalFailed": "无法查询这个邮区编号。请再试一次。",
+  "search.fixed": "找不到“{typed}”。显示“{fixed}”的结果。",
   "search.stopsAt": "{station} 的巴士站",
   "search.stopsNear": "{place}（{code}）附近的巴士站",
   "search.typeSomething": "输入巴士站名、5 位数巴士站编号、6 位数邮区编号或巴士号码。",

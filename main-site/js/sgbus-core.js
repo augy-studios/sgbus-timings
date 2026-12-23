@@ -315,8 +315,24 @@
     let findFor = null;
     // A station's name in Chinese or Tamil, in pinyin or Tamil in Latin letters, finds it and the
     // stops named after it too, the app's language first (StationSearch.match, in step with the
-    // site's matchStops). Each stop found that way has `via`, the station.
+    // site's matchStops). Each stop found that way has `via`, the station. When nothing matches, what
+    // was probably meant is searched for instead, and the note says so (js/spelling.js; Chinese by its
+    // sound, StationSearch.bySound), with `fixed` what that was.
     async function matchStops(q, limit = 20) {
+      const s = host.scripts();
+      const said = (fixed) => `Nothing for "${q.trim()}". Showing "${fixed}".`;
+      const as = await searchStops(q, limit);
+      if (as.heard) return { ...as, fixed: as.heard, note: said(as.heard) };
+      if (as.stops.length || !s.Spelling) return as;
+      const likely = s.Spelling.likely(q, s.Spelling.vocab(findIndex || [], s.StationSearch.all()));
+      for (const fixed of likely) {
+        const found = await searchStops(fixed, limit);
+        if (found.stops.length) return { ...found, fixed, note: said(fixed) };
+      }
+      return as;
+    }
+
+    async function searchStops(q, limit = 20) {
       const base = await matchStopsByName(q, limit);
       const s = host.scripts();
       const SS = s.StationSearch;
@@ -330,7 +346,7 @@
       // `via` is the station's English name, and `viaName` its name in your language when that's
       // Chinese or Tamil.
       const merged = SS.combine(base.stops, through, lang, limit).map(({ via, ...x }) => (via ? { ...x, via: via.name, ...(SS.display(via, lang).lang && { viaName: SS.display(via, lang).name }) } : x));
-      return { stops: merged, note: base.note || (merged.length && (hits.length === 1 || hits[0].exact) ? `Bus stops at ${stationName(hits[0].station)}` : '') };
+      return { stops: merged, heard: SS.fixedName(hits), note: base.note || (merged.length && (hits.length === 1 || hits[0].exact) ? `Bus stops at ${stationName(hits[0].station)}` : '') };
     }
 
     // "勿洛 / Bedok MRT station" in Chinese or Tamil, "Bedok MRT station" otherwise.
@@ -548,8 +564,9 @@
         note(dim(`${field}: ${stopText(near.code)}, the nearest stop to ${p.address}`));
         return near.code;
       }
-      const { stops: found } = await matchStops(t, 5);
+      const { stops: found, note: extra, fixed } = await matchStops(t, 5);
       if (!found.length) throw new Fail(`No stop matched "${t}" for the ${field.toLowerCase()}.`);
+      if (fixed) note(dim(extra));
       if (found.length > 1) note(dim(`${field}: ${stopText(found[0].code)}. Others: ${found.slice(1).map((s) => stopText(s.code)).join(', ')}`));
       return found[0].code;
     }
@@ -559,7 +576,7 @@
     async function showBus(no, opts) {
       const net = await network();
       const B = net.BusNet;
-      no = no.toUpperCase();
+      no = B.spelled(no) || no.toUpperCase();
       if (!B.hasService(no)) throw new Fail(`No route found for bus ${no}.`);
       const dirs = B.directions(no);
       const from = opts.from ? await resolveStop(opts.from, 'From') : null;
@@ -1547,7 +1564,8 @@
           return showStop(code, busFilter(rest.slice(1).join(',')), opts);
         }
         case 'search': case 'find': {
-          const { stops: found, note: extra } = await matchStops(rest.join(' '));
+          const { stops: found, note: extra, fixed } = await matchStops(rest.join(' '));
+          if (fixed && opts.json) note(dim(extra));
           if (opts.json) return out(JSON.stringify(found, null, 2));
           if (!found.length) throw new Fail('No bus stops matched that. Try a stop code, part of its name or road, a station, or a postal code.');
           return out(...stopListLines(extra || 'Bus stops', found));
@@ -1609,10 +1627,12 @@
       if (/^\d{6}$/.test(text)) return run(['near', text, ...Object.entries(opts).map(([k, v]) => (v === true ? `--${k}` : `--${k}=${v}`))]);
       if (/^[0-9A-Za-z]{1,4}$/.test(text)) {
         const net = await network().catch(() => null);
-        if (net?.BusNet.hasService(text.toUpperCase())) return showBus(text, opts);
+        if (net?.BusNet.spelled(text)) return showBus(text, opts);
       }
-      const { stops: found, note: extra } = await matchStops(text);
+      const { stops: found, note: extra, fixed } = await matchStops(text);
       if (!found.length) throw new Fail('No bus stops matched that. Try a stop code, part of its name or road, a station, a postal code or a bus. sgbus help lists the rest.');
+      // A guess says so, where no list will.
+      if (fixed && (found.length === 1 || opts.json)) note(dim(extra));
       if (found.length === 1) return showStop(found[0].code, null, opts);
       if (opts.json) return out(JSON.stringify(found, null, 2));
       out(...stopListLines(extra || 'Did you mean', found));

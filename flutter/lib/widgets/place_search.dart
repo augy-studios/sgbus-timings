@@ -13,6 +13,7 @@ import '../data/recents.dart';
 import '../data/when.dart';
 import '../data/stations.dart';
 import '../data/search.dart';
+import '../data/spelling.dart';
 import '../data/stops.dart';
 import '../desktop/adaptive.dart';
 import '../i18n/i18n.dart';
@@ -110,7 +111,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
     _timer = Timer(link ? Duration.zero : const Duration(milliseconds: 250), () async {
       final mine = ++_token;
       try {
-        final r = await Api.get('places', query: {'q': q, 'lang': I18n.I.lang});
+        final r = await Api.get('places', query: {'q': q, 'lang': I18n.I.lang, 'fix': '1'});
         if (mine != _token || !mounted) return;
         final found = [for (final p in (r as List? ?? const [])) if (p is Map) PlacePick.from(p)];
         if (link && found.length == 1) {
@@ -119,7 +120,9 @@ class _PlaceSheetState extends State<_PlaceSheet> {
         }
         setState(() {
           _found = found;
-          _note = '';
+          // What was searched for instead, when nothing matched as typed.
+          final fixed = r is List && r.isNotEmpty && r.first is Map ? '${(r.first as Map)['fixed'] ?? ''}' : '';
+          _note = fixed.isEmpty ? '' : StopSearch.fixedNote(q, fixed);
         });
       } on ApiError catch (e) {
         // Coordinates or a plus code outside Singapore and Johor Bahru: said, rather than an empty list.
@@ -143,38 +146,16 @@ class _PlaceSheetState extends State<_PlaceSheet> {
     });
   }
 
-  // Places with no /api/places to ask: MRT and LRT stations and bus stops, as it lists them, an exact
-  // stop code first. No addresses or buildings, which are OneMap's.
+  // Places with no /api/places to ask (PhonePlaces).
   Future<void> _onPhone(String q) async {
+    final mine = _token;
     await Stops.load();
     await Stations.load().catchError((_) {});
-    if (!mounted) return;
-    final lower = q.toLowerCase();
-    final lang = I18n.I.lang;
-    final found = StopSearch.match(q, limit: 6);
-    // A station by its English name or code, or by another language's (Stations.named).
-    final stations = Stations.match(q, lang)
-        .where((h) => h.via.contains('en') || Stations.named([h], lang, found.stops.length).isNotEmpty)
-        .take(4)
-        .map((h) => h.station)
-        .map((s) => PlacePick(label: '${s.name} station', lat: s.lat, lng: s.lng, kind: 'station', sub: s.codes.join(' / '), code: s.codes.join('/'), zh: s.zh, ta: s.ta));
-    final stops = found.stops.where((h) => h.stop.lat != null && h.stop.lng != null).map((h) {
-      final s = h.stop;
-      return PlacePick(
-        label: s.name.isEmpty ? s.code : s.name,
-        lat: s.lat!,
-        lng: s.lng!,
-        kind: 'stop',
-        sub: '${tr('favs.stop', 'Bus stop {code}', {'code': s.code})}${s.road.isEmpty ? '' : ' · ${s.road}'}',
-        code: s.code,
-        zh: h.via?.zh,
-        ta: h.via?.ta,
-      );
-    });
-    final exact = stops.where((s) => s.code == lower);
+    if (mine != _token || !mounted) return;
+    final got = PhonePlaces.find(q);
     setState(() {
-      _found = [...exact, ...stations, ...stops.where((s) => s.code != lower)];
-      _note = '';
+      _found = got.places;
+      _note = got.fixed.isEmpty ? '' : StopSearch.fixedNote(q, got.fixed);
     });
   }
 
@@ -267,7 +248,7 @@ class _PlaceSheetState extends State<_PlaceSheet> {
                     }
                   : null,
             ),
-          if (_note.isNotEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(_note, style: TextStyle(color: sg.muted))),
+          if (_note.isNotEmpty) Padding(padding: const EdgeInsets.all(8), child: Semantics(container: true, liveRegion: true, child: Text(_note, style: TextStyle(color: sg.muted)))),
           for (final p in _found)
             ListTile(
               leading: Icon(p.kind == 'station' ? Icons.train_outlined : p.kind == 'stop' ? Icons.directions_bus_outlined : Icons.place_outlined),
@@ -282,5 +263,47 @@ class _PlaceSheetState extends State<_PlaceSheet> {
         ]),
       ),
     );
+  }
+}
+
+/// The places the phone finds by itself: MRT and LRT stations and bus stops, as /api/places lists
+/// them, an exact stop code first. No addresses or buildings, which are OneMap's. When there are none,
+/// what was probably meant (data/spelling.dart), which `fixed` then is. As the site's placesOnPhone.
+class PhonePlaces {
+  PhonePlaces._();
+
+  static ({List<PlacePick> places, String fixed}) find(String q) {
+    final got = _search(q);
+    if (got.places.isNotEmpty || Stops.all.isEmpty) return got;
+    final fixed = Spelling.fix(q, Spelling.vocab(Stops.all, Stations.all), (text) => _search(text).places.isNotEmpty);
+    return fixed.isEmpty ? got : (places: _search(fixed).places, fixed: fixed);
+  }
+
+  static ({List<PlacePick> places, String fixed}) _search(String q) {
+    final lower = q.trim().toLowerCase();
+    final lang = I18n.I.lang;
+    final found = StopSearch.search(q, limit: 6);
+    final hits = Stations.match(q, lang);
+    // A station by its English name or code, or by another language's (Stations.named).
+    final stations = hits
+        .where((h) => h.via.contains('en') || Stations.named([h], lang, found.stops.length).isNotEmpty)
+        .take(4)
+        .map((h) => h.station)
+        .map((s) => PlacePick(label: '${s.name} station', lat: s.lat, lng: s.lng, kind: 'station', sub: s.codes.join(' / '), code: s.codes.join('/'), zh: s.zh, ta: s.ta));
+    final stops = found.stops.where((h) => h.stop.lat != null && h.stop.lng != null).map((h) {
+      final s = h.stop;
+      return PlacePick(
+        label: s.name.isEmpty ? s.code : s.name,
+        lat: s.lat!,
+        lng: s.lng!,
+        kind: 'stop',
+        sub: '${tr('favs.stop', 'Bus stop {code}', {'code': s.code})}${s.road.isEmpty ? '' : ' · ${s.road}'}',
+        code: s.code,
+        zh: h.via?.zh,
+        ta: h.via?.ta,
+      );
+    });
+    final exact = stops.where((s) => s.code == lower);
+    return (places: [...exact, ...stations, ...stops.where((s) => s.code != lower)], fixed: Stations.fixedName(hits));
   }
 }

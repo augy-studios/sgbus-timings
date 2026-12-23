@@ -30,6 +30,10 @@ order, across the stop's name and its road, and the long forms of LTA's short
 ones, **Block** for Blk, **Jalan** for Jln. So `block 29 bahagia` finds Blk 29 on
 Jln Bahagia.
 
+When nothing matches, the bot offers what you [probably meant](search.md#typos),
+under a line such as **Nothing for "bedko". Showing "Bedok".** Tap the place if
+it's right: a guess is never set for you.
+
 ### Coordinates and plus codes
 
 Either end can be a point on the map, set as soon as it's sent:

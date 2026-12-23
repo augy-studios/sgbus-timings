@@ -24,6 +24,9 @@ It is handy for telling a friend when the bus is coming.
 3. Results appear above the message box. Tap one to post that stop's live
    timings into the chat.
 
+A [typo](search.md#typos) finds what you probably meant, with a line above the
+results saying so.
+
 With nothing after the username, the results are your favourite stops.
 
 ## What gets posted

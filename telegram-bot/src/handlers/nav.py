@@ -9,7 +9,7 @@ from ..flows import Flow, end_flow, get_flow, register_flow, set_flow
 from ..journeys import direct_services
 from ..lta import fetch_arrivals
 from ..nav_api import NavError, places, plan
-from ..nav_view import MAX_OPTIONS, NO_MATCH, build_mynavs_view, build_nav_option, build_nav_panel, first_bus, nav_place_buttons, option_is_live
+from ..nav_view import MAX_OPTIONS, NO_MATCH, build_mynavs_view, build_nav_option, build_nav_panel, first_bus, nav_place_buttons, option_is_live, places_title
 from ..navs import note_nav_stations
 from ..navs import clear_nav_draft, draft_place, draft_via, draft_when, get_favourite_nav, get_nav_draft, row_via, start_nav_draft
 from ..reply import edit_rich_message, send_rich_message
@@ -230,16 +230,17 @@ def register_nav(client):
             await event.respond("Send at least two letters of a place, or share your location.")
             raise events.StopPropagation
         try:
-            found = await places(text)
+            found = await places(text, guess=True)
         except NavError as err:
             await event.respond(str(err))
             raise events.StopPropagation
         if not found:
             await event.respond(NO_MATCH)
             raise events.StopPropagation
-        if len(found) == 1:
+        # A guess at what was meant is offered, never picked for you.
+        if len(found) == 1 and not found[0].get("fixed"):
             p = found[0]
             await set_end(client, event.chat_id, draft["field"], {"label": p["label"], "lat": p["lat"], "lng": p["lng"]})
             raise events.StopPropagation
-        await event.respond("Did you mean:", buttons=nav_place_buttons(found, draft["field"]))
+        await event.respond(places_title(text, found), buttons=nav_place_buttons(found, draft["field"]), parse_mode=None)
         raise events.StopPropagation

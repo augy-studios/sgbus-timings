@@ -184,11 +184,37 @@ class _TimingsPageState extends State<TimingsPage> {
       _openStop(code, service: rest.isEmpty ? null : rest);
       return;
     }
-    final hits = StopSearch.match(v).stops;
+    final match = StopSearch.match(v);
+    final hits = match.stops;
+    if (match.fixed.isNotEmpty) {
+      // A bus or a campus shuttle's route or stop is what was typed after all.
+      if (BusNet.spelled(v) != null) {
+        _done();
+        BusScreen.open(v);
+        return;
+      }
+      final campus = Campus.search(v, 1);
+      if (campus.routes.isNotEmpty) {
+        _done();
+        CampusRouteScreen.open(campus.routes.first.key);
+        return;
+      }
+      if (campus.stops.isNotEmpty) {
+        _done();
+        CampusStopScreen.open(campus.stops.first.key);
+        return;
+      }
+      // A guess lists its stops to pick from, even one, rather than opening one nobody asked for.
+      if (hits.isNotEmpty) {
+        _done();
+        showStopList(context, match.note, [for (final h in hits) StopRowItem(h.stop.code, distance: h.distance)], onPick: _openStop);
+        return;
+      }
+    }
     if (hits.isNotEmpty) {
       _openStop(hits.first.stop.code);
-    } else if (BusNet.hasService(v.toUpperCase())) {
-      BusScreen.open(v.toUpperCase());
+    } else if (BusNet.spelled(v) != null) {
+      BusScreen.open(v);
     } else {
       AppNav.say(tr('search.noMatch', 'No bus stops matched that. Try a bus stop number or part of its name.'));
     }
@@ -247,14 +273,19 @@ class _TimingsPageState extends State<TimingsPage> {
     final sg = context.sg;
     final q = _q.text;
     final searching = _open && q.trim().isNotEmpty;
-    final match = searching ? StopSearch.match(q) : null;
+    var match = searching ? StopSearch.match(q) : null;
     final services = searching ? BusNet.matchServices(q, 4) : const <String>[];
     final postal = searching && StopSearch.isPostal(q) ? q.trim() : null;
     // The shuttle buses' routes and the campus stops LTA hasn't got, fetched the first time.
     if (searching && !Campus.ready) Campus.load().then((_) => mounted ? setState(() {}) : null).catchError((_) => null);
     final campus = searching && Campus.ready ? Campus.search(q) : null;
+    // A shuttle's route or stop is what was typed after all, so nothing else is guessed at.
+    if (match != null && match.fixed.isNotEmpty && campus != null && (campus.routes.isNotEmpty || campus.stops.isNotEmpty)) match = const StopMatch();
     // A station search: its train times first (trains_screen.dart).
-    final station = searching ? Stations.find(q.trim().toLowerCase()) : null;
+    final station = searching ? match!.station ?? Stations.find(q.trim().toLowerCase()) : null;
+    final note = match == null || match.note.isEmpty
+        ? null
+        : Padding(padding: const EdgeInsets.all(6), child: Semantics(container: true, liveRegion: match.fixed.isNotEmpty, child: Text(match.note, style: TextStyle(color: sg.muted, fontSize: 13))));
 
     return SafeArea(
       child: NotificationListener<ScrollNotification>(
@@ -299,6 +330,8 @@ class _TimingsPageState extends State<TimingsPage> {
                     onPressed: _close,
                   ),
                 ),
+                // What was searched for instead, when nothing matched as typed, goes before all of it.
+                if (note != null && match!.fixed.isNotEmpty) note,
                 if (station != null)
                   _Suggestion(
                     icon: Icons.train_outlined,
@@ -323,7 +356,7 @@ class _TimingsPageState extends State<TimingsPage> {
                       TrainsScreen.open(h.station);
                     },
                   ),
-                if (match.note.isNotEmpty) Padding(padding: const EdgeInsets.all(6), child: Text(match.note, style: TextStyle(color: sg.muted, fontSize: 13))),
+                if (note != null && match.fixed.isEmpty) note,
                 if (postal != null)
                   _Suggestion(icon: Icons.place_outlined, code: postal, name: tr('search.nearPostal', 'Bus stops near this postal code'), onTap: () => _postal(postal)),
                 for (final no in services)

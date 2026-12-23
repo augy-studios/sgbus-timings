@@ -6,7 +6,9 @@ The stations come from sgraildata, copied from main-site/data/rail.json into
 rail_stations.json by scripts/vendor-rail.mjs. Each has its names in other languages
 (scripts/vendor-rail-names.mjs): zh Chinese, ta Tamil, py the Chinese in pinyin, tr the Tamil
 in Latin letters, ms Malay where it isn't the English one. match_stations() finds a station by
-any of them, in step with the site's js/station-search.js."""
+any of them, in step with the site's js/station-search.js. Chinese typed with the wrong characters
+of the right sound finds them too (欲狼 for 裕廊: by_sound), from `say`, each syllable in a station's
+name with the characters said that way."""
 
 import json
 import re
@@ -14,7 +16,9 @@ import unicodedata
 from pathlib import Path
 
 with open(Path(__file__).with_name("rail_stations.json"), encoding="utf-8") as f:
-    STATIONS = json.load(f)["stations"]
+    _DATA = json.load(f)
+STATIONS = _DATA["stations"]
+SAY = _DATA["say"]
 
 # "Bedok MRT", "Bedok MRT station", "Senja LRT", "Bedok station". Not "Bedok Stn": that's
 # how LTA names stops, so it stays a search of their names.
@@ -122,6 +126,55 @@ def _keys(s: dict) -> tuple:
     return k
 
 
+# ---- Chinese by its sound (docs/search-typos-spec.md) ----
+
+# The word for a station after its name, left off: 裕廊地铁站, 裕廊站.
+_STATION_WORD_RE = re.compile("(?:地铁|地鐵|轻轨|輕軌)?(?:站|车站|車站)$|(?:地铁|地鐵|轻轨|輕軌)$")
+
+# Each character to its syllables, from SAY.
+_SOUNDS: dict = {}
+for _syllable, _chars in SAY.items():
+    for _c in _chars:
+        _SOUNDS.setdefault(_c, []).append(_syllable)
+
+
+def _alike(s: str) -> str:
+    """Sounds many people don't tell apart, as one: zh, ch and sh with z, c and s, n with l at
+    the start, ng with n at the end."""
+    return re.sub("ng$", "n", re.sub("^n", "l", re.sub("^([zcs])h", r"\1", s)))
+
+
+def by_sound(q: str) -> list:
+    """The stations whose names have a run said as the characters typed, as match_stations()'s
+    hits, each with "fixed", its own characters there ("裕廊"), or "" if they're the ones typed
+    (裕廊站). None for one character, which too many names have. By exact syllables, or if none,
+    with the sounds alike."""
+    typed = _STATION_WORD_RE.sub("", q)
+    if len(typed) < 2 or not all(_CJK_RE.match(c) for c in typed):
+        return []
+    for same in (str, _alike):
+        ways = [{same(s) for s in _SOUNDS.get(c, ())} for c in typed]
+        out = []
+        for station in STATIONS:
+            zh, py = station.get("zh") or "", (station.get("py") or "").split(" ")
+            if len(zh) != len(py):
+                continue
+            for at in range(len(zh) - len(typed) + 1):
+                if all(c == zh[at + i] or same(py[at + i]) in ways[i] for i, c in enumerate(typed)):
+                    own = zh[at:at + len(typed)]
+                    out.append({"station": station, "via": {"zh"}, "latin": False,
+                                "exact": len(typed) == len(zh), "fixed": "" if own == typed else own})
+                    break
+        if out:
+            return out
+    return []
+
+
+def fixed_name(hits: list) -> str:
+    """What the stations found by sound are really called, for 'Showing "裕廊"': "" if none were."""
+    return " / ".join(dict.fromkeys(h["fixed"] for h in hits if h.get("fixed")))
+
+
 _DEVICE = {"en": ("en",), "ms": ("en", "ms"), "zh-sg": ("zh",), "zh": ("zh",), "ta": ("ta",)}
 
 
@@ -136,7 +189,8 @@ def in_lang(via, lang: str) -> bool:
 def match_stations(query: str, lang: "str | None" = None) -> list:
     """The stations a search names, as [{"station", "via", "latin", "exact"}]: via the languages
     it matched through ("en" name or code, "ms", "zh" Chinese or pinyin, "ta" Tamil or its
-    Latin letters). The user's language first, and a whole name before part of one."""
+    Latin letters). The user's language first, and a whole name before part of one. Chinese that's
+    in no station's name is matched by its sound, with "fixed" on each (by_sound)."""
     q = norm(query)
     if not q:
         return []
@@ -156,6 +210,8 @@ def match_stations(query: str, lang: "str | None" = None) -> list:
         if via:
             exact = q in (en, ms, zh, py, ta) or fold(q) == tr or q in codes
             out.append({"station": s, "via": via, "latin": latin, "exact": exact})
+    if not out and _CJK_RE.search(q):
+        out = by_sound(q)
     def rank(h):
         return (2 if lang is not None and not in_lang(h["via"], lang) else 0) + (0 if h["exact"] else 1)
     return sorted(out, key=rank)  # stable

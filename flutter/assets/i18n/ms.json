@@ -1437,6 +1437,7 @@
   "search.noMatch": "Tiada perhentian bas sepadan. Cuba nombor perhentian bas atau sebahagian namanya.",
   "search.noPostal": "Tiada alamat dengan poskod {code}.",
   "search.postalFailed": "Tidak dapat mencari poskod itu. Sila cuba lagi.",
+  "search.fixed": "Tiada hasil untuk “{typed}”. Menunjukkan “{fixed}”.",
   "search.stopsAt": "Perhentian bas di {station}",
   "search.stopsNear": "Perhentian berhampiran {place} ({code})",
   "search.typeSomething": "Taip nama perhentian bas, kod perhentian 5 digit, poskod 6 digit, atau nombor bas.",

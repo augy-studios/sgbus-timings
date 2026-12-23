@@ -41,6 +41,19 @@ Type either the full word or the short one, and the search finds both.
 > The stop code is printed on the pole at every bus stop, and never changes. Better
 > still, [save the stop as a favourite](favourites.md).
 
+### Typos
+
+When nothing matches what you typed, the search tries what you probably meant and
+says so: `bedko` lists Bedok's stops under **Nothing for “bedko”. Showing “Bedok”.**
+Chinese typed with the wrong characters of the right sound works too: `欲狼` finds
+裕廊, Jurong East. A search that matches as typed is never changed.
+**Enter** lists what was found to pick from, even one stop, rather than opening it.
+
+<figure>
+<img src="/screenshots/android/search-typos.png" alt="The search box with jurnog east typed, and the list under it: Nothing for jurnog east, showing Jurong East, then Jurong East Int and the other stops there." width="412" height="892" loading="lazy">
+<figcaption>A typo, and what was probably meant.</figcaption>
+</figure>
+
 ### Station names in other languages
 
 A station is found by its name in Chinese or Tamil as well as English, and by

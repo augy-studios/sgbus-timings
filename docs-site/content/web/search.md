@@ -50,6 +50,19 @@ so `Bukit Batok` finds Bt Batok Int and `Opposite Block 10` finds Opp Blk 10.
 When some of the stops were only found that way, a line above them says so,
 such as **Also searched Bt for Bukit**.
 
+### Typos
+
+When nothing matches what you typed, the search tries what you probably meant and
+says so: `bedko` lists Bedok's stops under **Nothing for “bedko”. Showing “Bedok”.**
+Chinese typed with the wrong characters of the right sound works too: `欲狼` finds
+裕廊, Jurong East. A search that matches as typed is never changed.
+**Enter** lists what was found to pick from, even one stop, rather than opening it.
+
+<figure>
+<img src="/screenshots/web/search-typos.png" alt="The search box with jurnog east typed, and the list under it: Nothing for jurnog east, showing Jurong East, then Jurong East Int and the other stops there." width="458" height="350" loading="lazy">
+<figcaption>A typo, and what was probably meant.</figcaption>
+</figure>
+
 ### MRT and LRT stations
 
 LTA names the stops at a station "Bedok Stn", or after a block or a road, never

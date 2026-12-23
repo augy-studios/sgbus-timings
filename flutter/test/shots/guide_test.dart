@@ -237,6 +237,11 @@ void main() {
       await t.tap(find.byType(TextField).first);
       await settle(t);
     });
+    // A typo, and what was probably meant.
+    await shot(t, 'search-typos', () => onPage('timings', const TimingsPage()), withNav: true, then: (t) async {
+      await t.enterText(find.byType(TextField).first, 'jurnog east');
+      await settle(t);
+    });
     // A station by its Chinese name or its pinyin, and with the app in Chinese its name with the English beside it.
     await shot(t, 'search-multilingual', () => onPage('timings', const TimingsPage()), withNav: true, scripts: true, then: (t) async {
       await t.enterText(find.byType(TextField).first, '勿洛');

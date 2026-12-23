@@ -3,7 +3,7 @@ import re
 from telethon import Button, events
 
 from ..bus_routes import services_for_stop
-from ..bus_stops import get_bus_stop_by_code, nearest_bus_stops, search_bus_stops
+from ..bus_stops import find_bus_stops, get_bus_stop_by_code, nearest_bus_stops
 from ..buttons import make_button
 from ..favourite_buses import list_favourite_buses
 from ..favourite_prefs import get_pref, pin_favourites
@@ -25,6 +25,7 @@ from ..routines import (
     update_routine_stop,
     update_routine_time,
 )
+from ..spelling import fixed_note
 from ..stop_buses_view import GRID_COLUMNS, GRID_PAGE_SIZE
 from ..time_of_day import parse_time_of_day
 
@@ -315,11 +316,12 @@ def register_addroutine(client):
                 await finalize_stop(client, chat_id, exact["code"], exact["name"])
                 raise events.StopPropagation
 
-            matches = search_bus_stops(text, 10)
+            matches, fixed = find_bus_stops(text, 10)
             if not matches:
                 await event.respond("No bus stops matched that. Try a bus stop code or part of its name.")
                 raise events.StopPropagation
-            if len(matches) == 1:
+            # A guess at what was meant is offered, never picked for you.
+            if len(matches) == 1 and not fixed:
                 await finalize_stop(client, chat_id, matches[0]["code"], matches[0]["name"])
                 raise events.StopPropagation
 
@@ -333,7 +335,7 @@ def register_addroutine(client):
                 ]
                 for stop in matches
             ]
-            await event.respond("Did you mean:", buttons=buttons)
+            await event.respond(fixed_note(text, fixed) if fixed else "Did you mean:", buttons=buttons, parse_mode=None)
             raise events.StopPropagation
 
         if draft["step"] == "buses":

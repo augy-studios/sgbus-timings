@@ -2,7 +2,7 @@ import re
 
 from telethon import Button, events
 
-from ..bus_stops import get_bus_stop_by_code, nearest_bus_stops, search_bus_stops
+from ..bus_stops import find_bus_stops, get_bus_stop_by_code, nearest_bus_stops
 from ..buttons import make_button
 from ..favourites import list_favourites
 from ..flows import Flow, end_flow, get_flow, register_flow, set_flow
@@ -13,6 +13,7 @@ from ..postal import POSTAL_CODE_RE
 from ..reply import edit_rich_message, edit_rich_message_at, send_rich_message, sent_message_id
 from ..route_drafts import clear_route_draft, draft_when, get_route_draft, start_route_draft
 from ..route_view import build_route_view_async
+from ..spelling import fixed_note
 from ..when import parse_typed, problem
 from ..when_view import TYPED_HINT, build_when_prompt
 from .search import find_postal_stops
@@ -119,12 +120,13 @@ async def _offer_nearby(event, chat_id, nearby, near, draft):
     await event.respond(f"{prompt}. {note}:" if note else f"{prompt}:", buttons=buttons)
 
 
-async def _offer_matches(event, chat_id, matches, draft):
+async def _offer_matches(event, chat_id, matches, draft, said=""):
     """Stops matching a typed name, to pick the one meant. With the other end set, those
     with a bus straight to it (or from it) are ticked and go first, as near a place.
 
     Every match is checked, not just the first page of them: a stop with a direct bus is
-    the likeliest one meant, and it shouldn't be lost below the cut."""
+    the likeliest one meant, and it shouldn't be lost below the cut. `said` is the line saying
+    what was searched for instead, when nothing matched as typed."""
     matches = [dict(m) for m in matches]
     field, other = draft["field"], _other_end(draft)
     direct = _direct_buses(matches, field, other) if other else {}
@@ -143,7 +145,11 @@ async def _offer_matches(event, chat_id, matches, draft):
         for stop in shown
     ]
     note = _direct_note(field, other, direct)
-    await event.respond(f"Did you mean one of these? {note}:" if note else "Did you mean:", buttons=buttons)
+    if said:
+        text = f"{said} {note}." if note else said
+    else:
+        text = f"Did you mean one of these? {note}:" if note else "Did you mean:"
+    await event.respond(text, buttons=buttons, parse_mode=None)
 
 
 def _armed_draft(chat_id, fields=("start", "end")):
@@ -347,13 +353,14 @@ def register_newroute(client):
             await apply_stop(client, chat_id, exact["code"])
             raise events.StopPropagation
 
-        matches = search_bus_stops(text, _MATCHES_CHECKED)
+        matches, fixed = find_bus_stops(text, _MATCHES_CHECKED)
         if not matches:
             await event.respond("No bus stops matched that. Try a bus stop number, part of its name, or a postal code.")
             raise events.StopPropagation
-        if len(matches) == 1:
+        # A guess at what was meant is offered, never picked for you.
+        if len(matches) == 1 and not fixed:
             await apply_stop(client, chat_id, matches[0]["code"])
             raise events.StopPropagation
 
-        await _offer_matches(event, chat_id, matches, draft)
+        await _offer_matches(event, chat_id, matches, draft, fixed_note(text, fixed) if fixed else "")
         raise events.StopPropagation

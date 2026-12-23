@@ -123,5 +123,5 @@
     };
   }
 
-  globalThis.Contractions = { matcher };
+  globalThis.Contractions = { matcher, GROUPS };
 })();

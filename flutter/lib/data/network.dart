@@ -207,11 +207,19 @@ class BusNet {
   static bool hasService(String no) => _runs.containsKey(no);
   static Iterable<String> get allServices => _runs.keys;
 
+  /// A bus's number as the route list spells it, however it was typed: "10e" for "10E", as LTA
+  /// writes its express buses with a small e. Null when there's no such bus.
+  static String? spelled(String typed) {
+    final no = typed.trim();
+    if (_runs.containsKey(no)) return no;
+    return _runs.keys.where((k) => k.toUpperCase() == no.toUpperCase()).firstOrNull;
+  }
+
   /// Services whose number starts with what's been typed, in bus-number order.
   static List<String> matchServices(String query, [int limit = 6]) {
     final q = query.trim().toUpperCase();
     if (q.isEmpty || !RegExp(r'^[0-9A-Z]{1,4}$').hasMatch(q)) return const [];
-    final out = _runs.keys.where((no) => no.startsWith(q)).toList()..sort(byNumber);
+    final out = _runs.keys.where((no) => no.toUpperCase().startsWith(q)).toList()..sort(byNumber);
     return out.take(limit).toList();
   }
 
@@ -556,6 +564,18 @@ class BusNet {
       ride.insert(at == -1 ? ride.length : at, (code, km));
     });
     return ride;
+  }
+
+  /// The stops a bus rides one way, in order, one it passes twice in it twice, for its route on the
+  /// map (features/map/map_route.dart). A copy of the routes without the distances has a loop end at
+  /// its start.
+  static List<String> rideStops(String no, int dir) {
+    final ride = rideOf(_runs[no]?[dir]);
+    if (ride != null) return [for (final (code, _) in ride) code];
+    final seq = [...runStops(no, dir)];
+    final ends = _services[no]?.dirs[dir] ?? const <String>[];
+    if (ends.length > 1 && ends[0] == ends[1] && seq.isNotEmpty && seq.first == ends[0] && seq.last != ends[0]) seq.add(ends[0]);
+    return seq;
   }
 
   /// How far a bus at `here` has still to ride to the target-th stop of `ride`, in metres.

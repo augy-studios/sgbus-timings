@@ -2,7 +2,7 @@ import re
 
 from telethon import events
 
-from ..bus_services import is_valid_service
+from ..bus_services import spelled_service
 from ..favourite_buses import add_favourite_bus, list_favourite_buses
 from ..flows import Flow, get_flow, register_flow, set_flow
 from ..lta import _natural_sort_key
@@ -36,13 +36,13 @@ def register_addfavbus(client):
         if get_flow(event.chat_id) != FLOW:
             return
 
-        tokens = [t.upper() for t in _SPLIT_RE.split(event.message.text.strip()) if t]
+        tokens = [spelled_service(t) or t.upper() for t in _SPLIT_RE.split(event.message.text.strip()) if t]
         if not tokens:
             return
 
         lines = []
         for token in tokens:
-            if is_valid_service(token):
+            if spelled_service(token):
                 add_favourite_bus(event.chat_id, token)
                 lines.append(f"✅ {token} — saved to favourites")
             else:

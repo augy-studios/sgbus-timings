@@ -50,6 +50,14 @@ question it has just asked, is treated as a search.
 A stop code is always 5 digits and a bus number is always shorter, so the bot
 never has to ask which one you meant.
 
+## Typos
+
+When nothing matches what you sent, the bot tries what you probably meant and
+says so: `bedko` lists Bedok's stops under **Nothing for "bedko". Showing
+"Bedok".** Chinese typed with the wrong characters of the right sound works too:
+`欲狼` finds 裕廊, Jurong East. You always pick from the list, even when it has
+one stop. A greeting or a thank you isn't taken for a stop.
+
 ## One match or several
 
 If only one stop matches, its timings open straight away. If several do, the

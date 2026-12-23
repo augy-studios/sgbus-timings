@@ -302,7 +302,9 @@
         if (!el.hasAttribute("aria-selected")) el.setAttribute("aria-selected", "false");
       });
       if (!open) active = -1;
-      var text = open && all.length ? all.length + (all.length === 1 ? " suggestion" : " suggestions") : "";
+      // A list of what was probably meant (js/spelling.js) says so before how many.
+      var fixed = box.querySelector(".acFixed");
+      var text = open && all.length ? (fixed ? fixed.textContent + " " : "") + all.length + (all.length === 1 ? " suggestion" : " suggestions") : "";
       if (text !== lastSaid) { lastSaid = text; say.textContent = text; }
     }).observe(box, { childList: true, attributes: true, attributeFilter: ["hidden"] });
     // First, before the box's own handlers (wired after this), so none takes the tap as a pick.
