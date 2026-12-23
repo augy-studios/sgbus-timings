@@ -209,6 +209,16 @@ A Progressive Web App (PWA) for real-time Singapore bus arrival timings.
 - Three app shortcuts (`manifest.json`): Stops near me, Navigate and Service alerts, with icons in `images/icons/`
 - A **Bus timings** widget for the Windows 11 Widgets board (Edge-installed app only): pick a stop and optionally its buses, like the bot's routines. An Adaptive Card (`widgets/timings.json`) filled in by `sw.js`; small, medium and large show 2, 4 and up to 12 buses
 
+## Liquid glass
+
+The Edge Tray, Explorer's bars and buttons, the trip and offline bars, the dropdowns and the windows
+are liquid glass, to [liquid-glass-spec.md](../docs/liquid-glass-spec.md): they bend what is behind
+them in Chromium, and are frosted with lit edges elsewhere. Cards and pages are content, so they
+stay plain. `liquid-glass.css` and `js/glass-page.js` are copied from the spec unchanged, and
+`js/glass.js` says what is glass here. Settings › You › Graphics set to Low brings back the plain
+frosted glass, as do High contrast, reduced transparency and forced colours. The Flutter apps don't
+have it ([why and how](../docs/liquid-glass-flutter.md)).
+
 ## How to Use
 
 1. **Search for a bus stop** - type a stop name or 5-digit stop code into the search box. Select a suggestion from the dropdown or press **Enter** / tap **Get Timings**.

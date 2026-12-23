@@ -2350,5 +2350,10 @@
   "mapRoute.next": "அடுத்த நிறுத்தம் {stop}, சுமார் {m} நிமிடம்",
   "mapRoute.nextNow": "அடுத்த நிறுத்தம் {stop}, வந்துகொண்டிருக்கிறது",
   "mapCard.pillRoute": "பேருந்து {no}: {what}. வரைபடத்தில் அதன் பாதை",
-  "mapCard.busTimings": "இங்கே பேருந்து {no} நேரங்கள்"
+  "mapCard.busTimings": "இங்கே பேருந்து {no} நேரங்கள்",
+  "settings.graphics": "வரைகலை",
+  "settings.short.graphics": "வரைகலை",
+  "settings.graphics_high": "உயர்",
+  "settings.graphics_low": "குறைவு",
+  "settings.graphics_note": "உயர் என்பது திரவக் கண்ணாடி. குறைவு என்பது சாதாரண மங்கலான கண்ணாடி, வேகம் குறைந்த சாதனத்திற்கு."
 }

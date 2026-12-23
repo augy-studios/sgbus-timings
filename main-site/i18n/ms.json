@@ -2350,5 +2350,10 @@
   "mapRoute.next": "Perhentian seterusnya {stop}, kira-kira {m} min",
   "mapRoute.nextNow": "Perhentian seterusnya {stop}, sedang tiba",
   "mapCard.pillRoute": "Bas {no}: {what}. Laluannya di peta",
-  "mapCard.busTimings": "Waktu bas {no} di sini"
+  "mapCard.busTimings": "Waktu bas {no} di sini",
+  "settings.graphics": "Grafik",
+  "settings.short.graphics": "Grafik",
+  "settings.graphics_high": "Tinggi",
+  "settings.graphics_low": "Rendah",
+  "settings.graphics_note": "Tinggi ialah kaca cecair. Rendah ialah kaca kabur biasa, untuk peranti yang lebih perlahan."
 }

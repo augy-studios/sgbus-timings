@@ -1,7 +1,7 @@
 // Bump on every deploy that changes anything this worker serves. The browser
 // compares this file byte for byte, so an unchanged VERSION means nobody is
 // offered the update bar and the old cache keeps answering.
-const VERSION = "v269";
+const VERSION = "v270";
 const CACHE = `sgbus-${VERSION}`;
 
 // The bigger offline map's reader (js/pmtiles-lite.js), for vectorTile below.
@@ -10,7 +10,11 @@ importScripts("/js/pmtiles-lite.js");
 const ASSETS = [
   "/",
   "/index.html",
+  "/liquid-glass.css",
   "/style.css",
+  // Liquid glass and Settings' Graphics (js/glass.js).
+  "/js/glass.js",
+  "/js/glass-page.js",
   "/script.js",
   "/js/offline.js",
   // Languages (js/i18n.js): English is the page's own, and each other language's file is kept

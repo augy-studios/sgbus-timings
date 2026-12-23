@@ -82,7 +82,7 @@ and desktop widgets, NFC card value, picture-in-picture, the tray and more.
 | [`cli/`](cli/) | The command line for Linux and Windows, and winget's manifests (`cli/windows/`) |
 | [`telegram-bot/`](telegram-bot/) | The Telegram bot |
 | [`docs-site/`](docs-site/) | The guide, and the tools that take its screenshots |
-| [`docs/`](docs/) | Specs for the apps' parts, written to be reused in other apps |
+| [`docs/`](docs/) | Specs for the apps' parts, written to be reused in other apps, with [the website's liquid glass](docs/liquid-glass-spec.md) and [what it would take in the Flutter apps](docs/liquid-glass-flutter.md) |
 | [`migrations/`](migrations/) | The database's SQL, one numbered file per change, never edited once written |
 | [`scripts/`](scripts/) | Checks and tests for the website, the API and the bot, and the scripts that make the vendored data (the rail network, shuttle roads, place icons) |
 | [`release/`](release/) | Each version's Android builds and notes, and [how to publish one](release/README.md) |

@@ -2350,5 +2350,10 @@
   "mapRoute.next": "下一站 {stop}，约 {m} 分钟",
   "mapRoute.nextNow": "下一站 {stop}，即将到站",
   "mapCard.pillRoute": "{no} 号巴士：{what}。在地图上查看它的路线",
-  "mapCard.busTimings": "{no} 号巴士在这里的时刻"
+  "mapCard.busTimings": "{no} 号巴士在这里的时刻",
+  "settings.graphics": "画质",
+  "settings.short.graphics": "画质",
+  "settings.graphics_high": "高",
+  "settings.graphics_low": "低",
+  "settings.graphics_note": "高画质是液态玻璃效果。低画质是普通的磨砂玻璃，适合较慢的设备。"
 }

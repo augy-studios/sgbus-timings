@@ -138,6 +138,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/liquid-glass.css">
     <link rel="stylesheet" href="/style.css">
     <link rel="preconnect" href="https://data.busrouter.sg">
 
@@ -853,6 +854,12 @@
                     <button class="mode-btn" type="button" data-season-icon="off" aria-pressed="false" data-i18n="settings.off">Off</button>
                 </div>
                 <p class="mode-note" data-i18n="settings.season_icon_note">The app's icon wears snowflakes while it snows, and fireworks on a fireworks day.</p>
+                <p class="modal-section-label" data-short="Graphics" data-i18n-data-short="settings.short.graphics" data-find="glass liquid performance" data-i18n="settings.graphics">Graphics</p>
+                <div class="mode-toggle">
+                    <button class="mode-btn" type="button" data-glass-quality="high" aria-pressed="true" data-i18n="settings.graphics_high">High</button>
+                    <button class="mode-btn" type="button" data-glass-quality="low" aria-pressed="false" data-i18n="settings.graphics_low">Low</button>
+                </div>
+                <p class="mode-note" data-i18n="settings.graphics_note">High is liquid glass. Low is plain frosted glass, for a slower device.</p>
                 <!-- Home, Work and other places live in Places (js/places.js); calendar in js/calendar.js -->
                 <p class="modal-section-label" data-short="Places" data-i18n-data-short="settings.short.places" data-find="home work" data-i18n="settings.home_work_and_your_places">Home, Work and your places</p>
                 <button id="settingsPlaces" class="iconBtn settingsWide" type="button"><span data-icon="bookmark"></span> <span data-i18n="settings.open_places">Open Places</span></button>
@@ -2098,6 +2105,8 @@
     <script src="/js/team.js"></script>
     <script src="/js/lang-pick.js"></script>
     <script src="/js/bug-report.js"></script>
+    <!-- Liquid glass, and Settings' Graphics: js/glass.js -->
+    <script type="module" src="/js/glass.js"></script>
 </body>
 
 </html>
