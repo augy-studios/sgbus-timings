@@ -42,7 +42,7 @@ class BusScreen extends StatefulWidget {
     }
     final spelled = BusNet.spelled(no);
     if (spelled == null) {
-      AppNav.say('No route found for bus $no.');
+      AppNav.say(tr('route.noBus', 'No route found for bus {no}.', {'no': no}));
       return;
     }
     no = spelled;
@@ -324,7 +324,7 @@ class _BusScreenState extends State<BusScreen> {
             for (final d in dirs)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Pill(label: _dirLabel(d), on: d == _dir, onTap: () => _show(() => _dir = d)),
+                child: Pill(label: _dirLabel(d), wrap: true, on: d == _dir, onTap: () => _show(() => _dir = d)),
               ),
           ],
           if (_onward)

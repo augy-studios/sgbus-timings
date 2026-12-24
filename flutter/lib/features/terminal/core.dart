@@ -1055,9 +1055,18 @@ class SgbusCore {
       final op = rest.isEmpty ? null : rest.first;
       final nos = rest.skip(1).toList();
       if (!(op == 'add' || op == 'rm') || nos.isEmpty) throw Fail('sgbus fav bus add|rm <bus> [...]');
+      // Kept as LTA spells it (10e), as a bus starred in the app is; in capitals if that can't be loaded.
+      try {
+        await network();
+      } catch (_) {}
       for (final raw in nos.join(' ').split(RegExp(r'[\s,]+')).where((x) => x.isNotEmpty)) {
-        final no = raw.toUpperCase();
-        if ((op == 'add') != Favs.I.isBus(no)) Favs.I.toggleBus(no);
+        final typed = raw.toUpperCase();
+        final no = BusNet.spelled(raw) ?? typed;
+        if (op == 'add' && Favs.I.isBus(no)) continue;
+        for (final b in Favs.I.buses().where((b) => b.toUpperCase() == typed).toList()) {
+          Favs.I.toggleBus(b);
+        }
+        if (op == 'add') Favs.I.toggleBus(no);
       }
       final buses = Favs.I.buses();
       return out('Favourite buses: ${buses.isEmpty ? 'none' : buses.join(', ')}');

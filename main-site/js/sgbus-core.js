@@ -1002,10 +1002,14 @@
       if (what === 'bus' || what === 'buses') {
         const [op, ...nos] = rest;
         if (!['add', 'rm'].includes(op) || !nos.length) throw new Fail('sgbus fav bus add|rm <bus> [...]');
+        // Kept as LTA spells it (10e), as a bus starred on the site is; in capitals if that can't be loaded.
+        const net = await network().catch(() => null);
         for (const raw of nos.join(' ').split(/[\s,]+/).filter(Boolean)) {
-          const no = raw.toUpperCase();
-          if (op === 'add' && !c.buses.includes(no)) c.buses.push(no);
-          if (op === 'rm') c.buses = c.buses.filter((b) => b !== no);
+          const typed = raw.toUpperCase();
+          const no = net?.BusNet.spelled(raw) || typed;
+          if (op === 'add' && c.buses.includes(no)) continue;
+          c.buses = c.buses.filter((b) => b.toUpperCase() !== typed);
+          if (op === 'add') c.buses.push(no);
         }
         saveConfig();
         return out(`Favourite buses: ${c.buses.join(', ') || 'none'}`);

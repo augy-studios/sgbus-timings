@@ -130,6 +130,12 @@ void main() {
     expect(await run('fav add 84009'), contains('Saved Bedok Int (84009)'));
     expect(Favs.I.isStop('84009'), isTrue);
     expect(await run('fav bus add 14'), contains('Favourite buses: 14'));
+    // An express bus is kept as LTA spells it, an old 10E put right, and taken out however it's typed.
+    Favs.I.toggleBus('10E');
+    expect(await run('fav bus add 10E 10e'), contains('Favourite buses: 14, 10e'));
+    expect(Favs.I.isBus('10e'), isTrue);
+    expect(await run('fav bus rm 10E'), isNot(contains('10')));
+    expect(Favs.I.buses(), ['14']);
     expect(await run('favs'), contains('Bedok Int (84009)'));
     expect(await run('fav'), contains('Favourite stops'));
     expect(await run('fav rm 84009'), contains('Removed Bedok Int (84009)'));

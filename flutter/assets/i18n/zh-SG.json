@@ -1415,6 +1415,7 @@
   "route.meta.operator": "营运商：",
   "route.meta.route": "路线：",
   "route.meta.via": "途经：",
+  "route.noBus": "找不到 {no} 号巴士的路线。",
   "route.noData": "没有路线资料。",
   "route.oneToGo": "还有 1 站，终点 {stop}",
   "routine.addButton": "添加",

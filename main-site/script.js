@@ -1879,7 +1879,7 @@ async function openService(service, { fromStop = null, onward = false, dir = nul
         alert(tr('route.loadFailed', 'Could not load route information.'));
         return;
     }
-    if (!BusNet.spelled(service)) { alert(`No route found for bus ${service}.`); return; }
+    if (!BusNet.spelled(service)) { alert(tr('route.noBus', 'No route found for bus {no}.', { no: service })); return; }
     service = BusNet.spelled(service);
 
     const dirs = BusNet.directions(service);

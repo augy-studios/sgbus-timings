@@ -1430,6 +1430,7 @@
   "route.meta.operator": "Operator:",
   "route.meta.route": "Route:",
   "route.meta.via": "Via:",
+  "route.noBus": "No route found for bus {no}.",
   "route.noData": "No route data.",
   "route.oneToGo": "1 stop to go, ending at {stop}",
   "route.save_bus": "Save bus",

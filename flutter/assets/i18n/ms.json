@@ -1415,6 +1415,7 @@
   "route.meta.operator": "Pengendali:",
   "route.meta.route": "Laluan:",
   "route.meta.via": "Melalui:",
+  "route.noBus": "Tiada laluan ditemui untuk bas {no}.",
   "route.noData": "Tiada data laluan.",
   "route.oneToGo": "1 perhentian lagi, berakhir di {stop}",
   "routine.addButton": "Tambah",

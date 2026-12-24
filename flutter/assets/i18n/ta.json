@@ -1415,6 +1415,7 @@
   "route.meta.operator": "இயக்குநர்:",
   "route.meta.route": "வழித்தடம்:",
   "route.meta.via": "வழியாக:",
+  "route.noBus": "பேருந்து {no}-க்கான வழித்தடம் இல்லை.",
   "route.noData": "வழித்தடத் தரவு இல்லை.",
   "route.oneToGo": "இன்னும் 1 நிறுத்தம், {stop} இல் முடிகிறது",
   "routine.addButton": "சேர்",
