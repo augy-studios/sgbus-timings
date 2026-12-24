@@ -624,6 +624,19 @@ void main() {
     expect(timings, ('84009', '14'));
   });
 
+  testWidgets('an express bus\'s own route opens, however its letter is typed', (t) async {
+    // Wide, as the test font's letters are.
+    await _pumpApp(t, size: const Size(900, 892));
+    for (final typed in ['30e', '30E']) {
+      await t.runAsync(() => BusScreen.open(typed));
+      await t.pumpAndSettle();
+      expect(find.textContaining('No route found'), findsNothing, reason: typed);
+      expect(t.widget<BusScreen>(find.byType(BusScreen)).no, '30e', reason: typed);
+      expect(find.text(BusNet.stopName(BusNet.runStops('30e', 1).first)), findsWidgets, reason: typed);
+      await _close(t);
+    }
+  });
+
   testWidgets('Show on map, in the bus\'s own route: Explorer on the way that\'s showing', (t) async {
     await _pumpApp(t, home: const BusScreen(no: '14', dir: 2));
     await t.tap(find.text('Show on map'));
