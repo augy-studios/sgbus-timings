@@ -48,7 +48,7 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const site = `http://127.0.0.1:${server.address().port}`;
 const home = mkdtempSync(join(tmpdir(), "sgbus-cli-"));
 const sgbus = (...args) => run(process.execPath, [fileURLToPath(new URL("../cli/sgbus.js", import.meta.url)), ...args], {
-  env: { ...process.env, SGBUS_SITE: site, HOME: home, XDG_CONFIG_HOME: join(home, "c"), XDG_CACHE_HOME: join(home, "k"), NO_COLOR: "1" },
+  env: { ...process.env, SGBUS_SITE: site, HOME: home, XDG_CONFIG_HOME: join(home, "c"), XDG_CACHE_HOME: join(home, "k"), USERPROFILE: home, APPDATA: join(home, "a"), LOCALAPPDATA: join(home, "l"), NO_COLOR: "1" },
 }).then((r) => r.stdout, (e) => `${e.stdout}${e.stderr}`);
 
 try {

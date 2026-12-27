@@ -86,7 +86,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const site = `http://127.0.0.1:${server.address().port}`;
 const home = mkdtempSync(join(tmpdir(), 'sgbus-cli-'));
 const sgbus = (...args) => promisify(execFile)(process.execPath, [join(ROOT, 'cli/sgbus.js'), ...args], {
-  env: { ...process.env, SGBUS_SITE: site, HOME: home, XDG_CONFIG_HOME: join(home, 'c'), XDG_CACHE_HOME: join(home, 'k'), NO_COLOR: '1' },
+  env: { ...process.env, SGBUS_SITE: site, HOME: home, XDG_CONFIG_HOME: join(home, 'c'), XDG_CACHE_HOME: join(home, 'k'), USERPROFILE: home, APPDATA: join(home, 'a'), LOCALAPPDATA: join(home, 'l'), NO_COLOR: '1' },
 }).then((r) => `${r.stdout}${r.stderr}`, (e) => `${e.stdout}${e.stderr}`);
 const typo = await sgbus('search', 'tampnies');
 ok('3. the command line: sgbus search tampnies lists Tampines’ stops, and says so', /Nothing for "tampnies"\. Showing "Tampines"\./.test(typo) && /75009/.test(typo) && !/84009/.test(typo), typo);
