@@ -1,6 +1,6 @@
 # SG Bus Timings - Patch Notes
 
-**Latest update: 19 December 2026**
+**Latest update: 28 December 2026**
 **Live at: https://sgbus.uwuapps.org**
 **Guide: https://guide.sgbus.uwuapps.org**
 **Telegram bot: https://t.me/sgbus_app**
@@ -8,6 +8,41 @@
 Newest first. Each update covers the web app and the Telegram bot.
 
 ---
+
+## 28 December 2026: Live Wire, and a bus's route on the map (3.4.1)
+
+### Website, Android and desktop apps 3.4.1
+
+- **Live Wire** - A ninth mini game: join each pair of symbols with a wire, and never let two cross. A round is three puzzles, each made on the spot with only one answer. Some have portals, red and blue mixing into purple, a diagonal board or two parts, and Hint helps when you're stuck.
+- **Up to 25 uwuCoins a round** - Every mini game can now pay up to 25 uwuCoins, up from 15. An ordinary round pays about 5 to 10.
+- **Quit and keep your coins** - 2048 and Live Wire have Quit, which ends the round there and pays for the points you have.
+- **Blocks by touch** - Drag to move a shape or lower it slowly, flick down to drop it, flick up to hold it and tap to turn it.
+- **A bus's whole route on the map** - Pick a bus with Explorer's new Bus route button, its pill on a stop's card or Show on map in its route. Explorer draws the road it takes, its stops and its buses where they are now, looked up again every 30 seconds. Tap a bus for its next stop and how full it is. A link such as sgbus.uwuapps.org/#busmap/14 opens one too.
+- **Typos find what you meant** - A search that finds nothing tries what you probably meant, and says so: bedko lists Bedok's stops. Chinese typed by its sound works too, so 欲狼 finds 裕廊, Jurong East. It works in the main search, Navigate, places and routines.
+- **Express buses open** - The route of an express bus such as 10e opens, however you type it. It used to say no route was found.
+- **In your language** - The message for a bus with no route is in the app's language.
+
+### Android and desktop apps 3.4.1
+
+- **Long names fit** - On a bus's route, the buttons for each way wrap onto a second line on a narrow phone, instead of running off the side (652, 671, 458 and others).
+
+### Website
+
+- **Liquid glass** - The Edge Tray, the map's controls, the dropdowns and the windows are now liquid glass: they bend what's behind them at a rounded edge, and join, stretch and snap apart like drops. Cards are plain, so they're easier to read. A browser that can't do it keeps the frosted glass.
+- **Graphics** - Choose High or Low in Settings > You. Low keeps the plain frosted glass, for a slower device. Reduced motion and High contrast are followed too.
+
+### Telegram bot
+
+- **The route on the map** - A bus's route has a button that opens it on the web app's Explorer, with its buses where they are now.
+- **Typos** - A search that finds nothing offers what you probably meant, for you to pick from.
+
+### Command line 3.4.1
+
+- **Typos and express buses** - A search that finds nothing tries what you probably meant, and says so. Express buses such as 10e are found however they're typed, and sgbus fav bus keeps them spelt that way.
+
+### Wear OS 3.4.1
+
+- **No changes of its own** - Numbered 3.4.1 to stay in step.
 
 ## 19 December 2026: Mini games, Christmas and Diwali (3.4.0)
 
