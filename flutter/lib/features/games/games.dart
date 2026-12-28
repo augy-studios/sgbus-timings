@@ -15,6 +15,7 @@ import '../../data/rewards.dart';
 import '../../i18n/i18n.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/place_icon.dart';
 import 'game_builders.dart';
 
 /// What a game is given: where to say its score, and whether it's paused.
@@ -243,7 +244,7 @@ class _Picker extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
               Text(
-                tr('games.note', 'Nine short games. Every round pays uwuCoins.'),
+                tr('games.note', 'Eleven short games. Every round pays uwuCoins.'),
                 style: TextStyle(color: sg.muted),
               ),
               const SizedBox(height: 12),
@@ -298,7 +299,7 @@ class _Card extends StatelessWidget {
                   color: g.colour.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(g.icon, color: g.colour, size: 30),
+                child: Center(child: PlaceIcon.of(g.art, g.icon, color: g.colour, size: 30)),
               ),
               const SizedBox(height: 10),
               Text(

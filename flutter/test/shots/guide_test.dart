@@ -30,8 +30,10 @@ import 'package:sgbus_timings/features/calendar/calendar.dart';
 import 'package:sgbus_timings/features/card/card.dart';
 import 'package:sgbus_timings/features/coins/coins.dart';
 import 'package:sgbus_timings/features/games/games.dart';
+import 'package:sgbus_timings/features/games/game_flow.dart';
 import 'package:sgbus_timings/features/games/game_lines.dart';
 import 'package:sgbus_timings/features/games/game_livewire.dart';
+import 'package:sgbus_timings/features/games/game_queens.dart';
 import 'package:sgbus_timings/features/favs/favs_page.dart';
 import 'package:sgbus_timings/features/glance/glance_page.dart';
 import 'package:sgbus_timings/features/map/live_map.dart';
@@ -599,8 +601,8 @@ void main() {
       'best': {'2048': 3120, 'snake': 42, 'pairs': 610, 'lines': 520},
       'played': {'2048': 6, 'snake': 9, 'pairs': 3, 'lines': 2},
     });
-    await shot(t, 'games', () => const MiniGamesScreen(), size: const Size(412, 1240));
-    await shot(t, 'games-dark', () => const MiniGamesScreen(), size: const Size(412, 1240), brightness: Brightness.dark);
+    await shot(t, 'games', () => const MiniGamesScreen(), size: const Size(412, 1420));
+    await shot(t, 'games-dark', () => const MiniGamesScreen(), size: const Size(412, 1420), brightness: Brightness.dark);
     // Line order's stations, as the site serves them.
     LinesRules.rail = jsonDecode(File('../main-site/data/rail.json').readAsStringSync()) as Map;
     for (final id in ['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain']) {
@@ -613,6 +615,8 @@ void main() {
       await shot(t, 'games-$name', () => const MiniGamesScreen(start: 'livewire'), size: const Size(412, 860), then: _playLiveWire);
     }
     liveWireWant = null;
+    await shot(t, 'games-flow', () => const MiniGamesScreen(start: 'flow'), size: const Size(412, 860), then: _playFlow);
+    await shot(t, 'games-queens', () => const MiniGamesScreen(start: 'queens'), size: const Size(412, 860), then: _playQueens);
     for (final k in Store.I.keys.toList()) {
       if (!before.containsKey(k)) Store.I.remove(k);
     }
@@ -817,6 +821,39 @@ Future<void> _playLiveWire(WidgetTester t) async {
   final p = g.board.p;
   for (final way in p.wires.take(p.wires.length ~/ 2)) {
     await draw(way);
+  }
+}
+
+/// Flow: the first two puzzles solved, then a bit under half of the third drawn.
+Future<void> _playFlow(WidgetTester t) async {
+  final g = t.state<FlowGameState>(find.byType(FlowGame));
+  for (var i = 0; i < 3; i++) {
+    final way = g.board.p.way.take(i < 2 ? 99 : 22).toList();
+    final f = await t.startGesture(g.spotOf(way.first));
+    for (final c in way.skip(1)) {
+      await f.moveTo(g.spotOf(c));
+      await t.pump(const Duration(milliseconds: 40));
+    }
+    await f.up();
+    await t.pump();
+    if (i < 2) await t.pump(const Duration(milliseconds: flowDoneMs + 50));
+    await t.pump();
+  }
+}
+
+/// Queens: the first two puzzles solved, then three of the third's crowns.
+Future<void> _playQueens(WidgetTester t) async {
+  final g = t.state<QueensGameState>(find.byType(QueensGame));
+  for (var i = 0; i < 3; i++) {
+    final p = g.board.p;
+    for (final r in i < 2 ? [for (var r = 0; r < p.n; r++) r] : [1, 3, 6]) {
+      while (!g.solved && g.board.shows(p.crownIn(r)) != QueensMark.crown) {
+        await t.tapAt(g.spotOf(p.crownIn(r)));
+        await t.pump(const Duration(milliseconds: 40));
+      }
+    }
+    if (i < 2) await t.pump(const Duration(milliseconds: queensDoneMs + 50));
+    await t.pump();
   }
 }
 

@@ -10,11 +10,14 @@ import 'rewards.dart';
 import 'store.dart';
 
 class MiniGameInfo {
-  const MiniGameInfo(this.id, this._name, this._hint, this.colour, this.icon, this.realTime, this.aspect, this.perCoin, {this.canQuit = false});
+  const MiniGameInfo(this.id, this._name, this._hint, this.colour, this.icon, this.realTime, this.aspect, this.perCoin, {this.canQuit = false, this.art});
   final String id;
   final String _name, _hint;
   final Color colour;
   final IconData icon;
+
+  /// One of the place icons (LucideIcon) to wear instead, where Material has none that fits.
+  final String? art;
 
   /// Whether it runs on a clock (and so has Pause).
   final bool realTime;
@@ -50,6 +53,8 @@ class MiniGames extends ChangeNotifier {
     MiniGameInfo('lines', 'Line order', 'Which station comes next?', Color(0xFF009645), Icons.linear_scale, false, 1.2, 60),
     MiniGameInfo('wordrain', 'Word Rain', 'Type the words before they land', Color(0xFF29B6F6), Icons.water_drop, true, 0.75, 25),
     MiniGameInfo('livewire', 'Live Wire', 'Join each pair, never cross', Color(0xFF14A3A8), Icons.polyline, true, 0.68, 36, canQuit: true),
+    MiniGameInfo('flow', 'Flow', 'One line, every number in order', Color(0xFF6A6CF6), Icons.route, true, 0.8, 36, canQuit: true),
+    MiniGameInfo('queens', 'Queens', 'One a row, column and colour', Color(0xFFC2527A), Icons.grid_on, true, 0.74, 36, canQuit: true, art: 'crown'),
   ];
 
   static MiniGameInfo? byId(String id) => all.where((g) => g.id == id).firstOrNull;

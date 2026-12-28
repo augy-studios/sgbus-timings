@@ -175,14 +175,14 @@ Every app shares one version number. Raise it in all three places together, or t
   The seasonal app icon follows them in step (`docs/season-icon-spec.md`): `js/season-icon.js`,
   `lib/widgets/season_icon.dart`, Android's `SeasonIcon.java` (launcher aliases); `scripts/season-icons.py`
   makes the PNGs. Checks: `scripts/season-icon-test.cjs`, `test/season_icon_test.dart`.
-- **Mini games:** nine short games that pay uwuCoins (25 a round at most, no daily cap), in Settings ›
-  Help and extras and on the uwuCoins page (`docs/mini-games-spec.md`): `js/games.js` and a script a game,
-  `js/game-<id>.js`, loaded as it opens; the app's `lib/data/mini_games.dart` and
-  `lib/features/games/`, in step, game for game. Best scores sync as the kind `games`. A Settings
-  view inside another is `data-settings-parent`, and a step further in is `group/inner`
-  (`settingsView`, `Steps.sub`'s `deeper`). Live Wire's generator keeps only puzzles its solver finds one
-  way through. Checks: `scripts/games-test.cjs`, the app's
-  `test/games_test.dart` and `test/game_<id>_test.dart`.
+- **Mini games:** eleven short games that pay uwuCoins (25 a round at most, no daily cap), in Settings ›
+  Help and extras and on the uwuCoins page (`docs/mini-games-spec.md`): `js/games.js` and a script a
+  game, `js/game-<id>.js`, loaded as it opens; the app's `lib/data/mini_games.dart` and
+  `lib/features/games/`, in step, game for game. Best scores sync as the kind `games`. A Settings view
+  inside another is `data-settings-parent`, and a step further in is `group/inner` (`settingsView`,
+  `Steps.sub`'s `deeper`). Live Wire's, Flow's and Queens' makers keep only puzzles their solver finds
+  one way through. Checks: `scripts/games-test.cjs`, the app's `test/games_test.dart` and
+  `test/game_<id>_test.dart`.
 - **Fares:** PTC's distance fare tables are in `js/ways.js`, `flutter/lib/features/nav/ways.dart`
   and `telegram-bot/src/ways.py`. Update all three at each fare review.
 - **Vendored data** is made by scripts, never edited by hand. Run them from the repo root:

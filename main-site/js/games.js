@@ -1,4 +1,4 @@
-// Mini games (Augy, 18 December 2026; docs/mini-games-spec.md): nine short games that pay
+// Mini games (Augy, 18 December 2026; docs/mini-games-spec.md): eleven short games that pay
 // uwuCoins, most of them a mini version of one of the uwuapps games, on a page after Morphe Manager's: a
 // plain picker of cards, and the game in its place.
 //
@@ -9,7 +9,7 @@
 // Each game is a script of its own, js/game-<id>.js, loaded the first time it opens, that calls
 // MiniGames.define(id, factory). The factory makes one round (ctx below) and gives back
 // { pause, resume, destroy, finish }. Restart and Play again destroy the round and make a new one;
-// Quit (2048, Live Wire) calls finish, which ends the round as any other end does, coins and all.
+// Quit (2048, Live Wire, Flow, Queens) calls finish, which ends the round as any other end does, coins and all.
 //
 // A round over pays coins(points) (Coins.add, why 'game'), and keeps the best. The bests are kept
 // under KEY as { best: { id: points }, played: { id: rounds } }, and synced (js/sync.js, kind
@@ -38,6 +38,8 @@
     lines: svg('<path d="M3 12h18"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2" fill="currentColor"/>'),
     wordrain: svg('<path d="M7 3v4M12 6v4M17 3v4"/><path d="M3 17c2 0 2-1.5 4.5-1.5S10 17 12 17s2.5-1.5 4.5-1.5S19 17 21 17"/><path d="M3 21c2 0 2-1.5 4.5-1.5S10 21 12 21s2.5-1.5 4.5-1.5S19 21 21 21"/>'),
     livewire: svg('<circle cx="5.5" cy="5.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/><path d="M8 5.5h6v7h4.5V16"/><path d="M5.5 12v6.5H12"/>'),
+    flow: svg('<circle cx="5" cy="18.5" r="2.3"/><circle cx="19" cy="5.5" r="2.3" fill="currentColor"/><path d="M5 16.2V7.5a2.5 2.5 0 0 1 2.5-2.5h2A2.5 2.5 0 0 1 12 7.5v9a2.5 2.5 0 0 0 2.5 2.5h2a2.5 2.5 0 0 0 2.5-2.5V7.8"/>'),
+    queens: svg('<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>'),
   };
 
   // The games, in the picker's order (docs/mini-games-spec.md's table). perCoin: points for a
@@ -54,6 +56,8 @@
     { id: 'lines', name: () => tr('games.lines', 'Line order'), hint: () => tr('games.lines.hint', 'Which station comes next?'), colour: '#009645', realTime: false, aspect: 1.2, perCoin: 60 },
     { id: 'wordrain', name: () => tr('games.wordrain', 'Word Rain'), hint: () => tr('games.wordrain.hint', 'Type the words before they land'), colour: '#29B6F6', realTime: true, aspect: 0.75, perCoin: 25 },
     { id: 'livewire', name: () => tr('games.livewire', 'Live Wire'), hint: () => tr('games.livewire.hint', 'Join each pair, never cross'), colour: '#14A3A8', realTime: true, quit: true, aspect: 0.68, perCoin: 36 },
+    { id: 'flow', name: () => tr('games.flow', 'Flow'), hint: () => tr('games.flow.hint', 'One line, every number in order'), colour: '#6A6CF6', realTime: true, quit: true, aspect: 0.8, perCoin: 36 },
+    { id: 'queens', name: () => tr('games.queens', 'Queens'), hint: () => tr('games.queens.hint', 'One a row, column and colour'), colour: '#C2527A', realTime: true, quit: true, aspect: 0.74, perCoin: 36 },
   ];
   const byId = (id) => LIST.find((g) => g.id === id);
   const PLAY = svg('<path d="M7 4.5v15l12-7.5z"/>');

@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'game_2048.dart';
 import 'game_blocks.dart';
+import 'game_flow.dart';
 import 'game_lines.dart';
 import 'game_livewire.dart';
 import 'game_pairs.dart';
+import 'game_queens.dart';
 import 'game_snake.dart';
 import 'game_stack.dart';
 import 'game_station.dart';
@@ -22,4 +24,6 @@ final Map<String, Widget Function(MiniGameHost)> miniGameBuilders = {
   'lines': buildLinesGame,
   'wordrain': buildWordrainGame,
   'livewire': buildLivewireGame,
+  'flow': buildFlowGame,
+  'queens': buildQueensGame,
 };

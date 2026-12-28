@@ -1804,6 +1804,34 @@ async function drawConsole(browser, shots) {
       await page.waitForTimeout(600); // the first question
     } else if (id === 'wordrain') {
       await page.waitForTimeout(7000);
+    } else if (id === 'flow') {
+      // The first two puzzles by their own solutions, then a bit under half of the third.
+      for (const l of [0, 1, 2]) {
+        await page.waitForFunction((l) => MiniGames.round()?._test?.level === l && !MiniGames.round()._test.done, l);
+        const pts = await page.evaluate((l) => {
+          const t = MiniGames.round()._test, q = document.querySelector('.flBoard canvas').getBoundingClientRect();
+          return (l < 2 ? t.puzzle.way : t.puzzle.way.slice(0, 22)).map((c) => { const [x, y] = t.spot(c); return [x + q.left, y + q.top]; });
+        }, l);
+        await page.mouse.move(...pts[0]);
+        await page.mouse.down();
+        for (const s of pts.slice(1)) await page.mouse.move(...s);
+        await page.mouse.up();
+      }
+      await page.waitForTimeout(200);
+    } else if (id === 'queens') {
+      // The first two puzzles by their own answers, then three of the third's crowns.
+      for (const l of [0, 1, 2]) {
+        await page.waitForFunction((l) => MiniGames.round()?._test?.level === l && !MiniGames.round()._test.done, l);
+        const pts = await page.evaluate((l) => {
+          const t = MiniGames.round()._test, { n, crowns } = t.puzzle, q = document.querySelector('.qnBoard canvas').getBoundingClientRect();
+          return crowns.map((x, r) => r * n + x).filter((_, r) => l < 2 || [1, 3, 6].includes(r)).map((c) => { const [x, y] = t.spot(c); return [x + q.left, y + q.top]; });
+        }, l);
+        for (const s of pts) {
+          await page.mouse.click(...s);
+          if (!(await page.evaluate(() => MiniGames.round()._test.done))) await page.mouse.click(...s);
+        }
+      }
+      await page.waitForTimeout(200);
     } else if (id === 'livewire') {
       // The first two puzzles, joined by their own solutions; then on the third, the wires through its
       // portals or its mix, and a few more, so some are still to do. want: the kind of puzzle.
@@ -1851,14 +1879,14 @@ async function drawConsole(browser, shots) {
       if (!dark) await el(page, '#settingsGames', 'settings-games-button.png');
       await page.click('#settingsGames');
       await page.waitForTimeout(500);
-      await page.setViewportSize({ width: 420, height: 1220 }); // tall enough for all nine cards
+      await page.setViewportSize({ width: 420, height: 1400 }); // tall enough for all eleven cards
       await page.waitForTimeout(300);
       await el(page, '#settingsModal .modal', dark ? 'settings-games-dark.png' : 'settings-games.png');
       await page.setViewportSize({ width: 420, height: 940 });
       if (!dark) {
         // Live Wire once for each kind of puzzle: with portals, a mix, a diagonal one, and one in two parts.
         const wires = [['', { diagonal: false, twist: 'portals' }], ['-mix', { diagonal: false, twist: 'mix' }], ['-diagonal', { diagonal: true, twist: 'portals', seed: 8 }], ['-parts', { diagonal: false, twist: 'parts' }]];
-        for (const [id, more = '', want] of [...['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain'].map((x) => [x]), ...wires.map(([m, w]) => ['livewire', m, w])]) {
+        for (const [id, more = '', want] of [...['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain', 'flow', 'queens'].map((x) => [x]), ...wires.map(([m, w]) => ['livewire', m, w])]) {
           await page.evaluate(() => MiniGames.seed(7));
           await page.click(`#gamesPicker [data-game="${id}"]`);
           await page.waitForFunction(() => document.getElementById('gameVeil').hidden, null, { timeout: 8000 }).catch(() => {});

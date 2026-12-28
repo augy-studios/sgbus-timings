@@ -20,11 +20,12 @@ void main() {
       expect(MiniGames.coinsFor(g.id, 10000000), 25, reason: g.id);
     }
     expect(MiniGames.coinsFor('nope', 50), 0);
-    expect(MiniGames.all.map((g) => g.id), ['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain', 'livewire']);
-    expect(MiniGames.all.where((g) => g.canQuit).map((g) => g.id), ['2048', 'livewire']);
+    expect(MiniGames.all.map((g) => g.id), ['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain', 'livewire', 'flow', 'queens']);
+    expect(MiniGames.all.where((g) => g.canQuit).map((g) => g.id), ['2048', 'livewire', 'flow', 'queens']);
     // Points to a coin, as the site's js/games.js.
-    expect({for (final g in MiniGames.all) g.id: g.perCoin}, {'2048': 170, 'snake': 25, 'stack': 40, 'blocks': 150, 'pairs': 29, 'station': 26, 'lines': 60, 'wordrain': 25, 'livewire': 36});
+    expect({for (final g in MiniGames.all) g.id: g.perCoin}, {'2048': 170, 'snake': 25, 'stack': 40, 'blocks': 150, 'pairs': 29, 'station': 26, 'lines': 60, 'wordrain': 25, 'livewire': 36, 'flow': 36, 'queens': 36});
     expect(MiniGames.coinsFor('livewire', 900), 25);
+    expect(MiniGames.coinsFor('flow', 900), 25);
   });
 
   test('a round over pays coins, counts and keeps the best', () {
@@ -55,13 +56,13 @@ void main() {
     expect(MiniGames.merge({'best': {'snake': 10}}), isFalse);
   });
 
-  testWidgets('the picker lists the nine games, and a game opens and ends a round', (t) async {
+  testWidgets('the picker lists the eleven games, and a game opens and ends a round', (t) async {
     Store.memory();
     MiniGames.roundOver('stack', 4);
     await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: const MiniGamesScreen()));
     await t.pump();
-    expect(find.text('Nine short games. Every round pays uwuCoins.'), findsOneWidget);
-    for (final n in ['2048', 'Snake', 'Stack', 'Blocks', 'Pairs', 'Station guess', 'Line order', 'Word Rain', 'Live Wire']) {
+    expect(find.text('Eleven short games. Every round pays uwuCoins.'), findsOneWidget);
+    for (final n in ['2048', 'Snake', 'Stack', 'Blocks', 'Pairs', 'Station guess', 'Line order', 'Word Rain', 'Live Wire', 'Flow', 'Queens']) {
       expect(find.text(n, skipOffstage: false), findsOneWidget, reason: n);
     }
     expect(find.text('Best: 4'), findsOneWidget);
@@ -94,7 +95,7 @@ void main() {
     expect(find.byTooltip('Restart'), findsOneWidget);
   });
 
-  testWidgets('Quit, on 2048 and Live Wire alone, ends the round where it is and pays its coins, once', (t) async {
+  testWidgets('Quit, on 2048, Live Wire, Flow and Queens alone, ends the round where it is and pays its coins, once', (t) async {
     Store.memory();
     await t.pumpWidget(MaterialApp(theme: AppLook.I.theme(Brightness.light), home: const MiniGamesScreen(start: 'snake')));
     await t.pump();

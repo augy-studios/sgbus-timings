@@ -8,7 +8,7 @@
 // What it checks:
 //   1. The ways in: Help and extras' Mini games, and the uwuCoins wheel's button. Help and extras'
 //      line names Mini games.
-//   2. The picker: nine cards, each with its name, hint and colour; a best shows once there is one.
+//   2. The picker: eleven cards, each with its name, hint and colour; a best shows once there is one.
 //   3. A game opens in the picker's place, under its name; Back goes to the picker, then to Help
 //      and extras, then to Settings' list.
 //   4. The round: the score row follows ctx.score, Pause and the veil, Restart, a round over pays
@@ -18,12 +18,16 @@
 //      best of each, nothing taken away).
 //   7. Every real game: loads, draws something in its field, pauses and carries on, Restart, and
 //      finish() ends the round with the over veil and its points. Dark mode and High contrast too.
-//   8. Quit: on 2048 and Live Wire alone; it ends the round where it is, pays its coins once and keeps its best.
+//   8. Quit: on 2048, Live Wire, Flow and Queens alone; it ends the round where it is, pays its coins once and keeps its best.
 //   9. Blocks' strokes, the original's (tetris-game): tap, drag sideways, drag down, flick down, flick
 //      up, the Hold box, one axis a stroke, one finger at a time.
 //  10. Live Wire: every kind of puzzle made has one solution, through every dot; a round, and one of each
 //      kind (diagonal, mixing, portals, two sets, two parts), played by hand; a tap takes a wire off, a wire over another cuts it, back undoes, a hint, Pause, Quit.
-//  11. No errors on the page.
+//  11. Flow: every puzzle made has one solution, over every square; a round played by hand: walls, the
+//      numbers' order, back, Undo, a touch along the line, a hint, keys, Pause, Quit.
+//  12. Queens: every puzzle made has one answer, reached by reasoning; a round played by hand: taps,
+//      a crown's own X's, clashes, drags, Undo, hints, keys, Pause, Quit.
+//  13. No errors on the page.
 const path = require('path');
 const fs = require('fs');
 
@@ -39,7 +43,7 @@ try {
 const SITE = path.resolve(process.env.SITE || path.join(__dirname, '../main-site'));
 const ORIGIN = 'https://sgbus.test';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
-const IDS = ['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain', 'livewire'];
+const IDS = ['2048', 'snake', 'stack', 'blocks', 'pairs', 'station', 'lines', 'wordrain', 'livewire', 'flow', 'queens'];
 // Only these, from the command line: node scripts/games-test.cjs snake stack
 const ONLY = process.argv.slice(2);
 let fails = 0;
@@ -101,7 +105,7 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
 
   // ---------- 2. the picker ----------
   const cards = await page.evaluate(() => [...document.querySelectorAll('#gamesPicker .gameCard')].map((c) => ({ id: c.dataset.game, name: c.querySelector('strong').textContent, hint: c.querySelector('.gameHint').textContent, colour: c.style.getPropertyValue('--game'), best: !!c.querySelector('.gameBest') })));
-  ok('2. nine cards, in order', JSON.stringify(cards.map((c) => c.id)) === JSON.stringify(IDS), JSON.stringify(cards.map((c) => c.id)));
+  ok('2. eleven cards, in order', JSON.stringify(cards.map((c) => c.id)) === JSON.stringify(IDS), JSON.stringify(cards.map((c) => c.id)));
   ok('2. each has a name, a hint and a colour', cards.every((c) => c.name && c.hint && /^#/.test(c.colour)));
   ok('2. no best yet', cards.every((c) => !c.best));
   ok('2. two to a row on a phone', await page.evaluate(() => {
@@ -553,8 +557,228 @@ const ok = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} 
     await close(page);
   }
 
-  // ---------- 11. errors ----------
-  ok('11. no errors on the page', errors.length === 0, errors.join(' | '));
+  // ---------- 11. Flow ----------
+  if (!ONLY.length || ONLY.includes('flow')) {
+    page = await open({ seed: 7 });
+    await page.evaluate(() => openSettings('help'));
+    await page.click('#settingsGames');
+    await page.click('#gamesPicker [data-game="flow"]');
+    await page.waitForFunction(() => MiniGames.round()?._test);
+    const made = await page.evaluate(() => {
+      const { LEVELS, Maker, solve } = MiniGames.round()._test, bad = [];
+      LEVELS.forEach((l) => {
+        for (let i = 0; i < 40; i++) {
+          const p = new Maker(l, Math.random).finish(), ways = solve(p, 3);
+          const one = ways?.length === 1 && ways[0].join() === p.way.join() && new Set(p.way).size === l.n * l.n;
+          const run = p.way.every((c, k) => !k || p.adj[p.way[k - 1]].includes(c));
+          const at = p.stops.map((c) => p.way.indexOf(c));
+          const order = at[0] === 0 && at[at.length - 1] === l.n * l.n - 1 && at.every((v, k) => !k || v >= at[k - 1] + 2);
+          const walls = p.walls.every(([a, b]) => !p.adj[a].includes(b) && !p.adj[b].includes(a));
+          if (!one || !run || !order || !walls || p.stops.length < l.numbers[0] || p.stops.length > l.numbers[1]) bad.push(`${l.n}/${i}`);
+        }
+      });
+      return bad;
+    });
+    ok('11. 120 puzzles: solvable, one way only, over every square, the numbers in order', made.length === 0, made.join());
+    // Netflix's own of 29 December 2026: the solver finds its one answer.
+    ok('11. the original’s board has one answer', await page.evaluate(() => {
+      const { solve, squares } = MiniGames.round()._test, adj = squares(5);
+      for (const [a, b] of [[16, 17], [17, 18], [22, 23]]) { adj[a] = adj[a].filter((m) => m !== b); adj[b] = adj[b].filter((m) => m !== a); }
+      return solve({ adj, stops: [18, 17, 13, 11, 16] }, 9).map((w) => w.join()).join('|') === '18,23,24,19,14,9,4,3,2,1,0,5,10,15,20,21,22,17,12,13,8,7,6,11,16';
+    }));
+    ok('11. points: speed pays, hints cost', await page.evaluate(() => { const { LEVELS, pointsFor } = MiniGames.round()._test; return LEVELS.reduce((n, l) => n + pointsFor(l, 1, 0), 0) === 900 && pointsFor(LEVELS[0], 80, 0) === 60 && pointsFor(LEVELS[0], 1, 9) === 38; }));
+    const at = (cs) => page.evaluate((cs) => { const q = document.querySelector('.flBoard canvas').getBoundingClientRect(); return cs.map((c) => { const [x, y] = MiniGames.round()._test.spot(c); return [x + q.left, y + q.top]; }); }, cs);
+    const drag = async (cs, steps = 1) => {
+      const pts = await at(cs);
+      await page.mouse.move(...pts[0]);
+      await page.mouse.down();
+      for (const q of pts.slice(1)) await page.mouse.move(...q, { steps });
+      await page.mouse.up();
+    };
+    const path = () => page.evaluate(() => MiniGames.round()._test.path.slice());
+    const note = () => page.evaluate(() => document.querySelector('.flNote').textContent);
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const pz = () => page.evaluate(() => { const { way, stops, walls, adj, n } = MiniGames.round()._test.puzzle; return { way, stops, walls, adj, n }; });
+    let p = await pz();
+    ok('11. the line starts at 1', same(await path(), [p.stops[0]]) && (await page.evaluate(() => document.querySelector('.flUndo').disabled)));
+    await drag(p.way.slice(0, 8));
+    ok('11. a drag from 1 fills squares', same(await path(), p.way.slice(0, 8)), JSON.stringify(await path()));
+    await page.click('.flUndo');
+    ok('11. Undo takes the stroke back', same(await path(), [p.stops[0]]));
+    await drag([...p.way.slice(0, 6), p.way[4], p.way[3]]);
+    ok('11. dragging back undoes', same(await path(), p.way.slice(0, 4)));
+    await drag(p.way.slice(3, 9));
+    await drag([p.way[2]]);
+    ok('11. a touch on the line goes back to there', same(await path(), p.way.slice(0, 3)));
+    await page.click('.flUndo');
+    ok('11. and Undo brings it back', same(await path(), p.way.slice(0, 9)));
+    await drag([p.way[0]]);
+    // The way on's right; then a wrong turn, which the hint cuts back.
+    await page.click('.flHint');
+    ok('11. with nothing wrong, a hint shows the way', (await note()) === 'Go this way next.');
+    const wrong = await page.evaluate(() => {
+      const { puzzle: q } = MiniGames.round()._test;
+      for (let k = 0; k < q.way.length - 1; k++) for (const m of q.adj[q.way[k]]) if (m !== q.way[k + 1] && !q.way.slice(0, k).includes(m) && !q.stops.includes(m)) return { k, m };
+      return null;
+    });
+    await drag([...p.way.slice(0, wrong.k + 1), wrong.m]);
+    ok('11. (a wrong turn)', same(await path(), [...p.way.slice(0, wrong.k + 1), wrong.m]));
+    await page.click('.flHint');
+    ok('11. a hint cuts it back to where it was right', same(await path(), p.way.slice(0, wrong.k + 1)) && (await note()).includes('Cut back') && (await page.evaluate(() => MiniGames.round()._test.hints)) === 2);
+    // Keys.
+    await drag([p.way[0]]);
+    const arrow = (a, b) => ({ 1: 'ArrowRight', '-1': 'ArrowLeft', [p.n]: 'ArrowDown', [-p.n]: 'ArrowUp' })[b - a];
+    for (let i = 1; i < 4; i++) await page.keyboard.press(arrow(p.way[i - 1], p.way[i]));
+    ok('11. by the arrows', same(await path(), p.way.slice(0, 4)));
+    await page.keyboard.press(arrow(p.way[3], p.way[2]));
+    ok('11. back over itself, too', same(await path(), p.way.slice(0, 3)));
+    await page.keyboard.press('Backspace');
+    ok('11. Backspace undoes the last one', same(await path(), p.way.slice(0, 4)));
+    await page.click('#gamePause');
+    const time = await page.evaluate(() => document.querySelector('.flTime').textContent);
+    await page.waitForTimeout(1200);
+    ok('11. Pause stops the clock', (await page.evaluate(() => document.querySelector('.flTime').textContent)) === time);
+    await page.click('#gameVeil');
+    for (let l = 0; l < 3; l++) {
+      await page.waitForFunction((l) => MiniGames.round()._test.level === l && !MiniGames.round()._test.done, l);
+      p = await pz();
+      ok(`11. puzzle ${l + 1} is ${5 + l} by ${5 + l}`, p.n === 5 + l && p.way.length === (5 + l) ** 2);
+      // Every wall and every number, tried from each side with the line just there.
+      const through = await page.evaluate(async () => {
+        const t = MiniGames.round()._test, q = t.puzzle, el = document.querySelector('.flBoard canvas'), box = el.getBoundingClientRect();
+        const send = (type, c) => { const [x, y] = t.spot(c); el.dispatchEvent(new PointerEvent(type, { pointerId: 9, button: type === 'pointermove' ? -1 : 0, clientX: x + box.left, clientY: y + box.top, bubbles: true })); };
+        const bad = [];
+        const tries = [...q.walls.flatMap(([a, b]) => [[a, b], [b, a]]), ...q.stops.slice(2).flatMap((c) => q.adj[c].map((a) => [a, c]))];
+        for (const [a, b] of tries) {
+          const i = q.way.indexOf(a), j = q.way.indexOf(b);
+          if (j <= i + 1) continue; // already over it, or its own next one
+          send('pointerdown', q.way[0]); for (const c of q.way.slice(1, i + 1)) send('pointermove', c); send('pointermove', b); send('pointerup', b);
+          const wall = q.walls.some((w) => w.includes(a) && w.includes(b)), due = q.stops.find((c) => q.way.indexOf(c) > i);
+          if (t.path.length !== i + 1 && (wall || (q.stops.includes(b) && due !== b))) bad.push([a, b]);
+        }
+        send('pointerdown', q.way[0]); send('pointerup', q.way[0]);
+        return { bad, n: tries.length };
+      });
+      ok(`11. no way through its walls, or to a number out of turn (${through.n} tried)`, through.bad.length === 0, JSON.stringify(through.bad));
+      await drag(p.way, l === 1 ? 3 : 1);
+      ok(`11. puzzle ${l + 1} is done once every square's filled`, await page.evaluate(() => MiniGames.round()._test.done), JSON.stringify(await path()));
+    }
+    await page.waitForFunction(() => document.getElementById('gameVeil').dataset.kind === 'over');
+    ok('11. the third ends the round, and pays', await page.evaluate(() => MiniGames.best('flow') > 500 && document.getElementById('gameVeil').textContent.includes(`+${MiniGames.coins('flow', MiniGames.best('flow'))} uwuCoins`)));
+    await page.click('#gameVeil [data-game-again]');
+    await page.waitForFunction(() => MiniGames.round()?._test.level === 0);
+    await drag((await pz()).way);
+    await page.waitForFunction(() => MiniGames.round()._test.level === 1);
+    const purse = await page.evaluate(() => Coins.balance());
+    await page.click('#gameQuit');
+    ok('11. Quit pays for the puzzles done', await page.evaluate((had) => Coins.balance() > had && Coins.balance() - had === MiniGames.coins('flow', Number(document.getElementById('gameScore').textContent)), purse));
+    await close(page);
+  }
+
+  // ---------- 12. Queens ----------
+  if (!ONLY.length || ONLY.includes('queens')) {
+    page = await open({ seed: 7 });
+    await page.evaluate(() => openSettings('help'));
+    await page.click('#settingsGames');
+    await page.click('#gamesPicker [data-game="queens"]');
+    await page.waitForFunction(() => MiniGames.round()?._test);
+    const made = await page.evaluate(() => {
+      const { LEVELS, Maker, solve, logic } = MiniGames.round()._test, bad = [];
+      LEVELS.forEach((l) => {
+        for (let i = 0; i < 40; i++) {
+          const p = new Maker(l, Math.random).finish(), ways = solve(p, 3), n = l.n;
+          const whole = Array.from({ length: n }, (_, k) => k).every((k) => {
+            const mine = p.colour.map((x, c) => (x === k ? c : -1)).filter((c) => c >= 0), seen = new Set([mine[0]]), todo = [mine[0]];
+            while (todo.length) { const c = todo.pop(); for (const m of [c - n, c + n, c % n ? c - 1 : -1, c % n < n - 1 ? c + 1 : -1]) if (p.colour[m] === k && !seen.has(m)) { seen.add(m); todo.push(m); } }
+            return mine.length && seen.size === mine.length;
+          });
+          if (ways.length !== 1 || ways[0].join() !== p.crowns.join() || !logic(p) || !whole) bad.push(`${n}/${i}`);
+        }
+      });
+      return bad;
+    });
+    ok('12. 120 puzzles: one answer, by reasoning alone, every colour in one piece', made.length === 0, made.join());
+    // Netflix's own of 29 December 2026.
+    ok('12. the original’s board has its one answer', await page.evaluate(() => {
+      const { solve, logic } = MiniGames.round()._test;
+      const p = { n: 7, colour: [...'PPPBBGGPPOOOGGPPOYOGGRPOOOLLRRRROLLRROOOLLRRRRRRR'].map((c) => 'PBGOYRL'.indexOf(c)) };
+      return logic(p) && solve(p, 9).map((w) => w.join()).join('|') === '4,6,3,1,5,2,0';
+    }));
+    ok('12. points: speed pays, hints cost', await page.evaluate(() => { const { LEVELS, pointsFor } = MiniGames.round()._test; return LEVELS.reduce((n, l) => n + pointsFor(l, 1, 0), 0) === 900 && pointsFor(LEVELS[0], 120, 0) === 60 && pointsFor(LEVELS[0], 1, 9) === 38; }));
+    ok('12. white marks read on every colour, 3:1 or more', await page.evaluate(() => MiniGames.round()._test.COLOURS.every((h) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 3;
+    })));
+    const at = (cs) => page.evaluate((cs) => { const q = document.querySelector('.qnBoard canvas').getBoundingClientRect(); return cs.map((c) => { const [x, y] = MiniGames.round()._test.spot(c); return [x + q.left, y + q.top]; }); }, cs);
+    const tap = async (c, times = 1) => { const [q] = await at([c]); for (let i = 0; i < times; i++) await page.mouse.click(...q); };
+    const slow = () => page.waitForTimeout(360);
+    const drag = async (cs) => { const pts = await at(cs); await page.mouse.move(...pts[0]); await page.mouse.down(); for (const q of pts.slice(1)) await page.mouse.move(...q); await page.mouse.up(); };
+    const shows = () => page.evaluate(() => { const t = MiniGames.round()._test; return t.marks.map((_, c) => t.shows(c)).join(''); });
+    const show = (c) => page.evaluate((c) => MiniGames.round()._test.shows(c), c);
+    const note = () => page.evaluate(() => document.querySelector('.qnNote').textContent);
+    const answer = () => page.evaluate(() => { const { crowns, n } = MiniGames.round()._test.puzzle; return crowns.map((x, r) => r * n + x); });
+    const solve = async () => { for (const c of await answer()) if ((await show(c)) !== 2) await tap(c, 2); };
+    const none = '0'.repeat(36);
+    let q = await answer();
+    await tap(q[2]); await slow();
+    ok('12. a tap draws an X', (await show(q[2])) === 1);
+    await tap(q[2]); await slow();
+    ok('12. the next, a crown, with its own X’s', (await show(q[2])) === 2 && await page.evaluate((c) => { const t = MiniGames.round()._test, s = new Set(t.shuts(t.puzzle)[c]); return t.marks.every((_, m) => m === c || (t.shows(m) === 1) === s.has(m)); }, q[2]));
+    await tap(q[2]); await slow();
+    ok('12. a third clears it, and its X’s', (await shows()) === none);
+    await tap(q[2], 2);
+    ok('12. a double tap draws a crown', (await show(q[2])) === 2);
+    await tap(q[2]); await slow();
+    ok('12. a quick third clears it', (await shows()) === none);
+    await tap(q[2]); await slow(); await tap(q[2], 2);
+    ok('12. a double tap on an X leaves a crown', (await show(q[2])) === 2);
+    await page.click('.qnUndo');
+    ok('12. Undo', (await show(q[2])) === 1);
+    await page.click('.qnUndo'); await slow();
+    await drag([0, 1, 2, 3]);
+    ok('12. a drag draws X’s', (await shows()) === `1111${'0'.repeat(32)}`, await shows());
+    await drag([1, 2]);
+    ok('12. from an X, it rubs them out', (await shows()) === `1001${'0'.repeat(32)}`, await shows());
+    await page.click('.qnUndo'); await page.click('.qnUndo');
+    ok('12. Undo takes a drag back whole', (await shows()) === none);
+    const wrong = await page.evaluate((a) => { const t = MiniGames.round()._test; return t.shuts(t.puzzle)[a[0]].find((c) => !a.includes(c)); }, q);
+    await tap(q[0], 2); await slow(); await tap(wrong);
+    ok('12. crowns that clash are said', (await show(wrong)) === 2 && (await note()).startsWith('The red crowns clash'), await note());
+    await page.click('.qnHint');
+    ok('12. a hint takes off what can’t be right', (await show(q[0])) === 2 && (await show(wrong)) === 1 && (await note()).includes('taken off'));
+    await page.click('.qnHint');
+    ok('12. then rings where a crown goes', q.slice(1).includes(await page.evaluate(() => MiniGames.round()._test.tip)) && (await page.evaluate(() => MiniGames.round()._test.hints)) === 2);
+    await page.click('.qnUndo'); await page.click('.qnUndo'); await page.click('.qnUndo'); await page.click('.qnUndo');
+    // Keys: the first arrow only shows the ring.
+    for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'Space', 'Space']) await page.keyboard.press(k);
+    ok('12. by keys', (await page.evaluate(() => MiniGames.round()._test.keyAt)) === 1 && (await show(1)) === 2, await shows());
+    await page.keyboard.press('Backspace'); await page.keyboard.press('Backspace');
+    ok('12. Backspace undoes', (await shows()) === none, await shows());
+    await page.click('#gamePause');
+    const time = await page.evaluate(() => document.querySelector('.qnTime').textContent);
+    await page.waitForTimeout(1200);
+    ok('12. Pause stops the clock', (await page.evaluate(() => document.querySelector('.qnTime').textContent)) === time);
+    await page.click('#gameVeil');
+    for (let l = 0; l < 3; l++) {
+      await page.waitForFunction((l) => MiniGames.round()._test.level === l && !MiniGames.round()._test.done, l);
+      ok(`12. puzzle ${l + 1} is ${6 + l} by ${6 + l}`, (await answer()).length === 6 + l);
+      await solve();
+      ok(`12. puzzle ${l + 1} is done once every crown's in place`, await page.evaluate(() => MiniGames.round()._test.done));
+    }
+    await page.waitForFunction(() => document.getElementById('gameVeil').dataset.kind === 'over');
+    ok('12. the third ends the round, and pays', await page.evaluate(() => MiniGames.best('queens') > 500 && document.getElementById('gameVeil').textContent.includes(`+${MiniGames.coins('queens', MiniGames.best('queens'))} uwuCoins`)));
+    await page.click('#gameVeil [data-game-again]');
+    await page.waitForFunction(() => MiniGames.round()?._test.level === 0);
+    await solve();
+    await page.waitForFunction(() => MiniGames.round()._test.level === 1);
+    const purse = await page.evaluate(() => Coins.balance());
+    await page.click('#gameQuit');
+    ok('12. Quit pays for the puzzles done', await page.evaluate((had) => Coins.balance() > had && Coins.balance() - had === MiniGames.coins('queens', Number(document.getElementById('gameScore').textContent)), purse));
+    await close(page);
+  }
+
+  // ---------- 13. errors ----------
+  ok('13. no errors on the page', errors.length === 0, errors.join(' | '));
   await browser.close();
   console.log(fails ? `\n${fails} failed` : '\nAll passed');
   process.exit(fails ? 1 : 0);

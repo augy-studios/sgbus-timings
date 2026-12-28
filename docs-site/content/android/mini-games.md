@@ -1,11 +1,12 @@
 ---
 title: Mini games
-description: Nine short games in the Android app that earn uwuCoins, from 2048 to Station guess.
+description: Eleven short games in the Android app that earn uwuCoins, from 2048 to Station guess.
 ---
 
-Nine short games: eight are mini versions of the uwuapps games, and Live Wire is a puzzle made new
-each time. A round takes a minute or two, and its points turn into [uwuCoins](uwucoins.md). There's
-no difficulty to pick: every game has one, made to be easy to pick up and fun to play again.
+Eleven short games: eight are mini versions of the uwuapps games, and Live Wire, Flow and Queens are
+puzzles made new each time. A round takes a minute or two, and its points turn into
+[uwuCoins](uwucoins.md). There's no difficulty to pick: every game has one, made to be easy to pick up
+and fun to play again.
 
 ## Open them
 
@@ -15,21 +16,21 @@ Two ways in:
 - The [uwuCoins](uwucoins.md#spin-the-wheel) page, **Play mini games**, under the wheel.
 
 <figure>
-<img src="/screenshots/android/games.png" alt="Mini games: nine cards two to a row, each with its game's icon on a tinted tile, its name, a one-line hint and its best score: 2048, Snake, Stack, Blocks, Pairs, Station guess, Line order, Word Rain and Live Wire." width="412" height="1240" loading="lazy">
+<img src="/screenshots/android/games.png" alt="Mini games: eleven cards two to a row, each with its game's icon on a tinted tile, its name, a one-line hint and its best score: 2048, Snake, Stack, Blocks, Pairs, Station guess, Line order, Word Rain, Live Wire, Flow and Queens." width="412" height="1420" loading="lazy">
 <figcaption>The games, with your best score in each.</figcaption>
 </figure>
 
-Tap a game to play it. The bar above it shows the round's points, your best, and **Pause**
-(in the games that run against the clock) and **Restart**. 2048 and Live Wire have **Quit** too. Back
+Tap a game to play it. The bar above it shows the round's points, your best, and **Pause** (in the games
+that run against the clock) and **Restart**. 2048, Live Wire, Flow and Queens have **Quit** too. Back
 takes you to the games.
 
 <figure>
-<img src="/screenshots/android/games-dark.png" alt="The same nine games in the dark theme." width="412" height="1240" loading="lazy">
+<img src="/screenshots/android/games-dark.png" alt="The same eleven games in the dark theme." width="412" height="1420" loading="lazy">
 <figcaption>In the dark theme.</figcaption>
 </figure>
 
-A game pauses by itself when you leave the app. Leave a round for the list of games before it's
-over, and it pays nothing. In 2048 and Live Wire, tap **Quit** first to keep what you've earned.
+A game pauses by itself when you leave the app. Leave a round for the list of games before it's over,
+and it pays nothing. In 2048, Live Wire, Flow and Queens, tap **Quit** first to keep what you've earned.
 
 ## Coins
 
@@ -185,3 +186,49 @@ wire has gone wrong. The first puzzle is a plain one. The others can have:
 **Hint** cuts a wrong wire back to where it was right, or shows the next one to draw. Each hint takes a
 quarter off that puzzle's points. The sooner you join them all, the more the puzzle is worth. Stuck?
 **Quit** ends the round and gives you the coins for the puzzles you've done.
+
+### Flow
+
+<figure>
+<img src="/screenshots/android/games-flow.png" alt="Flow: a dark 7 by 7 board with a violet to blue line running from 1 through the first numbers in order, the next number in a thick ring, walls between some squares, and the time, Undo and Hint under it." width="412" height="860" loading="lazy">
+<figcaption>Flow: every number in order, and every square on the way.</figcaption>
+</figure>
+
+Drag one line from 1 through the numbers in order, up, down or sideways, and fill every square on the
+way. The last number comes last. The line can't cross itself or go through a wall, the thick bars
+between some squares. The next number to reach has a thick ring.
+
+Drag back to undo, or touch the line anywhere to carry on from there. Touch an empty square in a straight
+line from the end, and the line goes straight to it. The arrow by **Hint** takes back your last stroke.
+
+**A round is three puzzles**: 5 by 5, 6 by 6, then 7 by 7 with up to 10 numbers. Each is made at random on
+the spot, can always be solved, and has only one answer.
+
+**Hint** cuts a line that has gone wrong back to where it was right, or shows the way on. Each hint takes a
+quarter off that puzzle's points, and the sooner you finish, the more it's worth. **Quit** ends the round and
+gives you the coins for the puzzles you've done.
+
+### Queens
+
+<figure>
+<img src="/screenshots/android/games-queens.png" alt="Queens: an 8 by 8 board of eight colours parted by thick lines, with three crowns placed and small X's in the squares they rule out, and the time, Undo and Hint under it." width="412" height="860" loading="lazy">
+<figcaption>Queens: each crown draws the X's for you.</figcaption>
+</figure>
+
+If you've played Queens elsewhere, this is the same. Put one crown in every row, every column
+and every colour. Crowns never touch, not even at a corner.
+
+- **Tap once** for an X, where you think there's no crown.
+- **Tap twice** for a crown.
+- **Tap a third time** to clear the square.
+
+When you place a crown, the X's it rules out are drawn for you: its row, its column, its colour and the
+squares round it. Take the crown away and they go too. You can also drag to draw X's across several squares,
+or start on an X of your own to rub them out. Crowns that break a rule turn red.
+
+**A round is three puzzles**: 6 by 6, 7 by 7, then 8 by 8. Each is made at random on the spot, has only one
+answer, and never needs a guess.
+
+**Hint** takes off any crown or X that can't be right, or rings a square where a crown goes. Each hint takes a
+quarter off that puzzle's points, and the sooner you finish, the more it's worth. **Quit** ends the round and
+gives you the coins for the puzzles you've done.
