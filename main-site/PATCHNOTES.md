@@ -1,6 +1,6 @@
 # SG Bus Timings - Patch Notes
 
-**Latest update: 28 December 2026**
+**Latest update: 29 December 2026**
 **Live at: https://sgbus.uwuapps.org**
 **Guide: https://guide.sgbus.uwuapps.org**
 **Telegram bot: https://t.me/sgbus_app**
@@ -8,6 +8,24 @@
 Newest first. Each update covers the web app and the Telegram bot.
 
 ---
+
+## 29 December 2026: Flow and Queens (3.4.2)
+
+### Website, Android and desktop apps 3.4.2
+
+- **Flow** - A new mini game: draw one line from 1 through the numbers in order, and fill every square on the way. The line can't cross itself or go through a wall. A round is three puzzles, from 5 by 5 to 7 by 7.
+- **Queens** - A new mini game: put one crown in each row, column and colour, with none touching. Tap for an X, twice for a crown, and each crown draws the X's it rules out for you. A round is three puzzles, from 6 by 6 to 8 by 8.
+- **One answer, every time** - Flow's and Queens' puzzles are made on the spot, and each has only one answer. Queens never needs a guess. Hint and Undo help when you're stuck, and Quit keeps the coins for the puzzles you've done.
+- **Clearer mixing in Live Wire** - Red and blue now meet at one two-coloured shape, and purple stays locked, with a padlock, until both are there. Before, a lone circle and square could look like a puzzle with no answer.
+- **Outlined symbols in Live Wire** - A symbol is an outline until its wire is joined, then it's filled in, so you can see what's left.
+
+### Command line 3.4.2
+
+- **No changes of its own** - Numbered 3.4.2 to stay in step.
+
+### Wear OS 3.4.2
+
+- **No changes of its own** - Numbered 3.4.2 to stay in step.
 
 ## 28 December 2026: Live Wire, and a bus's route on the map (3.4.1)
 
