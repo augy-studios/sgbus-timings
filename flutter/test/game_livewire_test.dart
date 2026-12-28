@@ -17,6 +17,8 @@ double _contrast(Color a, Color b) {
 List<List<int>> _same(List<List<int>> wires) => [for (final x in wires) x.first < x.last ? x : x.reversed.toList()];
 
 /// A round on screen, and the strokes to play it.
+const _mixRule = 'Join red and blue at the two-coloured shape to unlock purple.';
+
 class _Round {
   _Round(this.t, this.seed);
   final WidgetTester t;
@@ -109,7 +111,7 @@ void main() {
         final ways = liveWireSolve(p, 5)!;
         expect(ways.length, 1, reason: why);
         expect(_same(ways.single), _same(p.wires), reason: why);
-        // Every dot in play once, but the triangle where a mix's three wires meet.
+        // Every dot in play once, but the one where a mix's three wires meet.
         final dots = [for (var c = 0; c < p.adj.length; c++) if (p.adj[c].isNotEmpty) c];
         final drawn = p.wires.expand((x) => x).toList()..sort();
         expect(drawn.toSet().toList(), dots, reason: why);
@@ -147,8 +149,7 @@ void main() {
         if (p.mix case final m?) {
           expect(p.pairs[m.red].$2, p.pairs[m.blue].$2, reason: why);
           expect(p.pairs[m.red].$2, p.pairs[m.purple].$1, reason: why);
-          expect(p.goalsOf(m.red), [p.pairs[m.purple].$1, p.pairs[m.purple].$2], reason: why);
-          expect(p.goalsOf(m.purple), [p.pairs[m.purple].$2], reason: why);
+          expect([p.feeds(m.red), p.feeds(m.blue), p.feeds(m.purple)], [true, true, false], reason: why);
         }
       }
     });
@@ -198,6 +199,7 @@ void main() {
       expect(_contrast(colour, liveWireField.first), greaterThanOrEqualTo(3), reason: shape);
     }
     expect(liveWirePortals.map((c) => _contrast(c, liveWireField.first)), everyElement(greaterThanOrEqualTo(3)));
+    expect(_contrast(liveWireLock, liveWireField.first), greaterThanOrEqualTo(3));
   });
 
   testWidgets('a round: three puzzles drawn, over once, with their points', (t) async {
@@ -336,7 +338,7 @@ void main() {
         expect(r.p.diagonal, diagonal, reason: why);
         expect(r.p.portals.length, twist == 'mix' ? 0 : (twist == 'portals' ? 1 : 2), reason: why);
         if (diagonal) flips.add(r.p.flip);
-        expect(r.note, twist == 'mix' ? 'Red and blue meet at a triangle, to make purple.' : 'Into one portal, out of the other.', reason: why);
+        expect(r.note, twist == 'mix' ? _mixRule : 'Into one portal, out of the other.', reason: why);
         await r.solve();
         expect(r.g.solved, isTrue, reason: why);
         await r.next();
@@ -347,7 +349,7 @@ void main() {
     expect(flips, {false, true}, reason: 'in rows and in columns');
   });
 
-  testWidgets('a mix: red and blue share a triangle, its colours are its own, and a tap there takes them off', (t) async {
+  testWidgets('a mix: purple is locked until red and blue meet, and again when one goes', (t) async {
     for (final diagonal in [false, true]) {
       final r = _Round(t, 2);
       await r.third(diagonal: diagonal, twist: 'mix', reduced: true);
@@ -364,9 +366,37 @@ void main() {
         await t.pump();
       }
 
+      // Locked, purple can't be drawn from either end. Its rule stays up until red and blue are both there.
+      Future<void> shut() async {
+        expect(b.locked(m.purple), isTrue);
+        expect(r.note, _mixRule);
+        await r.draw(r.p.wires[m.purple]);
+        await r.draw(r.p.wires[m.purple].reversed.toList());
+        expect(r.wires[m.purple], isEmpty);
+      }
+
+      await shut();
       await r.draw(r.p.wires[m.red]);
+      await shut();
       await r.draw(r.p.wires[m.blue]);
       expect([b.joined(m.red), b.joined(m.blue), b.joined(m.purple)], [true, true, false]);
+      expect(b.locked(m.purple), isFalse);
+      expect(r.note, '');
+      // From its twin too, and it can't cut red or blue.
+      await r.draw(r.p.wires[m.purple].reversed.toList());
+      expect(b.joined(m.purple), isTrue);
+      final purple = r.wires[m.purple]..removeRange(1, r.wires[m.purple].length);
+      final beside = r.p.adj[purple.single].where((c) => !b.sym.containsKey(c) && (r.wires[m.red] + r.wires[m.blue]).contains(c));
+      expect([for (final c in beside) b.reach(m.purple, c)], everyElement(isFalse));
+      // Blue taken off locks it again, and its wire goes.
+      await r.draw(r.p.wires[m.purple]);
+      expect(b.joined(m.purple), isTrue);
+      await t.tapAt(r.g.spotOf(r.p.pairs[m.blue].$1));
+      await t.pump();
+      expect([r.wires[m.blue], r.wires[m.purple]], [isEmpty, isEmpty]);
+      expect(b.joined(m.red), isTrue);
+      await shut();
+      await r.draw(r.p.wires[m.blue]);
       await r.draw(r.p.wires[m.purple]);
       expect([b.joined(m.red), b.joined(m.blue), b.joined(m.purple)], [true, true, true]);
       // The first tap takes purple's own off, the next the two that end there, and then there's none.

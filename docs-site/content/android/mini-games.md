@@ -150,7 +150,7 @@ and the round is over when the water reaches the top. A double word is worth twi
 </figure>
 
 Join each pair of matching symbols with a wire, and never let two wires cross. Drag from a symbol,
-dot to dot, to its twin. Drag back to undo, or tap a symbol to take its wire off. A wire drawn over
+dot to dot, to its twin. A symbol is an outline until it's joined, then it's filled in. Drag back to undo, or tap a symbol to take its wire off. A wire drawn over
 another cuts it.
 
 **A round is three puzzles**, each bigger than the last. Each is made at random on the spot, can always
@@ -159,16 +159,17 @@ wire has gone wrong. The first puzzle is a plain one. The others can have:
 
 - **Portals:** a wire that goes into one comes out of the other. Lift your finger, and carry on from
   there. With two sets, the rings' shapes show which go together.
-- **Mixing:** when there's only one red circle and one blue square, they don't join each other. Both
-  go to the same purple triangle, as red and blue make purple, and that triangle joins its twin. Draw
-  them from the circle and the square: a wire from a triangle is the purple one.
+- **Mixing:** when there's only one red circle and one blue square, both go to the shape that's half
+  circle, half square, as red and blue make purple. Until both are there, purple is locked, with a
+  padlock on its triangle. Then the shape turns into a purple triangle, ready to join its twin. Take
+  red or blue off, and purple locks again.
 - **Diagonal boards:** now and then the grid is made of triangles, so a wire can go six ways.
 - **Two parts:** the board is in two pieces, with only the portals between them.
 - **Holes and uneven edges:** a wire has to go round.
 
 <figure>
 <img src="/screenshots/android/games-livewire-mix.png" alt="Live Wire with a mix: a red wire from the only red circle and a blue wire from the only blue square end at one purple triangle, which a purple wire joins to the other triangle." width="412" height="860" loading="lazy">
-<figcaption>Mixing: red and blue meet at a triangle, to make purple.</figcaption>
+<figcaption>Mixing: red and blue have met, which unlocked purple.</figcaption>
 </figure>
 
 <figure>

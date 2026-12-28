@@ -65,7 +65,7 @@ Each game's own rules and points are written at the top of its script, and in st
 The rules are Neon's, from
 [Netflix's own help](https://games-netflix.helpshift.com/hc/en/8-netflix-puzzled/faq/2083-how-to-play-neon/):
 a line between each pair of symbols, no two lines crossing, a tap on a symbol to take its line off, and a
-hint that says when a line is wrong or where to start next. Filling the grid isn't a rule.
+hint that says when a line is wrong or where to start next. Filling the grid isn't one of its rules.
 
 The help says nothing of the rest, so the mechanics come from the boards themselves (22 December 2026):
 Augy's six screenshots, and the pictures of 62 solved daily boards, September to December 2026, that
@@ -78,7 +78,7 @@ Augy's six screenshots, and the pictures of 62 solved daily boards, September to
 | Holes | 19 | the same |
 | Portals (one board with two sets) | 17 | `portals`, `two` |
 | A grid of triangles, in rows (8) or in columns (5) | 13 | 3 in 10 of the second and third puzzles |
-| Mixing: a lone red circle and a lone blue square both end at a purple triangle, which joins its twin | 8 | `mix` |
+| Mixing: a lone red circle and a lone blue square both end at a shape that's half of each, which turns into a purple triangle and joins its twin | 8 | `mix` |
 | Two parts, with only portals between | 2 | `parts` |
 
 Nothing else turned up: no other colours mix, and nothing is one-way or crosses.
@@ -87,9 +87,19 @@ The missing stretches of grid rule out other answers. Put through a solver, each
 Augy's six has exactly one solution; put the stretches back into the diagonal one, and it has 273. So
 ours are made the same way: a random path through every dot (a backbite walk), cut into wires, then stretches
 of grid the solution doesn't use taken out until the solver finds no other way. A puzzle that can't be
-made so is thrown away. So every one can be solved, in one way only, without guessing. For a mix, the
-solver lets red and blue end at either triangle, even different ones, so no answer that looks right is
-turned down. They're made on the device, the next one while you play this one, and never stored.
+made so is thrown away. So every one can be solved, in one way only, without guessing. They're made on the device, the next one while you play this one, and never stored.
+
+A mix is as Neon's *Spider Web* (18 October 2026, Augy's screenshots, 28 December 2026). Red and blue end at one
+symbol, half red circle and half blue square, with a small grey triangle in it; each half fills as its wire
+comes. Purple's other symbol is a grey triangle with a padlock, and no wire can be drawn from either. With
+both there, the two are purple triangles, to be joined. Red or blue taken off or cut locks purple again and
+takes its wire off, so a purple wire can't cut them. A lone circle and a lone square look like a mistake,
+so the rule stays over the board until purple is unlocked. The other notes go at the first wire.
+
+A symbol is a glowing outline until its wire is joined, then it's filled, with a white dot (Augy, the same day).
+
+That board's card also says *Fill the whole board*, a rule Netflix's help leaves out. Ours needn't: the one
+answer goes through every dot.
 
 The first puzzle of a round is always a plain 5 by 5. Red and blue into purple, and the two sets of
 portals, are never told by colour alone: the shapes are a circle, a square and a triangle, and the second

@@ -2268,7 +2268,7 @@
   "games.livewire.help": "提示",
   "games.livewire.hint": "连接每一对，不可交叉",
   "games.livewire.label": "霓虹接线棋盘。从一个图形拖到相同的图形，或用方向键移动（斜线棋盘上按住 Shift 可斜向另一边），按空格键拿起线。",
-  "games.livewire.mix": "红线和蓝线在三角形会合，变成紫色。",
+  "games.livewire.mix": "把红线和蓝线都接到双色图形，即可解锁紫色。",
   "games.livewire.next": "接下来试试这一条。",
   "games.livewire.portals": "从一个传送门进，从另一个出。",
   "games.livewire.solved": "点亮了！+{n}",

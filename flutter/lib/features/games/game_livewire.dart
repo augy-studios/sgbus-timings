@@ -10,8 +10,9 @@
 //     the one way to join them all does.
 //   - Portals: a wire into one comes out of the other. Lift, and carry on from there. A board can have
 //     two sets, each with rings of its own shape, or be in two parts with only portals between.
-//   - Mixing: a lone red circle and a lone blue square both join at a purple triangle, as red and blue
-//     make purple, and that triangle joins its twin.
+//   - Mixing: a lone red circle and a lone blue square both join at a shape that's half of each, as red
+//     and blue make purple. Until both are there, purple is locked: then the shape turns into a purple
+//     triangle, and joins its twin. Take red or blue off, and it locks again. So purple can't cut them.
 //   - Hint: a wire that has gone wrong is cut back to where it was right; with none wrong, it shows
 //     where to start, or carry on, the next one.
 // Netflix's help gives only the plain rules. Portals, mixing, uneven edges, holes, boards in two parts
@@ -33,8 +34,8 @@
 // one about 11. The clock is why it has Pause; Quit is there for a puzzle that won't come.
 //
 // Look: neon in every theme, as the original: glowing wires and symbols on a dark teal field. Each
-// pair has a colour and a shape of its own, so colour is never the only sign. High contrast: black,
-// no glow. Reduced motion: the portals keep still. Keys: arrows move, Space or Enter picks a wire up
+// pair has a colour and a shape of its own, so colour is never the only sign. A symbol is an outline until
+// its wire is joined, then filled. High contrast: black, no glow. Reduced motion: the portals keep still. Keys: arrows move, Space or Enter picks a wire up
 // and puts it down, Backspace takes it off, H hints. On a diagonal board the arrows across its lines lean
 // right (or down), or with Shift left (or up); where there's no way on that side, they take the other.
 // In step with the site's js/game-livewire.js.
@@ -155,8 +156,8 @@ class LiveWirePuzzle {
   /// Sets of two dots joined through the air.
   final List<(int, int)> portals;
 
-  /// The wires red, blue and purple of a mix, or null: red's and blue's second symbol is one of purple's
-  /// two.
+  /// The wires red, blue and purple of a mix, or null: red's and blue's second symbol is purple's
+  /// first.
   final ({int red, int blue, int purple})? mix;
 
   /// Its one solution.
@@ -168,13 +169,8 @@ class LiveWirePuzzle {
   /// Stretches of the grid taken out to leave one solution.
   int lost = 0;
 
-  /// Where a wire from its first symbol may end: its twin, or for a mix's red and blue either triangle.
-  List<int> goalsOf(int k) {
-    final m = mix;
-    if (m == null || (k != m.red && k != m.blue)) return [pairs[k].$2];
-    final (a, b) = pairs[m.purple];
-    return [a, b];
-  }
+  /// Whether a wire is a mix's red or blue, which ends at purple's first symbol, not at one of its own.
+  bool feeds(int k) => k == mix?.red || k == mix?.blue;
 }
 
 /// How far apart a diagonal board's lines are.
@@ -196,7 +192,6 @@ List<List<List<int>>>? liveWireSolve(LiveWirePuzzle p, int limit) {
     used[a] = 1;
     used[b] = 1;
   }
-  final goals = [for (var i = 0; i < k; i++) p.goalsOf(i)];
   var stamp = 0, steps = 0;
   final found = <List<List<int>>>[];
   final wires = [
@@ -206,7 +201,7 @@ List<List<List<int>>>? liveWireSolve(LiveWirePuzzle p, int limit) {
   // Whether every pair still open can be joined on its own, past what's drawn.
   bool open(int i) {
     for (var j = i; j < k; j++) {
-      final from = j == i ? wires[i].last : pairs[j].$1, goal = goals[j];
+      final from = j == i ? wires[i].last : pairs[j].$1, goal = pairs[j].$2;
       var top = 0, ok = false;
       stamp++;
       seen[from] = stamp;
@@ -214,7 +209,7 @@ List<List<List<int>>>? liveWireSolve(LiveWirePuzzle p, int limit) {
       while (top > 0 && !ok) {
         final c = stack[--top];
         for (final m in adj[c]) {
-          if (goal.contains(m)) {
+          if (m == goal) {
             ok = true;
             break;
           }
@@ -239,7 +234,7 @@ List<List<List<int>>>? liveWireSolve(LiveWirePuzzle p, int limit) {
     if (!open(i)) return;
     final wire = wires[i];
     for (final m in adj[wire.last]) {
-      if (goals[i].contains(m)) {
+      if (m == pairs[i].$2) {
         wire.add(m);
         if (i + 1 == k) {
           found.add([for (final x in wires) x.toList()]);
@@ -442,18 +437,18 @@ _Cut? _cut(LiveWireSpec spec, List<List<int>> paths, List<List<int>> near, math.
     portals.add((one.last, two.first));
     wires.add([...one, ...two]);
   }
-  // A mix: a purple piece, and at one end of it (a triangle) the ends of two others, red and blue.
+  // A mix: a purple piece, and at one end of it the ends of two others, red and blue.
   ({int red, int blue, int purple})? mixed;
   if (spec.mix) {
     final ways = <({_Part x, List<int> purple, (_Part, List<int>) a, (_Part, List<int>) b})>[];
     for (final x in parts) {
       for (final purple in [x.dots, x.back]) {
-        final hub = near[purple.first], far = near[purple.last];
+        final hub = near[purple.first];
         final arms = [
           for (final y in parts)
             if (y != x)
               for (final arm in [y.dots, y.back])
-                if (hub.contains(arm.last) && !hub.contains(arm.first) && !far.contains(arm.first)) (y, arm),
+                if (hub.contains(arm.last) && !hub.contains(arm.first)) (y, arm),
         ];
         for (final a in arms) {
           for (final b in arms) {
@@ -579,7 +574,7 @@ class LiveWireBoard {
   LiveWireBoard(this.p) : wires = [for (final _ in p.pairs) <int>[]] {
     for (final (k, (a, b)) in p.pairs.indexed) {
       sym[a] = k;
-      if (p.goalsOf(k).length < 2) sym[b] = k;
+      if (!p.feeds(k)) sym[b] = k;
     }
     for (final (a, b) in p.portals) {
       jump[a] = b;
@@ -589,7 +584,7 @@ class LiveWireBoard {
   final LiveWirePuzzle p;
   final List<List<int>> wires;
 
-  /// A symbol's dot, to its wire. A triangle of a mix is purple's, whoever else ends there.
+  /// A symbol's dot, to its wire. Where a mix's three meet is purple's.
   final Map<int, int> sym = {};
 
   /// A portal, to the other one of its set.
@@ -601,9 +596,21 @@ class LiveWireBoard {
       if (p.adj[c].isNotEmpty) Rect.fromPoints(q, q),
   ].reduce((a, b) => Rect.fromLTRB(math.min(a.left, b.left), math.min(a.top, b.top), math.max(a.right, b.right), math.max(a.bottom, b.bottom)));
 
-  /// Where the wire k may end, from where it starts; and whether it does.
-  List<int> ends(int k, int from) => from == p.pairs[k].$1 ? p.goalsOf(k) : [p.pairs[k].$1];
-  bool joined(int k) => wires[k].length > 1 && ends(k, wires[k].first).contains(wires[k].last);
+  /// Where the wire k ends, from where it starts; and whether it does.
+  int end(int k, int from) => from == p.pairs[k].$1 ? p.pairs[k].$2 : p.pairs[k].$1;
+  bool joined(int k) => wires[k].length > 1 && end(k, wires[k].first) == wires[k].last;
+
+  /// Whether the wire k is a mix's purple, still waiting for red and blue.
+  bool locked(int k) {
+    final m = p.mix;
+    return m != null && k == m.purple && !(joined(m.red) && joined(m.blue));
+  }
+
+  // Purple's wire gone, if it's locked again.
+  void _relock() {
+    final m = p.mix;
+    if (m != null && locked(m.purple)) wires[m.purple].clear();
+  }
   bool get solved => [for (var k = 0; k < wires.length; k++) k].every(joined);
 
   /// The pair whose symbol or wire is on a dot, or -1.
@@ -638,10 +645,13 @@ class LiveWireBoard {
     if (i >= 0) {
       final n = x.length;
       keep(k, i);
+      _relock();
       return x.length != n;
     }
     if (joined(k) || !p.adj[x.last].contains(c)) return false;
-    if (sym.containsKey(c) && !ends(k, x.first).contains(c)) return false;
+    if (sym.containsKey(c) && end(k, x.first) != c) return false;
+    // Purple can't cut red or blue: it would lock itself.
+    if (k == p.mix?.purple && !sym.containsKey(c) && wires.indexed.any((w) => p.feeds(w.$1) && w.$2.contains(c))) return false;
     final q = jump[c];
     free(c, k);
     x.add(c);
@@ -649,6 +659,7 @@ class LiveWireBoard {
       free(q, k);
       x.add(q);
     }
+    _relock();
     return true;
   }
 
@@ -662,15 +673,17 @@ class LiveWireBoard {
     } else {
       keep(k, wires[k].indexOf(c));
     }
+    _relock();
   }
 
-  /// A symbol's wire taken off; at a mix's triangle with none of its own, those that end there. False
-  /// if there was none.
+  /// A symbol's wire taken off; where a mix's three meet, with none of purple's own, red's and blue's.
+  /// False if there was none.
   bool takeOff(int k, int c) {
     final off = wires[k].length > 1 ? [wires[k]] : [...wires.where((x) => x.contains(c))];
     for (final x in off) {
       x.clear();
     }
+    _relock();
     return off.isNotEmpty;
   }
 
@@ -695,6 +708,7 @@ class LiveWireBoard {
       keep(k, i - 1);
       if (wires[k].length < 2) wires[k].clear();
     }
+    _relock();
     return any;
   }
 
@@ -727,6 +741,7 @@ const liveWireField = <Color>[Color(0xFF164C46), Color(0xFF0E2F2C), Color(0xFF07
 
 /// A portal no wire has reached, in the first set and the second.
 const liveWirePortals = <Color>[Color(0xFFBFF5EE), Color(0xFFFFD7A3)];
+const liveWireLock = Color(0xFFA8B5B2); // what's locked, in a mix
 const _ink = Color(0xFFEAFFFB);
 const _white = Color(0xFFFFFFFF);
 const _glow = [4.6, 4.0, 3.4, 2.8, 2.3, 1.8, 1.4]; // the glow's lines, in a wire's widths
@@ -904,7 +919,7 @@ class LiveWireGameState extends State<LiveWireGame> with SingleTickerProviderSta
     _note.value = _level == 0
         ? tr('games.livewire.start', 'Join each pair. No crossing.')
         : mix != null
-        ? tr('games.livewire.mix', 'Red and blue meet at a triangle, to make purple.')
+        ? _rule
         : _p.portals.isNotEmpty
         ? tr('games.livewire.portals', 'Into one portal, out of the other.')
         : '';
@@ -948,11 +963,17 @@ class LiveWireGameState extends State<LiveWireGame> with SingleTickerProviderSta
     }
   }
 
+  // A mix's rule stays up until purple is unlocked: a lone circle and square look like a mistake without it.
+  String get _rule {
+    final mix = _p.mix;
+    return mix != null && _b.locked(mix.purple) ? tr('games.livewire.mix', 'Join red and blue at the two-coloured shape to unlock purple.') : '';
+  }
+
   // Something moved: the buzz, and whether the puzzle's done.
   void _moved(int k) {
     _dirty = true;
     _tip = null;
-    _note.value = '';
+    _note.value = _rule;
     if (!_b.joined(k)) return _host.haptic('tap');
     _held = -1;
     if (_b.solved) {
@@ -1040,6 +1061,10 @@ class LiveWireGameState extends State<LiveWireGame> with SingleTickerProviderSta
 
   void _toward(_Drag d, int c, Offset at) {
     if (c < 0 || c == d.at) return;
+    if (_b.locked(d.k)) {
+      d.moved = true;
+      return;
+    }
     if (!d.moved) {
       _b.pickUp(d.k, d.at);
       d.moved = _dirty = true;
@@ -1088,7 +1113,7 @@ class LiveWireGameState extends State<LiveWireGame> with SingleTickerProviderSta
   void _takeOff(int k, int c) {
     if (!_b.takeOff(k, c)) return;
     _tip = null;
-    _note.value = '';
+    _note.value = _rule;
   }
 
   KeyEventResult _key(FocusNode node, KeyEvent e) {
@@ -1170,7 +1195,7 @@ class LiveWireGameState extends State<LiveWireGame> with SingleTickerProviderSta
       return;
     }
     final k = _b.on(_keyAt);
-    if (k < 0) return;
+    if (k < 0 || _b.locked(k)) return;
     _b.pickUp(k, _keyAt);
     _keyAt = _b.wires[k].last;
     _held = k;
@@ -1426,15 +1451,68 @@ class _BoardPainter extends CustomPainter {
       }
     }
 
-    // The symbols.
+    // The symbols: an outline, then filled once joined.
+    final thin = math.max(2.0, unit * 0.045);
+    // A path as a neon tube.
+    void tube(Path path, Color colour) {
+      if (!plain) {
+        for (final m in _glow) {
+          canvas.drawPath(path, line(colour.withValues(alpha: 0.07), thin * m * 1.8));
+        }
+      }
+      canvas.drawPath(path, line(colour, thin));
+    }
+
+    // Where a mix's three meet, until red and blue are there: half red's circle, half blue's square, each
+    // filled as its wire comes, and a grey triangle for what they'll make.
+    void meeting(Offset at) {
+      final m = p.mix!;
+      final halves = [
+        (m.red, Path()..addArc(Rect.fromCircle(center: at, radius: r), math.pi, math.pi)),
+        (m.blue, Path()..addPolygon([at.translate(-r, 0), at.translate(-r, r), at.translate(r, r), at.translate(r, 0)], false)),
+      ];
+      for (final (k, half) in halves) {
+        final colour = s._kinds[k].$2;
+        if (b.joined(k)) canvas.drawPath(half, fill(colour));
+        tube(half, colour);
+      }
+      final made = _shape('triangle', at, r * 0.55);
+      canvas.drawPath(made, fill(liveWireLock));
+      canvas.drawPath(made, line(liveWireField.last, thin * 0.8));
+    }
+
+    // Purple's other symbol until then: a grey triangle with a padlock.
+    void padlock(Offset at) {
+      final path = _shape('triangle', at, r);
+      canvas.drawPath(path, fill(plain ? const Color(0xFF000000) : const Color(0xFF1B2827)));
+      canvas.drawPath(path, line(liveWireLock, thin));
+      final lock = Path()
+        ..addRect(Rect.fromLTWH(at.dx - r * 0.28, at.dy, r * 0.56, r * 0.42))
+        ..moveTo(at.dx - r * 0.17, at.dy)
+        ..lineTo(at.dx - r * 0.17, at.dy - r * 0.16)
+        ..arcTo(Rect.fromCircle(center: at.translate(0, -r * 0.16), radius: r * 0.17), math.pi, math.pi, false)
+        ..lineTo(at.dx + r * 0.17, at.dy)
+        ..moveTo(at.dx, at.dy + r * 0.15)
+        ..lineTo(at.dx, at.dy + r * 0.27);
+      canvas.drawPath(lock, line(liveWireLock, thin * 0.8));
+    }
+
     for (final MapEntry(key: c, value: k) in b.sym.entries) {
       final (kind, colour) = s._kinds[k];
       final grown =
           (s._drag?.k == k || s._held == k ? 1.12 : 1.0) * (tip?.k == k && !s._reduced ? 1.1 + 0.08 * math.sin(now / 130) : 1.0) * (1 + 0.06 * lit);
       final at = s._spot(c);
+      if (b.locked(k)) {
+        c == p.pairs[k].$1 ? meeting(at) : padlock(at);
+        continue;
+      }
+      if (!b.joined(k)) {
+        tube(_shape(kind, at, r * grown), colour);
+        continue;
+      }
       if (!plain) {
         for (final m in const [1.5, 1.4, 1.3, 1.2, 1.1]) {
-          canvas.drawPath(_shape(kind, at, r * grown * m), fill(colour.withValues(alpha: 0.085 * (1 + lit) * (b.wires[k].length > 1 ? 1 : 0.6))));
+          canvas.drawPath(_shape(kind, at, r * grown * m), fill(colour.withValues(alpha: 0.085 * (1 + lit))));
         }
       }
       canvas.drawPath(_shape(kind, at, r * grown), fill(colour));

@@ -10,8 +10,9 @@
 //     the one way to join them all does.
 //   - Portals: a wire into one comes out of the other. Lift, and carry on from there. A board can have
 //     two sets, each with rings of its own shape, or be in two parts with only portals between.
-//   - Mixing: a lone red circle and a lone blue square both join at a purple triangle, as red and blue
-//     make purple, and that triangle joins its twin.
+//   - Mixing: a lone red circle and a lone blue square both join at a shape that's half of each, as red
+//     and blue make purple. Until both are there, purple is locked: then the shape turns into a purple
+//     triangle, and joins its twin. Take red or blue off, and it locks again. So purple can't cut them.
 //   - Hint: a wire that has gone wrong is cut back to where it was right; with none wrong, it shows
 //     where to start, or carry on, the next one.
 // Netflix's help gives only the plain rules. Portals, mixing, uneven edges, holes, boards in two parts
@@ -33,8 +34,8 @@
 // The clock is why it has Pause; Quit is there for a puzzle that won't come.
 //
 // Look: neon in every theme, as the original: glowing wires and symbols on a dark teal field. Each
-// pair has a colour and a shape of its own, so colour is never the only sign. High contrast: black,
-// no glow. Reduced motion: the portals keep still. Keys: arrows move, Space or Enter picks a wire up
+// pair has a colour and a shape of its own, so colour is never the only sign. A symbol is an outline until
+// its wire is joined, then filled. High contrast: black, no glow. Reduced motion: the portals keep still. Keys: arrows move, Space or Enter picks a wire up
 // and puts it down, Backspace takes it off, H hints. On a diagonal board the arrows across its lines lean
 // right (or down), or with Shift left (or up); where there's no way on that side, they take the other.
 // In step with the app's features/games/game_livewire.dart. Plain script: MiniGames.define.
@@ -90,13 +91,13 @@
   // apart); near, each dot's neighbours; paths, for each of its parts a plain path through every dot.
   // A puzzle: xy; adj, each dot's neighbours along the grid (one left out has none); pairs, the two
   // symbols of each wire; portals, sets of two dots joined through the air; mix, or null: the wires
-  // red, blue and purple, where red's and blue's second symbol is one of purple's two; wires, its one
+  // red, blue and purple, where red's and blue's second symbol is purple's first; wires, its one
   // solution; diagonal or not, and flip if a diagonal one goes in columns, not rows.
   const ROW = Math.sqrt(3) / 2;
   const edgeKey = (a, b) => (a < b ? a * 1000 + b : b * 1000 + a);
 
-  // Where a wire from its first symbol may end: its twin, or for a mix's red and blue either triangle.
-  const goalsOf = (p, k) => (p.mix && (k === p.mix.red || k === p.mix.blue) ? p.pairs[p.mix.purple] : [p.pairs[k][1]]);
+  // Whether a wire is a mix's red or blue, which ends at purple's first symbol, not at one of its own.
+  const feeds = (p, k) => !!p.mix && (k === p.mix.red || k === p.mix.blue);
 
   // Every way to join all the pairs with no two wires on a dot, up to `limit`; null past SOLVE_CAP.
   function solve(p, limit) {
@@ -106,7 +107,6 @@
     const jump = new Int32Array(n).fill(-1);
     for (const [a, b] of portals) { jump[a] = b; jump[b] = a; }
     for (const [a, b] of pairs) { used[a] = 1; used[b] = 1; }
-    const goals = pairs.map((_, i) => goalsOf(p, i));
     let stamp = 0, steps = 0;
     const found = [], wires = pairs.map(([a]) => [a]);
     // Whether every pair still open can be joined on its own, past what's drawn.
@@ -119,7 +119,7 @@
         while (top && !ok) {
           const c = stack[--top];
           for (const m of adj[c]) {
-            if (goals[j].includes(m)) { ok = true; break; }
+            if (m === pairs[j][1]) { ok = true; break; }
             if (used[m] || seen[m] === stamp) continue;
             seen[m] = stamp; stack[top++] = m;
           }
@@ -136,7 +136,7 @@
       if (!open(i)) return;
       const wire = wires[i], tip = wire[wire.length - 1];
       for (const m of adj[tip]) {
-        if (goals[i].includes(m)) {
+        if (m === pairs[i][1]) {
           wire.push(m);
           if (i + 1 === k) found.push(wires.map((x) => x.slice())); else go(i + 1);
           wire.pop();
@@ -283,14 +283,14 @@
       portals.push(gate);
       wires.push([...A, ...B]);
     }
-    // A mix: a purple piece, and at one end of it (a triangle) the ends of two others, red and blue.
+    // A mix: a purple piece, and at one end of it the ends of two others, red and blue.
     let mixed = null;
     if (mix) {
       const ways = [];
       for (const x of parts) for (const purple of [x.dots, x.dots.slice().reverse()]) {
-        const hub = purple[0], far = purple[purple.length - 1], arms = [];
+        const hub = purple[0], arms = [];
         for (const y of parts) if (y !== x) for (const arm of [y.dots, y.dots.slice().reverse()]) {
-          if (near[hub].includes(arm[arm.length - 1]) && !near[hub].includes(arm[0]) && !near[far].includes(arm[0])) arms.push({ y, arm });
+          if (near[hub].includes(arm[arm.length - 1]) && !near[hub].includes(arm[0])) arms.push({ y, arm });
         }
         for (const a of arms) for (const b of arms) if (a.y !== b.y) ways.push({ x, purple, a, b });
       }
@@ -389,6 +389,7 @@
   const FIELD = ['#164c46', '#0e2f2c', '#070d0d']; // the field, from its top middle outwards
   const PORTAL = ['#bff5ee', '#ffd7a3']; // a portal no wire has reached, in the first set and the second
   const GLOW = [4.6, 4, 3.4, 2.8, 2.3, 1.8, 1.4]; // the glow's lines, in a wire's widths
+  const LOCK = '#a8b5b2'; // what's locked, in a mix
   const DONE_MS = 1100; // a solved puzzle on show before the next
   const TIP_MS = 3500; // a hint on show
 
@@ -441,18 +442,24 @@
     let tip = null; // a hint on show: { k, dots, until }
     let W = 1, H = 1, unit = 1, ox = 0, oy = 0;
 
-    // Where the wire k may end, from where it starts; and whether it does.
-    const ends = (k, from) => (from === p.pairs[k][0] ? goalsOf(p, k) : [p.pairs[k][0]]);
-    const joined = (k) => { const x = wires[k]; return x.length > 1 && ends(k, x[0]).includes(x[x.length - 1]); };
+    // Where the wire k ends, from where it starts; and whether it does.
+    const end = (k, from) => p.pairs[k][from === p.pairs[k][0] ? 1 : 0];
+    const joined = (k) => { const x = wires[k]; return x.length > 1 && end(k, x[0]) === x[x.length - 1]; };
+    // Whether the wire k is a mix's purple, still waiting for red and blue; and its wire gone if it's there.
+    const locked = (k) => k === p.mix?.purple && !(joined(p.mix.red) && joined(p.mix.blue));
+    const relock = () => { if (p.mix && locked(p.mix.purple)) wires[p.mix.purple] = []; };
     const spot = (c) => [ox + p.xy[c][0] * unit, oy + p.xy[c][1] * unit];
 
-    function say(text) { noteEl.textContent = text || ''; }
+    // The same words again are left alone, or a screen reader says them at every step.
+    function say(text) { if (noteEl.textContent !== text) noteEl.textContent = text; }
+    // A mix's rule stays up until purple is unlocked: a lone circle and square look like a mistake without it.
+    const rule = () => (p.mix && locked(p.mix.purple) ? ctx.tr('games.livewire.mix', 'Join red and blue at the two-coloured shape to unlock purple.') : '');
 
     function deal() {
       p = maker.finish();
       wires = p.pairs.map(() => []);
-      // Each symbol's wire: a triangle of a mix is purple's, whoever else ends there.
-      sym = new Map(p.pairs.flatMap(([a, b], k) => [[a, k], ...(goalsOf(p, k).length > 1 ? [] : [[b, k]])]));
+      // Each symbol's wire: where a mix's three meet is purple's.
+      sym = new Map(p.pairs.flatMap(([a, b], k) => [[a, k], ...(feeds(p, k) ? [] : [[b, k]])]));
       jump = new Map(p.portals.flatMap(([a, b]) => [[a, b], [b, a]]));
       const order = KINDS.map((_, i) => i);
       for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(ctx.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
@@ -462,7 +469,7 @@
       kinds = p.pairs.map((_, k) => KINDS[own[k] ?? free[at++]]);
       hints = 0; clock = 0; last = 0; doneAt = 0; drag = null; held = -1; tip = null;
       keyAt = p.pairs[0][0];
-      say(level === 0 ? ctx.tr('games.livewire.start', 'Join each pair. No crossing.') : p.mix ? ctx.tr('games.livewire.mix', 'Red and blue meet at a triangle, to make purple.') : p.portals.length ? ctx.tr('games.livewire.portals', 'Into one portal, out of the other.') : '');
+      say(level === 0 ? ctx.tr('games.livewire.start', 'Join each pair. No crossing.') : p.mix ? rule() : p.portals.length ? ctx.tr('games.livewire.portals', 'Into one portal, out of the other.') : '');
       atEl.textContent = ctx.tr('games.livewire.stat', '{n} of {total}', { n: level + 1, total: LEVELS.length });
       // The next one is made while this one is played, a try at a time.
       maker = level + 1 < LEVELS.length ? new Maker(specFor(level + 1, ctx.random), ctx.random) : null;
@@ -493,27 +500,31 @@
     }
     // The wire k taken on (or back) to the next dot. True if it went.
     function reach(k, c) {
-      const x = wires[k], end = x[x.length - 1];
-      if (!x.length || c === end) return false;
+      const x = wires[k], tail = x[x.length - 1];
+      if (!x.length || c === tail) return false;
       const i = x.indexOf(c);
       if (i >= 0) {
         const n = x.length;
         keep(k, i);
+        relock();
         return x.length !== n;
       }
-      if (joined(k) || !p.adj[end].includes(c)) return false;
-      if (sym.has(c) && !ends(k, x[0]).includes(c)) return false;
+      if (joined(k) || !p.adj[tail].includes(c)) return false;
+      if (sym.has(c) && end(k, x[0]) !== c) return false;
+      // Purple can't cut red or blue: it would lock itself.
+      if (k === p.mix?.purple && !sym.has(c) && wires.some((w, j) => feeds(p, j) && w.includes(c))) return false;
       const q = jump.get(c);
       free(c, k);
       x.push(c);
       if (q !== undefined) { free(q, k); x.push(q); }
+      relock();
       return true;
     }
     // Something moved: the buzz, and whether the puzzle's done.
     function moved(k) {
       dirty = true;
       tip = null;
-      say('');
+      say(rule());
       if (!joined(k)) { ctx.haptic('tap'); return; }
       held = -1;
       if (wires.every((_, j) => joined(j))) solved(); else ctx.haptic('hit');
@@ -532,11 +543,11 @@
     function next() {
       timer = 0;
       if (dead) return;
-      if (level + 1 >= LEVELS.length) return end();
+      if (level + 1 >= LEVELS.length) return finish();
       level++;
       deal();
     }
-    function end() {
+    function finish() {
       if (dead) return;
       dead = true;
       clearTimeout(timer); clearTimeout(making);
@@ -559,6 +570,7 @@
       const off = wires.map((x, k) => k).filter((k) => wires[k].length && right(k).i < wires[k].length);
       if (off.length) {
         for (const k of off) { keep(k, right(k).i - 1); if (wires[k].length < 2) wires[k].length = 0; }
+        relock();
         say(ctx.tr('games.livewire.wrong', 'A wire went wrong. Cut back to where it was right.'));
         tip = null;
       } else {
@@ -604,10 +616,12 @@
     // wire takes the wire up from there.
     function pickUp(k, c) {
       if (sym.has(c)) wires[k] = [c]; else keep(k, wires[k].indexOf(c));
+      relock();
     }
     function toward(c, x, y) {
       const d = drag;
       if (c < 0 || c === d.at) return;
+      if (locked(d.k)) { d.moved = true; return; }
       if (!d.moved) { pickUp(d.k, d.at); d.moved = dirty = true; }
       const wire = wires[d.k], from = wire[wire.length - 1];
       let went = reach(d.k, c);
@@ -641,13 +655,14 @@
       if (e.type === 'pointerup' && !d.moved && sym.has(d.at)) takeOff(d.k, d.at);
       else if (wires[d.k].length < 2) wires[d.k] = [];
     }
-    // A symbol's wire taken off; at a mix's triangle with none of its own, those that end there.
+    // A symbol's wire taken off; where a mix's three meet, with none of purple's own, red's and blue's.
     function takeOff(k, c) {
       const off = wires[k].length > 1 ? [k] : wires.map((_, j) => j).filter((j) => wires[j].includes(c));
       if (!off.length) return;
       for (const j of off) wires[j] = [];
+      relock();
       tip = null;
-      say('');
+      say(rule());
     }
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
@@ -694,7 +709,7 @@
         keyed = true; dirty = true;
         if (held >= 0) { if (wires[held].length < 2) wires[held] = []; held = -1; return; }
         const k = sym.has(keyAt) ? sym.get(keyAt) : wires.findIndex((w) => w.includes(keyAt));
-        if (k < 0) return;
+        if (k < 0 || locked(k)) return;
         pickUp(k, keyAt);
         keyAt = wires[k][wires[k].length - 1];
         held = k;
@@ -737,6 +752,37 @@
       const pts = outline(kind, r);
       if (!pts) g.arc(x, y, r, 0, Math.PI * 2);
       else { pts.forEach(([a, b], i) => (i ? g.lineTo(x + a, y + b) : g.moveTo(x + a, y + b))); g.closePath(); }
+    }
+    // The path just made, as a neon tube.
+    function tube(colour, thin, lit) {
+      g.strokeStyle = colour;
+      if (!plain) for (const m of GLOW) { g.globalAlpha = 0.07 * (1 + lit); g.lineWidth = thin * m * 1.8; g.stroke(); }
+      g.globalAlpha = 1; g.lineWidth = thin; g.stroke();
+    }
+    // Where a mix's three meet, until red and blue are there: half red's circle, half blue's square, each
+    // filled as its wire comes, and a grey triangle for what they'll make.
+    function meeting(x, y, r, thin) {
+      for (const k of [p.mix.red, p.mix.blue]) {
+        g.beginPath();
+        if (k === p.mix.red) g.arc(x, y, r, Math.PI, Math.PI * 2);
+        else { g.moveTo(x - r, y); g.lineTo(x - r, y + r); g.lineTo(x + r, y + r); g.lineTo(x + r, y); }
+        if (joined(k)) { g.fillStyle = kinds[k][1]; g.fill(); }
+        tube(kinds[k][1], thin, 0);
+      }
+      shape('triangle', x, y, r * 0.55);
+      g.fillStyle = LOCK; g.fill();
+      g.strokeStyle = FIELD[2]; g.lineWidth = thin * 0.8; g.stroke();
+    }
+    // Purple's other symbol until then: a grey triangle with a padlock.
+    function padlock(x, y, r, thin) {
+      shape('triangle', x, y, r);
+      g.fillStyle = plain ? '#000' : '#1b2827'; g.fill();
+      g.strokeStyle = LOCK; g.lineWidth = thin; g.stroke();
+      g.lineWidth = thin * 0.8;
+      g.beginPath(); g.rect(x - r * 0.28, y, r * 0.56, r * 0.42);
+      g.moveTo(x - r * 0.17, y); g.lineTo(x - r * 0.17, y - r * 0.16); g.arc(x, y - r * 0.16, r * 0.17, Math.PI, Math.PI * 2); g.lineTo(x + r * 0.17, y);
+      g.moveTo(x, y + r * 0.15); g.lineTo(x, y + r * 0.27);
+      g.stroke();
     }
     function pip(x, y, r) { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); }
 
@@ -790,13 +836,16 @@
         g.fillStyle = kinds[k][1];
         for (const c of wire) pip(...spot(c), wide * 1.15);
       });
-      // The symbols.
+      // The symbols: an outline, then filled once joined.
+      const thin = Math.max(2, unit * 0.045);
       sym.forEach((k, c) => {
         const [kind, colour] = kinds[k];
         const grown = (drag?.k === k || held === k ? 1.12 : 1) * (tip?.k === k && !ctx.reduced ? 1.1 + 0.08 * Math.sin(now / 130) : 1) * (1 + 0.06 * lit);
         const [x, y] = spot(c);
+        if (locked(k)) return c === p.pairs[k][0] ? meeting(x, y, r, thin) : padlock(x, y, r, thin);
+        if (!joined(k)) { shape(kind, x, y, r * grown); return tube(colour, thin, 0); }
         g.fillStyle = colour;
-        if (!plain) for (const m of [1.5, 1.4, 1.3, 1.2, 1.1]) { g.globalAlpha = 0.085 * (1 + lit) * (wires[k].length > 1 ? 1 : 0.6); shape(kind, x, y, r * grown * m); g.fill(); }
+        if (!plain) for (const m of [1.5, 1.4, 1.3, 1.2, 1.1]) { g.globalAlpha = 0.085 * (1 + lit); shape(kind, x, y, r * grown * m); g.fill(); }
         g.globalAlpha = 1; shape(kind, x, y, r * grown); g.fill();
         g.fillStyle = '#ffffff'; pip(x, y, unit * 0.1);
       });
@@ -855,7 +904,7 @@
         ro?.disconnect();
         field.innerHTML = '';
       },
-      finish() { end(); },
+      finish,
       // For tests and the guide's shots: the rules, the puzzle and its wires, and where a dot is.
       _test: { LEVELS, FIRST, SQUARE, DIAGONAL, Maker, specFor, solve, pointsFor, hint, spot, get puzzle() { return p; }, get wires() { return wires; }, get level() { return level; }, get hints() { return hints; }, get done() { return !!doneAt; }, get kinds() { return kinds; }, set clock(ms) { clock = ms; }, set want(w) { want = w; } },
     };

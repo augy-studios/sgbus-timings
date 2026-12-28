@@ -503,7 +503,7 @@
   "games.livewire.help": "Hint",
   "games.livewire.hint": "Join each pair, never cross",
   "games.livewire.label": "Live Wire board. Drag from a symbol to its twin, or use the arrow keys (with Shift to lean the other way on a diagonal board), and Space to pick a wire up.",
-  "games.livewire.mix": "Red and blue meet at a triangle, to make purple.",
+  "games.livewire.mix": "Join red and blue at the two-coloured shape to unlock purple.",
   "games.livewire.next": "Try this one next.",
   "games.livewire.portals": "Into one portal, out of the other.",
   "games.livewire.solved": "Lit up! +{n}",
