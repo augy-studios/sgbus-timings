@@ -4,8 +4,9 @@
 //
 //   A bus stop   its number and name, and every bus that calls there as a pill to tap, for that
 //                bus's route on Explorer (onBus, map_route.dart) with a row under the pills for
-//                where it's going and its timings at the stop, or on a trip or a walk straight to
-//                those timings: green while it's running, grey while it isn't
+//                where it's going and its timings at the stop. The card folds down to that row as
+//                the route's drawn, out of its way, and All buses opens it out again. On a
+//                trip or a walk a pill goes straight to those timings: green while it's running, grey while it isn't
 //                (outside today's first and last bus), red once its last three buses of the day
 //                are all that's left.
 //   A station    its name, its codes in their lines' colours, and a page for each platform, a
@@ -65,6 +66,8 @@ class MapCardBubble extends StatefulWidget {
     this.onBus,
     this.picked,
     this.pickedTo = '',
+    this.folded = false,
+    this.onFold,
     this.footLimit,
   });
   final MapPick pick;
@@ -82,6 +85,11 @@ class MapCardBubble extends StatefulWidget {
   /// The bus whose route is up, that way of it calling here, and where it's going.
   final String? picked;
   final String pickedTo;
+
+  /// A stop's card folded down to its name and the bus picked, out of the way of its route, and what
+  /// folds it or opens it out: null with no route up.
+  final bool folded;
+  final VoidCallback? onFold;
 
   /// How far down there's room: to a bus route's bar, if there's one up.
   final double? footLimit;
@@ -309,10 +317,14 @@ class _MapCardBubbleState extends State<MapCardBubble> {
   Widget build(BuildContext context) {
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     final sg = context.sg;
-    final w = (widget.area.width - 32).clamp(240.0, 380.0);
+    // Folded, it leaves the sides to its arrows, as far as its tail still reaches the dot.
+    final folded = widget.folded && widget.onFold != null && widget.pick.kind == 'stop';
+    final w = folded ? (widget.area.width - 88).clamp(200.0, 300.0) : (widget.area.width - 32).clamp(240.0, 380.0);
     const gap = 16.0;
     final below = widget.at.dy - gap - _size.height < widget.topLimit;
-    final x = (widget.at.dx - w / 2).clamp(8.0, widget.area.width - w - 8);
+    final side = folded ? 44.0 : 8.0;
+    final mid = (widget.at.dx - w / 2).clamp(side, math.max(side, widget.area.width - w - side));
+    final x = math.max(widget.at.dx + 20 - w, math.min(widget.at.dx - 20, mid)).clamp(8.0, widget.area.width - w - 8).toDouble();
     // With a bus route's bar up it's kept between the bars, off the lower by enough for an arrow at
     // the card's foot; otherwise it goes off the top or bottom with its dot.
     final foot = widget.footLimit == null ? widget.area.height - 8 : widget.footLimit! - 26;
@@ -380,11 +392,37 @@ class _MapCardBubbleState extends State<MapCardBubble> {
     );
   }
 
+  /// With a route up: where its bus is going, if it calls here, and the button that folds the card
+  /// and opens it out.
+  Widget _foldRow(String to) => Row(children: [
+        Expanded(child: Text(to, style: const TextStyle(fontSize: 13))),
+        const SizedBox(width: 8),
+        Flexible(
+          flex: 2,
+          child: Align(
+            alignment: Alignment.centerRight,
+            heightFactor: 1,
+            child: Semantics(
+              expanded: !widget.folded,
+              child: TextButton.icon(
+                key: const ValueKey('mapCard.fold'),
+                onPressed: widget.onFold,
+                iconAlignment: IconAlignment.end,
+                icon: Icon(widget.folded ? Icons.expand_more : Icons.expand_less, size: 18),
+                label: Text(tr('mapCard.allBuses', 'All buses')),
+              ),
+            ),
+          ),
+        ),
+      ]);
+
   Widget _stop() {
     final sg = context.sg;
     final code = widget.pick.code!;
     final s = Stops.of(code);
     final buses = BusNet.ready ? BusNet.servicesAtStop(code) : const <String>[];
+    final foldable = widget.onBus != null && widget.onFold != null && buses.isNotEmpty;
+    final small = foldable && widget.folded;
     // The site's (.svcPill): a darker green than before, 5:1 under white for WCAG.
     const colours = {'on': Color(0xFF15803D), 'last': Color(0xFFD1242F), 'off': Color(0xFF8A9590)};
     Widget key(String st, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
@@ -413,7 +451,9 @@ class _MapCardBubbleState extends State<MapCardBubble> {
         ),
       ]),
       const SizedBox(height: 6),
-      if (buses.isEmpty)
+      if (small)
+        const SizedBox.shrink()
+      else if (buses.isEmpty)
         Text(tr('mapCard.noBuses', 'No buses call here.'), style: TextStyle(color: sg.muted))
       else
         // Room for the picked one's ring, at the card's edge.
@@ -462,9 +502,9 @@ class _MapCardBubbleState extends State<MapCardBubble> {
       // The bus picked: where it's going, and its timings here.
       if (widget.onBus != null && widget.picked != null && buses.contains(widget.picked))
         Padding(
-          padding: const EdgeInsets.only(top: 10, right: 6),
+          padding: EdgeInsets.only(top: small ? 0 : 6, right: 6),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.pickedTo, style: const TextStyle(fontSize: 13)),
+            if (foldable) _foldRow(widget.pickedTo) else Text(widget.pickedTo, style: const TextStyle(fontSize: 13)),
             // Offline, Bus timings is away.
             if (!Net.off.value)
               SizedBox(
@@ -476,7 +516,10 @@ class _MapCardBubbleState extends State<MapCardBubble> {
                 ),
               ),
           ]),
-        ),
+        )
+      else if (foldable)
+        Padding(padding: const EdgeInsets.only(right: 6), child: _foldRow('')),
+      if (!small) ...[
       // Arrows follow: every bus, or one (map_hop.dart).
       _followRow(code, buses),
       if (buses.isNotEmpty)
@@ -493,6 +536,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
       // Offline, Bus timings is away.
       if (!Net.off.value) _button(Icons.schedule, tr('mapCard.showTimings', 'Show bus timings'), () => widget.onTimings(code, null)),
       if (s?.lat != null) _button(Icons.directions, tr('stop.tool.directions', 'Directions'), () => widget.onDirections(s!.name, s.lat!, s.lng!)),
+      ],
     ]);
   }
 

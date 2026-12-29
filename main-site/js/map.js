@@ -1015,10 +1015,10 @@
   let cardPick = null;
   let leftFrom = null;
 
-  function openCard(pick) {
+  function openCard(pick, hopped = false) {
     if (!pick) return;
     cardPick = pick;
-    MapCard.open(pick, { panel: $('#mapPanel'), ink, onDirections: directionsTo, onTimings: timingsAt, onHop: hopTo, onBus: mode === 'explore' ? routeAt : null });
+    MapCard.open(pick, { panel: $('#mapPanel'), ink, onDirections: directionsTo, onTimings: timingsAt, onHop: hopTo, onBus: mode === 'explore' ? routeAt : null }, hopped);
   }
 
   // A card's arrow (js/map-hop.js): the map glides to the stop or station next door, not
@@ -1032,7 +1032,7 @@
       setFollowing(false);
       ink.panTo(at, 350);
     }
-    openCard(pick);
+    openCard(pick, true);
   }
 
   // `then` once the map's gone: its step back in the page's history first, so whatever `then`

@@ -17,7 +17,9 @@
 //      without a live position dropped; no more than 10 requests, never two at once; the labels.
 //   4. The next round 30 seconds on; none while the page is hidden, the route put away or Explorer
 //      closed.
-//   5. By pill, on a stop's card: picked, its row, its timings, a second tap puts it away.
+//   5. By pill, on a stop's card: the card folds out of the route's way, All buses opens it out
+//      again and hopping next door keeps it folded; picked, its row, its timings, a second tap puts it
+//      away.
 //   6. By Show on map in the Route window, the way on show; by link, with and without a way, and one
 //      there's no bus for.
 //   7. A loop: no switch, its road back to where it starts; one that runs both ways round (382), a
@@ -313,17 +315,33 @@ const FLEET = [
     await settled(page);
     s = await state(page);
     ok('5. a pill: its route, the way that calls there', s.now.service === '14' && s.now.dir === 2, JSON.stringify(s.now));
-    const card = () => page.evaluate(() => ({ open: MapCard.isOpen(), pressed: [...document.querySelectorAll('.mapCard [data-mc-route]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.mcRoute), row: document.querySelector('.mapCard .mcPicked')?.innerText.replace(/\s+/g, ' ').trim() || null }));
+    const card = () => page.evaluate(() => ({ open: MapCard.isOpen(), pressed: [...document.querySelectorAll('.mapCard [data-mc-route]')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.mcRoute), row: document.querySelector('.mapCard .mcPicked')?.innerText.replace(/\s+/g, ' ').trim() || null, folded: !document.querySelector('.mapCard .mcPills'), fold: document.querySelector('.mapCard .mcFold')?.getAttribute('aria-expanded') ?? null, focus: document.activeElement?.dataset?.mcFold != null, h: document.querySelector('.mapCard').offsetHeight }));
     let c = await card();
-    ok('5. the card stays, the pill picked, its row under them', c.open && JSON.stringify(c.pressed) === '["14"]' && c.row === 'To Bedok Int Bus 14 timings here', JSON.stringify(c));
+    ok('5. the card stays, folded to its name and the bus picked, out of the way', c.open && c.folded && c.fold === 'false' && c.row === 'To Bedok Int All buses Bus 14 timings here' && c.h < 200, JSON.stringify(c));
+    ok('5. the focus goes from the pill to All buses', c.focus);
+    await page.evaluate((code) => window.__hooks.onPick({ kind: 'stop', code }), stop);
+    await page.waitForSelector('.mapCard .mcPills');
+    ok('5. a stop tapped with a route up: its whole card', (await card()).fold === 'true');
+    await page.click('.mapCard .mcFold');
+    await page.waitForSelector('.mcHop');
+    await page.evaluate(() => document.querySelector('.mcHop').click());
+    await page.waitForFunction((code) => document.querySelector('.mapCard .mcCode')?.textContent !== code && document.querySelector('.mapCard .mcFold'), stop);
+    ok('5. next door from a folded card: folded', (await card()).folded);
+    await page.evaluate((code) => window.__hooks.onPick({ kind: 'stop', code }), stop);
+    await page.click('.mapCard .mcFold');
+    await page.click('.mapCard .mcFold');
+    c = await card();
+    ok('5. All buses: the whole card, the pill picked, its row under them', !c.folded && c.fold === 'true' && c.focus && JSON.stringify(c.pressed) === '["14"]' && c.row === 'To Bedok Int All buses Bus 14 timings here', JSON.stringify(c));
     await page.click('.mapCard [data-mc-route="14"]');
     c = await card();
-    ok('5. a second tap puts it away', c.open && !c.pressed.length && !c.row && (await state(page)).now === null, JSON.stringify(c));
+    ok('5. a second tap puts it away, the card whole', c.open && !c.folded && c.fold === null && !c.pressed.length && !c.row && (await state(page)).now === null, JSON.stringify(c));
     // The other way up: not this stop's, so not picked, and a tap draws the one that is.
     await page.evaluate(() => LiveMap.bus('14', 1));
     await page.waitForFunction(() => MapRoute.now()?.dir === 1);
     c = await card();
-    ok("5. the way that doesn't call there up: no pill picked", c.open && !c.pressed.length && !c.row, JSON.stringify(c));
+    ok("5. the way that doesn't call there up: no pill picked, folded still", c.open && c.folded && c.fold === 'false' && !c.row, JSON.stringify(c));
+    await page.click('.mapCard .mcFold');
+    ok('5. and none picked opened out', !(await card()).pressed.length);
     await page.click('.mapCard [data-mc-route="14"]');
     await page.waitForSelector('.mapCard .mcPicked');
     ok('5. a tap draws the way that does', (await state(page)).now.dir === 2);
@@ -607,6 +625,21 @@ const FLEET = [
     });
     ok(`10. ${label}: a stop's card between the bars`, clear.ok, JSON.stringify(clear));
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `card-${label}.png`) });
+    // Folded, most of the map between the bars is clear, and nothing's cut off.
+    await page.waitForSelector('.mcHop');
+    await page.click('.mapCard .mcFold');
+    await page.waitForTimeout(100);
+    const small = await page.evaluate(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const c = box('.mapCard'), b = box('#mapRouteBar'), t = box('.mapTop'), body = document.querySelector('.mapCard .mcBody');
+      const parts = [...document.querySelectorAll('.mapCard .mcFoldRow > *, .mapCard .mcGo')].map((x) => [x, x.getBoundingClientRect()]);
+      const inside = parts.every(([x, r]) => r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom && x.scrollWidth <= x.clientWidth + 1);
+      const hops = [...document.querySelectorAll('.mcHop')].map((x) => x.getBoundingClientRect());
+      const clear = hops.length > 0 && parts.every(([, r]) => hops.every((h) => h.right <= r.left || h.left >= r.right || h.bottom <= r.top || h.top >= r.bottom));
+      return { share: c.height / (b.top - t.bottom), inside, clear, all: body.scrollHeight <= body.clientHeight + 1, between: c.bottom <= b.top + 1 && c.top >= t.bottom - 1 };
+    });
+    ok(`10. ${label}: folded, clear of most of the map, its arrows off its words`, small.share < (label.startsWith('small') ? 0.7 : 0.35) && small.inside && small.clear && small.all && small.between, JSON.stringify(small));
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `folded-${label}.png`) });
     await context.close();
   }
 

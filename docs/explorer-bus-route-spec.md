@@ -12,10 +12,17 @@ where they are now (help desk 20261223-335G; Augy's picks, 23 December 2026). Th
   search lists them (`BusNet.matchServices`, `terminals`). Enter takes the first. LTA writes some with a small letter (10e): typed either way, in
   the box or a link, it's found (`BusNet.spelled`).
 - **A stop's card**: a tap on a bus's pill draws that bus's route, the way that calls at this stop,
-  and marks the pill as picked. The card stays open. Under the pills, a row for the bus picked: where
-  it's going, and **Bus {no} timings here**, which opens its timings at the stop (what the pill did
-  before). A second tap on the pill puts the route away. With the way that doesn't call at this stop up,
-  the pill isn't picked, and a tap draws the way that does.
+  and marks the pill as picked. The card stays open, folded (below). Under the pills, a row for the bus
+  picked: where it's going, and **Bus {no} timings here**, which opens its timings at the stop (what the
+  pill did before). A second tap on the pill puts the route away. With the way that doesn't call at this
+  stop up, the pill isn't picked, and a tap draws the way that does.
+- **Folded**: each time a route's drawn, a stop's card that's open folds down to its name and that row, so
+  the route isn't behind it (help desk 20261229-DSVK: closing the card first wasn't intuitive). **All
+  buses**, in the row, opens it out and folds it again (`aria-expanded`). Folded it's 300 px wide at most,
+  44 px off the sides, as far as its tail still reaches its stop, so its arrows are beside it and not
+  over its words. It stays folded, or whole, as it hops next door. A stop tapped on the map opens whole,
+  and the card is whole again once the route's put away. The focus on a pill that folds away goes to
+  **All buses**.
 - **Show on map**, in the bus's Route window: opens Explorer on the route, the way that's showing.
 - **A link**: `/#busmap/<bus>` or `/#busmap/<bus>/<direction>`. The Telegram bot's route view has a
   button for it. The app opens it too, as it does the site's other links.

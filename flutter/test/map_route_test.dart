@@ -576,6 +576,35 @@ void main() {
     expect(find.byType(MapCardBubble), findsOneWidget, reason: 'the card stays open');
     expect(find.text('Bus 14 timings here'), findsOneWidget);
     expect(find.descendant(of: find.byType(MapCardBubble), matching: find.text(MapRoute.headingText('14', 1))), findsOneWidget);
+    // Folded, out of the route's way, until All buses opens it out.
+    final fold = find.byKey(const ValueKey('mapCard.fold'));
+    double tall() => t.getSize(find.descendant(of: find.byType(MapCardBubble), matching: find.byType(SingleChildScrollView)).first).height;
+    await t.pumpAndSettle();
+    expect(pill, findsNothing);
+    expect(find.text('Show bus timings'), findsNothing);
+    expect(tall(), lessThan(200));
+    // Its arrows are off its words.
+    for (final e in find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('hop:')).evaluate()) {
+      final hop = t.getRect(find.byWidget(e.widget));
+      expect(hop.overlaps(t.getRect(fold)), isFalse);
+      expect(hop.overlaps(t.getRect(find.text('Bus 14 timings here'))), isFalse);
+    }
+    // One tapped with a route up is whole.
+    final live = t.state(find.byType(LiveMap)) as dynamic;
+    live.openCardFor(MapPick.stop(code));
+    await t.pumpAndSettle();
+    expect(pill, findsOneWidget);
+    // Next door from a folded one: folded.
+    await t.ensureVisible(fold);
+    await t.tap(fold);
+    await t.pumpAndSettle();
+    t.widget<MapCardBubble>(find.byType(MapCardBubble)).onHop!(MapPick.stop(BusNet.runStops('14', 1)[7]));
+    await t.pumpAndSettle();
+    expect(fold, findsOneWidget);
+    expect(find.byKey(const ValueKey('mapCard.pill:14')), findsNothing);
+    live.openCardFor(MapPick.stop(code));
+    await t.pumpAndSettle();
+    expect(tall(), greaterThan(250));
     // Between the bars, wherever its stop has gone.
     await t.pumpAndSettle();
     final card = t.getRect(find.descendant(of: find.byType(MapCardBubble), matching: find.byType(SingleChildScrollView)).first);
@@ -585,17 +614,27 @@ void main() {
     if (!BusNet.runStops('14', 2).contains(code)) {
       await t.tap(find.byKey(const ValueKey('mapRoute.way:2')));
       await _wait(t, () => _route(t).dir == 2);
+      await t.pumpAndSettle();
       expect(find.text('Bus 14 timings here'), findsNothing);
+      expect(pill, findsNothing, reason: 'folded');
+      await t.tap(fold);
+      await t.pumpAndSettle();
       await t.ensureVisible(pill);
       await t.tap(pill);
       await _wait(t, () => _route(t).dir == 1);
     }
     await t.pumpAndSettle();
+    if (pill.evaluate().isEmpty) {
+      await t.tap(fold);
+      await t.pumpAndSettle();
+    }
     await t.ensureVisible(pill);
     await t.tap(pill);
     await t.pump();
     expect(find.byType(MapRouteBar), findsNothing);
     expect(find.byType(MapCardBubble), findsOneWidget);
+    expect(pill, findsOneWidget, reason: 'whole again');
+    expect(fold, findsNothing);
     await _close(t);
     expect(t.takeException(), isNull);
   });
@@ -799,6 +838,9 @@ void main() {
         expect(t.takeException(), isNull);
         final card = t.getRect(find.descendant(of: find.byType(MapCardBubble), matching: find.byType(SingleChildScrollView)).first);
         expect(card.bottom, lessThanOrEqualTo(t.getRect(bar).top), reason: '$size');
+        t.widget<MapCardBubble>(find.byType(MapCardBubble)).onFold!();
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: 'folded, $size');
         await _close(t);
       }
     });

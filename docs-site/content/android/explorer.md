@@ -38,12 +38,13 @@ and a pill for every bus that stops there:
 | Red | Running, but down to its last three buses of the day here. |
 | Grey | Not running now: before its first bus or after its last today, or not on today at all. |
 
-Tap a bus's pill to draw [its route](#a-buss-route) on the map, the way it goes from this stop. The card stays
-open with the pill picked, and a row under the pills says where the bus is going. **Bus 14 timings here** (with
-your bus), in that row, opens the bus's [timings](timings.md) at the stop. Tap the pill again to put the route away.
+Tap a bus's pill to draw [its route](#a-buss-route) on the map, the way it goes from this stop. The card folds
+down so you can see the route: it keeps the stop's name and where the bus is going. **Bus 14 timings here** (with
+your bus) opens the bus's [timings](timings.md) at the stop. **All buses** opens the card out again, with the pill
+picked. Tap the pill again to put the route away.
 
 <figure>
-<img src="/screenshots/android/explorer-route-card.png" alt="The card of the stop at Blk 254, Simei: bus 38's pill picked, with To Bedok Int and Bus 38 timings here under it, and the bus's route and a bus on it above the card." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/explorer-route-card.png" alt="The card of the stop at Blk 254, Simei, folded down over the map: its number, name and road, To Bedok Int, All buses and Bus 38 timings here, with the bus's route round it and the bar at the bottom." width="412" height="892" loading="lazy">
 <figcaption>Bus 38 picked on a stop's card.</figcaption>
 </figure>
 
