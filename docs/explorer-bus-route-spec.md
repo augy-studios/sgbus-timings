@@ -20,9 +20,10 @@ where they are now (help desk 20261223-335G; Augy's picks, 23 December 2026). Th
   the route isn't behind it (help desk 20261229-DSVK: closing the card first wasn't intuitive). **All
   buses**, in the row, opens it out and folds it again (`aria-expanded`). Folded it's 300 px wide at most,
   44 px off the sides, as far as its tail still reaches its stop, so its arrows are beside it and not
-  over its words. It stays folded, or whole, as it hops next door. A stop tapped on the map opens whole,
-  and the card is whole again once the route's put away. The focus on a pill that folds away goes to
-  **All buses**.
+  over its words. It stays folded, or whole, as it hops next door. One tapped on the map with a route up
+  opens folded, and the card is whole again once the route's put away. The focus on a pill that folds
+  away goes to **All buses**. A station's card and a shuttle stop's fold the same way, to their name, with
+  **Details** for the button (Augy's picks, 29 December 2026).
 - **Show on map**, in the bus's Route window: opens Explorer on the route, the way that's showing.
 - **A link**: `/#busmap/<bus>` or `/#busmap/<bus>/<direction>`. The Telegram bot's route view has a
   button for it. The app opens it too, as it does the site's other links.

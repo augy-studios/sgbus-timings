@@ -86,8 +86,8 @@ class MapCardBubble extends StatefulWidget {
   final String? picked;
   final String pickedTo;
 
-  /// A stop's card folded down to its name and the bus picked, out of the way of its route, and what
-  /// folds it or opens it out: null with no route up.
+  /// Folded down to its name, and a stop's to the bus picked too, out of the way of the route, and
+  /// what folds it or opens it out: null with no route up.
   final bool folded;
   final VoidCallback? onFold;
 
@@ -318,7 +318,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
     final sg = context.sg;
     // Folded, it leaves the sides to its arrows, as far as its tail still reaches the dot.
-    final folded = widget.folded && widget.onFold != null && widget.pick.kind == 'stop';
+    final folded = widget.folded && widget.onFold != null;
     final w = folded ? (widget.area.width - 88).clamp(200.0, 300.0) : (widget.area.width - 32).clamp(240.0, 380.0);
     const gap = 16.0;
     final below = widget.at.dy - gap - _size.height < widget.topLimit;
@@ -388,13 +388,15 @@ class _MapCardBubbleState extends State<MapCardBubble> {
     return StationCardBody(
       pick: p,
       onClose: widget.onClose,
+      fold: widget.onFold == null ? null : _foldRow('', details: true),
+      folded: widget.folded && widget.onFold != null,
       foot: [_button(Icons.directions, tr('stop.tool.directions', 'Directions'), () => widget.onDirections(name, p.lat!, p.lng!))],
     );
   }
 
   /// With a route up: where its bus is going, if it calls here, and the button that folds the card
-  /// and opens it out.
-  Widget _foldRow(String to) => Row(children: [
+  /// and opens it out: All buses, or a station's or shuttle stop's Details.
+  Widget _foldRow(String to, {bool details = false}) => Row(children: [
         Expanded(child: Text(to, style: const TextStyle(fontSize: 13))),
         const SizedBox(width: 8),
         Flexible(
@@ -409,7 +411,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
                 onPressed: widget.onFold,
                 iconAlignment: IconAlignment.end,
                 icon: Icon(widget.folded ? Icons.expand_more : Icons.expand_less, size: 18),
-                label: Text(tr('mapCard.allBuses', 'All buses')),
+                label: Text(details ? tr('alerts.details', 'Details') : tr('mapCard.allBuses', 'All buses')),
               ),
             ),
           ),
@@ -573,12 +575,15 @@ class _MapCardBubbleState extends State<MapCardBubble> {
             ),
           ),
         ]),
+        if (widget.onFold != null) _foldRow('', details: true),
+        if (!widget.folded || widget.onFold == null) ...[
         CampusList(stopKey: s.key, card: false),
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(tr('campus.timetableNote', 'Shuttle times are from the timetable, and live where the operator shares them.'), style: TextStyle(color: sg.muted, fontSize: 12)),
         ),
         _button(Icons.directions, tr('stop.tool.directions', 'Directions'), () => widget.onDirections(s.name, s.lat, s.lng)),
+        ],
       ]),
     );
   }
@@ -729,13 +734,18 @@ class RideWay {
 /// both draw it; the site's js/map-card.js stationHtml. It asks for its trains again every 15
 /// seconds while it's up.
 class StationCardBody extends StatefulWidget {
-  const StationCardBody({super.key, required this.pick, required this.onClose, this.foot = const [], this.way});
+  const StationCardBody({super.key, required this.pick, required this.onClose, this.foot = const [], this.way, this.fold, this.folded = false});
   final MapPick pick; // a station's: name, codes, lat, lng
   final VoidCallback onClose;
   final List<Widget> foot;
 
   /// The way a trip's ride goes through it: the card opens on that platform's page.
   final RideWay? way;
+
+  /// Under its name, what folds the card and opens it out, on Explorer with a bus's route up; [folded]
+  /// leaves the rest out.
+  final Widget? fold;
+  final bool folded;
 
   @override
   State<StationCardBody> createState() => _StationCardBodyState();
@@ -941,6 +951,8 @@ class _StationCardBodyState extends State<StationCardBody> {
           ),
         ),
       ]),
+      ?widget.fold,
+      if (!widget.folded) ...[
       const SizedBox(height: 8),
       // How crowded each line is now, and today's forecast (data/crowd.dart).
       CrowdBox(codes: p.codes.join('/'), code: _code),
@@ -948,6 +960,7 @@ class _StationCardBodyState extends State<StationCardBody> {
       LiftsBox(codes: p.codes.join('/')),
       body,
       ...widget.foot,
+      ],
     ]);
   }
 

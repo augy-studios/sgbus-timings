@@ -4415,8 +4415,11 @@ body.setup-open { overflow: hidden; }
 .svcPill.picked { outline: 3px solid var(--ink); outline-offset: 2px; }
 /* The bus picked: where it's going, and its timings here. */
 .mcPicked { display: flex; flex-direction: column; gap: 6px; font-size: 0.8125rem; color: var(--ink); }
-/* With a route up: that, and All buses, which folds the card and opens it out. */
+/* With a route up: that, and All buses (Details on a station's card), which folds the card and opens it
+   out. */
 .mcFoldRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; }
+.mcFoldRow[hidden] { display: none; }
+.mapCard.folded .mcBody > :not(.mcHead, .mcFoldRow, .mcPicked) { display: none; }
 .mcFoldRow > span { min-width: 0; overflow-wrap: anywhere; }
 .mcFold { margin-left: auto; }
 .mcFold .ico svg { width: 16px; height: 16px; display: block; }
