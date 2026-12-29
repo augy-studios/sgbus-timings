@@ -18,6 +18,7 @@ import 'package:sgbus_timings/api/net.dart';
 import 'package:sgbus_timings/app/links.dart';
 import 'package:sgbus_timings/app/nav.dart';
 import 'package:sgbus_timings/data/arrivals.dart';
+import 'package:sgbus_timings/data/campus.dart';
 import 'package:sgbus_timings/data/crowd.dart';
 import 'package:sgbus_timings/data/geo.dart';
 import 'package:sgbus_timings/data/network.dart';
@@ -254,6 +255,7 @@ void main() {
     await stillData();
     Api.fake = (path) async => jsonDecode(File('../main-site/$path').readAsStringSync());
     await Stations.load();
+    await Campus.load();
   });
   setUp(() async {
     await stillData();
@@ -589,20 +591,22 @@ void main() {
       expect(hop.overlaps(t.getRect(fold)), isFalse);
       expect(hop.overlaps(t.getRect(find.text('Bus 14 timings here'))), isFalse);
     }
-    // One tapped with a route up is whole.
+    // Opened out, then one tapped with a route up: folded.
     final live = t.state(find.byType(LiveMap)) as dynamic;
-    live.openCardFor(MapPick.stop(code));
-    await t.pumpAndSettle();
-    expect(pill, findsOneWidget);
-    // Next door from a folded one: folded.
-    await t.ensureVisible(fold);
     await t.tap(fold);
     await t.pumpAndSettle();
+    expect(pill, findsOneWidget);
+    live.openCardFor(MapPick.stop(code));
+    await t.pumpAndSettle();
+    expect(pill, findsNothing);
+    // Next door from a folded one: folded.
     t.widget<MapCardBubble>(find.byType(MapCardBubble)).onHop!(MapPick.stop(BusNet.runStops('14', 1)[7]));
     await t.pumpAndSettle();
     expect(fold, findsOneWidget);
     expect(find.byKey(const ValueKey('mapCard.pill:14')), findsNothing);
     live.openCardFor(MapPick.stop(code));
+    await t.pumpAndSettle();
+    await t.tap(fold);
     await t.pumpAndSettle();
     expect(tall(), greaterThan(250));
     // Between the bars, wherever its stop has gone.
@@ -635,6 +639,37 @@ void main() {
     expect(find.byType(MapCardBubble), findsOneWidget);
     expect(pill, findsOneWidget, reason: 'whole again');
     expect(fold, findsNothing);
+    await _close(t);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a station\'s and a shuttle stop\'s card: folded as a route\'s drawn, Details opens it out', (t) async {
+    await _pumpApp(t);
+    unawaited(LiveMap.explore());
+    await _wait(t, () => find.byType(LiveMap).evaluate().isNotEmpty && _ink(t).pois.any((p) => p.kind == 'campus'));
+    final live = t.state(find.byType(LiveMap)) as dynamic;
+    final fold = find.byKey(const ValueKey('mapCard.fold'));
+    for (final kind in ['station', 'campus']) {
+      final pick = _ink(t).pois.firstWhere((p) => p.kind == kind).pick;
+      live.openCardFor(pick);
+      await t.pumpAndSettle();
+      expect(fold, findsNothing, reason: kind);
+      expect(find.text('Directions'), findsOneWidget, reason: kind);
+      await _routeUp(t, '14');
+      await t.pumpAndSettle();
+      expect(find.descendant(of: fold, matching: find.text('Details')), findsOneWidget, reason: kind);
+      expect(find.text('Directions'), findsNothing, reason: kind);
+      await t.tap(fold);
+      await t.pumpAndSettle();
+      expect(find.text('Directions'), findsOneWidget, reason: kind);
+      live.openCardFor(pick);
+      await t.pumpAndSettle();
+      expect(find.text('Directions'), findsNothing, reason: kind);
+      _route(t).clear();
+      await t.pumpAndSettle();
+      expect(fold, findsNothing, reason: kind);
+      expect(find.text('Directions'), findsOneWidget, reason: kind);
+    }
     await _close(t);
     expect(t.takeException(), isNull);
   });

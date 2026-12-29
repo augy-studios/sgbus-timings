@@ -73,6 +73,7 @@
   // up it's kept between the bars; otherwise it goes off the top or bottom with its dot.
   function place() {
     if (!card || !at || !host) return;
+    foldWhole();
     // The arrows follow the card, once it's where it goes.
     requestAnimationFrame(drawHops);
     const panel = host.panel.getBoundingClientRect();
@@ -244,7 +245,7 @@
       const timings = e.target.closest('[data-mc-timings]');
       const route = e.target.closest('[data-mc-route]');
       if (e.target.closest('[data-mc-close]')) close();
-      else if (e.target.closest('[data-mc-fold]')) { folded = !folded; redrawStop?.(); }
+      else if (e.target.closest('[data-mc-fold]')) { folded = !folded; refold(); }
       else if (route) host.onBus?.(route.dataset.mcRoute, current.code);
       // Offline, Bus timings is away (js/offline.js), so a tap stays on the map: Explorer opens
       // offline once the map's saved (js/map-save.js), and its Show bus timings is hidden then.
@@ -267,6 +268,16 @@
   // opens it out.
   const foldHtml = (to = '') => `<div class="mcFoldRow"><span>${esc(to)}</span>` +
     `<button class="iconBtn mcFold" type="button" data-mc-fold aria-expanded="${!folded}">${esc(I18n.t('mapCard.allBuses', 'All buses'))} ${ico('chevron')}</button></div>`;
+  // A station's or shuttle stop's, under its name: hidden till a route's up (foldWhole).
+  const detailsHtml = () => `<div class="mcFoldRow" data-mc-details hidden><button class="iconBtn mcFold" type="button" data-mc-fold>${esc(I18n.t('alerts.details', 'Details'))} ${ico('chevron')}</button></div>`;
+  function foldWhole() {
+    const row = card.querySelector('[data-mc-details]');
+    if (!row) return;
+    const up = !!window.MapRoute?.now();
+    row.hidden = !up;
+    row.firstElementChild.setAttribute('aria-expanded', String(!folded));
+    card.classList.toggle('folded', up && folded);
+  }
   // Under a stop's pills, for the bus whose route is up: where it's going, and its timings here.
   const pickedHtml = (code, up) => `<div class="mcPicked">${foldHtml(window.MapRoute.headingText(up.service, up.dir))}` +
     `<button class="iconBtn mcGo" type="button" data-mc-timings="${esc(code)}" data-mc-bus="${esc(up.service)}">${ico('clock')} ${esc(I18n.t('mapCard.busTimings', 'Bus {no} timings here', { no: up.service }))}</button></div>`;
@@ -314,13 +325,14 @@
     return 'on';
   }
 
-  // Drawn again as a bus's route goes up or away (js/map-route.js), for the pill picked: folded each
-  // time one's drawn, so it isn't behind the card, and whole again once it's away.
+  // Drawn again as a bus's route goes up or away (js/map-route.js), for the pill picked. Any card's
+  // folded each time one's drawn, so it isn't behind the card, and whole again once it's away.
   let redrawStop = null;
   let folded = false;
+  const refold = () => (redrawStop ? redrawStop() : place());
   window.addEventListener('busroutechange', () => {
     folded = !!window.MapRoute.now();
-    redrawStop?.();
+    refold();
   });
 
   async function stopCard(code) {
@@ -403,6 +415,7 @@
       // mall's name can be long ("Novotel and Mercure on Stevens"), and beside the stop's it left
       // the stop's no room.
       head(`<div class="mcTitle"><span class="mcCode mcUni">${esc(uni)}</span><strong>${esc(s.name)}</strong><span>${esc(s.road || '')}${esc(code)}</span></div>`) +
+      detailsHtml() +
       Campus.listHtml(key) +
       `<p class="mcNote">${esc(I18n.t('campus.timetableNote', 'Shuttle times are from the timetable, and live where the operator shares them.'))}</p>` +
       foot();
@@ -494,7 +507,7 @@
 
   async function stationInto(st, body, { alive, place, foot, way }) {
     const codes = st.codes.map((c) => `<span class="lineCode" style="${lineStyle(colourOf(c))}">${esc(c)}</span>`).join('');
-    const top = head(`<div class="mcTitle"><strong>${esc(st.name)}</strong><span class="mcCodes">${codes}</span>${mineHtml({ lat: st.lat, lng: st.lng })}</div>`);
+    const top = head(`<div class="mcTitle"><strong>${esc(st.name)}</strong><span class="mcCodes">${codes}</span>${mineHtml({ lat: st.lat, lng: st.lng })}</div>`) + detailsHtml();
     body.innerHTML = `${top}<p class="mcNote">${esc(I18n.t('mapCard.findingDoors', 'Finding the doors…'))}</p>${foot}`;
     place();
     // The doors and the trains together; the trains asked again every half a minute while the
@@ -628,10 +641,10 @@
   // ---------- opening ----------
 
   // `pick` is { kind: 'stop', code }, { kind: 'campus', key } or { kind: 'station', name, codes,
-  // lat, lng }. `hopped` from the card next door, which stays folded if that was.
+  // lat, lng }. Folded with a route up; `hopped` from the card next door, it stays as that was.
   function open(pick, hostNow, hopped = false) {
     host = hostNow;
-    if (!hopped) folded = false;
+    if (!hopped) folded = !!window.MapRoute?.now();
     // A followed bus is kept only where it calls; a followed shuttle route where it stops.
     if (follow && pick?.kind === 'stop' && !follow.startsWith('campus:') && !(window.BusNet?.isReady() && BusNet.servicesAtStop(pick.code).includes(follow))) follow = null;
     if (follow?.startsWith('campus:') && !((pick?.kind === 'stop' ? window.Campus?.at(pick.code) : pick?.kind === 'campus' ? window.Campus?.at(pick.key) : null)?.routes || []).some(({ route }) => `campus:${route.key}` === follow)) follow = null;

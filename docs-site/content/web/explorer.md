@@ -73,7 +73,8 @@ its buses where they are now. There are four ways to pick one:
 - A [link](links.md), such as `sgbus.uwuapps.org/#busmap/14`.
 
 The map moves to fit the whole route and stops following you. The route's stops
-are larger dots on its line, and a tap opens a stop's card as usual. The other
+are larger dots on its line, and a tap opens a stop's card, folded down: **All
+buses** opens it out. A station's card folds down too, with **Details**. The other
 bus stops are put away meanwhile; the stations stay. With no connection, or
 where no road is found, the line runs straight from stop to stop.
 

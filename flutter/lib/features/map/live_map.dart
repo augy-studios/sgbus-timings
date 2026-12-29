@@ -1135,15 +1135,15 @@ class _LiveMapState extends State<LiveMap> {
     then();
   }
 
-  /// A stop's card folded, out of the way of the bus's route up: each time one's drawn ([_foldedFor]),
-  /// and kept as the card hops next door. One opened from its dot is whole.
+  /// The card folded, out of the way of the bus's route up: each time one's drawn ([_foldedFor]), and
+  /// opened from its dot with one up. Kept as the card hops next door.
   bool _cardFolded = false;
   RouteWay? _foldedFor;
 
   void _openCard(MapPick pick, {bool hopped = false}) {
     setState(() {
       card = pick;
-      if (!hopped) _cardFolded = false;
+      if (!hopped) _cardFolded = _busRoute.isUp;
     });
     _placeCard();
   }

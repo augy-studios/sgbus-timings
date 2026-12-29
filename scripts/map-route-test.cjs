@@ -19,7 +19,7 @@
 //      closed.
 //   5. By pill, on a stop's card: the card folds out of the route's way, All buses opens it out
 //      again and hopping next door keeps it folded; picked, its row, its timings, a second tap puts it
-//      away.
+//      away. A station's and a shuttle stop's card fold too.
 //   6. By Show on map in the Route window, the way on show; by link, with and without a way, and one
 //      there's no bus for.
 //   7. A loop: no switch, its road back to where it starts; one that runs both ways round (382), a
@@ -319,16 +319,16 @@ const FLEET = [
     let c = await card();
     ok('5. the card stays, folded to its name and the bus picked, out of the way', c.open && c.folded && c.fold === 'false' && c.row === 'To Bedok Int All buses Bus 14 timings here' && c.h < 200, JSON.stringify(c));
     ok('5. the focus goes from the pill to All buses', c.focus);
-    await page.evaluate((code) => window.__hooks.onPick({ kind: 'stop', code }), stop);
-    await page.waitForSelector('.mapCard .mcPills');
-    ok('5. a stop tapped with a route up: its whole card', (await card()).fold === 'true');
     await page.click('.mapCard .mcFold');
+    ok('5. opened out', !(await card()).folded);
+    await page.evaluate((code) => window.__hooks.onPick({ kind: 'stop', code }), stop);
+    await page.waitForSelector('.mapCard .mcFold');
+    ok('5. a stop tapped with a route up: folded', (await card()).folded);
     await page.waitForSelector('.mcHop');
     await page.evaluate(() => document.querySelector('.mcHop').click());
     await page.waitForFunction((code) => document.querySelector('.mapCard .mcCode')?.textContent !== code && document.querySelector('.mapCard .mcFold'), stop);
     ok('5. next door from a folded card: folded', (await card()).folded);
     await page.evaluate((code) => window.__hooks.onPick({ kind: 'stop', code }), stop);
-    await page.click('.mapCard .mcFold');
     await page.click('.mapCard .mcFold');
     c = await card();
     ok('5. All buses: the whole card, the pill picked, its row under them', !c.folded && c.fold === 'true' && c.focus && JSON.stringify(c.pressed) === '["14"]' && c.row === 'To Bedok Int All buses Bus 14 timings here', JSON.stringify(c));
@@ -618,6 +618,7 @@ const FLEET = [
     // A stop's card over it, clear of the bar.
     await page.evaluate((code) => window.__hooks.onPick({ kind: 'stop', code }), RUN14[40]);
     await page.waitForSelector('.mapCard .mcPicked');
+    await page.click('.mapCard .mcFold');
     await page.waitForTimeout(400);
     const clear = await page.evaluate(() => {
       const c = document.querySelector('.mapCard').getBoundingClientRect(), b = document.querySelector('#mapRouteBar').getBoundingClientRect(), t = document.querySelector('.mapTop').getBoundingClientRect();
@@ -741,6 +742,37 @@ const FLEET = [
       }, i));
     }
     ok('10. a bus off the screen is brought on to it with the focus', seen.every(Boolean), JSON.stringify(seen));
+    await context.close();
+  }
+
+  // A station's and a shuttle stop's card: folded as a route's drawn, Details opens it out, and it's
+  // whole, without the button, once the route's away.
+  {
+    fleet = FLEET;
+    reset();
+    const { context, page, errors } = await open(browser);
+    allErrors.push(errors);
+    await explorer(page);
+    const look = () => page.evaluate(() => { const c = document.querySelector('.mapCard'), b = c.querySelector('.mcFold'); return { h: c.offsetHeight, name: !!c.querySelector('.mcTitle strong').offsetHeight, go: !!c.querySelector('[data-mc-go]').offsetHeight, button: b.offsetHeight ? b.innerText.trim() : null, open: b.getAttribute('aria-expanded') }; });
+    const campus = await page.evaluate(() => Campus.load().then(() => Campus.dots(() => true)[0].key));
+    for (const [what, pick] of [['a station', { kind: 'station', name: 'Bedok', codes: ['EW5'], lat: 1.324, lng: 103.93 }], ['a shuttle stop', { kind: 'campus', key: campus }]]) {
+      await page.evaluate((p) => window.__hooks.onPick(p), pick);
+      await page.waitForTimeout(300);
+      const whole = await look();
+      ok(`5. ${what}, no route up: whole, no Details`, whole.go && whole.button === null, JSON.stringify(whole));
+      await show(page, '14', 1);
+      const small = await look();
+      ok(`5. ${what}: folded as a route's drawn`, small.name && !small.go && small.button === 'Details' && small.open === 'false' && small.h < 180 && small.h < whole.h, JSON.stringify(small));
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `folded-${pick.kind}.png`) });
+      await page.click('.mapCard .mcFold');
+      const again = await look();
+      ok(`5. ${what}: Details opens it out`, again.go && again.open === 'true', JSON.stringify(again));
+      await page.evaluate((p) => window.__hooks.onPick(p), pick);
+      ok(`5. ${what} tapped with a route up: folded`, !(await look()).go);
+      await page.evaluate(() => MapRoute.clear());
+      const after = await look();
+      ok(`5. ${what}: whole once it's away`, after.go && after.button === null, JSON.stringify(after));
+    }
     await context.close();
   }
 
