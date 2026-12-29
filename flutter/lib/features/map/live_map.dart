@@ -1135,8 +1135,16 @@ class _LiveMapState extends State<LiveMap> {
     then();
   }
 
-  void _openCard(MapPick pick) {
-    setState(() => card = pick);
+  /// A stop's card folded, out of the way of the bus's route up: each time one's drawn ([_foldedFor]),
+  /// and kept as the card hops next door. One opened from its dot is whole.
+  bool _cardFolded = false;
+  RouteWay? _foldedFor;
+
+  void _openCard(MapPick pick, {bool hopped = false}) {
+    setState(() {
+      card = pick;
+      if (!hopped) _cardFolded = false;
+    });
     _placeCard();
   }
 
@@ -1160,7 +1168,7 @@ class _LiveMapState extends State<LiveMap> {
       _centre = LatLng(at[0], at[1]);
       _map?.animateCamera(CameraUpdate.newLatLng(_centre), duration: const Duration(milliseconds: 350));
     }
-    _openCard(pick);
+    _openCard(pick, hopped: true);
   }
 
   void _closeCard() {
@@ -2048,7 +2056,11 @@ class _LiveMapState extends State<LiveMap> {
 
   void _routeChanged() {
     if (!mounted) return;
-    setState(() {});
+    setState(() {
+      if (_busRoute.way == _foldedFor) return;
+      _foldedFor = _busRoute.way;
+      _cardFolded = _busRoute.isUp;
+    });
     _placeBuses();
   }
 
@@ -2075,7 +2087,10 @@ class _LiveMapState extends State<LiveMap> {
         final size = MediaQuery.sizeOf(context);
         _fit(path, room: EdgeInsets.fromLTRB(room.left + 30, room.top + 20, size.width - room.right + 70, size.height - room.bottom + 30));
         // MapPreview has no camera to say it's still.
-        if (LiveMap.preview) _placeBuses();
+        if (LiveMap.preview) {
+          _placeBuses();
+          _placeCard();
+        }
       });
 
   /// A phone on its side: the bar goes beside the buttons, not under them.
@@ -2595,6 +2610,8 @@ class _LiveMapState extends State<LiveMap> {
             onBus: mode == MapMode.explore ? (no) => _routeAt(no, card!.code!) : null,
             picked: card!.kind == 'stop' && _busRoute.callsAt(card!.code!) ? _busRoute.service : null,
             pickedTo: routeUp ? MapRoute.headingText(_busRoute.service!, _busRoute.dir) : '',
+            folded: _cardFolded,
+            onFold: routeUp ? () => setState(() => _cardFolded = !_cardFolded) : null,
             footLimit: routeUp ? size.height - barFoot - _barH : null,
           ),
         // A bus's route: its bar, along the foot.

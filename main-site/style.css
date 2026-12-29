@@ -4317,6 +4317,8 @@ body.setup-open { overflow: hidden; }
     width: min(340px, calc(100vw - 16px));
     --tail-x: 50%;
 }
+/* Out of a bus's route's way, with room at its sides for its arrows. */
+.mapCard.folded { width: min(300px, calc(100vw - 88px)); }
 .mcBubble {
     position: relative;
     border-radius: 18px;
@@ -4413,6 +4415,12 @@ body.setup-open { overflow: hidden; }
 .svcPill.picked { outline: 3px solid var(--ink); outline-offset: 2px; }
 /* The bus picked: where it's going, and its timings here. */
 .mcPicked { display: flex; flex-direction: column; gap: 6px; font-size: 0.8125rem; color: var(--ink); }
+/* With a route up: that, and All buses, which folds the card and opens it out. */
+.mcFoldRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; }
+.mcFoldRow > span { min-width: 0; overflow-wrap: anywhere; }
+.mcFold { margin-left: auto; }
+.mcFold .ico svg { width: 16px; height: 16px; display: block; }
+.mcFold[aria-expanded="false"] .ico { transform: rotate(180deg); }
 .svcPill:hover { filter: brightness(1.1); }
 .svcPill:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .mcKey { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; font-size: 0.75rem; color: var(--muted); }

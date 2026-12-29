@@ -43,13 +43,13 @@ Running is by each bus's first and last bus at that stop today, with its live
 timings to tell when only the last few are left.
 
 Tap a bus's pill to draw [its route](#a-buss-route) on the map, the way it goes
-from this stop. The card stays open with the pill picked, and a row under the
-pills says where the bus is going. **Bus 14 timings here** (with your bus), in
-that row, opens the bus's [timings](timings.md) at the stop. Tap the pill again
-to put the route away.
+from this stop. The card folds down so you can see the route: it keeps the stop's
+name and where the bus is going. **Bus 14 timings here** (with your bus) opens the
+bus's [timings](timings.md) at the stop. **All buses** opens the card out again,
+with the pill picked. Tap the pill again to put the route away.
 
 <figure>
-<img src="/screenshots/web/explorer-route-card.png" alt="The card of the stop at Blk 254, Simei, over the map: bus 38's pill picked, with To Bedok Int and Bus 38 timings here under it, and the bus's route and two of its buses behind the card." width="390" height="844" loading="lazy">
+<img src="/screenshots/web/explorer-route-card.png" alt="The card of the stop at Blk 254, Simei, folded down over the map: its number, name and road, To Bedok Int, All buses and Bus 38 timings here, with the bus's route round it and the bar at the bottom." width="390" height="844" loading="lazy">
 <figcaption>Bus 38 picked on a stop's card.</figcaption>
 </figure>
 

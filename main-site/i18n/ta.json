@@ -2374,6 +2374,7 @@
   "mapRoute.nextNow": "அடுத்த நிறுத்தம் {stop}, வந்துகொண்டிருக்கிறது",
   "mapCard.pillRoute": "பேருந்து {no}: {what}. வரைபடத்தில் அதன் பாதை",
   "mapCard.busTimings": "இங்கே பேருந்து {no} நேரங்கள்",
+  "mapCard.allBuses": "எல்லா பேருந்துகளும்",
   "settings.graphics": "வரைகலை",
   "settings.short.graphics": "வரைகலை",
   "settings.graphics_high": "உயர்",

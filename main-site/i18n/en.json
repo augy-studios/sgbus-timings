@@ -905,6 +905,7 @@
   "map.walkTo": "Walk to {place}",
   "map.yourTrip": "Your trip",
   "mapCard.across": "Across the platform: {lines}",
+  "mapCard.allBuses": "All buses",
   "mapCard.busTimings": "Bus {no} timings here",
   "mapCard.endHere": "Trains end here",
   "mapCard.findingDoors": "Finding the doors…",
