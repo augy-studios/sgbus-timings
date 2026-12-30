@@ -201,6 +201,8 @@ void main() {
     _ways = [_way('187', '28501', '28091'), _way('335', '28389', '28091')];
     await start([_leg98('28501', '28091')]);
     expect(said(), contains("98 is diverted and skipping ${Stops.nameOf('28501')}, where you'd get on."));
+    // First, before the bus's times: the trip bar has room for one note.
+    expect(TripWatch.I.notes().first.text, contains("where you'd get on"));
     final way = TripWatch.I.notes().firstWhere((n) => n.action == 'Reroute');
     expect(way.text, allOf(contains('335'), isNot(contains('187'))));
     expect(Trip.I.legs.single.service, '98', reason: 'only suggested');

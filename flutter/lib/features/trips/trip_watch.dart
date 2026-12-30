@@ -1034,6 +1034,12 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     if (t.asking) {
       out.add(TripNote(t.askText(), tone: 'warn', action: tr('trip.yesOnIt', "Yes, I'm on it"), onAction: t.onBoardYes, second: tr('trip.notThisOne', 'Not this one'), onSecond: t.notThisOne));
     }
+    // A stop you need being skipped, before your bus's times: they're no use there, and the bar has
+    // room for one note.
+    bool skipped(MapEntry<int, TripWord> e) => e.value.kind == 'skip' && _stillSaid(e.key, e.value);
+    for (final e in _lastHeard.entries.where(skipped)) {
+      out.add(TripNote(e.value.text, tone: 'error'));
+    }
     // Your bus's next times while you wait for it, first, so the bar's one note says it; its
     // stop's timings on a tap or Timings.
     final mine = mineText();
@@ -1067,7 +1073,7 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
       out.add(TripNote(t.switchedNote!, tone: 'warn', action: tr('trip.undo', 'Undo'), onAction: _undoSwitch));
     }
     if (boardText != null && !t.boarded) out.add(TripNote(boardText!, tone: 'info'));
-    for (final e in _lastHeard.entries) {
+    for (final e in _lastHeard.entries.where((e) => !skipped(e))) {
       // Once it's been switched for that, the note above says so.
       if (_stillSaid(e.key, e.value) && t.switchedNote != e.value.text) out.add(TripNote(e.value.text, tone: _isLost(e.value) ? 'error' : 'warn'));
     }
