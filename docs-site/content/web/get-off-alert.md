@@ -410,6 +410,11 @@ diverted bus is skipping a stop you need, a warning and a notification say so:
 This one doesn't switch by itself, as a diversion can end before you get there.
 Tap **Reroute** to take the way it found. It needs a connection.
 
+<figure>
+<img src="/screenshots/web/trip-skipped.png" alt="The trip bar with a red warning: Bus 98 is diverted and skipping Opp Blk 515, where you'd get on. Under it, Instead: Take Bus 49 from Opp Blk 515, there by 08:46, with Reroute and Navigate from here, then the 98's next times and the five stops to Opp Blk 364." width="366" height="387" loading="lazy">
+<figcaption>The 98 is skipping your stop, and the 49 still goes there.</figcaption>
+</figure>
+
 ### Change here
 
 <figure>

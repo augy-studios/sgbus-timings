@@ -13,10 +13,12 @@ import 'dart:io';
 import 'package:sgbus_timings/features/nav/nav_page.dart';
 import 'package:sgbus_timings/features/planner/planner.dart';
 import 'package:sgbus_timings/features/trips/trip.dart';
+import 'package:sgbus_timings/features/trips/trip_watch.dart';
 import 'package:sgbus_timings/features/trips/trips_page.dart';
 import 'package:sgbus_timings/app/nav.dart';
 import 'package:sgbus_timings/app/shell.dart';
 import 'package:sgbus_timings/data/network.dart';
+import 'package:sgbus_timings/data/skips.dart';
 import 'package:sgbus_timings/data/stops.dart';
 import 'package:sgbus_timings/data/location.dart';
 import 'package:sgbus_timings/data/store.dart';
@@ -165,27 +167,84 @@ void main() {
     }
   });
 
-  // Service alerts' Buses tab: a bus message from LTA's train feed, made up, and the incidents
-  // that can stop or reroute a bus.
-  testWidgets('alerts buses', timeout: _t, (t) async {
+  // Service alerts' Buses tab: a bus message from LTA's train feed, made up, naming the stops being
+  // skipped (docs/skipped-stops-spec.md), and the incidents that can stop or reroute a bus. Then the
+  // same stops on Explorer, one's card and its timings, and a trip whose bus skips where you'd get on.
+  testWidgets('skipped stops', timeout: _t, (t) async {
     await t.runAsync(() => stillData(state: sam));
+    const codes = ['28389', '28399', '28491', '28501', '28511', '28521'];
+    const services = ['98', '99', '157', '185', '187', '198', '334', '502', '657'];
+    const message = '30/10/2026 08:12-Bus services 98, 99, 157, 185, 187, 198, 334, 502 and 657 have been diverted due to an accident on Jurong East Avenue 1. '
+        '6 bus stops skipped: BS 28389, BS 28399, BS 28491, BS 28501, BS 28511 & BS 28521.';
+    final from = Stops.of('28389')!;
+    Map<String, Object?> place(String c) => {'kind': 'stop', 'code': c, 'name': Stops.nameOf(c), 'lat': Stops.of(c)!.lat, 'lng': Stops.of(c)!.lng};
+    List<String> run(String no, String a, String b) => [for (final d in BusNet.directions(no)) BusNet.runStops(no, d)]
+        .where((r) => r.contains(a) && r.indexOf(b) > r.indexOf(a))
+        .map((r) => r.sublist(r.indexOf(a), r.indexOf(b) + 1))
+        .first;
+    final other = run('49', '28389', '21609'), old = run('98', '28389', '21609');
     final plain = Api.fake!;
     Api.fake = (path) async {
-      if (!path.startsWith('service-alerts')) return plain(path);
-      final got = Map<String, dynamic>.from(await plain(path) as Map);
-      got['train'] = {
-        'Status': 1,
-        'AffectedSegments': [],
-        'Message': [
-          {'Content': 'Bus services 25 and 38 will skip the bus stop at Bedok North Ave 3 (BS 84339) this weekend for road works. Please board at the stop before or after it.', 'CreatedDate': '2026-11-06 07:30:00'},
-        ],
-      };
-      return got;
+      if (path.startsWith('service-alerts')) {
+        return {
+          ...await plain(path) as Map,
+          'train': {'Status': 1, 'AffectedSegments': [], 'Message': [{'Content': message, 'CreatedDate': '2026-10-30 08:12:00'}]},
+          'skips': [{'text': message, 'services': services, 'stops': codes}],
+        };
+      }
+      // The harness's jam is in Bedok, nowhere near.
+      if (path.startsWith('traffic')) throw Exception('none here');
+      // The 49 still calls there, and goes the same way.
+      if (path.startsWith('nav?')) {
+        return {
+          'options': [
+            {'minutes': 4 + other.length * 2, 'mix': 'B', 'routes': ['49'], 'legs': [
+              {'mode': 'bus', 'route': '49', 'minutes': other.length * 2, 'wait': 4, 'stops': other.length - 1, 'from': place(other.first), 'to': place(other.last),
+                'path': [for (final c in other) BusNet.coordOf(c)], 'names': [for (final c in other) Stops.nameOf(c)], 'codes': other},
+            ]},
+          ],
+          'others': {},
+        };
+      }
+      return plain(path);
     };
-    addTearDown(() => Api.fake = plain);
+    addTearDown(() {
+      Api.fake = plain;
+      Skips.take(const []);
+    });
+    await t.runAsync(() => Skips.load(force: true));
     await shot(t, 'alerts-buses', () => onPage('alerts', const AlertsPage()), then: (t) async {
       await t.tap(find.widgetWithText(ChoiceChip, 'Buses'));
     });
+    Future<void> loaded(WidgetTester t) async {
+      for (var i = 0; i < 10; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+        await t.pump(const Duration(milliseconds: 120));
+      }
+    }
+
+    Locate.fake = Fix(Stops.of('28091')!.lat!, Stops.of('28091')!.lng!, accuracy: 8);
+    await shot(t, 'explorer-skipped', () => const LiveMap(MapMode.explore, showStops: codes), then: loaded);
+    await shot(t, 'explorer-skipped-card', () => const LiveMap(MapMode.explore, startAt: MapPick.stop('28389')), then: loaded);
+    Locate.fake = Fix(from.lat!, from.lng!, accuracy: 8);
+    await shot(t, 'stop-skipped', () => const StopScreen(code: '28389'));
+    // Waiting for the 98 there.
+    if (want('trip-skipped')) {
+      TripWatch.I.start();
+      final leg = TripLeg(
+          kind: 'bus', label: 'Bus 98', to: Stops.nameOf('21609'), points: [for (final c in old) BusNet.coordOf(c)!], names: [for (final c in old) Stops.nameOf(c)],
+          minutes: old.length * 2, service: '98', board: '28389', alight: '21609', codes: old);
+      await t.runAsync(() => Trip.I.start(title: 'To ${leg.to}', legs: [leg]));
+      Trip.I.onFix(Fix(from.lat!, from.lng!, accuracy: 8));
+      for (var i = 0; i < 20 && !TripWatch.I.notes().any((n) => n.action == 'Reroute'); i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 1));
+      }
+      expect(TripWatch.I.notes().any((n) => n.action == 'Reroute'), isTrue, reason: 'another way found');
+      await shot(t, 'trip-skipped', () => const TripScreen());
+      await t.runAsync(() => Trip.I.stop(record: false));
+    }
+    Locate.fake = const Fix(1.324736, 103.929256, accuracy: 8);
   });
 
   // A station's train times (trains_screen.dart), from a station search: Tampines at STILL_AT.
@@ -403,6 +462,19 @@ void main() {
         await t.pump(const Duration(milliseconds: 100));
       }
       openMapCard(const MapPick.station('Outram Park', ['EW16', 'NE3', 'TE17'], 1.280685, 103.840241));
+      for (var i = 0; i < 8; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    });
+    // Sungei Bedok, one of the three stations opened on 26 December 2026.
+    Locate.fake = const Fix(1.320239, 103.956874, accuracy: 8);
+    await shot(t, 'explorer-sungei-bedok', () => const LiveMap(MapMode.explore), then: (t) async {
+      for (var i = 0; i < 6; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      openMapCard(const MapPick.station('Sungei Bedok', ['DT37', 'TE31'], 1.320239, 103.956874));
       for (var i = 0; i < 8; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
         await t.pump(const Duration(milliseconds: 100));

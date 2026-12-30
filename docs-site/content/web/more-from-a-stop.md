@@ -47,7 +47,7 @@ stops there after this stop, not only the trip's own.
 ## Directions to the stop
 
 <figure>
-<img src="/screenshots/web/stop-directions.png" alt="A stop's tools with Directions opened: Pick a bus, Live map, Citymapper, Google Maps and Board." width="340" height="140" loading="lazy">
+<img src="/screenshots/web/stop-directions.png" alt="A stop's tools with Directions opened: Pick a bus, Live map, Citymapper, Google Maps, Show in Explorer and Board." width="340" height="139" loading="lazy">
 <figcaption>Directions opens into Live map, Citymapper and Google Maps.</figcaption>
 </figure>
 

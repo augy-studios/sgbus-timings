@@ -31,7 +31,7 @@ to be notified of. The tab you were on is the one it opens on next time.
 - **Newsfeed**: see [The newsfeed](#the-newsfeed).
 
 <figure>
-<img src="/screenshots/android/alerts-buses.png" alt="Service alerts on its Buses tab: a bus message saying services 25 and 38 will skip a stop on Bedok North Avenue 3 for road works, then Incidents that can stop or reroute a bus, with an accident on the SLE." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/alerts-buses.png" alt="Service alerts on its Buses tab: a bus message saying nine services are diverted by an accident on Jurong East Avenue 1 and skip six stops, with Show in Explorer under it, then Incidents that can stop or reroute a bus, with an accident on the SLE." width="412" height="892" loading="lazy">
 <figcaption>The Buses tab: LTA's bus messages, then the incidents that can hold a bus up.</figcaption>
 </figure>
 

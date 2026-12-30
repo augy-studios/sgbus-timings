@@ -79,6 +79,12 @@ are the live site's usual weekday (`/api/trains-all`). The app's `explorer-outra
 23 December 2026's `bus-route` (bus 14's whole route on Explorer, and a stop's card with a pill picked) and
 `search-typos` are always still.
 
+30 December 2026's `skips` (bus stops being skipped: `explorer-skipped`, `explorer-skipped-card` and
+`timings-skipped`), `skips-trip` (`trip-skipped`), `new-stations` (`explorer-sungei-bedok`, its trains the live
+site's usual weekday) and `timings-buttons` are always still. LTA's message is made up (`alertsAt`), and read by
+this checkout's own `busSkips`. The app's are in `shots_test.dart`'s `skipped stops` (with `alerts-buses` and
+`stop-skipped`) and `explorer-sungei-bedok`.
+
 3 December 2026's groups (`places-icons`, with its Pets and farm, Pixel animals and Pixel plants tabs and a search, `alerts-tabs`, `stop-directions`, `waze`, `spoken`,
 `shake`, `share-tip`) are always still. `recap` (Your trips' stats, the year's story on
 its last page, tapped on to it, and that page as shared) runs on the page's own clock, as the story

@@ -11,7 +11,7 @@ newsfeed.
 ## See what's happening now
 
 <figure>
-<img src="/screenshots/web/service-alerts-tabs.png" alt="Service alerts with its tabs along the top: All, Trains, Buses, Station lifts, Roads, Newsfeed and Notifications. Under All, Trains, with LTA's notices, then Buses, then Station lifts out of service, then Roads." width="420" height="900" loading="lazy">
+<img src="/screenshots/web/service-alerts-tabs.png" alt="Service alerts with its tabs along the top: All, Trains, Buses, Station lifts, Roads, Newsfeed and Notifications. Under All, Trains, all running normally, then Buses, with a message naming six skipped stops and Show in Explorer under it, then Roads and the Newsfeed." width="420" height="900" loading="lazy">
 <figcaption>Trains, buses, lifts and roads, as LTA reports them right now, with a tab for each.</figcaption>
 </figure>
 
@@ -41,7 +41,7 @@ road blocks, diversions, obstacles, fires and plant failures. If there are none,
 it says so. **All** shows the bus messages only, so no incident is listed twice.
 
 <figure>
-<img src="/screenshots/web/service-alerts-buses.png" alt="Service alerts on its Buses tab: a bus message saying services 25 and 38 will skip a stop on Bedok North Avenue 3 for road works, then Incidents that can stop or reroute a bus, with an accident on the SLE." width="420" height="900" loading="lazy">
+<img src="/screenshots/web/service-alerts-buses.png" alt="Service alerts on its Buses tab: a bus message saying nine services are diverted by an accident on Jurong East Avenue 1 and skip six stops, with Show in Explorer under it, then Incidents that can stop or reroute a bus, with an accident on the SLE." width="420" height="900" loading="lazy">
 <figcaption>The Buses tab: LTA's bus messages, then the incidents that can hold a bus up.</figcaption>
 </figure>
 

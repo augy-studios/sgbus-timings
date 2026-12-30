@@ -11,7 +11,7 @@ first.
 ## The buttons on the card
 
 <figure>
-<img src="/screenshots/web/timings-buttons.png" alt="Bedok Int's timings card: the stop's name, code and road with Saved and Refresh buttons, Pick a bus and Directions underneath, the incoming buses bar, and the first services with their Route buttons." width="994" height="604" loading="lazy">
+<img src="/screenshots/web/timings-buttons.png" alt="Bedok Int's timings card: the stop's name, code and road with Saved and Refresh buttons, Pick a bus, Directions, Show in Explorer, Board and How far's my walk? underneath, the incoming buses bar, and the first three services, 14, 60 and 7, with their Route, star, Flag and return buttons." width="968" height="672" loading="lazy">
 <figcaption>Save and Refresh at the top right, and a Route button under each service's number.</figcaption>
 </figure>
 
@@ -107,6 +107,11 @@ Under the stop's name, a few stops carry a note:
   IKEA's, a **Shuttle buses** list under the buses gives each route's
   timetable: how often it runs now, or its next departures. See
   [Shuttle buses](#shuttle-buses).
+
+<figure>
+<img src="/screenshots/web/timings-skipped.png" alt="Opp Blk 515's timings, stop 28389, with a note under its name: Now: 98, 187 skip this stop, then LTA's message about buses diverted by an accident on Jurong East Avenue 1 and the six stops they skip. Then the Pick a bus, Directions, Show in Explorer, Board and How far's my walk? buttons, and the incoming buses." width="312" height="506" loading="lazy">
+<figcaption>Two of this stop's buses are skipping it now.</figcaption>
+</figure>
 
 ## Shuttle buses
 

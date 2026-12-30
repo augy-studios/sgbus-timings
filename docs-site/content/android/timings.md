@@ -7,7 +7,7 @@ A stop's timings open on a screen of their own. If you're new to the colours and
 badges, read [Reading bus timings](../getting-started/reading-timings.md) first.
 
 <figure>
-<img src="/screenshots/android/stop.png" alt="Bedok Int's timings: refresh and share buttons at the top, a card with 84009, Bedok Int, Bedok Nth Dr and a Saved button, then Pick a bus, Directions and Board, a row of the next buses soonest first, and a card for each bus with its next three times, badges for wheelchair, deck and distance, and its first and last bus." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/stop.png" alt="Bedok Int's timings: refresh and share buttons at the top, a card with 84009, Bedok Int, Bedok Nth Dr and a Saved button, then Pick a bus, Directions, Show in Explorer and Board, a row of the next buses soonest first, and a card for each bus with its next three times, badges for wheelchair, deck and distance, and its first and last bus." width="412" height="892" loading="lazy">
 <figcaption>A stop's screen, with its favourite bus 14 pinned first.</figcaption>
 </figure>
 
@@ -30,7 +30,7 @@ with **Shake to refresh** in [Settings](settings.md#trips-and-alerts).
 ## Each bus's buttons
 
 <figure>
-<img src="/screenshots/android/stop-tools.png" alt="Bedok Stn Exit B's timings with Pick a bus, Directions, Board and NFC sticker, a line saying About a 2 min walk from you. Leave now for the 2 in 2 min, the 24 in 3 min or the 28 in 3 min, the row of next buses, then cards for buses 2 and 9, each with a route, star, raised hand and round arrows button along the top, and a bell beside its first and last bus." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/stop-tools.png" alt="Bedok Stn Exit B's timings with Pick a bus, Directions, Show in Explorer, Board and NFC sticker, a line saying About a 2 min walk from you. Leave now for the 2 in 2 min, the 24 in 3 min or the 28 in 3 min, the row of next buses, then cards for buses 2 and 9, each with a route, star, raised hand and round arrows button along the top, and a bell beside its first and last bus." width="412" height="892" loading="lazy">
 <figcaption>Each bus has its own row of buttons, and a bell for its last bus.</figcaption>
 </figure>
 
@@ -89,7 +89,7 @@ than what's running now, so a bus that's stopped for the night is still there. Y
 pins them to the bottom). Pick one and the screen shows only that bus.
 
 <figure>
-<img src="/screenshots/android/stop-narrowed.png" alt="Bedok Int narrowed to bus 14: Show all services and Route from here, then Pick a bus, Directions, Board and NFC sticker, the row of next buses with just bus 14, and bus 14's card." width="412" height="892" loading="lazy">
+<img src="/screenshots/android/stop-narrowed.png" alt="Bedok Int narrowed to bus 14: Show all services and Route from here, then Pick a bus, Directions, Show in Explorer, Board and NFC sticker, the row of next buses with just bus 14, and bus 14's card." width="412" height="892" loading="lazy">
 <figcaption>Narrowed to bus 14.</figcaption>
 </figure>
 
@@ -139,6 +139,11 @@ Under the stop's name, a few stops carry a note:
   **Now:** says which, and why. [Explorer](explorer.md#a-stop-being-skipped) shows where else to board.
 - **Service changes.** When buses skip the stop today or tomorrow, a note says which,
   from the [newsfeed](service-alerts.md#the-newsfeed).
+
+<figure>
+<img src="/screenshots/android/stop-skipped.png" alt="Opp Blk 515's timings, stop 28389, with a note under its buttons: Now: 98, 187 skip this stop, then LTA's message about buses diverted by an accident on Jurong East Avenue 1 and the six stops they skip. Then the row of next buses, and cards for buses 49 and 98." width="412" height="892" loading="lazy">
+<figcaption>Two of this stop's buses are skipping it now.</figcaption>
+</figure>
 
 ## Shuttle buses
 

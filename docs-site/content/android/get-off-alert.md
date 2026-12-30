@@ -261,6 +261,11 @@ the bus, that way starts from the last stop before yours it still serves. It doe
 diversion can end before you get there: tap **Reroute** to take it. If the bus only skips stops you'd ride past,
 it says the ride may take longer.
 
+<figure>
+<img src="/screenshots/android/trip-skipped.png" alt="A trip to Opp Blk 364 with a red warning at the top: Bus 98 is diverted and skipping Opp Blk 515, where you'd get on. Under it, the 98's next times, then Instead: Take Bus 49 from Opp Blk 515, there by 08:46, with Navigate from here and Reroute, and the trip's stops below." width="412" height="892" loading="lazy">
+<figcaption>The 98 is skipping your stop, and the 49 still goes there. The trip bar says so too: tap it for this.</figcaption>
+</figure>
+
 This needs the app open or its trip running, and a connection.
 
 ## Change your way

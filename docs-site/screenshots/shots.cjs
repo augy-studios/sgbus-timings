@@ -2903,11 +2903,15 @@ async function drawConsole(browser, shots) {
     await ctx.close();
   }
   // Service alerts as the app's shots have them (flutter/test/fixtures/service-alerts.json), with
-  // a made-up bus message for the Buses tab (service-alerts-buses) and the Notifications tab's
-  // choices (alerts-notify).
+  // a made-up bus message naming the stops being skipped (docs/skipped-stops-spec.md), read by this
+  // checkout's own busSkips, for the Buses tab (service-alerts-buses) and the `skips` group, and the
+  // Notifications tab's choices (alerts-notify).
+  const SKIPPED = ['28389', '28399', '28491', '28501', '28511', '28521'];
   const alertsAt = async (ctx) => {
+    const { busSkips } = await import(require('url').pathToFileURL(path.join(ROOT, 'api/_push/alerts.js')).href);
     const got = JSON.parse(require('fs').readFileSync(path.join(__dirname, '../../flutter/test/fixtures/service-alerts.json'), 'utf8'));
-    got.train = { Status: 1, AffectedSegments: [], Message: [{ Content: 'Bus services 25 and 38 will skip the bus stop at Bedok North Ave 3 (BS 84339) this weekend for road works. Please board at the stop before or after it.', CreatedDate: '2026-11-06 07:30:00' }] };
+    got.train = { Status: 1, AffectedSegments: [], Message: [{ Content: `30/10/2026 08:12-Bus services 98, 99, 157, 185, 187, 198, 334, 502 and 657 have been diverted due to an accident on Jurong East Avenue 1. ${SKIPPED.length} bus stops skipped: ${SKIPPED.slice(0, -1).map((c) => `BS ${c}`).join(', ')} & BS ${SKIPPED.at(-1)}.`, CreatedDate: '2026-10-30 08:12:00' }] };
+    got.skips = busSkips(got.train);
     await ctx.route(/\/api\/service-alerts(\?|$)/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(got) }));
   };
   if (want('alerts-tabs')) {
@@ -2936,6 +2940,20 @@ async function drawConsole(browser, shots) {
     await el(page, '#alertsNotify', 'service-alerts-notify.png');
     await ctx.close();
   }
+  // A stop's timings card, wide, with its buttons.
+  if (want('timings-buttons')) {
+    const { ctx, page } = await open(browser, { width: 1120, height: 1000, hash: '#84009', extra: quietDec, still: true });
+    await page.waitForSelector('#services .svc', { timeout: 20000 }).catch(() => console.log('no timings'));
+    await shut(page);
+    await blur(page);
+    await page.waitForTimeout(800);
+    const c = await page.evaluate(() => { const n = document.querySelector('#stopName'); return (n.closest('section, .card') || n).getBoundingClientRect().toJSON(); });
+    const svc = await page.locator('#services .svc').first().boundingBox();
+    const clip = { x: c.x, y: c.y, width: c.width, height: svc.y + svc.height + 12 - c.y };
+    await page.screenshot({ path: OUT + 'timings-buttons.png', clip });
+    console.log('wrote timings-buttons.png', Math.round(clip.width), Math.round(clip.height));
+    await ctx.close();
+  }
   if (want('stop-directions')) {
     const { ctx, page } = await open(browser, { width: 420, height: 1000, hash: '#84009', extra: quietDec, still: true });
     await page.waitForSelector('#stopTools [data-tool="navigate"]', { timeout: 20000 }).catch(() => console.log('no Directions'));
@@ -2945,6 +2963,106 @@ async function drawConsole(browser, shots) {
     await blur(page);
     await el(page, '#stopTools', 'stop-directions.png');
     await ctx.close();
+  }
+  // 30 December 2026: bus stops being skipped (js/skips.js), always still. The stops all on Explorer
+  // from Service Alerts, one's card, its timings, and a trip whose bus skips where you'd get on, with
+  // another way; and Sungei Bedok, one of the three stations opened on 26 December.
+  if (['skips', 'skips-trip', 'new-stations'].some(want)) {
+    const stops = await stopsList();
+    const phone = async (o = {}) => {
+      const got = await open(browser, { width: 390, height: 844, touch: true, still: true, geo: geoOf(stops, '28091'), extra: quietDec, ...o });
+      await alertsAt(got.ctx);
+      await got.page.evaluate(() => window.Skips.load(true));
+      return got;
+    };
+    const whole = async (page, name) => { await page.screenshot({ path: OUT + name }); console.log('wrote', name, 390, 844); };
+    let ctx, page;
+    if (want('skips')) {
+      ({ ctx, page } = await phone());
+      await page.evaluate((codes) => LiveMap.exploreAt({ kind: 'stops', codes }), SKIPPED); // eslint-disable-line no-undef
+      await page.waitForTimeout(9000);
+      await whole(page, 'explorer-skipped.png');
+      await ctx.close();
+
+      ({ ctx, page } = await phone());
+      await page.evaluate(() => LiveMap.exploreAt({ kind: 'stop', code: '28389' })); // eslint-disable-line no-undef
+      await page.waitForSelector('.mapCard .skipsBox', { timeout: 30000 }).catch(() => console.log('no skips on the card'));
+      await page.waitForTimeout(6000);
+      await whole(page, 'explorer-skipped-card.png');
+      await ctx.close();
+
+      ({ ctx, page } = await phone({ height: 1200, hash: '#28389' }));
+      await page.waitForSelector('#services .svc', { timeout: 20000 }).catch(() => console.log('no timings'));
+      await page.waitForFunction(() => /skip this stop/.test(document.querySelector('#timingsSection, main')?.textContent || document.body.textContent), null, { timeout: 15000 }).catch(() => console.log('no note'));
+      await shut(page);
+      await blur(page);
+      await page.waitForTimeout(800);
+      const from = await page.evaluate(() => { const n = document.querySelector('#stopName'); return (n.closest('section, .card') || n).getBoundingClientRect().toJSON(); });
+      // Down to the first bus's card, not into it.
+      const svc = await page.locator('#services .svc').first().boundingBox();
+      const clip = { x: from.x, y: from.y, width: from.width, height: svc.y - 14 - from.y };
+      await page.screenshot({ path: OUT + 'timings-skipped.png', clip });
+      console.log('wrote timings-skipped.png', Math.round(clip.width), Math.round(clip.height));
+      await ctx.close();
+
+    }
+    // Waiting for the 98 at Opp Blk 515: it's skipping it, and the 49 still calls there and
+    // goes the same way (made up, along each bus's own stops).
+    if (want('skips-trip')) {
+      ({ ctx, page } = await phone({ geo: geoOf(stops, '28389') }));
+      const [nav, legs] = await page.evaluate(async () => {
+        await BusNet.load(stopsIndex); // eslint-disable-line no-undef
+        const at = (c) => stopsIndex[c]; // eslint-disable-line no-undef
+        const place = (c) => ({ kind: 'stop', code: c, name: at(c).n, lat: at(c).lat, lng: at(c).lng });
+        const run = (no, a, b) => BusNet.directions(no).map((d) => BusNet.runStops(no, d)).map((r) => { const i = r.indexOf(a), j = r.indexOf(b, i + 1); return i < 0 || j < 0 ? null : r.slice(i, j + 1); }).find(Boolean); // eslint-disable-line no-undef
+        const line = (codes) => codes.map((c) => [at(c).lat, at(c).lng]);
+        const [from, to] = ['28389', '21609'];
+        const old = run('98', from, to), other = run('49', from, to);
+        return [
+          { options: [{ minutes: 4 + other.length * 2, mix: 'B', routes: ['49'], legs: [
+            { mode: 'bus', route: '49', minutes: other.length * 2, wait: 4, stops: other.length - 1, from: place(from), to: place(to), path: line(other), names: other.map((c) => at(c).n), codes: other },
+          ] }] },
+          [{ kind: 'bus', label: 'Bus 98', service: '98', route: '98', board: from, alight: to, to: at(to).n, codes: old, points: line(old), names: old.map((c) => at(c).n), minutes: old.length * 2, wait: 6 }],
+        ];
+      });
+      await answerNav(ctx, nav.options);
+      await page.evaluate((legs) => { BusNet.lastBuses = () => null; Trip.start({ title: `To ${legs[0].to}`, legs }); }, legs); // eslint-disable-line no-undef
+      await page.waitForSelector('#tripWarn .tripAnother [data-trip-another="switch"]', { timeout: 40000 }).catch(() => console.log('no other way'));
+      await page.waitForTimeout(1000);
+      await bar(page, 'trip-skipped.png');
+      await ctx.close();
+
+    }
+    if (want('new-stations')) {
+      // Sungei Bedok's card, its trains the live site's usual weekday (/api/trains-all).
+      const all = await liveJson('trains-all');
+      const day = STILL_AT.toISOString().slice(0, 10);
+      const dayAt = Date.parse(`${day}T00:00:00+08:00`);
+      const now = Math.round((STILL_AT.getTime() - dayAt) / 1000);
+      const at = JSON.parse(require('fs').readFileSync(path.join(ROOT, 'data/rail-stations.json'), 'utf8')).stations.find((x) => x.codes.includes('DT37'));
+      ({ ctx, page } = await phone({ geo: { latitude: at.lat, longitude: at.lng } }));
+      await ctx.route(/\/api\/trains\?/, (r) => {
+        const codes = (new URL(r.request().url()).searchParams.get('codes') || '').split(',');
+        const platforms = all.platforms.filter((p) => codes.includes(p.code)).map(({ trains: t, ...p }) => {
+          const wd = t.wd || [];
+          const trains = [];
+          for (let i = 0; i < wd.length; i += 3) if (wd[i] >= now - 30) trains.push([wd[i], wd[i + 1], wd[i + 2], 0]);
+          return { ...p, trains, first: wd.length ? [wd[0], wd[1]] : null };
+        });
+        r.fulfill({ contentType: 'application/json', body: JSON.stringify({ day, start: dayAt, now, live: false, feedAt: null, platforms }) });
+      });
+      // How crowded, made up as `crowd-lifts` has it.
+      const json = (r, body) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+      const quietDay = 'l'.repeat(15) + 'mmm' + 'l'.repeat(18) + 'mm' + 'l'.repeat(10);
+      await ctx.route(/\/api\/crowd(\?|$)/, (r) => json(r, { at: STILL_AT.getTime() - 4 * 60000, stations: { DT37: 'l', TE31: 'l', DT36: 'l', TE30: 'm' } }));
+      await ctx.route(/\/api\/crowd-forecast\?/, (r) => json(r, { day, stations: { DT37: quietDay, TE31: quietDay } }));
+      await exploreOpen(page);
+      await tapMiddle(page);
+      await page.waitForSelector('.mcBubble .trainCompact', { timeout: 30000 }).catch(() => console.log('no trains on the card'));
+      await page.waitForTimeout(3000);
+      await whole(page, 'explorer-sungei-bedok.png');
+      await ctx.close();
+    }
   }
   // Snow (main-site/js/snow.js): Bus timings on a December morning, the flakes left to fall a few
   // seconds first. Under automation it only snows with sgbus_snow set to on.

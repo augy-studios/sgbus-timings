@@ -236,7 +236,8 @@ Future<void> stillData({Map<String, String> state = const {}, String lang = 'en'
         return _json('mrt-doors');
       case '/trains':
         // Tampines at STILL_AT, from LTA's timetable through main-site/api/trains.js; Outram Park
-        // (2.9.0's Explorer shots) from the live site's usual weekday, /api/trains-all.
+        // (2.9.0's Explorer shots) and Sungei Bedok from the live site's usual weekday, /api/trains-all.
+        if ((u.queryParameters['codes'] ?? '').contains('DT37')) return _json('trains-sungei-bedok');
         return (u.queryParameters['codes'] ?? '').contains('EW16') ? _json('trains-outram') : _json('trains-tampines');
       // 2.9.0's crowd levels and lifts out of service, made up: Outram Park moderate, a lift out there.
       case '/crowd':

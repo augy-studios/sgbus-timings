@@ -63,8 +63,18 @@ it, seen from further out than the stops are. Its card says which buses, such as
 **Now: 98, 187 skip this stop**, and strikes their pills through. Board at another
 stop: the ones without a sign are being served.
 
+<figure>
+<img src="/screenshots/web/explorer-skipped-card.png" alt="Opp Blk 515's card in Explorer, stop 28389: Now: 98, 187 skip this stop. Diverted, says LTA. Board at another stop. Then its buses, 49, 98, 98B, 98M, 187 and 335, with 98 and 187 greyed and struck through, and Show bus timings and Directions. Two more stops up the road have a red no-entry sign." width="390" height="844" loading="lazy">
+<figcaption>A skipped stop's card says which buses won't call there.</figcaption>
+</figure>
+
 [Service alerts](service-alerts.md) opens the map on every stop a message names, and
 a stop's [timings](timings.md) carry the same note. It needs a connection.
+
+<figure>
+<img src="/screenshots/web/explorer-skipped.png" alt="Explorer around Jurong West: six bus stops along Jurong West Avenue 1 and Jurong West Street 51 have a red no-entry sign, among the other stops' small green rings, with Lakeside station on the East-West Line below them." width="390" height="844" loading="lazy">
+<figcaption>Every stop a message says is being skipped, from Service alerts.</figcaption>
+</figure>
 
 ## A bus's route
 
@@ -126,6 +136,11 @@ as [Navigate](nav.md) does.
 
 Tap the arrows at the sides, or swipe across, for the station's other platforms,
 the way each line goes.
+
+<figure>
+<img src="/screenshots/web/explorer-sungei-bedok.png" alt="Explorer with Sungei Bedok's card open: its codes DT37 in blue and TE31 in brown, How crowded, Low, with today's forecast as a strip of bars, then the Downtown Line towards Bukit Panjang from platform A and the Thomson-East Coast Line from platform D, each with its next three trains and when its last leaves, and arrows to the next station on each line. At the foot, No door details for this station yet, and Directions." width="390" height="844" loading="lazy">
+<figcaption>Sungei Bedok, where the Downtown and Thomson-East Coast lines meet. A new station has its trains and crowds, but no door details yet.</figcaption>
+</figure>
 
 ### How crowded
 
