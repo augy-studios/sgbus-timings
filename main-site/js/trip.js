@@ -75,6 +75,13 @@
 // to be asked. It becomes the trip after the waypoint straight away (autoSwitch), with a
 // notification saying why, and the bar says so too, with Undo to go back to the way it was.
 //
+// A stop being skipped: with the last buses, each bus leg ahead is checked against the stops LTA says
+// diverted buses are skipping (js/skips.js, skipWord; docs/skipped-stops-spec.md). Skipping where
+// you'd get on or off, the bar says so, with a notification the first time, and another way is
+// found as for a lost last bus; on the bus already, from the last stop before yours that it still
+// serves. That way's only suggested (Reroute), never switched to, as a diversion can end before
+// you're there. Only stops you'd ride past: it says it may take longer.
+//
 // Traffic: every 5 minutes, each bus leg still ahead asks how the traffic is on its way
 // (/api/traffic, LTA's live speeds), and its minutes left go by it: its usual minutes, from
 // Navigate, stretched stop by stop. A bus slowed by it, or with an incident on its way, has an
@@ -1791,6 +1798,32 @@
     };
   }
 
+  // ---------- a stop being skipped ----------
+
+  // What the bar says of a bus skipping stops now (LTA's bus messages, js/skips.js): `skip`, where
+  // you'd get on or, on it or not, where you'd get off, which finds another way as a lost last bus
+  // does; or `detour`, only stops you'd ride past, which just says so. Null with none. In step with
+  // the app's skipWord (features/trips/trip_watch.dart).
+  function skipWord(leg, i) {
+    if (!trip || i < trip.leg || leg?.kind !== "bus" || !leg.service || !window.Skips?.list()?.length) return null;
+    const codes = stopCodes(leg);
+    const last = leg.points.length - 1;
+    const pos = i === trip.leg ? target() : 0;
+    const bus = leg.label || I18n.t("trip.bus", "Bus {no}", { no: leg.service });
+    const board = leg.board || codes?.[0];
+    if (toBoard(i) && Skips.hit(leg.service, board)) return { kind: "skip", at: "board", text: I18n.t("trip.skipBoard", "{bus} is diverted and skipping {stop}, where you'd get on.", { bus, stop: stopName(leg, 0) }) };
+    if (pos < last && Skips.hit(leg.service, leg.alight || codes?.[last])) return { kind: "skip", at: "alight", text: I18n.t("trip.skipAlight", "{bus} is diverted and skipping {stop}, where you'd get off.", { bus, stop: stopName(leg, last) }) };
+    const n = (codes || []).filter((c, k) => k > pos && k < last && Skips.hit(leg.service, c)).length;
+    if (!n) return null;
+    return { kind: "detour", text: n === 1 ? I18n.t("trip.skipPassOne", "{bus} is diverted, skipping 1 stop on your way. It may take longer.", { bus }) : I18n.t("trip.skipPass", "{bus} is diverted, skipping {n} stops on your way. It may take longer.", { bus, n }) };
+  }
+
+  // Whether a leg's word means its ride can't be taken as planned, rather than only a warning.
+  const isLost = (w) => w.kind !== "soon" && w.kind !== "detour";
+  // Whether leg i's word still stands: a ride still to board, or for a stop skipped further on, one
+  // you're on.
+  const stillSaid = (i, w) => toBoard(i) || trainToBoard(i) || (i >= trip.leg && (w.at === "alight" || w.kind === "detour"));
+
   let lastCheckedAt = 0;
   // What was found for each leg, by its index: { kind, text }.
   let lastHeard = {};
@@ -1800,6 +1833,8 @@
     lastCheckedAt = Date.now();
     const asked = trip;
     const heard = {};
+    await window.Skips?.load();
+    if (trip !== asked) return;
     await Promise.all(trip.legs.map(async (leg, i) => {
       if (trainToBoard(i)) {
         try {
@@ -1808,7 +1843,9 @@
         } catch {}
         return;
       }
-      if (!toBoard(i)) return;
+      const skipped = skipWord(leg, i);
+      if (skipped) heard[i] = skipped;
+      if (skipped?.kind === "skip" || !toBoard(i)) return;
       const last = lastBusAt(leg.service, leg.board);
       const reach = minutesTo(i);
       // Hours off yet: nothing to say, so nothing to ask.
@@ -1825,24 +1862,30 @@
     if (trip !== asked) return;
     lastHeard = heard;
     // A last bus lost: another way, before the notification, so it can say what it is.
-    const lost = Object.entries(heard).filter(([, w]) => w.kind !== "soon");
+    const lost = Object.entries(heard).filter(([, w]) => isLost(w));
     if (lost.length) await findAnother(lost.map(([i]) => Number(i)));
     else another = null;
     if (trip !== asked) return;
-    // Lost, with another way found: switched to it straight away, unless it was undone.
-    if (lost.length && another?.way && trip.keptWay !== another.key) {
+    // Lost, with another way found: switched to it straight away, unless it was undone. A stop being
+    // skipped only suggests it, as a diversion can end before you're there.
+    if (lost.some(([, w]) => w.kind !== "skip") && another?.way && trip.keptWay !== another.key) {
       autoSwitch(lost.map(([, w]) => w));
       return;
     }
     trip.lastWarned ??= trip.legs.map(() => false);
     for (const [i, word] of Object.entries(heard)) {
-      if (trip.lastWarned[i]) continue;
-      trip.lastWarned[i] = true;
+      // Told once for its last bus (true), and once for each kind of skipped stop.
+      const mark = word.kind === "skip" || word.kind === "detour" ? word.kind : true;
+      const told = [].concat(trip.lastWarned[i] || []);
+      if (told.includes(mark)) continue;
+      trip.lastWarned[i] = [...told, mark];
       if (navigator.vibrate) navigator.vibrate(BOARD_VIBRATION);
-      const instead = word.kind !== "soon" && another ? ` ${anotherText()}` : "";
-      const title = word.train ? (word.kind === "soon" ? I18n.t("trip.lastTrainSoon", "Last train soon") : I18n.t("trip.lastTrain", "Last train"))
+      const instead = isLost(word) && another ? ` ${anotherText()}` : "";
+      const title = word.kind === "skip" ? I18n.t("trip.skipTitle", "Your stop is being skipped")
+        : word.kind === "detour" ? I18n.t("trip.detourTitle", "Your bus is diverted")
+        : word.train ? (word.kind === "soon" ? I18n.t("trip.lastTrainSoon", "Last train soon") : I18n.t("trip.lastTrain", "Last train"))
         : word.kind === "soon" ? I18n.t("trip.lastSoon", "Last bus soon") : I18n.t("settings.short.last_bus", "Last bus");
-      notify({ title, body: word.text + instead, tag: `lastbus-${i}`, vibrate: BOARD_VIBRATION, channel: "board" });
+      notify({ title, body: word.text + instead, tag: `${mark === true ? "lastbus" : "skip"}-${i}`, vibrate: BOARD_VIBRATION, channel: "board" });
       save();
     }
     render();
@@ -1906,18 +1949,33 @@
   // or from where you are (k null). `way` is null if there's none.
   async function findAnother(lostAt) {
     if (typeof fetchWays !== "function") return;
-    // A lost bus by its service and stop, a lost train by its line and station.
-    const key = lostAt.map((i) => (trip.legs[i].kind === "train" ? rideKey("train", trip.legs[i].route, trip.legs[i].trainFrom) : rideKey("bus", trip.legs[i].service, trip.legs[i].board))).join(">");
+    const first = Math.min(...lostAt);
+    // Already on a bus that's skipping where you'd get off: the last stop before it that it isn't.
+    let off = null;
+    if (first === trip.leg && !toBoard(first) && lastHeard[first]?.at === "alight") {
+      const leg = trip.legs[first];
+      const codes = stopCodes(leg);
+      let k = codes ? codes.length - 2 : -1;
+      while (k > target() && Skips.hit(leg.service, codes[k])) k--;
+      if (k > target()) off = { from: { label: stopName(leg, k), lat: leg.points[k][0], lng: leg.points[k][1] }, j: first, k, via: leg.label, reach: Math.max(0, rideMinutes(first, target()) - rideMinutes(first, k)) };
+    }
+    // A lost bus by its service and stop, a lost train by its line and station. A bus skipping only
+    // where you'd get off can still be taken, to another stop: its own mark, "/off",
+    // with that stop's place on it once you're on board, so what was found before isn't kept.
+    const key = lostAt.map((i) => (trip.legs[i].kind === "train" ? rideKey("train", trip.legs[i].route, trip.legs[i].trainFrom) : rideKey("bus", trip.legs[i].service, trip.legs[i].board) + (lastHeard[i]?.at === "alight" ? `/off${i === first && !toBoard(i) ? off?.k ?? "-" : ""}` : ""))).join(">");
     if (another?.key === key && Date.now() - another.at < ANOTHER_EVERY_MS) return;
     const asked = trip;
     const g = goal();
     const to = g.to;
     const skip = new Set(key.split(">"));
-    const pick = (data) => (data.options || []).find((o) => !o.walkOnly && !o.legs.some((l) => (l.mode === "bus" || l.mode === "train") && skip.has(rideKey(l.mode, l.route, l.from?.code)))) ||
+    const barred = (l) => ((l.mode === "bus" || l.mode === "train") && skip.has(rideKey(l.mode, l.route, l.from?.code))) ||
+      (l.mode === "bus" && window.Skips?.hit(l.route, l.from?.code, l.to?.code));
+    const pick = (data) => (data.options || []).find((o) => !o.walkOnly && !o.legs.some(barred)) ||
       (data.options || []).find((o) => o.walkOnly) || null;
     // The waypoint: where the last ride before the first lost bus ends, if there's one from here on.
     const tries = [];
-    for (let r = Math.min(...lostAt) - 1; r >= trip.leg; r--) {
+    if (off) tries.push(off);
+    for (let r = first - 1; r >= trip.leg; r--) {
       const leg = trip.legs[r];
       if (isWalk(leg)) continue;
       const last = leg.points.length - 1;
@@ -2247,7 +2305,7 @@
     if (!trip || typeof fetchWays !== "function") return;
     if (Date.now() - fasterCheckedAt < FASTER_EVERY_MS - TICK_MS / 2) return;
     // A lost last bus comes first, and a switch just made stands.
-    if (Object.values(lastHeard).some((w) => w.kind !== "soon") || trip.switched) return;
+    if (Object.values(lastHeard).some(isLost) || trip.switched) return;
     // To the trip's stop on the way while it's ahead, against the minutes to it; else to the end.
     const g = goal();
     const left = minutesTo(g.upTo);
@@ -3648,9 +3706,9 @@
     else if (Date.now() - trip.lastFixAt > FIX_STALE_MS && trip.lastFixAt) notes.push(I18n.t("trip.weakLocation", "Location weak: going by the clock."));
     $("#tripNote").textContent = notes.join(" ");
     $("#tripNote").hidden = !notes.length;
-    // Last bus soon, for the rides still to board (watchLastBus), with another way for a lost one.
-    const warns = Object.entries(lastHeard).filter(([i]) => toBoard(Number(i)) || trainToBoard(Number(i))).map(([, w]) => w);
-    const lost = warns.some((w) => w.kind !== "soon");
+    // Last bus soon, or a stop being skipped, for the rides ahead (watchLastBus), with another way for a lost one.
+    const warns = Object.entries(lastHeard).filter(([i, w]) => stillSaid(Number(i), w)).map(([, w]) => w);
+    const lost = warns.some(isLost);
     $("#tripWarn").innerHTML = warns.map((w) => `<p class="tripWarnLine">${window.icon("alert")}<span>${esc(w.text)}</span></p>`).join("") +
       (lost && another
         ? `<div class="tripAnother"><p>${esc(anotherText())}</p>` +

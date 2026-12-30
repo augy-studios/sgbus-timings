@@ -92,6 +92,23 @@
   const CROWD_RING = { l: '#1e9e4a', m: '#e0a100', h: '#d93025' };
   // A station with a lift out of service (js/lifts.js): a dark badge at its top right, edged white.
   const LIFT_BADGE = { fill: '#1f2937', edge: '#ffffff' };
+  // A stop some bus is skipping now (js/skips.js): a no-entry sign over its dot, seen from further
+  // out than the stops are.
+  const POI_SKIP_ZOOM = 12;
+  const SKIP_SIGN = { fill: '#b42318', edge: '#ffffff' };
+  const SKIP_H = 24;
+  function skipCanvas(h, ratio) {
+    const c = document.createElement('canvas');
+    c.width = c.height = Math.round(h * ratio);
+    const g = c.getContext('2d');
+    g.scale(ratio, ratio);
+    const disc = (r, colour) => { g.fillStyle = colour; g.beginPath(); g.arc(h / 2, h / 2, r, 0, 2 * Math.PI); g.fill(); };
+    disc(h / 2, SKIP_SIGN.edge);
+    disc(h / 2 - h / 12, SKIP_SIGN.fill);
+    g.fillStyle = SKIP_SIGN.edge;
+    g.fillRect(h * 0.24, h * 0.41, h * 0.52, h * 0.18);
+    return c;
+  }
   // An interchange's pill: as tall as a station's dot with its white edge, and longer by 60% of
   // that for each line after the first. MapLibre's is drawn this tall and scaled down with the
   // zoom, its edge 2px where a dot's is 17px across, as at zoom 15.
@@ -250,9 +267,9 @@
     // than a warning for each.
     map.on('styleimagemissing', (e) => {
       if (map.hasImage(e.id)) return;
-      if (e.id.startsWith('sg-pill-')) {
+      if (e.id.startsWith('sg-pill-') || e.id === 'sg-skip') {
         const ratio = pillRatio();
-        const c = pillCanvas(pillColours(e.id), PILL_H, (2 * PILL_H) / 17, ratio);
+        const c = e.id === 'sg-skip' ? skipCanvas(SKIP_H, ratio) : pillCanvas(pillColours(e.id), PILL_H, (2 * PILL_H) / 17, ratio);
         map.addImage(e.id, c.getContext('2d').getImageData(0, 0, c.width, c.height), { pixelRatio: ratio });
         return;
       }
@@ -385,6 +402,15 @@
           'icon-allow-overlap': true, 'icon-ignore-placement': true,
         },
       });
+      add({
+        id: 'sg-poi-skip', type: 'symbol', source: 'sg-poi', minzoom: toGl(POI_SKIP_ZOOM),
+        filter: ['all', ['==', ['get', 'kind'], 'stop'], ['has', 'skipped']],
+        layout: {
+          'icon-image': 'sg-skip',
+          'icon-size': ['interpolate', ['linear'], ['zoom'], toGl(POI_SKIP_ZOOM), 13 / SKIP_H, toGl(15), 18 / SKIP_H, toGl(19), 1],
+          'icon-allow-overlap': true, 'icon-ignore-placement': true,
+        },
+      });
       add({ id: 'sg-fill', type: 'fill', source: 'sg-fill', paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'opacity'] } });
       const line = (id, dash) => ({
         id, type: 'line', source: 'sg-line', filter: ['==', ['get', 'dash'], dash],
@@ -463,7 +489,7 @@
     };
     const hover = matchMedia('(hover: hover)').matches;
     map.on('click', (e) => {
-      const layers = ['sg-dot', 'sg-poi-station', 'sg-poi-pill', 'sg-poi-stop', 'sg-poi-campus'].filter((id) => map.getLayer(id));
+      const layers = ['sg-dot', 'sg-poi-station', 'sg-poi-pill', 'sg-poi-stop', 'sg-poi-skip', 'sg-poi-campus'].filter((id) => map.getLayer(id));
       // A finger's width round the tap, as the dots are small.
       const pad = 10;
       const hits = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers });
@@ -471,7 +497,7 @@
       // A station first; otherwise the stop nearest the tap, an LTA stop or a campus one, as a
       // campus stop can be across the road from an LTA one.
       const off = (f) => { const p = map.project(f.geometry.coordinates); return Math.hypot(p.x - e.point.x, p.y - e.point.y); };
-      const stopHits = hits.filter((f) => f.layer.id === 'sg-poi-stop' || f.layer.id === 'sg-poi-campus').sort((a, b) => off(a) - off(b));
+      const stopHits = hits.filter((f) => ['sg-poi-stop', 'sg-poi-skip', 'sg-poi-campus'].includes(f.layer.id)).sort((a, b) => off(a) - off(b));
       const poi = hits.find((f) => f.layer.id === 'sg-poi-station' || f.layer.id === 'sg-poi-pill') || stopHits[0];
       if (dot) return hooks.onPick?.(JSON.parse(dot.properties.pick));
       if (poi) return hooks.onPick?.(poiPicks.get(poi.properties.id));
@@ -482,7 +508,7 @@
     if (hover) {
       map.on('mouseenter', 'sg-dot', (e) => { map.getCanvas().style.cursor = 'pointer'; if (!e.features?.[0]?.properties.pick) tip(e); });
       map.on('mouseleave', 'sg-dot', () => { map.getCanvas().style.cursor = ''; popup.remove(); });
-      for (const id of ['sg-poi-station', 'sg-poi-pill', 'sg-poi-stop', 'sg-poi-campus']) {
+      for (const id of ['sg-poi-station', 'sg-poi-pill', 'sg-poi-stop', 'sg-poi-skip', 'sg-poi-campus']) {
         map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
         map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
       }
@@ -567,7 +593,7 @@
           type: 'FeatureCollection',
           features: list.map((p, i) => {
             poiPicks.set(i, p.pick);
-            const props = { id: i, kind: p.kind, color: p.color || '#7a4fd6', ...(p.colors?.length > 1 && { pill: pillId(p.colors) }), ...(p.crowd && { crowd: p.crowd }), ...(p.liftOff && { liftOff: true }) };
+            const props = { id: i, kind: p.kind, color: p.color || '#7a4fd6', ...(p.colors?.length > 1 && { pill: pillId(p.colors) }), ...(p.crowd && { crowd: p.crowd }), ...(p.liftOff && { liftOff: true }), ...(p.skipped && { skipped: true }) };
             return { type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: props };
           }),
         };
@@ -687,6 +713,7 @@
     // An interchange's pill, as tall as a station's dot (radius 7 and its edge), one image per
     // set of colours.
     const pillIcons = new Map();
+    let skipIcon = null;
     const pillIcon = (colours) => {
       const key = colours.join();
       if (!pillIcons.has(key)) {
@@ -702,7 +729,7 @@
       if (!pois.length || z < POI_STATION_ZOOM) return;
       const view = map.getBounds().pad(0.2);
       for (const p of pois) {
-        if (p.kind === 'stop' && z < POI_STOP_ZOOM) continue;
+        if (p.kind === 'stop' && z < (p.skipped ? POI_SKIP_ZOOM : POI_STOP_ZOOM)) continue;
         if (p.kind === 'campus' && z < POI_CAMPUS_ZOOM) continue;
         if (!view.contains([p.lat, p.lng])) continue;
         const style = p.kind === 'stop'
@@ -714,7 +741,9 @@
         if (p.kind === 'station' && CROWD_RING[p.crowd]) {
           L.circleMarker([p.lat, p.lng], { radius: p.colors?.length > 1 ? 12 : 10, color: CROWD_RING[p.crowd], weight: 3, fill: false, interactive: false }).addTo(poiLayer);
         }
-        const marker = p.kind === 'station' && p.colors?.length > 1
+        const marker = p.skipped
+          ? L.marker([p.lat, p.lng], { icon: (skipIcon ??= L.icon({ iconUrl: skipCanvas(18, pillRatio()).toDataURL(), iconSize: [18, 18] })), keyboard: false })
+          : p.kind === 'station' && p.colors?.length > 1
           ? L.marker([p.lat, p.lng], { icon: pillIcon(p.colors), keyboard: false })
           : L.circleMarker([p.lat, p.lng], style);
         marker.on('click', (e) => {

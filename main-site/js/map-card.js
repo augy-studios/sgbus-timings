@@ -330,6 +330,7 @@
   let redrawStop = null;
   let folded = false;
   const refold = () => (redrawStop ? redrawStop() : place());
+  window.addEventListener('skipschange', () => redrawStop?.());
   window.addEventListener('busroutechange', () => {
     folded = !!window.MapRoute.now();
     refold();
@@ -353,20 +354,23 @@
       const foldable = !!host.onBus && !!window.MapRoute?.now() && buses.length > 0;
       const small = foldable && folded;
       card.classList.toggle('folded', small);
+      // Buses skipping it now (js/skips.js), their pills struck through.
+      const skipping = new Set((window.Skips?.at(code) || []).map((x) => x.toUpperCase()));
       const pills = buses.length
         ? buses.map((no) => {
           const st = state(no, code, etas ? etas.get(no) || [] : null);
-          const what = { on: I18n.t('mapCard.running', 'running'), last: I18n.t('mapCard.lastThree', 'last 3 buses of the day'), off: I18n.t('mapCard.notRunning', 'not running now') }[st];
+          const skips = skipping.has(no.toUpperCase());
+          const what = skips ? I18n.t('skips.pill', 'skipping this stop now') : { on: I18n.t('mapCard.running', 'running'), last: I18n.t('mapCard.lastThree', 'last 3 buses of the day'), off: I18n.t('mapCard.notRunning', 'not running now') }[st];
           if (host.onBus) {
             const picked = up?.service === no;
-            return `<button class="svcPill ${st}${picked ? ' picked' : ''}" type="button" data-mc-route="${esc(no)}" aria-pressed="${picked}" title="${esc(I18n.t('mapCard.pillRoute', 'Bus {no}: {what}. Its route on the map', { no, what }))}">${esc(no)}</button>`;
+            return `<button class="svcPill ${skips ? 'off skips' : st}${picked ? ' picked' : ''}" type="button" data-mc-route="${esc(no)}" aria-pressed="${picked}" title="${esc(I18n.t('mapCard.pillRoute', 'Bus {no}: {what}. Its route on the map', { no, what }))}">${esc(no)}</button>`;
           }
-          return `<button class="svcPill ${st}" type="button" data-mc-timings="${esc(code)}" data-mc-bus="${esc(no)}" title="${esc(I18n.t('mapCard.pillTitle', 'Bus {no}: {what}. Its timings here', { no, what }))}">${esc(no)}</button>`;
+          return `<button class="svcPill ${skips ? 'off skips' : st}" type="button" data-mc-timings="${esc(code)}" data-mc-bus="${esc(no)}" title="${esc(I18n.t('mapCard.pillTitle', 'Bus {no}: {what}. Its timings here', { no, what }))}">${esc(no)}</button>`;
         }).join('')
         : `<p class="mcNote">${esc(I18n.t('mapCard.noBuses', 'No buses call here.'))}</p>`;
       body.innerHTML =
         head(`<span class="mcCode">${esc(code)}</span><div class="mcTitle"><strong>${esc(s.n || I18n.t('favs.stopNoName', 'Bus stop'))}</strong><span>${esc(s.road || '')}</span>${mineHtml({ code, lat: s.lat, lng: s.lng })}</div>`) +
-        (small ? '' : `<div class="mcPills">${pills}</div>`) +
+        (small ? '' : `${window.Skips?.cardHtml(code) || ''}<div class="mcPills">${pills}</div>`) +
         (up && buses.includes(up.service) ? pickedHtml(code, up) : foldable ? foldHtml() : '') +
         (small ? '' : followHtml(code, buses) +
         (buses.length ? `<p class="mcKey"><span class="mcKeyDot on"></span>${esc(I18n.t('mapCard.keyRunning', 'Running'))}<span class="mcKeyDot last"></span>${esc(I18n.t('mapCard.keyLast', 'Last 3 buses'))}<span class="mcKeyDot off"></span>${esc(I18n.t('mapCard.keyOff', 'Not running now'))}</p>` : '') +
@@ -381,6 +385,7 @@
     };
     redrawStop = () => draw(live);
     draw(null);
+    window.Skips?.load();
     if (window.Campus && !Campus.isReady()) Campus.load().then(() => { if (Campus.at(code)) draw(null); }).catch(() => {});
     if (!BusNet.isReady()) {
       await BusNet.load(stopsIndex).catch(() => {});

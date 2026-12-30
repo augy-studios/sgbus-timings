@@ -58,6 +58,27 @@ const _navy = Color(0xFF14213D);
 const _shadow = Color(0x40000000);
 String _hex(Color c) => (c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
 
+/// A stop some bus is skipping now (data/skips.dart): a no-entry sign, as the site's skipCanvas
+/// (js/map-engine.js).
+class SkipArt extends MarkArt {
+  const SkipArt();
+  @override
+  String get key => 'skip';
+  @override
+  Size get size => const Size(24, 24);
+  @override
+  String get anchor => 'center';
+
+  @override
+  void paint(Canvas c) {
+    const h = 24.0;
+    const middle = Offset(h / 2, h / 2);
+    c.drawCircle(middle, h / 2, Paint()..color = Colors.white);
+    c.drawCircle(middle, h / 2 - h / 12, Paint()..color = const Color(0xFFB42318));
+    c.drawRect(const Rect.fromLTWH(h * 0.24, h * 0.41, h * 0.52, h * 0.18), Paint()..color = Colors.white);
+  }
+}
+
 /// A trip's start (navy) or end (red): a map pin with a white middle.
 class PinArt extends MarkArt {
   const PinArt.start() : end = false;

@@ -253,6 +253,16 @@ or offers:
 | **Navigate from here** | With your location on: Navigate, from where you are to where you're going. |
 | **See all ways** | With your location off, in its place: Navigate from where the way starts. |
 
+### Your stop is being skipped
+
+The trip also checks LTA's bus messages, for every bus on it still ahead. When a diverted bus is skipping the stop
+where you'd get on or off, a warning and a notification say so, with another way under it. If you're already on
+the bus, that way starts from the last stop before yours it still serves. It doesn't switch by itself, as a
+diversion can end before you get there: tap **Reroute** to take it. If the bus only skips stops you'd ride past,
+it says the ride may take longer.
+
+This needs the app open or its trip running, and a connection.
+
 ## Change your way
 
 ### Change here

@@ -7,8 +7,9 @@
 // Setting off now (or within LIVE_MIN), buses are timed by the traffic right now, each bus leg
 // says if it's near its last bus or slowed by traffic (and why), and walking and cycling the
 // whole way are given where they might compete, cycling only with &bike=1, and driving it
-// always (_nav/live.js). Each train leg says when its last train leaves, if the one you'd catch is
-// one of the day's last three that reach where you get off (_nav/last-trains.js).
+// always (_nav/live.js). No bus is boarded or left at a stop LTA says it's skipping
+// (_nav/skips.js). Each train leg says when its last train leaves, if the one you'd catch is one
+// of the day's last three that reach where you get off (_nav/last-trains.js).
 //
 // Answers { options: [...], alerts: { lines }, when: { mode, ms }, traffic: { at } | null,
 // others: { walk?, cycle?, drive? } }, each option { minutes, mix, routes, legs, onemapMinutes?,
@@ -32,6 +33,8 @@ import { checkWithOneMap } from "./_nav/onemap-check.js";
 import { readWhen } from "./_nav/when.js";
 import { annotate, othersFor, running, withTraffic } from "./_nav/live.js";
 import { joinWays } from "./_nav/via.js";
+import { notSkipped, withoutSkips } from "./_nav/skips.js";
+import { busSkips } from "./_push/alerts.js";
 import { lastTrains } from "./_nav/last-trains.js";
 import { getTimetable } from "./trains.js";
 import { getTraffic } from "./_lib/traffic.js";
@@ -128,7 +131,10 @@ export default async function handler(req, res) {
     // (js/nav-core/campus.js, rideable).
     const shuttles = { paid: req.query.shuttles === "paid" };
     const prefer = { from: stopCodes(req.query.pfrom), to: stopCodes(req.query.pto) };
-    const planned = traffic ? withTraffic(graph, traffic) : graph;
+    // The stops buses are skipping now, by LTA's bus messages: no way gets on or off there. Only for
+    // setting off about now, as a diversion rarely lasts.
+    const skips = live ? busSkips(alerts) : [];
+    const planned = withoutSkips(traffic ? withTraffic(graph, traffic) : graph, skips);
     let options, checked, others, setOff;
     if (via) {
       // Walking, cycling or driving the whole way would skip the stop, so none is offered.
@@ -143,7 +149,7 @@ export default async function handler(req, res) {
         live ? othersFor(from, to, best, { bike: req.query.bike === "1" }).catch(() => ({})) : {},
       ]);
     }
-    options = running(options, { graph, setOff });
+    options = notSkipped(running(options, { graph, setOff }), skips);
     annotate(options, { graph, traffic, setOff });
     let waited;
     const index = await Promise.race([timetable, new Promise((r) => { waited = setTimeout(r, TIMETABLE_WAIT_MS, null); })]);

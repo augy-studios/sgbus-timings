@@ -4412,6 +4412,8 @@ body.setup-open { overflow: hidden; }
 }
 .svcPill.last { background: #d1242f; }
 .svcPill.off { background: color-mix(in srgb, var(--ink) 18%, var(--surface-strong)); color: var(--ink); } /* --muted-strong was 4:1 in dark mode */
+/* Skipping this stop now (js/skips.js). */
+.svcPill.skips { text-decoration: line-through; text-decoration-thickness: 2px; }
 .svcPill.picked { outline: 3px solid var(--ink); outline-offset: 2px; }
 /* The bus picked: where it's going, and its timings here. */
 .mcPicked { display: flex; flex-direction: column; gap: 6px; font-size: 0.8125rem; color: var(--ink); }
@@ -5057,6 +5059,11 @@ body.coins-hidden #coinsBtn { display: none !important; }
 :root[data-contrast="more"] .crowdPill { border: 1px solid currentColor; }
 :root[data-contrast="more"] .crowdCell { outline: 1px solid var(--ink); }
 
+/* Buses skipping a stop now (js/skips.js): on its Explorer card, and Service Alerts' way to the map. */
+.skipsBox { margin: 4px 0 8px; display: grid; gap: 2px; }
+.skipsHead { margin: 0; display: flex; align-items: flex-start; gap: 6px; font-size: 0.875rem; color: var(--warn, #9a3412); }
+.skipsHead svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.skipsMap { margin: 6px 0 4px; }
 /* Lifts out of service at a station (js/lifts.js): on its Explorer card and Navigate's rides. */
 .liftsBox { margin: 4px 0 8px; display: grid; gap: 2px; }
 .liftsHead { margin: 0; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.875rem; color: var(--warn, #9a3412); }

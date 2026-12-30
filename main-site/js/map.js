@@ -13,7 +13,7 @@
 //                           (Trip.road), a train along its track, a walk along its streets.
 //   LiveMap.follow(data)    someone's shared trip (js/share.js): where they are, the way
 //                           they're going and where to, updated as their link is.
-//   LiveMap.exploreAt(pick) Explorer on a station, its card open (a trip's station sheet,
+//   LiveMap.exploreAt(pick) Explorer on a stop or station, its card open (a trip's station sheet,
 //                           js/trip.js: Show on the map).
 //   LiveMap.explore()       Explorer, from its Edge Tray button: no way to follow, just every bus
 //                           stop and MRT and LRT station as a dot, and you, over the MRT and
@@ -1058,11 +1058,14 @@
   // A stop card's Show bus timings: the stop's timings on Bus timings, as a search opens them.
   const timingsAt = (code, service) => leaveBy(() => loadStop(code, { service, scroll: true }));
 
-  // Explorer on a station, its card open: a trip's station sheet's Show on the map (js/trip.js).
-  // `pick` is { kind: 'station', name, codes, lat, lng }; Explorer's own back-from-a-card way
-  // (leftFrom, below) puts the map there and opens the card.
+  // Explorer on a stop or station, its card open: a stop's timings' Show in Explorer (script.js), a
+  // trip's station sheet's Show on the map (js/trip.js). `pick` is { kind: 'stop', code } or { kind:
+  // 'station', name, codes, lat, lng }; Explorer's own back-from-a-card way (leftFrom, below) puts
+  // the map there and opens the card. Or { kind: 'stops', codes }: all of them in view, no card
+  // (Service Alerts' skipped stops, js/alerts.js).
   function exploreAt(pick) {
-    if (pick?.kind !== 'station') return explore();
+    if (pick?.kind === 'stops' && pick.codes?.length === 1) pick = { kind: 'stop', code: pick.codes[0] };
+    if (!['stop', 'station', 'stops'].includes(pick?.kind)) return explore();
     const open = () => { leftFrom = pick; return explore(); };
     // Another map open: it closes first, its step in the page's history too.
     return mode != null ? new Promise((done) => afterClose(() => done(open()))) : open();
@@ -1130,9 +1133,10 @@
     crowdDots();
     drawDots();
     // How crowded each station is now, rings round the dots (js/crowd.js), and a badge on each
-    // with a lift out of service (js/lifts.js), asked again while Explorer's open; drawn again
+    // with a lift out of service (js/lifts.js), and a no-entry sign on each stop some bus is
+    // skipping (js/skips.js), asked again while Explorer's open; drawn again
     // whenever new ones come in.
-    const fetchLive = () => { window.Crowd?.load().catch(() => {}); window.Lifts?.load().catch(() => {}); };
+    const fetchLive = () => { window.Crowd?.load().catch(() => {}); window.Lifts?.load().catch(() => {}); window.Skips?.load(); };
     fetchLive();
     clearInterval(crowdTimer);
     crowdTimer = setInterval(() => { if (mode === 'explore') fetchLive(); else clearInterval(crowdTimer); }, CROWD_EVERY_MS);
@@ -1150,10 +1154,14 @@
     const at = back?.kind === 'station' ? [back.lat, back.lng]
       : back?.kind === 'stop' && index?.[back.code]?.lat != null ? [index[back.code].lat, index[back.code].lng]
       : campusBack ? [campusBack.lat, campusBack.lng] : null;
+    const several = back?.kind === 'stops' ? back.codes.map((c) => index?.[c]).filter((s) => s?.lat != null).map((s) => [s.lat, s.lng]) : [];
     if (at) {
       setFollowing(false);
       ink.jump(at, EXPLORE_ZOOM + 1);
       openCard(back);
+    } else if (several.length) {
+      setFollowing(false);
+      ink.fit(several, { top: 90, left: 40, right: 70, bottom: 120 }, EXPLORE_ZOOM + 1);
     }
     // Its tour, the first time (js/tour.js), the dots round you lit by #mapSpot.
     window.Tour?.first('explorer');
@@ -1250,13 +1258,15 @@
   const CROWD_EVERY_MS = 3 * 60 * 1000;
   let crowdTimer = null;
   function crowdDots() {
+    const skipped = new Set((window.Skips?.list() || []).flatMap((s) => s.stops));
     for (const d of exploreDots) {
+      if (d.kind === 'stop') d.skipped = skipped.has(d.pick.code);
       if (d.kind !== 'station') continue;
       d.crowd = window.Crowd?.busiest(d.codes) || null;
       d.liftOff = !!window.Lifts?.at(d.codes).length;
     }
   }
-  for (const ev of ['crowdchange', 'liftschange']) {
+  for (const ev of ['crowdchange', 'liftschange', 'skipschange']) {
     window.addEventListener(ev, () => {
       if (mode !== 'explore') return;
       crowdDots();

@@ -107,6 +107,11 @@ Every app shares one version number. Raise it in all three places together, or t
   stations (codes only sent; `api/_push/alerts.js`, `diffLifts`, in step with the bot's
   `service_alerts.py`). Checks: `scripts/lifts-test.mjs`, `lift-alerts-test.mjs`, `crowd-test.cjs`,
   `bot-crowd-test.py`, `bot-lift-alerts-test.py`, `test/lifts_test.dart`.
+- **Skipped stops:** the stops LTA's bus messages say diverted buses skip (`docs/skipped-stops-spec.md`): `busSkips`
+  in `api/_push/alerts.js`, `skips` in `api/service-alerts.js`, and the planner keeps off them
+  (`api/_nav/skips.js`). `js/skips.js` and `flutter/lib/data/skips.dart` show them in step: Explorer, a stop's
+  timings, Service Alerts and a trip, which suggests another way (`skipWord`). Checks:
+  `scripts/skipped-stops-test.mjs`, `.cjs`, the app's `test/skipped_stops_test.dart`.
 - **Station names in other languages:** a station is found by its Chinese or Tamil name, its pinyin or
   its Tamil in Latin letters, and so are the stops named after it ("Bedok Stn Exit B"); the app's
   language ranks first and shows first, with the English beside it (`StationSearch.match`, `named`,

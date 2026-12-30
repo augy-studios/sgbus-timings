@@ -25,6 +25,7 @@ import '../../app/nav.dart';
 import '../../app/shell.dart';
 import '../../data/favs.dart';
 import '../../data/lifts.dart';
+import '../../data/skips.dart';
 import '../../data/mrt.dart';
 import '../../data/stops.dart';
 import '../../data/store.dart';
@@ -32,6 +33,7 @@ import '../../i18n/i18n.dart';
 import '../../native/native_bridge.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
+import '../map/live_map.dart';
 import '../timings/stop_screen.dart';
 import '../tour/tour.dart';
 
@@ -126,6 +128,7 @@ class Alerts {
   static Future<void> refreshBar() async {
     try {
       final d = await Api.map('service-alerts');
+      Skips.take(d['skips']);
       final train = d['train'];
       if (train is Map) bar.value = disruptionText(train);
     } catch (_) {
@@ -521,6 +524,7 @@ class _AlertsPageState extends State<AlertsPage> {
     try {
       final results = await Future.wait([Api.map('service-alerts'), Alerts.loadNotices(fresh: true).then<Map<String, dynamic>?>((v) => v).catchError((_) => null)]);
       final d = results[0]!;
+      Skips.take(d['skips']);
       if (d['train'] is Map) Alerts.bar.value = Alerts.disruptionText(d['train'] as Map);
       if (mounted) {
         setState(() {
@@ -683,8 +687,24 @@ class _AlertsPageState extends State<AlertsPage> {
     } else {
       final msgs = [for (final m in Alerts.busMessages(trainValue)) '${m['Content'] ?? ''}'.trim()].where((c) => c.isNotEmpty).toList();
       if (msgs.isEmpty) out.add(_line(tr('alerts.busesOk', 'No bus diversions or skipped stops reported.'), dot: sg.ok));
+      final skips = _data?['skips'];
       for (final c in msgs) {
         out.add(_line('• $c'));
+        // The stops it says are being skipped, all on the map (data/skips.dart).
+        final stops = [
+          for (final s in (skips is List ? skips : const []))
+            if (s is Map && s['text'] == c)
+              for (final code in (s['stops'] as List? ?? const [])) '$code',
+        ];
+        if (stops.isNotEmpty) {
+          out.add(Padding(
+            padding: const EdgeInsets.only(left: 10, bottom: 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Pill(icon: Icons.map_outlined, label: tr('stop.tool.explorer', 'Show in Explorer'), onTap: () => LiveMap.exploreStops(stops)),
+            ),
+          ));
+        }
       }
     }
     if (!blocking) return out;

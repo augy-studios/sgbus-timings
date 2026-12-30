@@ -1,7 +1,7 @@
 // Bump on every deploy that changes anything this worker serves. The browser
 // compares this file byte for byte, so an unchanged VERSION means nobody is
 // offered the update bar and the old cache keeps answering.
-const VERSION = "v276";
+const VERSION = "v277";
 const CACHE = `sgbus-${VERSION}`;
 
 // The bigger offline map's reader (js/pmtiles-lite.js), for vectorTile below.
@@ -102,6 +102,8 @@ const ASSETS = [
   "/js/crowd.js",
   // Lifts out of service at stations (js/lifts.js). Never kept either: a stale list misleads.
   "/js/lifts.js",
+  // Bus stops being skipped now (js/skips.js). Never kept either.
+  "/js/skips.js",
   "/js/nav-core/crowd.js",
   "/data/rail-stations.json",
   "/js/journeys.js",

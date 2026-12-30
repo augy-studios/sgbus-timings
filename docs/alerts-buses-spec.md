@@ -33,7 +33,8 @@ Notifications**. The tab id is `buses` (kept in `sgbus.alertsTab` as the others 
 
 - **Trains** no longer lists bus messages.
 - **Buses** (bus icon) lists the bus messages as bullets, or "No bus diversions or skipped stops
-  reported." with the green dot when there are none. In the Buses tab only, a second part follows:
+  reported." with the green dot when there are none. One naming the stops being skipped has **Show in
+  Explorer** under it (`docs/skipped-stops-spec.md`). In the Buses tab only, a second part follows:
   the heading "Incidents that can stop or reroute a bus", then the traffic incidents whose type
   is one of the blocking types (accident, vehicle breakdown, road block, diversion, obstacle,
   fire, plant failure), drawn as Roads draws them, or "No incidents that can stop or reroute a
