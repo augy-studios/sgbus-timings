@@ -614,8 +614,13 @@ class Trip extends ChangeNotifier {
     _busAt = 0;
     boardAsk = null;
     ways = null;
+    wayOrigins = null;
     waysFrom = -1;
     way = 0;
+    // The last trip's note of a change and its Undo, which would put that trip back (bug report
+    // 20261230-NVUU).
+    switchedNote = null;
+    _before = null;
     startedAt = legStartedAt = When.nowMs();
     _save();
     await _follow();
