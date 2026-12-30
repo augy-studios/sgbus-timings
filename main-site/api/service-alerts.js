@@ -1,8 +1,11 @@
 // Service Alerts right now: LTA's train service alerts and traffic incidents,
 // for the card in js/alerts.js. Either is null when LTA couldn't be reached for
 // it, so one feed being down doesn't blank the other. With them, the lifts out of
-// service at stations (api/_lifts/lta.js, as api/lifts.js has them), null likewise.
+// service at stations (api/_lifts/lta.js, as api/lifts.js has them), null likewise. And `skips`, the
+// stops that LTA's bus messages say buses are skipping now (busSkips, api/_push/alerts.js), null with
+// no train alerts to read them from.
 import { liftsOut } from "./_lifts/lta.js";
+import { busSkips } from "./_push/alerts.js";
 
 // LTA turns away the odd request, TrainServiceAlerts more than most, so each feed gets this
 // many more tries, the waits growing between them (as in api/bus-routes.js).
@@ -53,5 +56,5 @@ export default async function handler(req, res) {
     // One feed down: not kept at the edge, so the next look asks LTA again.
     res.setHeader("Cache-Control", trainValue && incidents ? "s-maxage=30, stale-while-revalidate=60" : "no-store");
     const liftList = lifts.status === "fulfilled" ? lifts.value?.lifts ?? null : null;
-    return res.status(200).json({ train: trainValue, traffic: incidents, lifts: liftList, fetchedAt: Date.now() });
+    return res.status(200).json({ train: trainValue, traffic: incidents, lifts: liftList, skips: trainValue ? busSkips(trainValue) : null, fetchedAt: Date.now() });
 }

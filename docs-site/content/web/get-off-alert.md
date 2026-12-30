@@ -396,6 +396,20 @@ When nothing else is running either, the warning says so, with the same
 buttons. It looks again every few minutes while the warning stands, as what's
 running thins out.
 
+### Your stop is being skipped
+
+The trip also checks LTA's bus messages, for every bus on it still ahead. When a
+diverted bus is skipping a stop you need, a warning and a notification say so:
+
+| It says | What it means |
+|---|---|
+| **98 is diverted and skipping Blk 501, where you'd get on.** | The bus won't come to your stop. Another way is found from where you are. |
+| **98 is diverted and skipping Opp Blk 515, where you'd get off.** | It won't stop where you get off. If you're already on it, the other way starts from the last stop before yours that it still serves. |
+| **98 is diverted, skipping 3 stops on your way. It may take longer.** | Your own stops are fine, so no other way is looked for. |
+
+This one doesn't switch by itself, as a diversion can end before you get there.
+Tap **Reroute** to take the way it found. It needs a connection.
+
 ### Change here
 
 <figure>

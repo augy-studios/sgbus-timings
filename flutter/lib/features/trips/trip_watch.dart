@@ -13,6 +13,11 @@
 //                       (data/trains.dart): the one you'd catch among the day's last three to where
 //                       you get off, the last one leaving before you'd be on the platform, or gone.
 //                       A lost one finds another way, as a lost last bus does.
+//   A stop skipped      with the last buses, each bus leg ahead against the stops LTA says diverted
+//                       buses are skipping (data/skips.dart): where you'd get on or off, it says so
+//                       and finds another way, on the bus already from the last stop before yours it
+//                       still serves; only suggested, as a diversion can end before you're there.
+//                       Only stops you'd ride past: it may take longer.
 //   Traffic             every 5 minutes, each bus leg still ahead, by LTA's live speeds: one
 //                       slowed by 2 min or more, or with an incident, says so; tapped, the live
 //                       map shows its road.
@@ -38,6 +43,7 @@ import '../../api/api.dart';
 import '../../app/nav.dart';
 import '../../data/arrivals.dart';
 import '../../data/network.dart';
+import '../../data/skips.dart';
 import '../../data/stops.dart';
 import '../../data/store.dart';
 import '../../data/trains.dart';
@@ -62,6 +68,10 @@ class TripNote {
   final VoidCallback? onTap;
 }
 
+/// What's said of a ride ahead: `gone`, `miss` or `soon` of its last bus or train, `skip` of a stop
+/// you'd get on (`board`) or off (`alight`) at being skipped, or `detour` of ones on the way.
+typedef TripWord = ({String kind, String text, String? at});
+
 class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
   TripWatch._();
   static final TripWatch I = TripWatch._();
@@ -82,8 +92,10 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
   // there, and while Change here's ways are open, each way's first bus from it. Each one's next.
   Map<String, int> _alsoEtas = const {};
   int _boardHeardAt = 0, _boardHeardLeg = -1;
-  final Map<int, ({String kind, String text})> _lastHeard = {};
-  final Set<int> _lastWarned = {};
+  final Map<int, TripWord> _lastHeard = {};
+  // What each part's been told of, by its index: "0" for its last bus, "0:skip" and "0:detour" for a
+  // stop being skipped.
+  final Set<String> _lastWarned = {};
   final Map<int, Map> _traffic = {};
   final Set<int> readied = {};
   String? boardText;
@@ -161,6 +173,9 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (Trip.I.active && (state == AppLifecycleState.paused || state == AppLifecycleState.resumed)) _sync();
   }
+
+  @visibleForTesting
+  Future<void> tick() => _onTick();
 
   Future<void> _onTick() async {
     final t = Trip.I;
@@ -302,25 +317,70 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
   /// What the bar says of a train ride, as of a bus: its last train to where you get off gone,
   /// leaving before you'd be on the platform `reach` minutes from now, or the one you'd catch
   /// among the day's last three. As the site's lastTrainWord (main-site/js/trip.js); keep in step.
-  static Future<({String kind, String text})?> lastTrainWord(TripLeg leg, double reach) async {
+  static Future<TripWord?> lastTrainWord(TripLeg leg, double reach) async {
     final data = await Trains.load(Trains.codesOf(leg.trainFrom!));
     if (data == null) return null;
     final words = {'line': leg.label, 'stop': leg.to.isNotEmpty ? leg.to : leg.trainTo!, 'from': leg.names.isNotEmpty ? leg.names.first : leg.trainFrom!};
     final now = Trains.forLeg(data, leg.trainTo!, When.nowMs());
     // None left today that reach there: the last has gone. The station's answer lists only the
     // trains still to come, so there's no time to give for it.
-    if (now == null) return (kind: 'gone', text: tr('trip.lastTrainGone', 'No more {line} trains to {stop} from {from} today: the last has gone.', words));
+    if (now == null) return (kind: 'gone', at: null, text: tr('trip.lastTrainGone', 'No more {line} trains to {stop} from {from} today: the last has gone.', words));
     final next = Trains.forLeg(data, leg.trainTo!, When.nowMs() + (reach * 60000).round());
     final time = When.clock(now.lastMs);
-    if (next == null) return (kind: 'miss', text: tr('trip.lastTrainMiss', "The last {line} train to {stop} from {from} is at {time}, before you'll get there.", {...words, 'time': time}));
+    if (next == null) return (kind: 'miss', at: null, text: tr('trip.lastTrainMiss', "The last {line} train to {stop} from {from} is at {time}, before you'll get there.", {...words, 'time': time}));
     final rank = next.rank;
     if (rank == null) return null;
     return (
       kind: 'soon',
+      at: null,
       text: rank == 1
           ? tr('trip.lastTrainSoonText', 'Last train soon: the next {line} train to {stop} from {from} is the last, at {time}.', {...words, 'time': time})
           : tr('trip.lastTrainsSoonText', 'Last train soon: only {n} more {line} trains to {stop} from {from} today, the last at {time}.', {...words, 'time': time, 'n': '$rank'}),
     );
+  }
+
+  // ---------- a stop being skipped ----------
+
+  /// What's said of a bus skipping stops now (LTA's bus messages, data/skips.dart): `skip`, where you'd
+  /// get on or, on it or not, where you'd get off, which finds another way as a lost last bus does; or
+  /// `detour`, only stops you'd ride past. Null with none. In step with the site's skipWord (js/trip.js).
+  static TripWord? _skipWord(int i) {
+    final t = Trip.I;
+    final leg = t.legs[i];
+    if (i < t.leg || leg.kind != 'bus' || leg.service == null || (Skips.all ?? const []).isEmpty) return null;
+    final last = leg.points.length - 1;
+    final codes = leg.codes?.length == leg.points.length ? leg.codes : null;
+    final on = i == t.leg && t.boarded;
+    final pos = i == t.leg ? t.pos : 0.0;
+    if (!on && Skips.hit(leg.service, [leg.board ?? codes?.first])) {
+      final where = leg.names.isNotEmpty ? leg.names.first : Stops.nameOf(leg.board ?? '');
+      return (kind: 'skip', at: 'board', text: tr('trip.skipBoard', "{bus} is diverted and skipping {stop}, where you'd get on.", {'bus': leg.label, 'stop': where}));
+    }
+    if (pos < last && Skips.hit(leg.service, [leg.alight ?? codes?.last])) {
+      return (kind: 'skip', at: 'alight', text: tr('trip.skipAlight', "{bus} is diverted and skipping {stop}, where you'd get off.", {'bus': leg.label, 'stop': leg.names.length > last ? leg.names[last] : leg.to}));
+    }
+    var n = 0;
+    for (var k = 1; k < last; k++) {
+      if (codes != null && k > pos && Skips.hit(leg.service, [codes[k]])) n++;
+    }
+    if (n == 0) return null;
+    return (
+      kind: 'detour',
+      at: null,
+      text: n == 1
+          ? tr('trip.skipPassOne', '{bus} is diverted, skipping 1 stop on your way. It may take longer.', {'bus': leg.label})
+          : tr('trip.skipPass', '{bus} is diverted, skipping {n} stops on your way. It may take longer.', {'bus': leg.label, 'n': n}),
+    );
+  }
+
+  /// Whether a word means its ride can't be taken as planned, rather than only a warning.
+  static bool _isLost(TripWord w) => w.kind != 'soon' && w.kind != 'detour';
+
+  /// Whether what's said of part [i] still stands: a ride ahead, and where you'd get on only till you
+  /// have.
+  static bool _stillSaid(int i, TripWord w) {
+    final t = Trip.I;
+    return i >= t.leg && !(i == t.leg && t.boarded && w.at == 'board');
   }
 
   Future<void> _watchLastBus() async {
@@ -328,7 +388,9 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     if (!BusNet.ready || When.nowMs() - _lastAt < _lastEvery - 7500) return;
     _lastAt = When.nowMs();
     final id = t.id;
-    final heard = <int, ({String kind, String text})>{};
+    final heard = <int, TripWord>{};
+    await Skips.load();
+    if (!t.active || t.id != id) return;
     await Future.wait([
       for (final (i, leg) in t.legs.indexed)
         if (i >= t.leg && leg.kind == 'train' && leg.trainFrom != null && leg.trainTo != null && !(i == t.leg && t.boarded))
@@ -339,8 +401,11 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
             } catch (_) {}
           }(),
       for (final (i, leg) in t.legs.indexed)
-        if (i >= t.leg && leg.kind == 'bus' && leg.service != null && leg.board != null && !(i == t.leg && t.boarded))
+        if (i >= t.leg && leg.kind == 'bus' && leg.service != null)
           () async {
+            final skipped = _skipWord(i);
+            if (skipped != null) heard[i] = skipped;
+            if (skipped?.kind == 'skip' || leg.board == null || (i == t.leg && t.boarded)) return;
             final last = lastBusAt(leg.service!, leg.board!);
             final reach = _minutesTo(i);
             if (last == null || last.left > reach + 120) return;
@@ -351,11 +416,11 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
               final where = leg.names.isNotEmpty ? leg.names.first : Stops.nameOf(leg.board!);
               final bus = leg.label;
               if (etas.isEmpty && last.left < 0) {
-                heard[i] = (kind: 'gone', text: tr('trip.lastGone', "{bus}'s last bus from {stop} has gone ({time}).", {'bus': bus, 'stop': where, 'time': last.text}));
+                heard[i] = (kind: 'gone', at: null, text: tr('trip.lastGone', "{bus}'s last bus from {stop} has gone ({time}).", {'bus': bus, 'stop': where, 'time': last.text}));
               } else if (last.left < reach && !etas.any((e) => e >= reach)) {
-                heard[i] = (kind: 'miss', text: tr('trip.lastMiss', "{bus}'s last bus from {stop} is at {time}, before you'll get there.", {'bus': bus, 'stop': where, 'time': last.text}));
+                heard[i] = (kind: 'miss', at: null, text: tr('trip.lastMiss', "{bus}'s last bus from {stop} is at {time}, before you'll get there.", {'bus': bus, 'stop': where, 'time': last.text}));
               } else if (etas.length >= 3 ? last.left <= etas[2] + 1 : last.left <= _lastMin) {
-                heard[i] = (kind: 'soon', text: tr('trip.lastSoonText', "Last bus soon: {bus}'s last from {stop} is at {time}.", {'bus': bus, 'stop': where, 'time': last.text}));
+                heard[i] = (kind: 'soon', at: null, text: tr('trip.lastSoonText', "Last bus soon: {bus}'s last from {stop} is at {time}.", {'bus': bus, 'stop': where, 'time': last.text}));
               }
             } catch (_) {}
           }(),
@@ -364,13 +429,14 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     _lastHeard
       ..clear()
       ..addAll(heard);
-    final lost = heard.entries.where((e) => e.value.kind != 'soon').toList();
+    final lost = heard.entries.where((e) => _isLost(e.value)).toList();
     if (lost.isNotEmpty) {
       await _findAnother([for (final e in lost) e.key]);
       if (Trip.I.id != id) return;
       final found = _another;
-      // Undoing a switch made by itself: not switched again for the same lost bus.
-      if (found?.way != null && t.switchedNote == null && _keptWay != found!.key) {
+      // Undoing a switch made by itself: not switched again for the same lost bus. A stop being
+      // skipped only suggests it, as a diversion can end before you're there.
+      if (lost.any((e) => e.value.kind != 'skip') && found?.way != null && t.switchedNote == null && _keptWay != found!.key) {
         _autoSwitch(found, lost.map((e) => e.value.text).join(' '));
         return;
       }
@@ -378,11 +444,15 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
       _another = null;
     }
     for (final e in heard.entries) {
-      if (!_lastWarned.add(e.key)) continue;
-      final instead = e.value.kind != 'soon' && _another != null ? ' ${_anotherText()}' : '';
+      // Told once for its last bus, and once for each kind of skipped stop.
+      final skipped = e.value.kind == 'skip' || e.value.kind == 'detour';
+      if (!_lastWarned.add(skipped ? '${e.key}:${e.value.kind}' : '${e.key}')) continue;
+      final instead = _isLost(e.value) && _another != null ? ' ${_anotherText()}' : '';
       final train = t.legs[e.key].kind == 'train';
       _notify(
-          train
+          skipped
+              ? (e.value.kind == 'skip' ? tr('trip.skipTitle', 'Your stop is being skipped') : tr('trip.detourTitle', 'Your bus is diverted'))
+              : train
               ? (e.value.kind == 'soon' ? tr('trip.lastTrainSoon', 'Last train soon') : tr('trip.lastTrain', 'Last train'))
               : (e.value.kind == 'soon' ? tr('trip.lastSoon', 'Last bus soon') : tr('settings.short.last_bus', 'Last bus')),
           '${e.value.text}$instead',
@@ -467,22 +537,46 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _findAnother(List<int> lostAt) async {
     final t = Trip.I;
     final id = t.id;
-    // A lost bus by its service and stop, a lost train by its line and station.
+    final firstLost = lostAt.reduce(math.min);
+    // Already on a bus that's skipping where you'd get off: the last stop before it that it isn't.
+    final on = firstLost == t.leg && t.boarded && _lastHeard[firstLost]?.at == 'alight';
+    ({NavEnd from, int j, int? k, String? via, double reach})? off;
+    if (on) {
+      final leg = t.legs[firstLost];
+      final last = leg.points.length - 1;
+      var k = leg.codes?.length == leg.points.length ? last - 1 : -1;
+      while (k > t.pos && Skips.hit(leg.service, [leg.codes![k]])) {
+        k--;
+      }
+      if (k > t.pos) {
+        off = (from: NavEnd(k < leg.names.length ? leg.names[k] : leg.to, leg.points[k][0], leg.points[k][1]), j: firstLost, k: k, via: leg.label, reach: math.max(0, leg.minutes * (k - t.pos) / math.max(1, last)));
+      }
+    }
+    // A lost bus by its service and stop, a lost train by its line and station. A bus skipping only
+    // where you'd get off can still be taken, to another stop: its own mark, "/off", with that stop's
+    // place on it once you're on board, so what was found before isn't kept.
+    String mark(int i) => _lastHeard[i]?.at == 'alight' ? '/off${i == firstLost && on ? off?.k ?? '-' : ''}' : '';
     final key = lostAt
-        .map((i) => t.legs[i].kind == 'train' ? _rideKey(t.legs[i].route ?? '', t.legs[i].trainFrom, 'train') : _rideKey(t.legs[i].service ?? '', t.legs[i].board))
+        .map((i) => t.legs[i].kind == 'train' ? _rideKey(t.legs[i].route ?? '', t.legs[i].trainFrom, 'train') : '${_rideKey(t.legs[i].service ?? '', t.legs[i].board)}${mark(i)}')
         .join('>');
     if (_another?.key == key && When.nowMs() - _another!.at < _anotherEvery) return;
     final g = _goal();
     final skip = key.split('>').toSet();
     Map<String, dynamic>? pick(Map<String, dynamic> data) {
       final options = (data['options'] as List? ?? const []).whereType<Map>().map((o) => Map<String, dynamic>.from(o)).toList();
-      return options.where((o) => o['walkOnly'] != true && !(o['legs'] as List).cast<Map>().any((l) => (l['mode'] == 'bus' || l['mode'] == 'train') && skip.contains(_rideKey('${l['route']}', (l['from'] as Map?)?['code'] as String?, '${l['mode']}')))).firstOrNull ??
+      bool barred(Map l) {
+        final from = (l['from'] as Map?)?['code'] as String?;
+        return ((l['mode'] == 'bus' || l['mode'] == 'train') && skip.contains(_rideKey('${l['route']}', from, '${l['mode']}'))) ||
+            (l['mode'] == 'bus' && Skips.hit('${l['route']}', [from, (l['to'] as Map?)?['code'] as String?]));
+      }
+
+      return options.where((o) => o['walkOnly'] != true && !(o['legs'] as List).cast<Map>().any(barred)).firstOrNull ??
           options.where((o) => o['walkOnly'] == true).firstOrNull;
     }
 
     // The waypoint: where the last ride before the first lost bus ends, if there's one from here on.
     final tries = <({NavEnd from, int j, int? k, String? via, double reach})>[];
-    final firstLost = lostAt.reduce(math.min);
+    if (off != null) tries.add(off);
     for (var r = firstLost - 1; r >= t.leg; r--) {
       final leg = t.legs[r];
       if (!leg.ride) continue;
@@ -539,6 +633,10 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     Trip.I.replanAt(a.j, a.k, _withRest(made.legs, a.upTo), note: note, origin: origin);
     _another = null;
     _faster = null;
+    // What was found for the old parts goes; the new ones are looked at afresh.
+    _lastHeard.clear();
+    _lastWarned.removeWhere((w) => int.parse(w.split(':').first) >= a.j + (a.k == null ? 0 : 1));
+    _lastAt = 0;
     notifyListeners();
   }
 
@@ -690,7 +788,7 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     if (When.nowMs() - _fasterAt < _fasterEvery - 7500) return;
     // A lost last bus comes first, and a switch just made stands.
     final t = Trip.I;
-    if (_lastHeard.values.any((w) => w.kind != 'soon') || t.switchedNote != null) return;
+    if (_lastHeard.values.any(_isLost) || t.switchedNote != null) return;
     final g = _goal();
     final left = _minutesTo(g.upTo);
     if (left < _fasterFromMin) return;
@@ -971,10 +1069,11 @@ class TripWatch extends ChangeNotifier with WidgetsBindingObserver {
     if (boardText != null && !t.boarded) out.add(TripNote(boardText!, tone: 'info'));
     for (final e in _lastHeard.entries) {
       // Once it's been switched for that, the note above says so.
-      if (e.key >= t.leg && t.switchedNote != e.value.text) out.add(TripNote(e.value.text, tone: e.value.kind == 'soon' ? 'warn' : 'error'));
+      if (_stillSaid(e.key, e.value) && t.switchedNote != e.value.text) out.add(TripNote(e.value.text, tone: _isLost(e.value) ? 'error' : 'warn'));
     }
-    // A last bus lost: the way found, to take; or none, with Navigate to look for yourself.
-    if (t.switchedNote == null && _lastHeard.entries.any((e) => e.key >= t.leg && e.value.kind != 'soon')) {
+    // A last bus lost, or a stop skipped: the way found, to take; or none, with Navigate to look for
+    // yourself.
+    if (_lastHeard.entries.any((e) => _stillSaid(e.key, e.value) && _isLost(e.value) && (t.switchedNote == null || e.value.kind == 'skip'))) {
       final a = _another;
       final located = t.here != null && When.nowMs() - t.lastFixAt < 120000;
       if (a == null) {

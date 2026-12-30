@@ -2379,5 +2379,16 @@
   "settings.short.graphics": "Grafik",
   "settings.graphics_high": "Tinggi",
   "settings.graphics_low": "Rendah",
-  "settings.graphics_note": "Tinggi ialah kaca cecair. Rendah ialah kaca kabur biasa, untuk peranti yang lebih perlahan."
+  "settings.graphics_note": "Tinggi ialah kaca cecair. Rendah ialah kaca kabur biasa, untuk peranti yang lebih perlahan.",
+  "skips.note": "Dilencongkan, menurut LTA. Naik di perhentian lain.",
+  "skips.now": "Sekarang:",
+  "skips.pill": "tidak berhenti di perhentian ini sekarang",
+  "stop.tool.explorer": "Tunjukkan dalam Penjelajah",
+  "stop.tool.explorer.title": "Perhentian ini pada peta Penjelajah, dengan apa yang ada di sekelilingnya",
+  "trip.detourTitle": "Bas anda dilencongkan",
+  "trip.skipAlight": "{bus} dilencongkan dan tidak berhenti di {stop}, tempat anda turun.",
+  "trip.skipBoard": "{bus} dilencongkan dan tidak berhenti di {stop}, tempat anda naik.",
+  "trip.skipPass": "{bus} dilencongkan dan tidak berhenti di {n} perhentian dalam perjalanan anda. Ia mungkin mengambil masa lebih lama.",
+  "trip.skipPassOne": "{bus} dilencongkan dan tidak berhenti di 1 perhentian dalam perjalanan anda. Ia mungkin mengambil masa lebih lama.",
+  "trip.skipTitle": "Bas tidak berhenti di perhentian anda"
 }

@@ -33,7 +33,9 @@ LTA sends its bus messages in the same feed as the trains'. They're under **Buse
 
 **Buses** lists LTA's bus messages: services diverted, stops skipped and other
 changes to bus services. If there are none, it says no bus diversions or skipped
-stops are reported. Below them, **Incidents that can stop or reroute a bus**
+stops are reported. A message that names the stops being skipped has **Show in
+Explorer** under it: the map, with a [no-entry sign](explorer.md#a-stop-being-skipped)
+on each. Below them, **Incidents that can stop or reroute a bus**
 lists the traffic incidents that could hold a bus up: accidents, breakdowns,
 road blocks, diversions, obstacles, fires and plant failures. If there are none,
 it says so. **All** shows the bus messages only, so no incident is listed twice.

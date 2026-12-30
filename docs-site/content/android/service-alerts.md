@@ -21,7 +21,8 @@ to be notified of. The tab you were on is the one it opens on next time.
 
 - **Trains** says every train service is running normally, or, for each line with a problem, whether it's disrupted or delayed, in which
   direction, the stations affected, and where free buses and shuttles are running. LTA's bus messages, from the same feed, are under **Buses**.
-- **Buses** lists LTA's bus messages: services diverted, stops skipped and other changes to bus services, or says none are reported. Below them are the
+- **Buses** lists LTA's bus messages: services diverted, stops skipped and other changes to bus services, or says none are reported. A message that
+  names the stops being skipped has **Show in Explorer** under it: the map, with a [no-entry sign](explorer.md#a-stop-being-skipped) on each. Below them are the
   traffic incidents that can stop or reroute a bus: accidents, breakdowns, road blocks, diversions, obstacles, fires and plant failures.
 - **Station lifts** says every station lift is working, or lists each one out of service: its station, the part it serves and its
   lift ID, with a box to filter them by station past five.

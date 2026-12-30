@@ -36,6 +36,7 @@ import '../../data/doors.dart';
 import '../../data/favs.dart';
 import '../../data/places.dart';
 import '../../data/network.dart';
+import '../../data/skips.dart';
 import '../../data/mrt.dart';
 import '../../data/stops.dart';
 import '../../data/trains.dart';
@@ -112,6 +113,10 @@ class _MapCardBubbleState extends State<MapCardBubble> {
 // ---------- the arrows to the stops and stations next door (map_hop.dart) ----------
   List<HopTarget> _hops = const [];
   List<double> _hopDegs = const [];
+
+  void _skipsChanged() {
+    if (mounted) setState(() {});
+  }
 
   Future<void> _loadHops() async {
     final got = await MapHop.neighbours(widget.pick, follow: widget.follow).catchError((_) => <HopTarget>[]);
@@ -253,6 +258,7 @@ class _MapCardBubbleState extends State<MapCardBubble> {
 
   @override
   void dispose() {
+    Skips.changes.removeListener(_skipsChanged);
     HardwareKeyboard.instance.removeHandler(_onKey);
     super.dispose();
   }
@@ -261,6 +267,8 @@ class _MapCardBubbleState extends State<MapCardBubble> {
   void initState() {
     super.initState();
     if (widget.pick.kind == 'stop') {
+      Skips.changes.addListener(_skipsChanged);
+      Skips.load();
       if (!BusNet.ready) BusNet.load().then((_) => mounted ? setState(() {}) : null).catchError((_) {});
       Arrivals.fetch(widget.pick.code!).then((a) {
         final etas = <String, List<double>>{};
@@ -425,6 +433,9 @@ class _MapCardBubbleState extends State<MapCardBubble> {
     final buses = BusNet.ready ? BusNet.servicesAtStop(code) : const <String>[];
     final foldable = widget.onBus != null && widget.onFold != null && buses.isNotEmpty;
     final small = foldable && widget.folded;
+    // The buses skipping it now (data/skips.dart), their pills struck through.
+    final skips = Skips.at(code);
+    final skipping = {for (final no in skips) no.toUpperCase()};
     // The site's (.svcPill): a darker green than before, 5:1 under white for WCAG.
     const colours = {'on': Color(0xFF15803D), 'last': Color(0xFFD1242F), 'off': Color(0xFF8A9590)};
     Widget key(String st, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
@@ -453,6 +464,27 @@ class _MapCardBubbleState extends State<MapCardBubble> {
         ),
       ]),
       const SizedBox(height: 6),
+      if (skips.isNotEmpty && !small)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.warning_amber_rounded, size: 18, color: sg.warn),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: '${tr('skips.now', 'Now:')} ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    TextSpan(text: '${Skips.sentence(skips)}.'),
+                  ]),
+                  style: TextStyle(color: sg.warn),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 2),
+            Text(tr('skips.note', 'Diverted, says LTA. Board at another stop.'), style: TextStyle(color: sg.muted, fontSize: 13)),
+          ]),
+        ),
       if (small)
         const SizedBox.shrink()
       else if (buses.isEmpty)
@@ -464,8 +496,9 @@ class _MapCardBubbleState extends State<MapCardBubble> {
           child: Wrap(spacing: 8, runSpacing: 8, children: [
           for (final no in buses)
             () {
-              final st = _state(no, code, _etas == null ? null : (_etas![no] ?? const []));
-              final what = switch (st) {
+              final skipped = skipping.contains(no.toUpperCase());
+              final st = skipped ? 'off' : _state(no, code, _etas == null ? null : (_etas![no] ?? const []));
+              final what = skipped ? tr('skips.pill', 'skipping this stop now') : switch (st) {
                 'on' => tr('mapCard.running', 'running'),
                 'last' => tr('mapCard.lastThree', 'last 3 buses of the day'),
                 _ => tr('mapCard.notRunning', 'not running now'),
@@ -491,7 +524,14 @@ class _MapCardBubbleState extends State<MapCardBubble> {
                         onTap: () => route != null ? route(no) : widget.onTimings(code, no),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          child: Text(no, style: TextStyle(color: inkOn(colours[st]!), fontWeight: FontWeight.w700)),
+                          child: Text(no,
+                              style: TextStyle(
+                                color: inkOn(colours[st]!),
+                                fontWeight: FontWeight.w700,
+                                decoration: skipped ? TextDecoration.lineThrough : null,
+                                decorationColor: inkOn(colours[st]!),
+                                decorationThickness: 2,
+                              )),
                         ),
                       ),
                     ),

@@ -122,6 +122,7 @@
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
       if (data.train) showBar(disruptionText(railValue(data.train)));
+      window.Skips?.take(data.skips);
       if (token === loadToken) {
         body.innerHTML = render(data) + part("newsfeed", renderNewsfeed(news));
         showTab();
@@ -135,24 +136,29 @@
     }
   }
 
-  function render({ train, traffic, lifts, fetchedAt }) {
+  function render({ train, traffic, lifts, skips, fetchedAt }) {
     const time = new Date(fetchedAt || Date.now()).toLocaleTimeString(LOCALE, { timeZone: "Asia/Singapore" });
     // Lifts out of service at stations (js/lifts.js), under the trains: none from a server
     // from before them (`lifts` undefined), rather than saying LTA couldn't be reached.
-    return part("trains", renderTrain(railValue(train))) + part("buses", renderBuses(train)) + part("buses", renderBusIncidents(traffic), "buses") + part("lifts", lifts !== undefined && window.Lifts ? Lifts.alertsHtml(lifts) : "") + part("roads", renderTraffic(traffic)) +
+    return part("trains", renderTrain(railValue(train))) + part("buses", renderBuses(train, skips)) + part("buses", renderBusIncidents(traffic), "buses") + part("lifts", lifts !== undefined && window.Lifts ? Lifts.alertsHtml(lifts) : "") + part("roads", renderTraffic(traffic)) +
       `<p class="estimateNote">${esc(I18n.t("alerts.updated", "From LTA, updated {time}", { time }))}</p>`;
   }
 
   // One kind of alert, for its tab (showTab).
   const part = (id, html, only) => `<div class="alertsPart" data-alerts-part="${id}"${only ? ` data-alerts-only="${only}"` : ""}>${html}</div>`;
 
-  // Buses: the bus messages in LTA's train alerts. No train value (LTA down) says so.
-  function renderBuses(value) {
+  // Buses: the bus messages in LTA's train alerts. No train value (LTA down) says so. One that lists
+  // stops being skipped (`skips`, js/skips.js) has Show in Explorer, for all of them on the map.
+  function renderBuses(value, skips) {
+    const onMap = (text) => {
+      const stops = (skips || []).find((s) => s.text === text)?.stops;
+      return stops?.length ? `<br><button type="button" class="iconBtn skipsMap" data-skips-map="${esc(stops.join(","))}">${ico("map")} ${esc(I18n.t("stop.tool.explorer", "Show in Explorer"))}</button>` : "";
+    };
     let html = `<h3 class="alertsHead">${ico("bus")} ${esc(I18n.t("alerts.buses", "Buses"))}</h3>`;
     if (!value) return html + `<p class="alertsLine">${esc(I18n.t("alerts.busesFailed", "Couldn’t reach LTA for bus alerts."))}</p>`;
     const msgs = busMessages(value);
     if (!msgs.length) return html + `<p class="alertsLine"><span class="statusDot ok" aria-hidden="true"></span>${esc(I18n.t("alerts.busesOk", "No bus diversions or skipped stops reported."))}</p>`;
-    return html + `<ul class="alertsList">${msgs.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
+    return html + `<ul class="alertsList">${msgs.map((c) => `<li>${esc(c)}${onMap(c)}</li>`).join("")}</ul>`;
   }
 
   // Buses' second part: the traffic incidents that can stop or reroute a bus, drawn as Roads does.
@@ -370,7 +376,8 @@
     try {
       const res = await fetch("/api/service-alerts", { cache: "no-store" });
       if (!res.ok) return;
-      const { train } = await res.json();
+      const { train, skips } = await res.json();
+      window.Skips?.take(skips);
       // LTA's train feed down: whatever's shown stays.
       if (train) showBar(disruptionText(railValue(train)));
     } catch {}
@@ -826,6 +833,12 @@
       to.click();
     });
     $("#alertsBody").addEventListener("click", (e) => {
+      const skipped = e.target.closest("[data-skips-map]");
+      if (skipped) {
+        close();
+        window.LiveMap?.exploreAt({ kind: "stops", codes: skipped.dataset.skipsMap.split(",") });
+        return;
+      }
       const more = e.target.closest(".alertsMore");
       if (!more) return;
       const others = $("#alertsOthers");

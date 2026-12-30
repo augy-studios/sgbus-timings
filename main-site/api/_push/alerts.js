@@ -37,6 +37,28 @@ const messagesOf = (value) => (Array.isArray(value?.Message) ? value.Message : [
 // The contents of the bus messages in the train alerts.
 export const busMessages = (value) =>
   messagesOf(value).map((m) => String(m?.Content ?? '').trim()).filter((c) => c && isBusMessage(c));
+
+// The stops buses are skipping now, read out of the bus messages (docs/skipped-stops-spec.md):
+// [{ text, services: ["98", "99"], stops: ["28389", ...] }], one for each message that lists some,
+// as "Bus services 98, 99 and 657 have been diverted … 6 bus stops skipped: BS 28389, BS 28399 & BS
+// 28521." The one place that reads them: /api/service-alerts gives them to the page, the app and
+// anyone else as `skips`, and /api/nav plans round them.
+const CODE = String.raw`(?:B\/?S\s*)?\d{5}(?!\d)`;
+const AND = String.raw`(?:\s*(?:,|&|;|\/|\band\b)\s*)+`;
+const SKIPPED_RE = new RegExp(String.raw`\bskipp(?:ed|ing)(?:\s+(?:the\s+)?(?:following\s+)?(?:bus\s+)?stops?)?\s*[:\-–]?\s*(${CODE}(?:${AND}${CODE})*)`, 'gi');
+const SERVICE = String.raw`(?:\d{1,3}[A-Z]{0,2}|[A-Z]{2,3}\d{1,2}[A-Z]?)\b`;
+const SERVICES_RE = new RegExp(String.raw`\b(?:bus\s+(?:services?|svcs?)|svcs?)\s*:?\s*(${SERVICE}(?:${AND}(?:bus\s+)?(?:(?:services?|svcs?)\s+)?${SERVICE})*)`, 'gi');
+// Over: buses back on their way, whatever stops it names.
+const OVER_RE = /\b(?:has|have)\s+(?:since\s+)?(?:resumed|returned)\b|\bno\s+longer\b/i;
+export function busSkips(value) {
+  return busMessages(value).flatMap((text) => {
+    if (OVER_RE.test(text)) return [];
+    const stops = [...new Set([...text.matchAll(SKIPPED_RE)].flatMap((m) => m[1].match(/\d{5}/g)))];
+    const services = [...new Set([...text.matchAll(SERVICES_RE)]
+      .flatMap((m) => m[1].match(new RegExp(String.raw`\b${SERVICE}`, 'gi')) || []))];
+    return stops.length && services.length ? [{ text, services, stops }] : [];
+  });
+}
 // The train alerts without their bus messages: what the train state and its diff are taken over.
 export function railValue(value) {
   if (!value || !Array.isArray(value.Message)) return value;

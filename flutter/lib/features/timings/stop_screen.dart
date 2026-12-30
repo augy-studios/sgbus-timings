@@ -24,6 +24,7 @@ import '../../data/arrivals.dart';
 import '../../data/favs.dart';
 import '../../data/geo.dart';
 import '../../data/network.dart';
+import '../../data/skips.dart';
 import '../../data/stops.dart';
 import '../../desktop/adaptive.dart';
 import '../../i18n/i18n.dart';
@@ -31,6 +32,7 @@ import '../../native/native_bridge.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/share.dart';
+import '../map/live_map.dart';
 import '../misc/extras.dart';
 import 'campus_ui.dart';
 
@@ -90,6 +92,8 @@ class _StopScreenState extends State<StopScreen> {
   void initState() {
     super.initState();
     Favs.I.addListener(_redraw);
+    Skips.changes.addListener(_redraw);
+    Skips.load();
     MakeItLine.changed?.addListener(_redraw);
     MakeItForStop.call(widget.code);
     if (!BusNet.ready) BusNet.load().then((_) => _redraw()).catchError((_) {});
@@ -108,6 +112,7 @@ class _StopScreenState extends State<StopScreen> {
   @override
   void dispose() {
     Favs.I.removeListener(_redraw);
+    Skips.changes.removeListener(_redraw);
     MakeItLine.changed?.removeListener(_redraw);
     if (Shake.onShake == _shaken) Shake.onShake = _shakeBefore;
     _inTrayTimer?.cancel();
@@ -307,6 +312,13 @@ class _StopScreenState extends State<StopScreen> {
                   onTap: () => Native.call('SgBus', 'openLink', {'url': Links.googleMaps(stop!.lat!, stop.lng!)}).catchError((_) => null),
                 ),
               ],
+              if (stop?.lat != null)
+                Pill(
+                  icon: Icons.explore_outlined,
+                  label: tr('stop.tool.explorer', 'Show in Explorer'),
+                  tooltip: tr('stop.tool.explorer.title', 'This stop on Explorer’s map, with what’s round it'),
+                  onTap: () => LiveMap.exploreAt(MapPick.stop(code)),
+                ),
               Pill(icon: Icons.schedule, label: tr('stop.tool.board', 'Board'), onTap: () => AppNav.open('board', {'code': code})),
               // The desktop's: this stop's next buses in the tray, or in a widget on the desktop.
               if (DeskActions.canTray)
@@ -338,7 +350,8 @@ class _StopScreenState extends State<StopScreen> {
                     : tr('stop.restrictedIn', "This stop is inside {place}: the public can't get on or off here, or ride through.", {'place': restricted.place()}),
               ),
             if (border != null) _Aside(bold: '${border.label()}.', text: border.note()),
-            for (final note in AppNotes.forStop(code)) _Aside(bold: note.$1, text: note.$2),
+            // Buses skipping it right now, from LTA's bus messages, then the newsfeed's.
+            for (final note in [...Skips.stopNotes(code), ...AppNotes.forStop(code)]) _Aside(bold: note.$1, text: note.$2),
             for (final other in _samePlace())
               Padding(
                 padding: const EdgeInsets.only(top: 8),

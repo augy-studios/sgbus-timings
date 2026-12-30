@@ -1424,6 +1424,9 @@ function renderStopTools() {
               ).join('')
             : `<button type="button" class="iconBtn" data-tool="navigate" title="${escapeHtml(tr('stop.tool.directions.title', 'Walking directions to this stop'))}">${ico('navigate')} ${escapeHtml(tr('stop.tool.directions', 'Directions'))}</button>`);
     }
+    if (stop && stop.lat != null && stop.lng != null && window.LiveMap) {
+        parts.push(`<button type="button" class="iconBtn" data-tool="explorer" title="${escapeHtml(tr('stop.tool.explorer.title', 'This stop on Explorer’s map, with what’s round it'))}">${ico('map')} ${escapeHtml(tr('stop.tool.explorer', 'Show in Explorer'))}</button>`);
+    }
     parts.push(`<button type="button" class="iconBtn" data-tool="board" title="${escapeHtml(tr('stop.tool.board.title', 'This stop’s buses full screen, like an interchange’s departure screens'))}">${ico('clock')} ${escapeHtml(tr('stop.tool.board', 'Board'))}</button>`);
     // The Electron desktop app: this stop's (or bus's) next buses in the tray (its glance.js, 2.0.0
     // to 2.4.8; desktop/ is in git history). From 2.5.0 the app has its own Tray countdown.
@@ -1511,6 +1514,9 @@ function renderStopAside() {
     // it's in.
     const notes = window.Alerts?.stopNotes(code) || [];
     parts.unshift(...notes.map((n) => n.html));
+    // Buses skipping it right now, from LTA's bus messages (js/skips.js), first of all.
+    parts.unshift(...(window.Skips?.stopNotes(code) || []).map((n) => n.html));
+    window.Skips?.load();
     $('#stopAside').innerHTML = parts.join('');
     $('#stopAside').hidden = !parts.length;
     if (!notes.length && window.Alerts?.notices) {
@@ -1519,6 +1525,9 @@ function renderStopAside() {
         }).catch(() => {});
     }
 }
+
+// The stops being skipped now changed (js/skips.js), or their list came in.
+window.addEventListener('skipschange', () => { if (current) renderStopAside(); });
 
 function goBack(ctx) {
     if (ctx.kind === 'route')        openPlanner(ctx.start, ctx.end, { when: ctx.when });
@@ -2767,6 +2776,8 @@ $('#stopTools').addEventListener('click', e => {
     } else if (tool === 'navigate') {
         navOpen = true;
         renderStopTools();
+    } else if (tool === 'explorer') {
+        LiveMap.exploreAt({ kind: 'stop', code: current.code });
     } else if (tool === 'board') {
         Board.open(current.code);
     } else if (tool === 'tray') {

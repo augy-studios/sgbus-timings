@@ -20,6 +20,7 @@ badges, read [Reading bus timings](../getting-started/reading-timings.md) first.
 | **Save** | Adds the stop to your [favourites](favourites.md). It turns into **Saved**; tap again to remove it. |
 | [**Pick a bus**](#pick-a-bus) | Narrows the stop to one bus. |
 | **Directions** | Opens into **Live map**, which walks you to the stop [turn by turn](live-map.md#walk-to-a-stop-or-place), and **Citymapper** and **Google Maps**, for the way there in their app or website. |
+| **Show in Explorer** | Opens [Explorer](explorer.md)'s map on the stop, with its card open and the stops round it. |
 | [**Board**](#the-departures-board) | The stop's departures board, full screen. |
 | **NFC sticker** | Writes the stop onto a [sticker](sharing.md#nfc-stickers), on a phone with NFC. |
 
@@ -134,6 +135,8 @@ Under the stop's name, a few stops carry a note:
   [Settings](settings.md#navigate).
 - **Across the border.** Woodlands Checkpoint and the stops in Johor Bahru say so:
   you'll need your passport to go on.
+- **Skipped now.** When LTA says diverted buses are skipping the stop, a note starting
+  **Now:** says which, and why. [Explorer](explorer.md#a-stop-being-skipped) shows where else to board.
 - **Service changes.** When buses skip the stop today or tomorrow, a note says which,
   from the [newsfeed](service-alerts.md#the-newsfeed).
 

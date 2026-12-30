@@ -64,6 +64,7 @@ import '../../data/campus.dart';
 import '../../data/crowd.dart';
 import '../../data/geo.dart';
 import '../../data/lifts.dart';
+import '../../data/skips.dart';
 import '../../data/network.dart';
 import '../../data/location.dart';
 import '../../data/rail_tracks.dart';
@@ -303,7 +304,7 @@ List<List<double>> discRing(List<double> at, double metres) {
 enum MapMode { walk, trip, follow, explore, traffic }
 
 class LiveMap extends StatefulWidget {
-  const LiveMap(this.mode, {super.key, this.place, this.from, this.cycle = false, this.drive = false, this.followData, this.trafficPts, this.trafficTitle, this.trafficNames, this.title, this.startAt, this.route});
+  const LiveMap(this.mode, {super.key, this.place, this.from, this.cycle = false, this.drive = false, this.followData, this.trafficPts, this.trafficTitle, this.trafficNames, this.title, this.startAt, this.showStops = const [], this.route});
   final MapMode mode;
   final ({double lat, double lng, String label, String? code})? place;
   final ({double lat, double lng})? from;
@@ -317,6 +318,9 @@ class LiveMap extends StatefulWidget {
 
   /// Explorer's first card, and where it opens (exploreAt).
   final MapPick? startAt;
+
+  /// The stops Explorer opens on, all in view (exploreStops).
+  final List<String> showStops;
 
   /// The bus's route Explorer opens on, one way of it (bus).
   final ({String no, int? dir})? route;
@@ -345,6 +349,7 @@ class LiveMap extends StatefulWidget {
   static const exploreZoom = 15.0;
   static const stationZoom = 10.0;
   static const stopZoom = 14.0;
+  static const skipZoom = 11.0;
   static const campusZoom = 13.0;
   static const speedStale = Duration(seconds: 6);
   /// How far the map goes: Singapore and a little round it, or with the bigger offline map saved
@@ -402,9 +407,14 @@ class LiveMap extends StatefulWidget {
   static void updateFollow(Map<String, dynamic> data) => _open?._updateFollow(data);
   static Future<void> explore() => _push(const LiveMap(MapMode.explore));
 
-  /// Explorer on [pick], its card open and the map centred there (a trip's station sheet's Show on
-  /// the map; the site's openExplorerAt, js/map.js).
+  /// Explorer on [pick], its card open and the map centred there (a stop's timings' Show in Explorer,
+  /// a trip's station sheet's Show on the map; the site's exploreAt, js/map.js).
   static Future<void> exploreAt(MapPick pick) => _push(LiveMap(MapMode.explore, startAt: pick));
+
+  /// Explorer on these stops, all of them in view with no card, or on the one (Service Alerts' skipped
+  /// stops; the site's exploreAt with { kind: 'stops' }).
+  static Future<void> exploreStops(List<String> codes) =>
+      codes.length == 1 ? exploreAt(MapPick.stop(codes.first)) : _push(LiveMap(MapMode.explore, showStops: codes));
 
   /// A bus's route on Explorer (map_route.dart), one way of it, or its first without [dir]: on the
   /// Explorer that's open, any window over it closed, or opening it. A bus there's none of opens the
@@ -645,6 +655,7 @@ class _LiveMapState extends State<LiveMap> {
     _creditTimer?.cancel();
     Crowd.changes.removeListener(_crowdChanged);
     Lifts.changes.removeListener(_crowdChanged);
+    Skips.changes.removeListener(_crowdChanged);
     _flush?.cancel();
     _speedStale?.cancel();
     ink.removeListener(_inkChanged);
@@ -935,6 +946,26 @@ class _LiveMapState extends State<LiveMap> {
       filter: ['all', ['==', ['get', 'kind'], 'station'], ['has', 'liftOff']],
       enableInteraction: false,
     );
+    // A stop some bus is skipping now (data/skips.dart): a no-entry sign over its dot, seen from
+    // further out than the stops are.
+    try {
+      await m.addImage(const SkipArt().key, await const SkipArt().png(_markRatio), pixelRatio: _markRatio);
+    } catch (_) {
+      // No sign: its card still says so.
+    }
+    await m.addSymbolLayer(
+      'sg-poi',
+      'sg-poi-skip',
+      SymbolLayerProperties(
+        iconImage: const SkipArt().key,
+        iconSize: ['interpolate', ['linear'], ['zoom'], LiveMap.skipZoom, 13 / 24, 14, 18 / 24, 18, 1],
+        iconAllowOverlap: true,
+        iconIgnorePlacement: true,
+      ),
+      minzoom: LiveMap.skipZoom,
+      filter: ['all', ['==', ['get', 'kind'], 'stop'], ['has', 'skipped']],
+      enableInteraction: false,
+    );
     await m.addFillLayer('sg-fill', 'sg-fill', const FillLayerProperties(fillColor: ['get', 'fill'], fillOpacity: ['get', 'opacity']), enableInteraction: false);
     for (final dash in [false, true]) {
       await m.addLineLayer(
@@ -1027,6 +1058,8 @@ class _LiveMapState extends State<LiveMap> {
             'edge': _hex(p.colors.length > 1 ? p.colors[1] : Colors.white),
             // How crowded its busiest line is now: a ring round it (data/crowd.dart).
             'crowd': ?ink.crowdOf(p),
+            // Some bus is skipping it now: a no-entry sign over it.
+            'skipped': ?(p.kind == 'stop' && Skips.stop(p.pick.code!) ? true : null),
             // A lift out of service there: a badge at its top right.
             'liftOff': ?(p.kind == 'station' && Lifts.at(p.pick.codes.join('/')).isNotEmpty ? true : null),
           }),
@@ -1086,7 +1119,7 @@ class _LiveMapState extends State<LiveMap> {
 
   /// The layers whose dots a click opens: a dot that says what it is, a station, a stop, a shuttle
   /// stop, a discontinued one. The desktop's pointer is a hand over them (setPointerLayers).
-  static const _tappable = ['sg-dot', 'sg-poi-station', 'sg-poi-stop', 'sg-poi-campus', 'sg-poi-gone'];
+  static const _tappable = ['sg-dot', 'sg-poi-station', 'sg-poi-stop', 'sg-poi-skip', 'sg-poi-campus', 'sg-poi-gone'];
 
   Future<void> _onTap(math.Point<double> point, LatLng at) async {
     final m = _map;
@@ -1982,17 +2015,20 @@ class _LiveMapState extends State<LiveMap> {
   void _crowdChanged() => ink.changed();
 
   Future<void> _explore() async {
-    // How crowded each station is now, and which have a lift out of service (data/lifts.dart).
-    for (final n in [Crowd.changes, Lifts.changes]) {
+    // How crowded each station is now, and which have a lift out of service (data/lifts.dart); and the
+    // stops some bus is skipping (data/skips.dart).
+    for (final n in [Crowd.changes, Lifts.changes, Skips.changes]) {
       n.removeListener(_crowdChanged);
       n.addListener(_crowdChanged);
     }
     Crowd.load();
     Lifts.load();
+    Skips.load();
     _crowdTimer?.cancel();
     _crowdTimer = Timer.periodic(const Duration(minutes: 3), (_) {
       Crowd.load();
       Lifts.load();
+      Skips.load();
     });
     RailTracks.lines().then((lines) {
       if (!mounted) return;
@@ -2021,7 +2057,14 @@ class _LiveMapState extends State<LiveMap> {
       LiveMap._leftFrom = null;
       return _routeUp(due.no, due.dir);
     }
-    // Back from Bus timings or Navigate: on the stop or station it was left from, card open.
+    // Several stops asked for (exploreStops): all of them in view, no card.
+    final several = [for (final c in widget.showStops) ?_cardLatLng(MapPick.stop(c))];
+    if (several.isNotEmpty) {
+      _setFollowing(false);
+      _fit(several);
+      return;
+    }
+    // One asked for, or back from Bus timings or Navigate: on it, or the one it was left from, card open.
     final back = widget.startAt ?? LiveMap._leftFrom;
     final at = back == null ? null : _cardLatLng(back);
     if (back != null && at != null) {
@@ -2849,11 +2892,20 @@ class _PreviewPainter extends CustomPainter {
         canvas.drawCircle(s, r, stroke(p.color ?? Colors.purple, 2 + (zoom - LiveMap.campusZoom) / 5 * 1.5, faint ? 0.45 : 1));
         continue;
       }
-      if (p.kind == 'stop' && (zoom < LiveMap.stopZoom || !ink.shows('stop'))) continue;
+      final skipped = p.kind == 'stop' && Skips.stop(p.pick.code!);
+      if (p.kind == 'stop' && (zoom < (skipped ? LiveMap.skipZoom : LiveMap.stopZoom) || !ink.shows('stop'))) continue;
       if (p.kind == 'station' && (zoom < LiveMap.stationZoom || ink.off.contains('stations'))) continue;
       final s = at([p.lat, p.lng]);
       if (s.dx < -20 || s.dy < -20 || s.dx > size.width + 20 || s.dy > size.height + 20) continue;
-      if (p.kind == 'stop') {
+      if (skipped) {
+        const art = SkipArt();
+        canvas.save();
+        canvas.translate(s.dx, s.dy);
+        canvas.scale(zoom < 14 ? (13 + (zoom - LiveMap.skipZoom) / 3 * 5) / 24 : (18 + (zoom - 14) / 4 * 6) / 24);
+        canvas.translate(-art.anchorOffset.dx, -art.anchorOffset.dy);
+        art.paint(canvas);
+        canvas.restore();
+      } else if (p.kind == 'stop') {
         final r = 3.5 + (zoom - LiveMap.stopZoom) / 4 * 3.5;
         canvas.drawCircle(s, r, Paint()..color = Colors.white);
         canvas.drawCircle(s, r, stroke(LiveMap.busColour, 2 + (zoom - LiveMap.stopZoom) / 4));

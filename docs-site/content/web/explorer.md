@@ -56,6 +56,16 @@ with the pill picked. Tap the pill again to put the route away.
 **Show bus timings**, under the key, closes the map and opens the stop's
 [timings](timings.md) on Bus timings, as a search would.
 
+### A stop being skipped
+
+When LTA says diverted buses are skipping a stop, the map has a red no-entry sign on
+it, seen from further out than the stops are. Its card says which buses, such as
+**Now: 98, 187 skip this stop**, and strikes their pills through. Board at another
+stop: the ones without a sign are being served.
+
+[Service alerts](service-alerts.md) opens the map on every stop a message names, and
+a stop's [timings](timings.md) carry the same note. It needs a connection.
+
 ## A bus's route
 
 <figure>

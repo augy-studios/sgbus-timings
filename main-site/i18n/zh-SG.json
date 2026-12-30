@@ -2379,5 +2379,16 @@
   "settings.short.graphics": "画质",
   "settings.graphics_high": "高",
   "settings.graphics_low": "低",
-  "settings.graphics_note": "高画质是液态玻璃效果。低画质是普通的磨砂玻璃，适合较慢的设备。"
+  "settings.graphics_note": "高画质是液态玻璃效果。低画质是普通的磨砂玻璃，适合较慢的设备。",
+  "skips.note": "陆交局说巴士已改道。请到其他巴士站上车。",
+  "skips.now": "现在：",
+  "skips.pill": "现在不停靠此站",
+  "stop.tool.explorer": "在探索中显示",
+  "stop.tool.explorer.title": "在探索地图上显示此站和周围的地点",
+  "trip.detourTitle": "你的巴士已改道",
+  "trip.skipAlight": "{bus} 已改道，不停靠你下车的 {stop}。",
+  "trip.skipBoard": "{bus} 已改道，不停靠你上车的 {stop}。",
+  "trip.skipPass": "{bus} 已改道，不停靠途中的 {n} 个巴士站，可能需要更长时间。",
+  "trip.skipPassOne": "{bus} 已改道，不停靠途中的 1 个巴士站，可能需要更长时间。",
+  "trip.skipTitle": "巴士不停靠你的巴士站"
 }
