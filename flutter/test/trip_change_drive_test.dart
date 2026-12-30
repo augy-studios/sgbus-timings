@@ -12,6 +12,7 @@ import 'package:sgbus_timings/data/store.dart';
 import 'package:sgbus_timings/data/when.dart';
 import 'package:sgbus_timings/features/trips/trip.dart';
 import 'package:sgbus_timings/features/trips/trip_change.dart';
+import 'package:sgbus_timings/features/trips/trip_watch.dart';
 import 'package:sgbus_timings/native/native_bridge.dart';
 import 'package:sgbus_timings/theme/theme.dart';
 
@@ -111,5 +112,25 @@ void main() {
     expect(find.text('Drive with Waze?'), findsNothing);
     expect(Trip.I.legs.last.foot, 'cycle');
     expect(Trip.I.switchedNote, startsWith('Changed at N3. Cycle the rest of the way, ~14 min.'));
+  });
+
+  testWidgets('a new trip says nothing of a change to the last one, and has no Undo back to it (bug report 20261230-NVUU)', (t) async {
+    await _start(t, bike: true);
+    await t.tap(find.text('Cycle all the way'));
+    await settle(t);
+    expect(Trip.I.switchedNote, isNotNull);
+    expect(Trip.I.legs.last.foot, 'cycle');
+    for (final stopped in [true, false]) {
+      if (stopped) await t.runAsync(() => Trip.I.stop(record: false));
+      final next = [TripLeg(kind: 'bus', label: 'Bus 2', to: 'End 2', points: _north, names: [for (var i = 0; i < 8; i++) 'S$i'], minutes: 14, service: '2')];
+      await t.runAsync(() => Trip.I.start(title: 'Another', legs: next));
+      expect(Trip.I.switchedNote, isNull);
+      expect(TripWatch.I.notes().where((n) => n.action == 'Undo'), isEmpty);
+      Trip.I.undo();
+      expect(Trip.I.legs.single.service, '2', reason: 'nothing to undo');
+      // And over a trip still going, changed too.
+      Trip.I.replan(next, note: 'Changed.');
+      expect(Trip.I.switchedNote, 'Changed.');
+    }
   });
 }
